@@ -1,0 +1,22 @@
+{
+  "lake": {
+    "movingPct": 52.9,
+    "flashingPctOfMoving": 0.694
+  },
+  "beach": {
+    "movingPct": 35.6,
+    "flashingPctOfMoving": 0.371
+  },
+  "river": {
+    "movingPct": 56.6,
+    "flashingPctOfMoving": 0.745
+  },
+  "aerial": {
+    "movingPct": 36.8,
+    "flashingPctOfMoving": 0.001
+  },
+  "rapid": {
+    "movingPct": 31,
+    "flashingPctOfMoving": 0.173
+  }
+}

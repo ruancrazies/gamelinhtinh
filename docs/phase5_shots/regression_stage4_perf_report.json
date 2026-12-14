@@ -1,0 +1,1019 @@
+{
+  "gpu": {
+    "vendor": "Google Inc. (NVIDIA)",
+    "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+    "isSoftwareRenderer": false,
+    "maxTextureSize": 16384,
+    "drawingBufferWidth": 1920,
+    "drawingBufferHeight": 1080,
+    "devicePixelRatio": 1,
+    "viewportWidth": 1920,
+    "viewportHeight": 1080
+  },
+  "otherGpuLoadPct": 0,
+  "protocol": {
+    "warmupFrames": 60,
+    "cooldownBetweenSpotsMs": 12000,
+    "cooldownBetweenRepeatsMs": 3000,
+    "repeats": 3,
+    "framesPerRepeat": 10,
+    "order": [
+      "1",
+      "7",
+      "10",
+      "14",
+      "15",
+      "18",
+      "19",
+      "6",
+      "6b",
+      "hub"
+    ]
+  },
+  "results": [
+    {
+      "region": "1",
+      "label": "Đồng Bằng Hoàng Kim",
+      "tier": "medium",
+      "gpuTelemetry": "P0, 57.70, 1470 MHz",
+      "repeatMeansMs": [
+        10.66,
+        10.6,
+        10.69
+      ],
+      "medianMs": 10.66,
+      "minMs": 10.6,
+      "maxMs": 10.69,
+      "spreadMs": 0.09,
+      "fpsMedian": 93.8,
+      "limitMs": 14,
+      "pass": true,
+      "calls": 309,
+      "tris": 235001,
+      "vramMB": 370.18,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3837.6,
+        "imposterMB": 117.1,
+        "cachedChunks": 169,
+        "activeInstances": 4022,
+        "activePools": 23
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 6.598,
+          "sceneCopy": 0.308,
+          "gtao": 0.867,
+          "dof": 0,
+          "bloom": 0.909,
+          "output": 0.3,
+          "smaa": 1.239,
+          "film": 0.391,
+          "totalPassesMs": 10.612
+        },
+        "sceneCopyPlainMs": 0.31,
+        "sanitizerDeltaMs": -0.002,
+        "shadowsDeltaMs": 0,
+        "terrainDeltaMs": 3.824,
+        "scatterDeltaMs": 1.045
+      }
+    },
+    {
+      "region": "1",
+      "label": "Đồng Bằng Hoàng Kim",
+      "tier": "high",
+      "gpuTelemetry": "P0, 57.50, 1515 MHz",
+      "repeatMeansMs": [
+        14.49,
+        14.54,
+        14.47
+      ],
+      "medianMs": 14.49,
+      "minMs": 14.47,
+      "maxMs": 14.54,
+      "spreadMs": 0.07,
+      "fpsMedian": 69,
+      "limitMs": 33.3,
+      "pass": true,
+      "calls": 375,
+      "tris": 475024,
+      "vramMB": 455.05,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3837.6,
+        "imposterMB": 117.1,
+        "cachedChunks": 289,
+        "activeInstances": 9100,
+        "activePools": 23
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 9.311,
+          "sceneCopy": 0.32,
+          "gtao": 1.237,
+          "dof": 0.525,
+          "bloom": 0.906,
+          "output": 0.298,
+          "smaa": 1.216,
+          "film": 0.418,
+          "totalPassesMs": 14.231
+        },
+        "sceneCopyPlainMs": 0.317,
+        "sanitizerDeltaMs": 0.003,
+        "shadowsDeltaMs": 0,
+        "terrainDeltaMs": 5.648,
+        "scatterDeltaMs": 1.824
+      }
+    },
+    {
+      "region": "7",
+      "label": "Thảo Nguyên Hoang Dã",
+      "tier": "medium",
+      "gpuTelemetry": "P0, 57.40, 1455 MHz",
+      "repeatMeansMs": [
+        10.74,
+        10.81,
+        10.94
+      ],
+      "medianMs": 10.81,
+      "minMs": 10.74,
+      "maxMs": 10.94,
+      "spreadMs": 0.2,
+      "fpsMedian": 92.5,
+      "limitMs": 14,
+      "pass": true,
+      "calls": 259,
+      "tris": 223518,
+      "vramMB": 367.61,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3837.6,
+        "imposterMB": 117.1,
+        "cachedChunks": 169,
+        "activeInstances": 1457,
+        "activePools": 17
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 6.398,
+          "sceneCopy": 0.316,
+          "gtao": 0.892,
+          "dof": 0,
+          "bloom": 0.927,
+          "output": 0.298,
+          "smaa": 1.292,
+          "film": 0.348,
+          "totalPassesMs": 10.471
+        },
+        "sceneCopyPlainMs": 0.316,
+        "sanitizerDeltaMs": 0,
+        "shadowsDeltaMs": 0.375,
+        "terrainDeltaMs": 4.295,
+        "scatterDeltaMs": 1.037
+      }
+    },
+    {
+      "region": "7",
+      "label": "Thảo Nguyên Hoang Dã",
+      "tier": "high",
+      "gpuTelemetry": "P0, 56.50, 1485 MHz",
+      "repeatMeansMs": [
+        15.03,
+        15.1,
+        14.8
+      ],
+      "medianMs": 15.03,
+      "minMs": 14.8,
+      "maxMs": 15.1,
+      "spreadMs": 0.3,
+      "fpsMedian": 66.5,
+      "limitMs": 33.3,
+      "pass": true,
+      "calls": 279,
+      "tris": 285023,
+      "vramMB": 452.48,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3837.6,
+        "imposterMB": 117.1,
+        "cachedChunks": 288,
+        "activeInstances": 4811,
+        "activePools": 18
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 9.776,
+          "sceneCopy": 0.312,
+          "gtao": 1.11,
+          "dof": 0.512,
+          "bloom": 0.883,
+          "output": 0.283,
+          "smaa": 1.269,
+          "film": 0.322,
+          "totalPassesMs": 14.467
+        },
+        "sceneCopyPlainMs": 0.321,
+        "sanitizerDeltaMs": -0.009,
+        "shadowsDeltaMs": 0.99,
+        "terrainDeltaMs": 7,
+        "scatterDeltaMs": 1.631
+      }
+    },
+    {
+      "region": "10",
+      "label": "Vùng Đất Cháy",
+      "tier": "medium",
+      "gpuTelemetry": "P0, 58.20, 1500 MHz",
+      "repeatMeansMs": [
+        11.7,
+        11.62,
+        11.79
+      ],
+      "medianMs": 11.7,
+      "minMs": 11.62,
+      "maxMs": 11.79,
+      "spreadMs": 0.17,
+      "fpsMedian": 85.5,
+      "limitMs": 14,
+      "pass": true,
+      "calls": 1107,
+      "tris": 663524,
+      "vramMB": 368.6,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3837.6,
+        "imposterMB": 117.1,
+        "cachedChunks": 169,
+        "activeInstances": 9025,
+        "activePools": 27
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 9.348,
+          "sceneCopy": 0.26,
+          "gtao": 0.774,
+          "dof": 0,
+          "bloom": 0.817,
+          "output": 0.271,
+          "smaa": 1.143,
+          "film": 0.38,
+          "totalPassesMs": 12.993
+        },
+        "sceneCopyPlainMs": 0.258,
+        "sanitizerDeltaMs": 0.002,
+        "shadowsDeltaMs": 0.609,
+        "terrainDeltaMs": 5.55,
+        "scatterDeltaMs": 0.152
+      }
+    },
+    {
+      "region": "10",
+      "label": "Vùng Đất Cháy",
+      "tier": "high",
+      "gpuTelemetry": "P0, 59.00, 1545 MHz",
+      "repeatMeansMs": [
+        17.88,
+        18.23,
+        18.31
+      ],
+      "medianMs": 18.23,
+      "minMs": 17.88,
+      "maxMs": 18.31,
+      "spreadMs": 0.43,
+      "fpsMedian": 54.9,
+      "limitMs": 33.3,
+      "pass": true,
+      "calls": 1334,
+      "tris": 1142521,
+      "vramMB": 453.46,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3837.6,
+        "imposterMB": 117.1,
+        "cachedChunks": 288,
+        "activeInstances": 13744,
+        "activePools": 27
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 14.517,
+          "sceneCopy": 0.254,
+          "gtao": 1.154,
+          "dof": 0.407,
+          "bloom": 0.826,
+          "output": 0.27,
+          "smaa": 1.17,
+          "film": 0.425,
+          "totalPassesMs": 19.023
+        },
+        "sceneCopyPlainMs": 0.309,
+        "sanitizerDeltaMs": -0.055,
+        "shadowsDeltaMs": 2.257,
+        "terrainDeltaMs": 7.966,
+        "scatterDeltaMs": 2.775
+      }
+    },
+    {
+      "region": "14",
+      "label": "Quần Đảo Hồng Nguyệt",
+      "tier": "medium",
+      "gpuTelemetry": "P0, 58.30, 1395 MHz",
+      "repeatMeansMs": [
+        10.27,
+        9.81,
+        10.1
+      ],
+      "medianMs": 10.1,
+      "minMs": 9.81,
+      "maxMs": 10.27,
+      "spreadMs": 0.46,
+      "fpsMedian": 99,
+      "limitMs": 14,
+      "pass": true,
+      "calls": 186,
+      "tris": 128486,
+      "vramMB": 369.58,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3837.6,
+        "imposterMB": 117.1,
+        "cachedChunks": 169,
+        "activeInstances": 6926,
+        "activePools": 11
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 6.165,
+          "sceneCopy": 0.254,
+          "gtao": 0.759,
+          "dof": 0,
+          "bloom": 0.806,
+          "output": 0.248,
+          "smaa": 1.077,
+          "film": 0.367,
+          "totalPassesMs": 9.676
+        },
+        "sceneCopyPlainMs": 0.262,
+        "sanitizerDeltaMs": -0.008,
+        "shadowsDeltaMs": 0.288,
+        "terrainDeltaMs": 4.218,
+        "scatterDeltaMs": 0.719
+      }
+    },
+    {
+      "region": "14",
+      "label": "Quần Đảo Hồng Nguyệt",
+      "tier": "high",
+      "gpuTelemetry": "P0, 57.20, 1470 MHz",
+      "repeatMeansMs": [
+        14.45,
+        14.46,
+        14.81
+      ],
+      "medianMs": 14.46,
+      "minMs": 14.45,
+      "maxMs": 14.81,
+      "spreadMs": 0.36,
+      "fpsMedian": 69.2,
+      "limitMs": 33.3,
+      "pass": true,
+      "calls": 257,
+      "tris": 278875,
+      "vramMB": 454.44,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3837.6,
+        "imposterMB": 117.1,
+        "cachedChunks": 288,
+        "activeInstances": 12155,
+        "activePools": 11
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 9.668,
+          "sceneCopy": 0.257,
+          "gtao": 1.086,
+          "dof": 0.454,
+          "bloom": 0.825,
+          "output": 0.259,
+          "smaa": 1.075,
+          "film": 0.366,
+          "totalPassesMs": 13.99
+        },
+        "sceneCopyPlainMs": 0.257,
+        "sanitizerDeltaMs": 0,
+        "shadowsDeltaMs": 0.601,
+        "terrainDeltaMs": 6.964,
+        "scatterDeltaMs": 0.807
+      }
+    },
+    {
+      "region": "15",
+      "label": "Bờ Đông",
+      "tier": "medium",
+      "gpuTelemetry": "P0, 56.00, 1515 MHz",
+      "repeatMeansMs": [
+        10.54,
+        10.41,
+        10.2
+      ],
+      "medianMs": 10.41,
+      "minMs": 10.2,
+      "maxMs": 10.54,
+      "spreadMs": 0.34,
+      "fpsMedian": 96.1,
+      "limitMs": 14,
+      "pass": true,
+      "calls": 245,
+      "tris": 154864,
+      "vramMB": 373.66,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3837.6,
+        "imposterMB": 117.1,
+        "cachedChunks": 169,
+        "activeInstances": 4643,
+        "activePools": 12
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 6.512,
+          "sceneCopy": 0.284,
+          "gtao": 0.77,
+          "dof": 0,
+          "bloom": 0.843,
+          "output": 0.292,
+          "smaa": 1.173,
+          "film": 0.338,
+          "totalPassesMs": 10.212
+        },
+        "sceneCopyPlainMs": 0.28,
+        "sanitizerDeltaMs": 0.004,
+        "shadowsDeltaMs": 0.253,
+        "terrainDeltaMs": 4.651,
+        "scatterDeltaMs": 0.662
+      }
+    },
+    {
+      "region": "15",
+      "label": "Bờ Đông",
+      "tier": "high",
+      "gpuTelemetry": "P0, 56.30, 1560 MHz",
+      "repeatMeansMs": [
+        13.18,
+        13.24,
+        13.19
+      ],
+      "medianMs": 13.19,
+      "minMs": 13.18,
+      "maxMs": 13.24,
+      "spreadMs": 0.06,
+      "fpsMedian": 75.8,
+      "limitMs": 33.3,
+      "pass": true,
+      "calls": 263,
+      "tris": 322961,
+      "vramMB": 458.53,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3837.6,
+        "imposterMB": 117.1,
+        "cachedChunks": 289,
+        "activeInstances": 8339,
+        "activePools": 14
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 8.453,
+          "sceneCopy": 0.284,
+          "gtao": 1.044,
+          "dof": 0.513,
+          "bloom": 0.85,
+          "output": 0.267,
+          "smaa": 1.564,
+          "film": 0.364,
+          "totalPassesMs": 13.339
+        },
+        "sceneCopyPlainMs": 0.288,
+        "sanitizerDeltaMs": -0.004,
+        "shadowsDeltaMs": 0.344,
+        "terrainDeltaMs": 5.866,
+        "scatterDeltaMs": 1.258
+      }
+    },
+    {
+      "region": "18",
+      "label": "Hồ Gương Bạc",
+      "tier": "medium",
+      "gpuTelemetry": "P0, 57.00, 1455 MHz",
+      "repeatMeansMs": [
+        12.46,
+        12.45,
+        12.56
+      ],
+      "medianMs": 12.46,
+      "minMs": 12.45,
+      "maxMs": 12.56,
+      "spreadMs": 0.11,
+      "fpsMedian": 80.3,
+      "limitMs": 14,
+      "pass": true,
+      "calls": 260,
+      "tris": 274350,
+      "vramMB": 370.47,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3837.6,
+        "imposterMB": 117.1,
+        "cachedChunks": 169,
+        "activeInstances": 5159,
+        "activePools": 18
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 7.416,
+          "sceneCopy": 0.356,
+          "gtao": 1.053,
+          "dof": 0,
+          "bloom": 0.956,
+          "output": 0.347,
+          "smaa": 1.381,
+          "film": 0.356,
+          "totalPassesMs": 11.865
+        },
+        "sceneCopyPlainMs": 0.361,
+        "sanitizerDeltaMs": -0.005,
+        "shadowsDeltaMs": 0.637,
+        "terrainDeltaMs": 4.148,
+        "scatterDeltaMs": 2.218
+      }
+    },
+    {
+      "region": "18",
+      "label": "Hồ Gương Bạc",
+      "tier": "high",
+      "gpuTelemetry": "P0, 57.50, 1485 MHz",
+      "repeatMeansMs": [
+        17.76,
+        17.8,
+        17.79
+      ],
+      "medianMs": 17.79,
+      "minMs": 17.76,
+      "maxMs": 17.8,
+      "spreadMs": 0.04,
+      "fpsMedian": 56.2,
+      "limitMs": 33.3,
+      "pass": true,
+      "calls": 339,
+      "tris": 1043145,
+      "vramMB": 455.33,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3837.6,
+        "imposterMB": 117.1,
+        "cachedChunks": 289,
+        "activeInstances": 23161,
+        "activePools": 18
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 11.969,
+          "sceneCopy": 0.367,
+          "gtao": 1.669,
+          "dof": 0.477,
+          "bloom": 0.969,
+          "output": 0.345,
+          "smaa": 1.368,
+          "film": 0.393,
+          "totalPassesMs": 17.557
+        },
+        "sceneCopyPlainMs": 0.365,
+        "sanitizerDeltaMs": 0.002,
+        "shadowsDeltaMs": 1.92,
+        "terrainDeltaMs": 6.466,
+        "scatterDeltaMs": 4.091
+      }
+    },
+    {
+      "region": "19",
+      "label": "Sa Mạc Cát Đỏ",
+      "tier": "medium",
+      "gpuTelemetry": "P0, 57.20, 1515 MHz",
+      "repeatMeansMs": [
+        10.3,
+        10.33,
+        10.19
+      ],
+      "medianMs": 10.3,
+      "minMs": 10.19,
+      "maxMs": 10.33,
+      "spreadMs": 0.14,
+      "fpsMedian": 97.1,
+      "limitMs": 14,
+      "pass": true,
+      "calls": 341,
+      "tris": 436522,
+      "vramMB": 371.88,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3837.6,
+        "imposterMB": 117.1,
+        "cachedChunks": 169,
+        "activeInstances": 3290,
+        "activePools": 20
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 6.72,
+          "sceneCopy": 0.276,
+          "gtao": 0.811,
+          "dof": 0,
+          "bloom": 0.858,
+          "output": 0.262,
+          "smaa": 1.199,
+          "film": 0.372,
+          "totalPassesMs": 10.498
+        },
+        "sceneCopyPlainMs": 0.279,
+        "sanitizerDeltaMs": -0.003,
+        "shadowsDeltaMs": 0.304,
+        "terrainDeltaMs": 4.558,
+        "scatterDeltaMs": 0.906
+      }
+    },
+    {
+      "region": "19",
+      "label": "Sa Mạc Cát Đỏ",
+      "tier": "high",
+      "gpuTelemetry": "P0, 56.60, 1530 MHz",
+      "repeatMeansMs": [
+        13.81,
+        14.19,
+        13.92
+      ],
+      "medianMs": 13.92,
+      "minMs": 13.81,
+      "maxMs": 14.19,
+      "spreadMs": 0.38,
+      "fpsMedian": 71.8,
+      "limitMs": 33.3,
+      "pass": true,
+      "calls": 365,
+      "tris": 588111,
+      "vramMB": 456.75,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3837.6,
+        "imposterMB": 117.1,
+        "cachedChunks": 288,
+        "activeInstances": 5985,
+        "activePools": 25
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 9.43,
+          "sceneCopy": 0.285,
+          "gtao": 1.174,
+          "dof": 0.499,
+          "bloom": 0.86,
+          "output": 0.266,
+          "smaa": 1.121,
+          "film": 0.367,
+          "totalPassesMs": 14.002
+        },
+        "sceneCopyPlainMs": 0.279,
+        "sanitizerDeltaMs": 0.006,
+        "shadowsDeltaMs": 0.505,
+        "terrainDeltaMs": 6.579,
+        "scatterDeltaMs": 0.724
+      }
+    },
+    {
+      "region": "6",
+      "label": "Biển Lam Ngọc",
+      "tier": "medium",
+      "gpuTelemetry": "P0, 58.80, 1485 MHz",
+      "repeatMeansMs": [
+        7.78,
+        7.86,
+        7.85
+      ],
+      "medianMs": 7.85,
+      "minMs": 7.78,
+      "maxMs": 7.86,
+      "spreadMs": 0.08,
+      "fpsMedian": 127.4,
+      "limitMs": 14,
+      "pass": true,
+      "calls": 250,
+      "tris": 401418,
+      "vramMB": 372.26,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3837.6,
+        "imposterMB": 117.1,
+        "cachedChunks": 169,
+        "activeInstances": 971,
+        "activePools": 8
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 4.566,
+          "sceneCopy": 0.238,
+          "gtao": 0.382,
+          "dof": 0,
+          "bloom": 0.787,
+          "output": 0.237,
+          "smaa": 1.235,
+          "film": 0.377,
+          "totalPassesMs": 7.822
+        },
+        "sceneCopyPlainMs": 0.244,
+        "sanitizerDeltaMs": -0.006,
+        "shadowsDeltaMs": 0.284,
+        "terrainDeltaMs": 2.66,
+        "scatterDeltaMs": 0.447
+      }
+    },
+    {
+      "region": "6",
+      "label": "Biển Lam Ngọc",
+      "tier": "high",
+      "gpuTelemetry": "P0, 60.50, 1515 MHz",
+      "repeatMeansMs": [
+        9.09,
+        9.16,
+        9.16
+      ],
+      "medianMs": 9.16,
+      "minMs": 9.09,
+      "maxMs": 9.16,
+      "spreadMs": 0.07,
+      "fpsMedian": 109.2,
+      "limitMs": 33.3,
+      "pass": true,
+      "calls": 261,
+      "tris": 442819,
+      "vramMB": 456.76,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3837.6,
+        "imposterMB": 117.1,
+        "cachedChunks": 288,
+        "activeInstances": 1085,
+        "activePools": 8
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 5.644,
+          "sceneCopy": 0.239,
+          "gtao": 0.402,
+          "dof": 0.247,
+          "bloom": 0.754,
+          "output": 0.247,
+          "smaa": 1.61,
+          "film": 0.362,
+          "totalPassesMs": 9.505
+        },
+        "sceneCopyPlainMs": 0.244,
+        "sanitizerDeltaMs": -0.005,
+        "shadowsDeltaMs": 0.662,
+        "terrainDeltaMs": 3.603,
+        "scatterDeltaMs": 0.686
+      }
+    },
+    {
+      "region": "6b",
+      "label": "Vịnh Đá Ngầm Ca",
+      "tier": "medium",
+      "gpuTelemetry": "P0, 61.30, 1470 MHz",
+      "repeatMeansMs": [
+        8.22,
+        8.25,
+        8.08
+      ],
+      "medianMs": 8.22,
+      "minMs": 8.08,
+      "maxMs": 8.25,
+      "spreadMs": 0.17,
+      "fpsMedian": 121.7,
+      "limitMs": 14,
+      "pass": true,
+      "calls": 239,
+      "tris": 190868,
+      "vramMB": 372.15,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3837.6,
+        "imposterMB": 117.1,
+        "cachedChunks": 169,
+        "activeInstances": 368,
+        "activePools": 10
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 4.677,
+          "sceneCopy": 0.236,
+          "gtao": 0.411,
+          "dof": 0,
+          "bloom": 0.808,
+          "output": 0.42,
+          "smaa": 1.561,
+          "film": 0.469,
+          "totalPassesMs": 8.582
+        },
+        "sceneCopyPlainMs": 0.242,
+        "sanitizerDeltaMs": -0.006,
+        "shadowsDeltaMs": 0.025,
+        "terrainDeltaMs": 2.959,
+        "scatterDeltaMs": 0.156
+      }
+    },
+    {
+      "region": "6b",
+      "label": "Vịnh Đá Ngầm Ca",
+      "tier": "high",
+      "gpuTelemetry": "P0, 67.60, 1485 MHz",
+      "repeatMeansMs": [
+        9.69,
+        9.67,
+        9.58
+      ],
+      "medianMs": 9.67,
+      "minMs": 9.58,
+      "maxMs": 9.69,
+      "spreadMs": 0.11,
+      "fpsMedian": 103.4,
+      "limitMs": 33.3,
+      "pass": true,
+      "calls": 246,
+      "tris": 200213,
+      "vramMB": 456.65,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3837.6,
+        "imposterMB": 117.1,
+        "cachedChunks": 288,
+        "activeInstances": 402,
+        "activePools": 10
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 6.067,
+          "sceneCopy": 0.239,
+          "gtao": 0.396,
+          "dof": 0.244,
+          "bloom": 0.794,
+          "output": 0.236,
+          "smaa": 1.241,
+          "film": 0.366,
+          "totalPassesMs": 9.583
+        },
+        "sceneCopyPlainMs": 0.245,
+        "sanitizerDeltaMs": -0.006,
+        "shadowsDeltaMs": 0.018,
+        "terrainDeltaMs": 4.031,
+        "scatterDeltaMs": 0.224
+      }
+    },
+    {
+      "region": "hub",
+      "label": "Hub City",
+      "tier": "medium",
+      "gpuTelemetry": "P0, 69.80, 1740 MHz",
+      "repeatMeansMs": [
+        11.41,
+        11.08,
+        10.61
+      ],
+      "medianMs": 11.08,
+      "minMs": 10.61,
+      "maxMs": 11.41,
+      "spreadMs": 0.8,
+      "fpsMedian": 90.3,
+      "limitMs": 14,
+      "pass": true,
+      "calls": 797,
+      "tris": 1286904,
+      "vramMB": 378.81,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3837.6,
+        "imposterMB": 117.1,
+        "cachedChunks": 169,
+        "activeInstances": 3678,
+        "activePools": 1
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 7.975,
+          "sceneCopy": 0.335,
+          "gtao": 1.053,
+          "dof": 0,
+          "bloom": 1.036,
+          "output": 0.36,
+          "smaa": 1.388,
+          "film": 0.462,
+          "totalPassesMs": 12.609
+        },
+        "sceneCopyPlainMs": 0.236,
+        "sanitizerDeltaMs": 0.099,
+        "shadowsDeltaMs": 2.376,
+        "terrainDeltaMs": 2.423,
+        "scatterDeltaMs": 1.406
+      }
+    },
+    {
+      "region": "hub",
+      "label": "Hub City",
+      "tier": "high",
+      "gpuTelemetry": "P0, 72.70, 1710 MHz",
+      "repeatMeansMs": [
+        18.9,
+        20.05,
+        12.87
+      ],
+      "medianMs": 18.9,
+      "minMs": 12.87,
+      "maxMs": 20.05,
+      "spreadMs": 7.18,
+      "fpsMedian": 52.9,
+      "limitMs": 33.3,
+      "pass": true,
+      "calls": 978,
+      "tris": 1528945,
+      "vramMB": 463.68,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3837.6,
+        "imposterMB": 117.1,
+        "cachedChunks": 288,
+        "activeInstances": 7154,
+        "activePools": 3
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 8.459,
+          "sceneCopy": 0.233,
+          "gtao": 1.259,
+          "dof": 0.489,
+          "bloom": 0.796,
+          "output": 0.243,
+          "smaa": 1.29,
+          "film": 0.36,
+          "totalPassesMs": 13.129
+        },
+        "sceneCopyPlainMs": 0.231,
+        "sanitizerDeltaMs": 0.002,
+        "shadowsDeltaMs": 1.936,
+        "terrainDeltaMs": 1.697,
+        "scatterDeltaMs": 0.649
+      }
+    }
+  ],
+  "r2Check": null,
+  "s1Check": null
+}

@@ -1,0 +1,570 @@
+/**
+ * Unified Scene Material Patcher for Phase 2A+.
+ *
+ * Solves two critical WebGL2 Three.js material-extension constraints in one place:
+ * 1. Prevents `onBeforeCompile` collisions between Cascaded Shadow Maps (CSM) and
+ *    sky-coupled Height Fog / Aerial Perspective by composing them in a single hook
+ *    with a deterministic `customProgramCacheKey`.
+ * 2. Patches `ShaderChunk.lights_fragment_begin` so even unpatched materials never
+ *    receive 2x/3x directional sunlight when multiple CSM cascade lights are in the scene.
+ *
+ * All CSM & aerial-perspective uniform objects are shared by reference across every patched
+ * material, so per-frame updates are O(1) with zero per-material iteration.
+ */
+import * as THREE from 'three';
+
+export interface SharedCsmUniforms {
+  CSM_cascades: { value: THREE.Vector2[] };
+  cameraNear: { value: number };
+  shadowFar: { value: number };
+  uTerrainShadowMap: { value: THREE.DataTexture };
+  uTerrainShadowBounds: { value: THREE.Vector4 };
+  uTerrainShadowStrength: { value: number };
+}
+
+export interface SharedAerialUniforms {
+  uAerialEnabled: { value: number };
+  uAerialSunDir: { value: THREE.Vector3 };
+  uAerialHorizonColor: { value: THREE.Color };
+  uAerialAntiHorizonColor: { value: THREE.Color };
+  uAerialFarCoolColor: { value: THREE.Color };
+  uAerialZenithColor: { value: THREE.Color };
+  uAerialSunGlowColor: { value: THREE.Color };
+  uAerialBaseDensity: { value: number };
+  uAerialHeightFalloff: { value: number };
+  uAerialBaseY: { value: number };
+  uAerialFarDensity: { value: number };
+  uAerialMieStrength: { value: number };
+  uAerialMieScale: { value: number };
+  uAerialSkyExposure: { value: number };
+  uAerialUnderwater: { value: number };
+  uAerialUnderwaterColor: { value: THREE.Color };
+  uAerialUnderwaterDensity: { value: number };
+  uRimEnabled: { value: number };
+  uRimStrength: { value: number };
+  uRimColor: { value: THREE.Color };
+  uRimDir: { value: THREE.Vector3 };
+}
+
+let chunksInstalled = false;
+
+/**
+ * Installs our upgraded CSM lighting chunk ONCE into `THREE.ShaderChunk`.
+ * Differences vs stock `CSMShader.js`:
+ * - Safe fallback when `!defined(USE_CSM)`: evaluates ONLY `directionalLights[0]` so
+ *   unpatched materials can NEVER get 2x/3x sun brightness.
+ * - Clean fade-out across the tail of the final cascade so shadows dissolve naturally
+ *   with distance instead of snapping off at a hard line.
+ */
+function installCsmShaderChunks(): void {
+  if (chunksInstalled) return;
+  chunksInstalled = true;
+
+  THREE.ShaderChunk.lights_pars_begin =
+    /* glsl */ `
+#if defined( USE_CSM ) && defined( CSM_CASCADES )
+uniform vec2 CSM_cascades[CSM_CASCADES];
+uniform float cameraNear;
+uniform float shadowFar;
+uniform sampler2D uTerrainShadowMap;
+uniform vec4 uTerrainShadowBounds;
+uniform float uTerrainShadowStrength;
+#endif
+` + THREE.ShaderChunk.lights_pars_begin;
+
+  THREE.ShaderChunk.lights_fragment_begin = /* glsl */ `
+vec3 geometryPosition = - vViewPosition;
+vec3 geometryNormal = normal;
+vec3 geometryViewDir = ( isOrthographic ) ? vec3( 0, 0, 1 ) : normalize( vViewPosition );
+
+vec3 geometryClearcoatNormal = vec3( 0.0 );
+
+#ifdef USE_CLEARCOAT
+	geometryClearcoatNormal = clearcoatNormal;
+#endif
+
+#ifdef USE_IRIDESCENCE
+	float dotNVi = saturate( dot( normal, geometryViewDir ) );
+	if ( material.iridescenceThickness == 0.0 ) {
+		material.iridescence = 0.0;
+	} else {
+		material.iridescence = saturate( material.iridescence );
+	}
+	if ( material.iridescence > 0.0 ) {
+		material.iridescenceFresnel = evalIridescence( 1.0, material.iridescenceIOR, dotNVi, material.iridescenceThickness, material.specularColor );
+		material.iridescenceF0 = Schlick_to_F0( material.iridescenceFresnel, 1.0, dotNVi );
+	}
+#endif
+
+IncidentLight directLight;
+
+#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )
+	PointLight pointLight;
+	#if defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS > 0
+	PointLightShadow pointLightShadow;
+	#endif
+
+	#pragma unroll_loop_start
+	for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {
+		pointLight = pointLights[ i ];
+		getPointLightInfo( pointLight, geometryPosition, directLight );
+		#if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_POINT_LIGHT_SHADOWS )
+		pointLightShadow = pointLightShadows[ i ];
+		directLight.color *= ( directLight.visible && receiveShadow ) ? getPointShadow( pointShadowMap[ i ], pointLightShadow.shadowMapSize, pointLightShadow.shadowBias, pointLightShadow.shadowRadius, vPointShadowCoord[ i ], pointLightShadow.shadowCameraNear, pointLightShadow.shadowCameraFar ) : 1.0;
+		#endif
+		RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+	}
+	#pragma unroll_loop_end
+#endif
+
+#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )
+	SpotLight spotLight;
+	vec4 spotColor;
+	vec3 spotLightCoord;
+	bool inSpotLightMap;
+	#if defined( USE_SHADOWMAP ) && NUM_SPOT_LIGHT_SHADOWS > 0
+	SpotLightShadow spotLightShadow;
+	#endif
+
+	#pragma unroll_loop_start
+	for ( int i = 0; i < NUM_SPOT_LIGHTS; i ++ ) {
+		spotLight = spotLights[ i ];
+		getSpotLightInfo( spotLight, geometryPosition, directLight );
+		#if ( UNROLLED_LOOP_INDEX < NUM_SPOT_LIGHT_SHADOWS_WITH_MAPS )
+		#define SPOT_LIGHT_MAP_INDEX UNROLLED_LOOP_INDEX
+		#elif ( UNROLLED_LOOP_INDEX < NUM_SPOT_LIGHT_SHADOWS )
+		#define SPOT_LIGHT_MAP_INDEX NUM_SPOT_LIGHT_MAPS
+		#else
+		#define SPOT_LIGHT_MAP_INDEX ( UNROLLED_LOOP_INDEX - NUM_SPOT_LIGHT_SHADOWS + NUM_SPOT_LIGHT_SHADOWS_WITH_MAPS )
+		#endif
+		#if ( SPOT_LIGHT_MAP_INDEX < NUM_SPOT_LIGHT_MAPS )
+			spotLightCoord = vSpotLightCoord[ i ].xyz / vSpotLightCoord[ i ].w;
+			inSpotLightMap = all( lessThan( abs( spotLightCoord * 2. - 1. ), vec3( 1.0 ) ) );
+			spotColor = texture2D( spotLightMap[ SPOT_LIGHT_MAP_INDEX ], spotLightCoord.xy );
+			directLight.color = inSpotLightMap ? directLight.color * spotColor.rgb : directLight.color;
+		#endif
+		#undef SPOT_LIGHT_MAP_INDEX
+		#if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_SPOT_LIGHT_SHADOWS )
+		spotLightShadow = spotLightShadows[ i ];
+		directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( spotShadowMap[ i ], spotLightShadow.shadowMapSize, spotLightShadow.shadowIntensity, spotLightShadow.shadowBias, spotLightShadow.shadowRadius, vSpotLightCoord[ i ] ) : 1.0;
+		#endif
+		RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+	}
+	#pragma unroll_loop_end
+#endif
+
+#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct ) && defined( USE_CSM ) && defined( CSM_CASCADES )
+	DirectionalLight directionalLight;
+	float linearDepth = (vViewPosition.z) / max(1.0, shadowFar - cameraNear);
+	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+	DirectionalLightShadow directionalLightShadow;
+	#endif
+
+	#if defined( USE_SHADOWMAP ) && ( NUM_DIR_LIGHT_SHADOWS > 0 )
+		// Evaluate single authoritative sun light with smoothly blended CSM shadow visibility
+		directionalLight = directionalLights[ 0 ];
+		getDirectionalLightInfo( directionalLight, directLight );
+
+		float csmShadow = 1.0;
+		if ( directLight.visible && receiveShadow ) {
+			float weightSum = 0.0;
+			float shadowAccum = 0.0;
+			vec2 cas;
+			float span;
+			float blendW;
+			float enterW;
+			float exitW;
+			float w;
+			float sVal;
+
+			#pragma unroll_loop_start
+			for ( int i = 0; i < NUM_DIR_LIGHT_SHADOWS; i ++ ) {
+				#if ( UNROLLED_LOOP_INDEX < CSM_CASCADES )
+				cas = CSM_cascades[ UNROLLED_LOOP_INDEX ];
+				span = max( 0.001, cas.y - cas.x );
+				blendW = span * 0.14;
+				enterW = ( UNROLLED_LOOP_INDEX == 0 ) ? 1.0 : smoothstep( cas.x - blendW, cas.x + blendW, linearDepth );
+				exitW = ( UNROLLED_LOOP_INDEX == CSM_CASCADES - 1 )
+					? ( 1.0 - smoothstep( cas.y - span * 0.18, cas.y, linearDepth ) )
+					: ( 1.0 - smoothstep( cas.y - blendW, cas.y + blendW, linearDepth ) );
+				w = enterW * exitW;
+				if ( w > 0.001 ) {
+					directionalLightShadow = directionalLightShadows[ i ];
+					sVal = getShadow(
+						directionalShadowMap[ i ],
+						directionalLightShadow.shadowMapSize,
+						directionalLightShadow.shadowIntensity,
+						directionalLightShadow.shadowBias,
+						directionalLightShadow.shadowRadius,
+						vDirectionalShadowCoord[ i ]
+					);
+					shadowAccum += sVal * w;
+					weightSum += w;
+				}
+				#endif
+			}
+			#pragma unroll_loop_end
+
+			if ( weightSum > 0.001 ) {
+				float sampledShadow = shadowAccum / weightSum;
+				// Smooth fade to unshadowed (1.0) past the end of the final cascade
+				float farFade = 1.0 - smoothstep( 0.84, 1.0, linearDepth );
+				csmShadow = mix( 1.0, sampledShadow, farFade );
+			}
+		}
+
+		if ( uTerrainShadowStrength > 0.001 ) {
+			vec2 tsUv = ( vAerialWorldPos.xz - uTerrainShadowBounds.xy ) * uTerrainShadowBounds.zw;
+			if ( tsUv.x >= 0.0 && tsUv.x <= 1.0 && tsUv.y >= 0.0 && tsUv.y <= 1.0 ) {
+				float tShadow = texture2D( uTerrainShadowMap, tsUv ).r;
+				csmShadow = min( csmShadow, mix( 1.0, tShadow, uTerrainShadowStrength ) );
+			}
+		}
+
+		directLight.color *= csmShadow;
+		RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+	#else
+		getDirectionalLightInfo( directionalLights[ 0 ], directLight );
+		if ( uTerrainShadowStrength > 0.001 ) {
+			vec2 tsUv = ( vAerialWorldPos.xz - uTerrainShadowBounds.xy ) * uTerrainShadowBounds.zw;
+			if ( tsUv.x >= 0.0 && tsUv.x <= 1.0 && tsUv.y >= 0.0 && tsUv.y <= 1.0 ) {
+				float tShadow = texture2D( uTerrainShadowMap, tsUv ).r;
+				directLight.color *= mix( 1.0, tShadow, uTerrainShadowStrength );
+			}
+		}
+		RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+	#endif
+#endif
+
+#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct ) && !defined( USE_CSM )
+	// Safe fallback for any unpatched material: evaluate ONLY directionalLights[0] so light never doubles/triples
+	DirectionalLight directionalLight = directionalLights[ 0 ];
+	getDirectionalLightInfo( directionalLight, directLight );
+	#if defined( USE_SHADOWMAP ) && ( NUM_DIR_LIGHT_SHADOWS > 0 )
+	DirectionalLightShadow directionalLightShadow = directionalLightShadows[ 0 ];
+	directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ 0 ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ 0 ] ) : 1.0;
+	#endif
+	RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+#endif
+
+#if ( NUM_RECT_AREA_LIGHTS > 0 ) && defined( RE_Direct_RectArea )
+	RectAreaLight rectAreaLight;
+	#pragma unroll_loop_start
+	for ( int i = 0; i < NUM_RECT_AREA_LIGHTS; i ++ ) {
+		rectAreaLight = rectAreaLights[ i ];
+		RE_Direct_RectArea( rectAreaLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+	}
+	#pragma unroll_loop_end
+#endif
+
+#if defined( RE_IndirectDiffuse )
+	vec3 iblIrradiance = vec3( 0.0 );
+	vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );
+	#if defined( USE_LIGHT_PROBES )
+		irradiance += getLightProbeIrradiance( lightProbe, geometryNormal );
+	#endif
+	#if ( NUM_HEMI_LIGHTS > 0 )
+		#pragma unroll_loop_start
+		for ( int i = 0; i < NUM_HEMI_LIGHTS; i ++ ) {
+			irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );
+		}
+		#pragma unroll_loop_end
+	#endif
+#endif
+
+#if defined( RE_IndirectSpecular )
+	vec3 radiance = vec3( 0.0 );
+	vec3 clearcoatRadiance = vec3( 0.0 );
+#endif
+`;
+}
+
+/** Shared GLSL helper used by standard patched materials, WaterSystem, and FarHorizonTerrain. */
+export const AERIAL_PERSPECTIVE_GLSL = /* glsl */ `
+uniform float uAerialEnabled;
+uniform vec3 uAerialSunDir;
+uniform vec3 uAerialHorizonColor;
+uniform vec3 uAerialAntiHorizonColor;
+uniform vec3 uAerialFarCoolColor;
+uniform vec3 uAerialZenithColor;
+uniform vec3 uAerialSunGlowColor;
+uniform float uAerialBaseDensity;
+uniform float uAerialHeightFalloff;
+uniform float uAerialBaseY;
+uniform float uAerialFarDensity;
+uniform float uAerialMieStrength;
+uniform float uAerialMieScale;
+uniform float uAerialSkyExposure;
+uniform float uAerialUnderwater;
+uniform vec3 uAerialUnderwaterColor;
+uniform float uAerialUnderwaterDensity;
+uniform float uRimEnabled;
+uniform float uRimStrength;
+uniform vec3 uRimColor;
+uniform vec3 uRimDir;
+
+vec3 applySkyRimLight(vec3 surfaceColor, vec3 worldPos, vec3 worldNormal, vec3 camPos) {
+  if (uRimEnabled < 0.5 || uAerialUnderwater > 0.5) return surfaceColor;
+  vec3 N = normalize(worldNormal);
+  vec3 toCam = camPos - worldPos;
+  float dist = length(toCam);
+  if (dist < 0.001) return surfaceColor;
+  vec3 V = toCam / dist;
+
+  // Grazing Fresnel edge highlight facing the bright sky/horizon (clamped >= 1e-4 to prevent D3D11 pow(0, p) NaN)
+  float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 1e-4), 3.3);
+  vec3 rimDir = normalize(uRimDir);
+  float horizonFacing = smoothstep(-0.18, 0.82, dot(N, rimDir));
+  float skyUp = smoothstep(-0.15, 0.65, N.y);
+  // Modulate slightly so flat ground right under camera feet doesn't wash out, while ridges & buildings catch crisp rim
+  float slopeOrFar = max(smoothstep(0.94, 0.45, abs(N.y)), smoothstep(18.0, 90.0, dist) * 0.55);
+  float rimMask = fresnel * (0.35 + 0.65 * horizonFacing) * (0.35 + 0.65 * skyUp) * slopeOrFar;
+  return surfaceColor + uRimColor * rimMask * uRimStrength;
+}
+
+vec3 applyAerialPerspective(vec3 surfaceColor, vec3 worldPos, vec3 camPos) {
+  vec3 toFrag = worldPos - camPos;
+  float dist = length(toFrag);
+  if (dist < 0.001) return surfaceColor;
+  vec3 dir = toFrag / dist;
+
+  if (uAerialUnderwater > 0.5) {
+    float uwFactor = 1.0 - exp(-dist * uAerialUnderwaterDensity);
+    return mix(surfaceColor, uAerialUnderwaterColor, clamp(uwFactor, 0.0, 0.985));
+  }
+
+  // 1. Analytic integrated exponential height fog optical depth along ray (camPos.y -> worldPos.y)
+  float h0 = max(-20.0, camPos.y - uAerialBaseY);
+  float dy = worldPos.y - camPos.y;
+  float b = max(0.0005, uAerialHeightFalloff);
+  float bdy = b * dy;
+  float heightIntegral = abs(bdy) < 0.001
+    ? (1.0 - 0.5 * bdy)
+    : ((1.0 - exp(-bdy)) / bdy);
+  float tauHeight = uAerialBaseDensity * dist * exp(-b * max(0.0, h0)) * heightIntegral;
+
+  // 2. High-altitude Rayleigh/Mie aerial perspective (separates mountain layers clearly by distance!)
+  float tauFar = uAerialFarDensity * dist;
+  float totalTau = max(0.0, tauHeight + tauFar);
+  float fogAmount = clamp(1.0 - exp(-totalTau), 0.0, 0.95);
+
+  // 3. Sky-matched inscattering color: farther layers shift paler & cooler (e.g. cool twilight violet)
+  vec3 sunDir = normalize(uAerialSunDir);
+  float cosTheta = dot(dir, sunDir);
+  float sunAzAlign = clamp(
+    0.5 + 0.5 * dot(
+      normalize(vec2(dir.x, dir.z) + 1e-5),
+      normalize(vec2(sunDir.x, sunDir.z) + 1e-5)
+    ),
+    1e-4,
+    1.0
+  );
+  float yPos = max(dir.y, 0.0);
+  float farLayerT = smoothstep(850.0, 5200.0, dist);
+  vec3 nearHaze = mix(uAerialAntiHorizonColor, uAerialHorizonColor, pow(sunAzAlign, 1.25));
+  vec3 horizonCol = mix(nearHaze, uAerialFarCoolColor, farLayerT * 0.72);
+  vec3 inscatter = mix(horizonCol, uAerialZenithColor, smoothstep(0.06, 0.52, yPos));
+
+  // Controlled Mie forward glow (damped in twilight; clamped >= 1e-4 to prevent D3D11 pow(0, p) NaN)
+  float cosPos = max(cosTheta, 1e-4);
+  float mieGlow = (pow(cosPos, 6.0) * 0.34 + pow(cosPos, 1.8) * 0.12) * uAerialMieScale;
+  inscatter += uAerialSunGlowColor * mieGlow * uAerialMieStrength * (0.35 + 0.65 * (1.0 - smoothstep(0.0, 0.30, yPos)));
+  inscatter *= uAerialSkyExposure * 0.84;
+
+  return mix(surfaceColor, inscatter, fogAmount);
+}
+`;
+
+export class SceneMaterialPatcher {
+  public readonly csmUniforms: SharedCsmUniforms;
+  public readonly aerialUniforms: SharedAerialUniforms;
+
+  private cascadeCount = 3;
+  private readonly patchedMaterials = new Set<THREE.Material>();
+
+  constructor(initialCascades = 3) {
+    installCsmShaderChunks();
+    this.cascadeCount = initialCascades;
+
+    const fallbackShadowTex = new THREE.DataTexture(new Uint8Array([255]), 1, 1, THREE.RedFormat, THREE.UnsignedByteType);
+    fallbackShadowTex.needsUpdate = true;
+
+    this.csmUniforms = {
+      CSM_cascades: {
+        value: Array.from({ length: 4 }, () => new THREE.Vector2(0, 1)),
+      },
+      cameraNear: { value: 0.6 },
+      shadowFar: { value: 750 },
+      uTerrainShadowMap: { value: fallbackShadowTex },
+      uTerrainShadowBounds: { value: new THREE.Vector4(-18432, -23040, 1 / 46080, 1 / 46080) },
+      uTerrainShadowStrength: { value: 0.0 },
+    };
+
+    this.aerialUniforms = {
+      uAerialEnabled: { value: 0.0 },
+      uAerialSunDir: { value: new THREE.Vector3(0.5, 0.2, -0.8).normalize() },
+      uAerialHorizonColor: { value: new THREE.Color(0x6c5a98) },
+      uAerialAntiHorizonColor: { value: new THREE.Color(0x6c5a98) },
+      uAerialFarCoolColor: { value: new THREE.Color(0x9d86c2) },
+      uAerialZenithColor: { value: new THREE.Color(0x353588) },
+      uAerialSunGlowColor: { value: new THREE.Color(0xffb868) },
+      uAerialBaseDensity: { value: 0.00018 },
+      uAerialHeightFalloff: { value: 0.006 },
+      uAerialBaseY: { value: 0.0 },
+      uAerialFarDensity: { value: 0.00013 },
+      uAerialMieStrength: { value: 1.0 },
+      uAerialMieScale: { value: 0.3 },
+      uAerialSkyExposure: { value: 1.15 },
+      uAerialUnderwater: { value: 0.0 },
+      uAerialUnderwaterColor: { value: new THREE.Color(0x164a6c) },
+      uAerialUnderwaterDensity: { value: 0.011 },
+      uRimEnabled: { value: 1.0 },
+      uRimStrength: { value: 0.22 },
+      uRimColor: { value: new THREE.Color(0xf49682) },
+      uRimDir: { value: new THREE.Vector3(0.15, 0.22, -0.96).normalize() },
+    };
+  }
+
+  public setCascadeCount(count: number): void {
+    if (this.cascadeCount === count) return;
+    this.cascadeCount = count;
+    for (const mat of this.patchedMaterials) {
+      mat.defines = mat.defines || {};
+      mat.defines.CSM_CASCADES = count;
+      mat.needsUpdate = true;
+    }
+  }
+
+  public setAerialEnabled(enabled: boolean): void {
+    this.aerialUniforms.uAerialEnabled.value = enabled ? 1.0 : 0.0;
+  }
+
+  /** Patches any standard lit material once so it receives CSM + sky-coupled aerial perspective. */
+  public patchMaterial(mat: THREE.Material): void {
+    if (this.patchedMaterials.has(mat)) return;
+    if (
+      !(mat instanceof THREE.MeshStandardMaterial) &&
+      !(mat instanceof THREE.MeshLambertMaterial) &&
+      !(mat instanceof THREE.MeshPhongMaterial) &&
+      !(mat instanceof THREE.MeshPhysicalMaterial)
+    ) {
+      return;
+    }
+
+    mat.defines = mat.defines || {};
+    mat.defines.USE_CSM = 1;
+    mat.defines.CSM_CASCADES = this.cascadeCount;
+
+    const prevOnBeforeCompile = mat.onBeforeCompile;
+    const prevCacheKey = mat.customProgramCacheKey?.bind(mat);
+    const csmUniforms = this.csmUniforms;
+    const aerialUniforms = this.aerialUniforms;
+
+    mat.customProgramCacheKey = () => {
+      const base = prevCacheKey ? prevCacheKey() : '';
+      return `${base}|p2a_csm${mat.defines?.CSM_CASCADES ?? 1}_aerial`;
+    };
+
+    mat.onBeforeCompile = (shader, renderer) => {
+      if (prevOnBeforeCompile) prevOnBeforeCompile(shader, renderer);
+
+      // Bind shared CSM, terrain horizon shadow, & aerial perspective uniform references (O(1) per-frame updates)
+      shader.uniforms.CSM_cascades = csmUniforms.CSM_cascades;
+      shader.uniforms.cameraNear = csmUniforms.cameraNear;
+      shader.uniforms.shadowFar = csmUniforms.shadowFar;
+      shader.uniforms.uTerrainShadowMap = csmUniforms.uTerrainShadowMap;
+      shader.uniforms.uTerrainShadowBounds = csmUniforms.uTerrainShadowBounds;
+      shader.uniforms.uTerrainShadowStrength = csmUniforms.uTerrainShadowStrength;
+
+      shader.uniforms.uAerialEnabled = aerialUniforms.uAerialEnabled;
+      shader.uniforms.uAerialSunDir = aerialUniforms.uAerialSunDir;
+      shader.uniforms.uAerialHorizonColor = aerialUniforms.uAerialHorizonColor;
+      shader.uniforms.uAerialAntiHorizonColor = aerialUniforms.uAerialAntiHorizonColor;
+      shader.uniforms.uAerialFarCoolColor = aerialUniforms.uAerialFarCoolColor;
+      shader.uniforms.uAerialZenithColor = aerialUniforms.uAerialZenithColor;
+      shader.uniforms.uAerialSunGlowColor = aerialUniforms.uAerialSunGlowColor;
+      shader.uniforms.uAerialBaseDensity = aerialUniforms.uAerialBaseDensity;
+      shader.uniforms.uAerialHeightFalloff = aerialUniforms.uAerialHeightFalloff;
+      shader.uniforms.uAerialBaseY = aerialUniforms.uAerialBaseY;
+      shader.uniforms.uAerialFarDensity = aerialUniforms.uAerialFarDensity;
+      shader.uniforms.uAerialMieStrength = aerialUniforms.uAerialMieStrength;
+      shader.uniforms.uAerialMieScale = aerialUniforms.uAerialMieScale;
+      shader.uniforms.uAerialSkyExposure = aerialUniforms.uAerialSkyExposure;
+      shader.uniforms.uAerialUnderwater = aerialUniforms.uAerialUnderwater;
+      shader.uniforms.uAerialUnderwaterColor = aerialUniforms.uAerialUnderwaterColor;
+      shader.uniforms.uAerialUnderwaterDensity = aerialUniforms.uAerialUnderwaterDensity;
+      shader.uniforms.uRimEnabled = aerialUniforms.uRimEnabled;
+      shader.uniforms.uRimStrength = aerialUniforms.uRimStrength;
+      shader.uniforms.uRimColor = aerialUniforms.uRimColor;
+      shader.uniforms.uRimDir = aerialUniforms.uRimDir;
+
+      // Pass world position & world normal from vertex shader for height fog, terrain shadows & sky rim light
+      if (!shader.vertexShader.includes('vAerialWorldPos')) {
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            '#include <common>',
+            '#include <common>\nvarying vec3 vAerialWorldPos;\nvarying vec3 vAerialWorldNormal;',
+          )
+          .replace(
+            '#include <worldpos_vertex>',
+            /* glsl */ `
+            #include <worldpos_vertex>
+            vec4 aerialWp = vec4( transformed, 1.0 );
+            vec3 aerialWn = objectNormal;
+            #ifdef USE_INSTANCING
+              aerialWp = instanceMatrix * aerialWp;
+              aerialWn = mat3( instanceMatrix ) * aerialWn;
+            #endif
+            aerialWp = modelMatrix * aerialWp;
+            vAerialWorldPos = aerialWp.xyz;
+            vAerialWorldNormal = normalize( mat3( modelMatrix ) * aerialWn );
+            `,
+          );
+      }
+
+      // Declare vAerialWorldPos & vAerialWorldNormal BEFORE lights_pars_begin so terrain shadow map can read it!
+      if (!shader.fragmentShader.includes('vAerialWorldPos')) {
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            '#include <common>\nvarying vec3 vAerialWorldPos;\nvarying vec3 vAerialWorldNormal;',
+          )
+          .replace(
+            '#include <fog_pars_fragment>',
+            `#include <fog_pars_fragment>\n${AERIAL_PERSPECTIVE_GLSL}`,
+          )
+          .replace(
+            '#include <fog_fragment>',
+            /* glsl */ `
+            if ( uAerialEnabled > 0.5 ) {
+              #ifdef USE_PBR_TERRAIN_NORMAL
+                gl_FragColor.rgb = applySkyRimLight( gl_FragColor.rgb, vAerialWorldPos, pbrFinalWorldNormal, cameraPosition );
+              #else
+                gl_FragColor.rgb = applySkyRimLight( gl_FragColor.rgb, vAerialWorldPos, vAerialWorldNormal, cameraPosition );
+              #endif
+              gl_FragColor.rgb = applyAerialPerspective( gl_FragColor.rgb, vAerialWorldPos, cameraPosition );
+            } else {
+              #include <fog_fragment>
+            }
+            `,
+          );
+      }
+    };
+
+    mat.needsUpdate = true;
+    this.patchedMaterials.add(mat);
+  }
+
+  /** Traverses an Object3D subtree and patches any newly discovered standard materials. */
+  public patchObject(root: THREE.Object3D): void {
+    root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.material) return;
+      if (Array.isArray(mesh.material)) {
+        for (const m of mesh.material) if (m) this.patchMaterial(m);
+      } else {
+        this.patchMaterial(mesh.material);
+      }
+    });
+  }
+}

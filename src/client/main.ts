@@ -1,0 +1,1409 @@
+/**
+ * Hub City Client Entrypoint — Interactive Camera Inspect System (Orbit + Free-Fly,
+ * Smooth Bookmark Lerp, Wireframe/HUD/PNG Hotkeys, ToD & Quality Controls)
+ * + Play mode: third-person player that can fight the city's NPCs (GDD Chapter 4).
+ */
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { DEFAULT_SEED } from '@shared/constants';
+import { buildSpawnsData, generateCityLayout } from '@shared/cityGenerator';
+import { getTerrainHeight, getWalkableSurfaceHeight } from '@shared/terrainMath';
+import { buildCollisionData, ColliderGrid } from '@shared/collision';
+import { buildZonesData, queryZoneAt } from '@shared/zones';
+import { createPainterlyTextures } from './textures/PainterlyTextures';
+import { SkyAtmosphere, type TimeOfDay } from './render/SkyAtmosphere';
+import { QualityManager, type QualityTier } from './core/QualityManager';
+import { RenderPipeline, type EffectOverrides, type ToneMappingMode } from './render/RenderPipeline';
+import { SceneMaterialPatcher } from './render/SceneMaterialPatcher';
+import { SunCascadeLight } from './render/SunCascadeLight';
+import { AerialPerspective } from './render/AerialPerspective';
+import { TerrainShadowMap } from './render/TerrainShadowMap';
+import { PbrTerrainMaterials, attachClutterPbrMaterial, attachTerrainPbrSplat } from './render/PbrTerrainMaterials';
+import { TerrainBuilder } from './world/TerrainBuilder';
+import { FarHorizonTerrain } from './world/FarHorizonTerrain';
+import { GroundClutter } from './world/GroundClutter';
+import { createFoliageAssetPack } from './world/FoliageAssets';
+import { BiomePropStreamer } from './world/BiomePropStreamer';
+import { WaterSystem } from './world/WaterSystem';
+import { WaterSceneGrab } from './render/WaterSceneGrab';
+import { RoadAndBridgeBuilder } from './world/RoadAndBridgeBuilder';
+import { BuildingKit } from './world/BuildingKit';
+import { Landmarks } from './world/Landmarks';
+import { VegetationAndProps } from './world/VegetationAndProps';
+import { AtmosphereEffects } from './scene/AtmosphereEffects';
+import { CombatFx } from './game/CombatFx';
+import { NpcManager } from './game/NpcManager';
+import { CombatWorld } from './game/CombatWorld';
+import { MonsterManager } from './game/MonsterManager';
+import { TownPopulation } from './game/TownPopulation';
+import { DroppedBags, Inventory, InventoryPanel, lootLabel } from './game/Inventory';
+import { PlayerController } from './game/PlayerController';
+import { SPELL_KEYS } from '@shared/spells';
+import { REGIONS, RACE_START_REGION, type RegionId } from '@shared/regions';
+import { regionCenter } from '@shared/worldGrid';
+import { SEA_LEVEL, getMacroRegionAt, getRegionAt } from '@shared/worldTerrain';
+import { terrainData } from '@shared/worldTerrainData';
+import { buildWorldColliders, findRegionSpawn } from '@shared/worldQueries';
+import { RegionLandmarks } from './world/RegionLandmarks';
+import { nationAt, nationAtMacro, TOWNS, townFootprintsForMiniMap } from '@shared/worldTowns';
+import { MiniMap, type MiniMapMarker } from './ui/MiniMap';
+import { TownsAndRoads } from './world/TownsAndRoads';
+import { TerrainTileLoader } from './world/TerrainTileLoader';
+import { RegionBanner, WorldMapUI } from './ui/WorldMapUI';
+import { SHOT_BOOKMARKS, getShotBookmark, resolveShotPose, type ShotBookmark } from './qa/shotBookmarks';
+import { getGpuInfo, measureFramePerformance } from './qa/perfProbe';
+
+type CameraMode = 'orbit' | 'fly' | 'play';
+
+const appEl = document.getElementById('app')!;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.domElement.style.outline = 'none';
+appEl.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.6, 22000);
+
+const seed = DEFAULT_SEED;
+
+// --- Phase 1A: Initialize Option C baked terrain (16 m macro + 4 m tiles around initial viewer) ---
+const urlParams = new URLSearchParams(window.location.search);
+const urlShotId = urlParams.get('shot');
+const urlTierParam = urlParams.get('tier') as QualityTier | null;
+const urlTodParam = urlParams.get('tod') as TimeOfDay | null;
+const urlToneMapParam = urlParams.get('tonemap') as ToneMappingMode | null;
+const urlTerrainShadowParam = urlParams.get('tshadow');
+const urlPbrDebugParam = urlParams.get('pbrDebug');
+const urlBookmarkParam = urlParams.get('bm') ? Number(urlParams.get('bm')) : null;
+const urlFreezeParam = urlParams.get('freeze') === '1';
+const urlHideHudParam = urlParams.get('hud') === '0';
+const parseBoolParam = (key: string): boolean | undefined => {
+  const v = urlParams.get(key);
+  if (v === '1' || v === 'true') return true;
+  if (v === '0' || v === 'false') return false;
+  return undefined;
+};
+const urlEffects: EffectOverrides & { rim?: boolean; spill?: boolean } = {
+  gtao: parseBoolParam('gtao'),
+  dof: parseBoolParam('dof'),
+  bloom: parseBoolParam('bloom'),
+  smaa: parseBoolParam('smaa'),
+  grainVignette: parseBoolParam('grain'),
+  rim: parseBoolParam('rim'),
+  spill: parseBoolParam('spill'),
+};
+
+const tileLoader = new TerrainTileLoader();
+await tileLoader.init();
+const initialShot = urlShotId ? getShotBookmark(urlShotId) : undefined;
+if (initialShot) {
+  // Hub layout & colliders always initialize at (0,0), so load the Hub core tile(s) plus the shot tiles
+  await Promise.all([
+    tileLoader.ensureTilesInRadius(0, 0, 520),
+    tileLoader.ensureTilesInRadius(initialShot.position.x, initialShot.position.z, 2800),
+    tileLoader.ensureTilesInRadius(initialShot.target.x, initialShot.target.z, 600),
+  ]);
+} else {
+  await tileLoader.ensureTilesInRadius(0, 0, 2800);
+}
+
+const layout = generateCityLayout(seed);
+const spawns = buildSpawnsData(seed);
+
+const textures = createPainterlyTextures();
+const qualityManager = new QualityManager('high');
+const materialPatcher = new SceneMaterialPatcher(qualityManager.profile.shadowCascades);
+const sky = new SkyAtmosphere(scene, renderer, qualityManager);
+const aerialPerspective = new AerialPerspective(materialPatcher, sky);
+const terrainShadowMap = new TerrainShadowMap();
+const pbrTerrain = new PbrTerrainMaterials(seed);
+pbrTerrain.setQualityTier(qualityManager.tier);
+pbrTerrain.setTwilightFactor(sky.preset.id === 'twilight' ? 1 : 0);
+if (urlPbrDebugParam === 'macroNormals' || urlPbrDebugParam === '1') {
+  pbrTerrain.setDebugMode(1);
+}
+const pbrLoadPromise = pbrTerrain.loadTerrainLibrary(renderer).catch((err) => {
+  console.error('PbrTerrainMaterials KTX2 load failed:', err);
+});
+const sunCascade = new SunCascadeLight(scene, camera, qualityManager, materialPatcher);
+
+const syncSunAndTerrainShadows = () => {
+  const preset = sky.preset;
+  pbrTerrain.setTwilightFactor(preset.id === 'twilight' ? 1 : 0);
+  sunCascade.setSun(sky.keyLightDir, preset.sunColor, preset.sunIntensity);
+  terrainShadowMap.bakeForSun(sky.keyLightDir, preset.terrainShadowFloor);
+  materialPatcher.csmUniforms.uTerrainShadowMap.value = terrainShadowMap.texture;
+  materialPatcher.csmUniforms.uTerrainShadowBounds.value.copy(terrainShadowMap.boundsVec);
+  materialPatcher.csmUniforms.uTerrainShadowStrength.value = urlTerrainShadowParam === '0' ? 0.0 : 1.0;
+};
+syncSunAndTerrainShadows();
+
+const waterGrab = new WaterSceneGrab(renderer);
+const post = new RenderPipeline(renderer, scene, camera, qualityManager, waterGrab);
+post.setExposure(sky.preset.rendererExposure);
+sky.onTimeOfDayChange((preset) => {
+  post.setExposure(preset.rendererExposure);
+  syncSunAndTerrainShadows();
+});
+if (urlToneMapParam === 'agx' || urlToneMapParam === 'neutral') {
+  post.setToneMapping(urlToneMapParam);
+}
+
+let rimOverride: boolean | undefined = urlEffects.rim;
+let spillOverride: boolean | undefined = urlEffects.spill;
+const syncExtraEffectToggles = () => {
+  const p = qualityManager.profile;
+  aerialPerspective.setRimEnabled(rimOverride ?? p.rimEnabled);
+};
+const activeSpillLightLimit = (): number => (spillOverride === false ? 0 : qualityManager.profile.lightSpillMaxLights);
+post.setEffectOverrides(urlEffects);
+syncExtraEffectToggles();
+qualityManager.onChange(() => syncExtraEffectToggles());
+
+const water = new WaterSystem(materialPatcher.aerialUniforms, waterGrab);
+water.setQualityTier(qualityManager.tier);
+
+// Streaming terrain for the whole continent (chunks + water + biome scatter around the camera)
+const terrain = new TerrainBuilder(seed, textures, water);
+attachTerrainPbrSplat(terrain.terrainMat, pbrTerrain.uniforms, 'near');
+scene.add(terrain.group);
+
+// Far-horizon terrain beyond 2.7 km using the 32 m macro map (zero seam, tier-scaled radius)
+const farHorizon = new FarHorizonTerrain(seed, qualityManager, water);
+attachTerrainPbrSplat(farHorizon.material, pbrTerrain.uniforms, 'far');
+materialPatcher.patchMaterial(farHorizon.material);
+scene.add(farHorizon.group);
+
+// Phase 3A/4A instanced small stones & pebbles near camera (3 size classes, Region [11])
+const groundClutter = new GroundClutter(seed);
+groundClutter.setQualityTier(qualityManager.tier);
+attachClutterPbrMaterial(groundClutter.material, pbrTerrain.uniforms);
+materialPatcher.patchMaterial(groundClutter.material);
+scene.add(groundClutter.group);
+
+// Phase 4A Stage 1: authored rock formations, dry scrub & branching trees + understory ([11] & [2])
+const foliageAssets = createFoliageAssetPack(pbrTerrain.uniforms);
+const foliageLoadPromise = foliageAssets.loadTextures(renderer).catch((err) => {
+  console.error('FoliageAssets KTX2/atlas load failed:', err);
+});
+const biomeProps = new BiomePropStreamer(seed, foliageAssets);
+biomeProps.setQualityTier(qualityManager.tier);
+materialPatcher.patchObject(biomeProps.group);
+scene.add(biomeProps.group);
+
+qualityManager.onChange((p) => {
+  pbrTerrain.setQualityTier(p.tier);
+  water.setQualityTier(p.tier);
+  groundClutter.setQualityTier(p.tier);
+  groundClutter.forceRebuild(camera.position);
+  biomeProps.setQualityTier(p.tier);
+  biomeProps.forceRebuild(camera.position);
+});
+
+// Signature landmark of every region
+const regionLandmarks = new RegionLandmarks(seed);
+scene.add(regionLandmarks.group);
+
+// Towns, capitals and the roads between them (worldTowns.ts / worldRoads.ts)
+const townsAndRoads = new TownsAndRoads(seed, textures);
+scene.add(townsAndRoads.group);
+
+// Hub City root group — distance-culled when viewer is far from (0,0) so S1/S2/S3 render zero Hub geometry or shadows
+const hubGroup = new THREE.Group();
+hubGroup.name = 'HubCityRoot';
+scene.add(hubGroup);
+
+const roads = new RoadAndBridgeBuilder(textures);
+hubGroup.add(roads.group);
+
+const buildingKit = new BuildingKit(layout.buildings, seed, textures);
+hubGroup.add(buildingKit.group);
+
+const landmarks = new Landmarks(layout.landmarks, layout.plots, textures);
+hubGroup.add(landmarks.group);
+
+const vegAndProps = new VegetationAndProps(layout.trees, layout.props, layout.buntings, layout.landmarks, seed, textures);
+hubGroup.add(vegAndProps.group);
+
+const atmosphere = new AtmosphereEffects(seed);
+hubGroup.add(atmosphere.group);
+
+// --- Gameplay: collision, NPCs, player, combat FX ---
+const colliderGrid = new ColliderGrid([...buildCollisionData(layout, seed).colliders, ...buildWorldColliders(seed, true)]);
+tileLoader.onTileLoaded((tx, tz) => {
+  terrain.invalidateTile(tx, tz);
+  colliderGrid.addColliders(buildWorldColliders(seed, true));
+  regionLandmarks.syncLoadedTiles();
+  townsAndRoads.syncLoadedTiles();
+  materialPatcher.patchObject(regionLandmarks.group);
+  materialPatcher.patchObject(townsAndRoads.group);
+});
+const zones = buildZonesData().zones;
+const combatFx = new CombatFx(appEl);
+scene.add(combatFx.group);
+const npcs = new NpcManager(layout.waypoints, seed, colliderGrid, appEl);
+hubGroup.add(npcs.group);
+// Monsters from the designer workbook (npm run import:data), loot bag and death sacks.
+const inventory = new Inventory();
+const droppedBags = new DroppedBags(seed);
+scene.add(droppedBags.group);
+const monsters = new MonsterManager(seed, colliderGrid, appEl, combatFx, {
+  onKill: (m, loot, exp) => {
+    inventory.add(loot);
+    inventory.addExp(exp);
+    const at = new THREE.Vector3(m.x, m.y + m.height + 0.9, m.z);
+    if (exp > 0) combatFx.spawnText(`+${exp} EXP`, at, 'normal');
+    loot.forEach((l, i) => combatFx.spawnText(lootLabel(l), at.clone().add(new THREE.Vector3(0, 0.45 * (i + 1), 0)), 'heavy'));
+  },
+});
+scene.add(monsters.group);
+const townPeople = new TownPopulation(seed, colliderGrid, appEl);
+scene.add(townPeople.group);
+const combatWorld = new CombatWorld([npcs, monsters, townPeople]);
+const player = new PlayerController(seed, colliderGrid, combatWorld, combatFx);
+player.respawn.x = spawns.spawns[1].x;
+player.respawn.z = spawns.spawns[1].z;
+player.respawn.yaw = spawns.spawns[1].rotationY;
+scene.add(player.avatar.group);
+scene.add(player.spells.group);
+player.onDeath = (x, _y, z) => {
+  const lost = inventory.takeDroppable();
+  droppedBags.drop(x, z, lost);
+  if (lost.length) combatFx.spawnText('Túi đồ đã rơi tại chỗ!', new THREE.Vector3(x, player.position.y + 2.6, z), 'kill');
+};
+const inventoryPanel = new InventoryPanel(appEl, inventory);
+let playerSpawned = false;
+
+// --- OrbitControls + Free-Fly Inspect Camera ---
+const bm1 = spawns.bookmarks[0];
+camera.fov = bm1.fov ?? 46;
+camera.updateProjectionMatrix();
+camera.position.set(bm1.position.x, bm1.position.y, bm1.position.z);
+if (!initialShot) {
+  terrain.warm(new THREE.Vector3(bm1.target.x, 0, bm1.target.z), 760);
+}
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 4;
+controls.maxDistance = 580;
+controls.minPolarAngle = 0.04;
+controls.maxPolarAngle = Math.PI * 0.58; // Allows street hero upward look while preventing underground invert
+controls.target.set(bm1.target.x, bm1.target.y, bm1.target.z);
+controls.update();
+
+let camMode: CameraMode = 'orbit';
+let flySpeed = 24;
+const flyEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+let rightMouseDown = false;
+let lastMouseX = 0;
+let lastMouseY = 0;
+const keysDown = new Set<string>();
+
+let activeBookmarkName = bm1.name;
+let wireframeEnabled = false;
+let hudVisible = true;
+let lastCaptureSize = 0;
+
+interface BookmarkTransition {
+  active: boolean;
+  elapsed: number;
+  duration: number;
+  startPos: THREE.Vector3;
+  endPos: THREE.Vector3;
+  startTarget: THREE.Vector3;
+  endTarget: THREE.Vector3;
+  startFov: number;
+  endFov: number;
+}
+
+const transition: BookmarkTransition = {
+  active: false,
+  elapsed: 0,
+  duration: 1.2,
+  startPos: new THREE.Vector3(),
+  endPos: new THREE.Vector3(),
+  startTarget: new THREE.Vector3(),
+  endTarget: new THREE.Vector3(),
+  startFov: camera.fov,
+  endFov: camera.fov,
+};
+
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function clampCameraAboveGround(minClearance = 0.85): void {
+  const groundY = getWalkableSurfaceHeight(camera.position.x, camera.position.z, seed);
+  if (camera.position.y < groundY + minClearance) {
+    camera.position.y = groundY + minClearance;
+  }
+}
+
+function setCameraMode(mode: CameraMode): void {
+  if (camMode === mode) return;
+  const leavingPlay = camMode === 'play';
+  camMode = mode;
+  post.setPlayMode(mode === 'play');
+  transition.active = false;
+
+  if (leavingPlay) {
+    if (document.pointerLockElement) document.exitPointerLock();
+    player.hide();
+    player.releaseAttack();
+    camera.fov = 46;
+    camera.updateProjectionMatrix();
+  }
+  playHint.style.display = mode === 'play' ? 'block' : 'none';
+  vitalsBox.style.display = mode === 'play' ? 'flex' : 'none';
+  slotsBox.style.display = mode === 'play' ? 'flex' : 'none';
+  if (mode !== 'play') player.releaseAllSpells();
+
+  if (mode === 'play') {
+    controls.enabled = false;
+    rightMouseDown = false;
+    if (!playerSpawned) {
+      const sp = spawns.spawns[0];
+      player.spawnAt(sp.x, sp.z, sp.rotationY);
+      playerSpawned = true;
+    } else {
+      player.spawnAt(player.position.x, player.position.z, player.yaw);
+    }
+    camera.fov = 55;
+    camera.updateProjectionMatrix();
+    try {
+      void (renderer.domElement.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {});
+    } catch {
+      /* needs a user gesture; the hint tells the player to click */
+    }
+  } else if (mode === 'fly') {
+    controls.enabled = false;
+    flyEuler.setFromQuaternion(camera.quaternion, 'YXZ');
+  } else {
+    rightMouseDown = false;
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+    const maxUpSin = Math.sin(controls.maxPolarAngle - Math.PI * 0.5);
+    forward.y = THREE.MathUtils.clamp(forward.y, -Math.cos(0.05), maxUpSin);
+    forward.normalize();
+    controls.target.copy(camera.position).addScaledVector(forward, 28);
+    controls.enabled = true;
+    controls.update();
+  }
+}
+
+function flyToBookmark(index: number): boolean {
+  const bm = spawns.bookmarks.find((b) => b.index === index);
+  if (!bm) return false;
+
+  activeBookmarkName = bm.name;
+  transition.active = true;
+  transition.elapsed = 0;
+  transition.duration = 1.2;
+  transition.startPos.copy(camera.position);
+  transition.endPos.set(bm.position.x, bm.position.y, bm.position.z);
+
+  if (camMode === 'fly') {
+    const curFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+    transition.startTarget.copy(camera.position).addScaledVector(curFwd, 28);
+  } else {
+    transition.startTarget.copy(controls.target);
+  }
+
+  transition.endTarget.set(bm.target.x, bm.target.y, bm.target.z);
+  transition.startFov = camera.fov;
+  transition.endFov = bm.fov ?? 50;
+  return true;
+}
+
+function toggleWireframe(force?: boolean): boolean {
+  wireframeEnabled = force ?? !wireframeEnabled;
+  scene.traverse((obj) => {
+    if (obj === sky.skyMesh || obj instanceof THREE.Points) return;
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const mat of mats) {
+      if (mat && 'wireframe' in mat) {
+        (mat as THREE.MeshStandardMaterial).wireframe = wireframeEnabled;
+      }
+    }
+  });
+  return wireframeEnabled;
+}
+
+function toggleHud(force?: boolean): boolean {
+  hudVisible = force ?? !hudVisible;
+  hud.style.display = hudVisible ? 'flex' : 'none';
+  return hudVisible;
+}
+
+function capturePngScreenshot(): number {
+  post.render();
+  const dataUrl = renderer.domElement.toDataURL('image/png');
+  lastCaptureSize = dataUrl.length;
+  const now = new Date();
+  const stamp = now.toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const link = document.createElement('a');
+  link.href = dataUrl;
+  link.download = `hub-city-${stamp}.png`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  return lastCaptureSize;
+}
+
+// Cancel Orbit/Fly transition if user starts manual Orbit drag
+controls.addEventListener('start', () => {
+  transition.active = false;
+});
+
+renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
+renderer.domElement.addEventListener('mousedown', (e) => {
+  if (camMode === 'play') {
+    e.preventDefault();
+    if (e.button === 2) {
+      player.pressAttack();
+    } else if (e.button === 0) {
+      if (document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock();
+      else player.pressDodge(keysDown);
+    }
+    return;
+  }
+  if (camMode === 'fly' && e.button === 2) {
+    transition.active = false;
+    rightMouseDown = true;
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+  }
+});
+
+window.addEventListener('mousemove', (e) => {
+  if (camMode === 'play' && document.pointerLockElement === renderer.domElement) {
+    player.look(e.movementX, e.movementY);
+    return;
+  }
+  if (camMode === 'fly' && rightMouseDown) {
+    const dx = e.clientX - lastMouseX;
+    const dy = e.clientY - lastMouseY;
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+    flyEuler.y -= dx * 0.0028;
+    flyEuler.x = THREE.MathUtils.clamp(flyEuler.x - dy * 0.0028, -1.48, 1.48);
+    camera.quaternion.setFromEuler(flyEuler);
+  }
+});
+
+window.addEventListener('mouseup', (e) => {
+  if (e.button === 2) {
+    rightMouseDown = false;
+    player.releaseAttack();
+  }
+});
+
+renderer.domElement.addEventListener(
+  'wheel',
+  (e) => {
+    if (camMode === 'play') {
+      e.preventDefault();
+      player.zoom(e.deltaY);
+      return;
+    }
+    if (camMode !== 'fly') return;
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+    flySpeed = THREE.MathUtils.clamp(flySpeed * factor, 4, 900);
+  },
+  { passive: false }
+);
+
+// Quick bookmark switcher (1-9), Tab (Orbit <-> Fly), F1 (ToD), F2 (Wireframe), F3 (HUD), F4 (PNG)
+const todOrder: TimeOfDay[] = ['golden_hour', 'dawn', 'noon', 'sunset', 'twilight', 'dusk'];
+let todIdx = 0;
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyP' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    e.preventDefault();
+    setCameraMode(camMode === 'play' ? 'orbit' : 'play');
+    return;
+  }
+  if (camMode === 'play') {
+    if (e.code === 'Space') e.preventDefault();
+    if (e.code === 'KeyJ' && !e.repeat) player.pressAttack();
+    if (e.code === 'KeyK' && !e.repeat) player.pressDodge(keysDown);
+    const spellSlot = SPELL_KEYS.indexOf(e.code);
+    if (spellSlot >= 0 && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      player.pressSpell(spellSlot);
+    }
+  } else if (!e.ctrlKey && !e.altKey && !e.metaKey) {
+    const num = Number(e.key);
+    if (e.key.length === 1 && num >= 1 && num <= 9) {
+      flyToBookmark(num);
+      return;
+    }
+  }
+
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    setCameraMode(camMode === 'orbit' ? 'fly' : 'orbit');
+    return;
+  }
+  if (e.key === 'F1') {
+    e.preventDefault();
+    todIdx = (todIdx + 1) % todOrder.length;
+    sky.applyTimeOfDay(todOrder[todIdx]);
+    return;
+  }
+  if (e.code === 'KeyM' && !e.repeat) {
+    e.preventDefault();
+    worldMap.toggle();
+    return;
+  }
+  if (e.code === 'KeyI' && !e.repeat) {
+    e.preventDefault();
+    inventoryPanel.toggle();
+    return;
+  }
+  if (e.key === 'Escape' && worldMap.isOpen) {
+    worldMap.setOpen(false);
+    return;
+  }
+  if (e.key === 'F2') {
+    e.preventDefault();
+    toggleWireframe();
+    return;
+  }
+  if (e.key === 'F3') {
+    e.preventDefault();
+    toggleHud();
+    return;
+  }
+  if (e.key === 'F4') {
+    e.preventDefault();
+    capturePngScreenshot();
+    return;
+  }
+
+  keysDown.add(e.code);
+});
+
+window.addEventListener('keyup', (e) => {
+  keysDown.delete(e.code);
+  if (e.code === 'KeyJ') player.releaseAttack();
+  const spellSlot = SPELL_KEYS.indexOf(e.code);
+  if (spellSlot >= 0) player.releaseSpell(spellSlot);
+});
+
+window.addEventListener('blur', () => {
+  keysDown.clear();
+  rightMouseDown = false;
+  player.releaseAttack();
+  player.releaseAllSpells();
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  sunCascade.updateFrustums();
+  post.resize(window.innerWidth, window.innerHeight);
+});
+
+const hud = document.createElement('div');
+hud.style.cssText =
+  'position:fixed;top:12px;left:236px;right:12px;flex-wrap:wrap;background:rgba(18,22,42,0.78);color:#fff;padding:8px 12px;border-radius:8px;font-size:12px;display:flex;gap:10px;align-items:center;z-index:20;';
+const hudStats = document.createElement('span');
+hud.appendChild(hudStats);
+
+const qWrap = document.createElement('span');
+qWrap.style.cssText = 'display:inline-flex;gap:4px;';
+(['low', 'medium', 'high'] as QualityTier[]).forEach((q) => {
+  const btn = document.createElement('button');
+  btn.textContent = q.toUpperCase();
+  btn.style.cssText =
+    'padding:2px 7px;border-radius:4px;border:1px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.12);color:#fff;cursor:pointer;font-size:11px;';
+  btn.onclick = () => {
+    post.setQuality(q);
+    updateQButtons();
+    btn.blur();
+  };
+  btn.dataset.q = q;
+  qWrap.appendChild(btn);
+});
+hud.appendChild(qWrap);
+
+const shotWrap = document.createElement('span');
+shotWrap.style.cssText = 'display:inline-flex;gap:4px;';
+SHOT_BOOKMARKS.forEach((shot) => {
+  const btn = document.createElement('button');
+  btn.textContent = shot.id;
+  btn.title = shot.label;
+  btn.style.cssText =
+    'padding:2px 7px;border-radius:4px;border:1px solid rgba(255,255,255,0.28);background:rgba(90,140,255,0.2);color:#fff;cursor:pointer;font-size:11px;';
+  btn.onclick = () => {
+    void jumpToShot(shot.id);
+    btn.blur();
+  };
+  shotWrap.appendChild(btn);
+});
+hud.appendChild(shotWrap);
+appEl.appendChild(hud);
+
+const vitalsBox = document.createElement('div');
+vitalsBox.style.cssText =
+  'position:fixed;bottom:56px;left:16px;width:240px;display:none;flex-direction:column;gap:5px;z-index:20;pointer-events:none;font:700 11px "Segoe UI",system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000;';
+function makeBar(color: string): { fill: HTMLDivElement; label: HTMLSpanElement } {
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'position:relative;height:16px;background:rgba(0,0,0,0.6);border:1px solid rgba(0,0,0,0.85);border-radius:4px;overflow:hidden;';
+  const fill = document.createElement('div');
+  fill.style.cssText = `position:absolute;inset:0 auto 0 0;width:100%;background:${color};`;
+  const label = document.createElement('span');
+  label.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;';
+  wrap.append(fill, label);
+  vitalsBox.appendChild(wrap);
+  return { fill, label };
+}
+const hpBar = makeBar('#d6453d');
+const stBar = makeBar('#4cae6a');
+const mpBar = makeBar('#3d7be0');
+appEl.appendChild(vitalsBox);
+
+// Spell slots Q E R T F (GDD Ch.4 "Ô chiêu")
+const slotsBox = document.createElement('div');
+slotsBox.style.cssText =
+  'position:fixed;bottom:52px;left:50%;transform:translateX(-50%);display:none;gap:6px;z-index:20;pointer-events:none;font-family:"Segoe UI",system-ui,sans-serif;color:#fff;';
+interface SlotEl {
+  box: HTMLDivElement;
+  name: HTMLDivElement;
+  cd: HTMLDivElement;
+}
+const slotEls: SlotEl[] = SPELL_KEYS.map((code) => {
+  const box = document.createElement('div');
+  box.style.cssText =
+    'position:relative;width:64px;height:64px;background:rgba(18,22,42,0.8);border:2px solid rgba(255,255,255,0.25);border-radius:8px;overflow:hidden;text-align:center;';
+  const key = document.createElement('div');
+  key.textContent = code.replace('Key', '');
+  key.style.cssText = 'position:absolute;top:3px;left:6px;font:800 12px system-ui;opacity:0.85;';
+  const name = document.createElement('div');
+  name.style.cssText = 'position:absolute;inset:auto 2px 6px 2px;font:700 10px system-ui;line-height:1.15;text-shadow:0 1px 2px #000;';
+  const cd = document.createElement('div');
+  cd.style.cssText = 'position:absolute;inset:auto 0 0 0;height:0%;background:rgba(0,0,0,0.62);';
+  box.append(cd, key, name);
+  slotsBox.appendChild(box);
+  return { box, name, cd };
+});
+appEl.appendChild(slotsBox);
+
+const playHint = document.createElement('div');
+playHint.style.cssText =
+  'position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(18,22,42,0.78);color:#fff;padding:7px 14px;border-radius:8px;font-size:12px;z-index:20;display:none;pointer-events:none;white-space:nowrap;';
+appEl.appendChild(playHint);
+
+function updateQButtons(): void {
+  qWrap.querySelectorAll('button').forEach((b) => {
+    const active = b.dataset.q === post.quality;
+    b.style.background = active ? '#e9a93b' : 'rgba(255,255,255,0.12)';
+    b.style.color = active ? '#1b2033' : '#fff';
+    b.style.fontWeight = active ? '700' : '400';
+  });
+}
+updateQButtons();
+
+// --- QA Shot Bookmarks & URL parameters (no effect when URL params are absent) ---
+let qaFreeze = false;
+let qaFixedTime = 0;
+let qaReady = false;
+let perfMeasuring = false;
+
+function setAllOverlaysHidden(hidden: boolean): void {
+  for (const child of Array.from(appEl.children)) {
+    if (child === renderer.domElement) continue;
+    (child as HTMLElement).style.visibility = hidden ? 'hidden' : '';
+  }
+}
+
+async function jumpToShot(
+  shotOrId: string | ShotBookmark,
+  opts?: { tier?: QualityTier; tod?: TimeOfDay | null; freeze?: boolean; hideOverlays?: boolean },
+): Promise<boolean> {
+  const shot = typeof shotOrId === 'string' ? getShotBookmark(shotOrId) : shotOrId;
+  if (!shot) return false;
+
+  // Preload all 4 m tiles covering the shot camera and look-at target before resolving pose / building chunks
+  await Promise.all([
+    tileLoader.ensureTilesInRadius(shot.position.x, shot.position.z, 2800),
+    tileLoader.ensureTilesInRadius(shot.target.x, shot.target.z, 600),
+  ]);
+  colliderGrid.addColliders(buildWorldColliders(seed, true));
+  regionLandmarks.syncLoadedTiles();
+  townsAndRoads.syncLoadedTiles();
+
+  const pose = resolveShotPose(shot, seed);
+  activeBookmarkName = shot.label;
+
+  const tier = opts?.tier ?? shot.qualityTier;
+  if (tier === 'low' || tier === 'medium' || tier === 'high') {
+    post.setQuality(tier);
+    updateQButtons();
+  }
+  sky.applyTimeOfDay(opts?.tod ?? shot.timeOfDay);
+
+  setCameraMode('fly');
+  transition.active = false;
+  camera.fov = shot.fov;
+  camera.updateProjectionMatrix();
+  camera.position.set(pose.position[0], pose.position[1], pose.position[2]);
+  controls.target.set(pose.target[0], pose.target[1], pose.target[2]);
+  camera.lookAt(pose.target[0], pose.target[1], pose.target[2]);
+  flyEuler.setFromQuaternion(camera.quaternion, 'YXZ');
+  focusTarget.set(pose.target[0], pose.target[1], pose.target[2]);
+
+  // Load every terrain chunk within VISIBLE (2700 m) and build nearby towns synchronously
+  terrain.warm(camera.position, 2700);
+  farHorizon.update(camera.position);
+  groundClutter.forceRebuild(camera.position);
+  biomeProps.forceRebuild(camera.position);
+  foliageAssets.windUniforms.uWindTime.value = opts?.freeze ? shot.fixedClockSeconds : clock.elapsedTime;
+  foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
+  townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), opts?.freeze ? shot.fixedClockSeconds : clock.elapsedTime);
+  updateHubVisibility();
+  npcs.updateVisibility(camera.position);
+  vegAndProps.updateShadowCulling(camera.position);
+  regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
+  materialPatcher.patchObject(scene);
+  sunCascade.updateFrustums();
+  sunCascade.update();
+
+  if (opts?.freeze) {
+    qaFreeze = true;
+    qaFixedTime = shot.fixedClockSeconds;
+    // Snap region atmosphere immediately (dt=10 -> lerp factor k=1)
+    updateRegionAtmosphere(10, qaFixedTime);
+    sky.update(qaFixedTime, focusTarget, camera.position);
+    aerialPerspective.update(camera.position);
+    updateOpticsUniforms(qaFixedTime);
+    sunCascade.update();
+    foliageAssets.windUniforms.uWindTime.value = qaFixedTime;
+    foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
+    water.update(qaFixedTime, sky, scene);
+    if (hubGroup.visible) {
+      landmarks.update(qaFixedTime, sky.nightFactor);
+      vegAndProps.update(qaFixedTime, sky.nightFactor, camera.position, activeSpillLightLimit());
+      atmosphere.update(qaFixedTime);
+    }
+    buildingKit.windowMaterial.emissiveIntensity = 0.08 + sky.nightFactor * 2.4;
+  }
+
+  if (opts?.hideOverlays !== undefined) {
+    setAllOverlaysHidden(opts.hideOverlays);
+  }
+  return true;
+}
+
+// Expose debug handle for automated checks
+(window as unknown as Record<string, unknown>).__HUB_CITY__ = {
+  setQuality: (q: QualityTier) => {
+    post.setQuality(q);
+    updateQButtons();
+  },
+  setToneMapping: (m: ToneMappingMode) => post.setToneMapping(m),
+  setEffects: (opts: EffectOverrides & { rim?: boolean; spill?: boolean }) => {
+    if (opts.rim !== undefined) rimOverride = opts.rim;
+    if (opts.spill !== undefined) spillOverride = opts.spill;
+    post.setEffectOverrides(opts);
+    syncExtraEffectToggles();
+    townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFreeze ? qaFixedTime : clock.elapsedTime);
+    if (hubGroup.visible) {
+      vegAndProps.update(qaFreeze ? qaFixedTime : clock.elapsedTime, sky.nightFactor, camera.position, activeSpillLightLimit());
+    }
+  },
+  getActiveEffects: () => ({
+    ...post.getActiveEffects(),
+    rim: rimOverride ?? qualityManager.profile.rimEnabled,
+    spill: activeSpillLightLimit() > 0,
+  }),
+  setToD: (t: TimeOfDay) => sky.applyTimeOfDay(t),
+  setCameraMode,
+  combat: {
+    player,
+    npcs: npcs.npcs,
+    attack: () => {
+      player.pressAttack();
+      player.releaseAttack();
+    },
+    teleportToRegion,
+    raceStart: RACE_START_REGION,
+    pressSpell: (slot: number) => player.pressSpell(slot),
+    releaseSpell: (slot: number) => player.releaseSpell(slot),
+  },
+  flyToBookmark,
+  jumpToPoint: async (
+    x: number,
+    z: number,
+    groundOffset: number,
+    tx: number,
+    tz: number,
+    targetOffset: number,
+  ) => {
+    await tileLoader.ensureTilesInRadius(x, z, 2900);
+    await tileLoader.ensureTilesInRadius(tx, tz, 800);
+    townsAndRoads.syncLoadedTiles();
+    const gy = getWalkableSurfaceHeight(x, z, seed);
+    const tgy = getWalkableSurfaceHeight(tx, tz, seed);
+    camera.position.set(x, gy + groundOffset, z);
+    controls.target.set(tx, tgy + targetOffset, tz);
+    camera.lookAt(controls.target);
+    focusTarget.copy(controls.target);
+    controls.update();
+    terrain.warm(camera.position, 2700);
+    farHorizon.update(camera.position);
+    groundClutter.forceRebuild(camera.position);
+    biomeProps.forceRebuild(camera.position);
+    foliageAssets.windUniforms.uWindTime.value = qaFreeze ? qaFixedTime : clock.elapsedTime;
+    foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
+    townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFreeze ? qaFixedTime : clock.elapsedTime);
+    updateHubVisibility();
+    npcs.updateVisibility(camera.position);
+    regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
+    materialPatcher.patchObject(scene);
+    sunCascade.updateFrustums();
+    sunCascade.update();
+    updateOpticsUniforms(qaFreeze ? qaFixedTime : clock.elapsedTime);
+  },
+  jumpToSeabedPoint: async (
+    x: number,
+    z: number,
+    seabedOffset: number,
+    tx: number,
+    tz: number,
+    targetOffset: number,
+  ) => {
+    await tileLoader.ensureTilesInRadius(x, z, 2900);
+    await tileLoader.ensureTilesInRadius(tx, tz, 800);
+    townsAndRoads.syncLoadedTiles();
+    const gy = getTerrainHeight(x, z, seed);
+    const tgy = getTerrainHeight(tx, tz, seed);
+    camera.position.set(x, gy + seabedOffset, z);
+    controls.target.set(tx, tgy + targetOffset, tz);
+    camera.lookAt(controls.target);
+    focusTarget.copy(controls.target);
+    controls.update();
+    terrain.warm(camera.position, 2700);
+    farHorizon.update(camera.position);
+    groundClutter.forceRebuild(camera.position);
+    biomeProps.forceRebuild(camera.position);
+    foliageAssets.windUniforms.uWindTime.value = qaFreeze ? qaFixedTime : clock.elapsedTime;
+    foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
+    townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFreeze ? qaFixedTime : clock.elapsedTime);
+    updateHubVisibility();
+    npcs.updateVisibility(camera.position);
+    regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
+    materialPatcher.patchObject(scene);
+    sunCascade.updateFrustums();
+    sunCascade.update();
+    updateOpticsUniforms(qaFreeze ? qaFixedTime : clock.elapsedTime);
+  },
+  setSanitizerEnabled: (v: boolean) => post.setSanitizerEnabled(v),
+  setRenderPaused: (v: boolean) => { perfMeasuring = v; },
+  profileMediumBreakdown: async () => {
+    perfMeasuring = true;
+    try {
+      const warmup = async () => {
+        for (let k = 0; k < 4; k++) {
+          await new Promise<void>((r) => requestAnimationFrame(() => r()));
+          post.render();
+        }
+      };
+      await warmup();
+      const base = await post.profilePasses(8);
+      // Measure NaN sanitizer cost by comparing sceneCopy with sanitizer OFF
+      post.setSanitizerEnabled(false);
+      await warmup();
+      const noSan = await post.profilePasses(6);
+      post.setSanitizerEnabled(true);
+      // Measure shadow pass cost
+      const prevShadows = renderer.shadowMap.enabled;
+      renderer.shadowMap.enabled = false;
+      await warmup();
+      const noShad = await post.profilePasses(6);
+      renderer.shadowMap.enabled = prevShadows;
+      // Measure terrain shader cost (near + far horizon)
+      terrain.setPartVisibility({ terrain: false });
+      farHorizon.group.visible = false;
+      await warmup();
+      const noTerr = await post.profilePasses(6);
+      terrain.setPartVisibility({ terrain: true });
+      farHorizon.group.visible = true;
+      // Measure scatter cost (BiomePropStreamer + GroundClutter)
+      const prevClutterVis = groundClutter.group.visible;
+      const prevBiomePropsVis = biomeProps.group.visible;
+      groundClutter.group.visible = false;
+      biomeProps.group.visible = false;
+      await warmup();
+      const noScat = await post.profilePasses(6);
+      groundClutter.group.visible = prevClutterVis;
+      biomeProps.group.visible = prevBiomePropsVis;
+      await warmup();
+      return {
+        passes: base,
+        sceneCopyPlainMs: noSan.sceneCopy,
+        sanitizerDeltaMs: Number((base.sceneCopy - noSan.sceneCopy).toFixed(3)),
+        shadowsDeltaMs: Number(Math.max(0, base.sceneRender - noShad.sceneRender).toFixed(3)),
+        terrainDeltaMs: Number(Math.max(0, base.sceneRender - noTerr.sceneRender).toFixed(3)),
+        scatterDeltaMs: Number(Math.max(0, base.sceneRender - noScat.sceneRender).toFixed(3)),
+      };
+    } finally {
+      perfMeasuring = false;
+    }
+  },
+  shots: SHOT_BOOKMARKS,
+  jumpToShot,
+  getShotPose: (id: string) => {
+    const shot = getShotBookmark(id);
+    return shot ? resolveShotPose(shot, seed) : null;
+  },
+  getGpuInfo: () => getGpuInfo(renderer),
+  getTerrainLoadStats: () => tileLoader.getStats(),
+  getPbrStats: () => ({
+    ready: pbrTerrain.uniforms.uPbrReady.value > 0.5,
+    loadTimeMs: Number(pbrTerrain.loadTimeMs.toFixed(1)),
+    gpuFormat: pbrTerrain.gpuFormatName,
+    gpuArrayVramMB: pbrTerrain.gpuArrayVramMB,
+    activeStones: groundClutter.stoneCount,
+    manifest: pbrTerrain.manifest,
+  }),
+  getTownStats: () => townsAndRoads.getStats(),
+  foliageGroup: biomeProps.group,
+  /** Walks the prop streamer along a line in `stepM` steps (one per frame) and returns its CPU cost per frame in ms. */
+  profileFoliageWalk: (x0: number, z0: number, x1: number, z1: number, stepM: number) => {
+    const p = camera.position.clone();
+    const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / stepM);
+    biomeProps.forceRebuild(p.set(x0, p.y, z0));
+    const ms: number[] = [];
+    for (let i = 1; i <= n; i++) {
+      p.set(x0 + ((x1 - x0) * i) / n, p.y, z0 + ((z1 - z0) * i) / n);
+      const t = performance.now();
+      biomeProps.update(p);
+      ms.push(performance.now() - t);
+    }
+    biomeProps.forceRebuild(camera.position);
+    ms.sort((a, b) => a - b);
+    const at = (q: number) => Number(ms[Math.floor(q * (ms.length - 1))].toFixed(2));
+    return { frames: n, p50: at(0.5), p95: at(0.95), p99: at(0.99), max: at(1) };
+  },
+  /** QA only: moves the frozen camera like a walking player, with the regular per-frame prop streaming. */
+  dollyTo: (x: number, z: number, groundOffset: number) => {
+    const y = getWalkableSurfaceHeight(x, z, seed) + groundOffset;
+    const look = controls.target.clone().sub(camera.position);
+    camera.position.set(x, y, z);
+    controls.target.copy(camera.position).add(look);
+    focusTarget.copy(controls.target);
+    controls.update();
+    terrain.warm(camera.position, 900);
+    biomeProps.update(camera.position);
+    sunCascade.update();
+  },
+  getWaterCopies: () => waterGrab.copies,
+  /** QA only: clock of the frozen frame, to compare consecutive animation frames. */
+  setFrozenTime: (t: number) => { qaFixedTime = t; },
+  setTreeMask: (on: boolean) => biomeProps.setQaTreeMask(on),
+  setTreeNearLodDist: (dist: number | null) => {
+    biomeProps.setQaNearLodDist(dist);
+    biomeProps.forceRebuild(camera.position);
+  },
+  getFoliageStats: () => ({
+    ...foliageAssets.getTextureStats(),
+    ...biomeProps.getStats(),
+  }),
+  measurePerf: async (opts?: {
+    rafSampleFrames?: number;
+    gpuSampleRuns?: number;
+    gpuSampleFramesPerRun?: number;
+    warmupFrames?: number;
+  }) => {
+    // Pause main animate() rAF render loop while perfProbe drives its own rAF timing so frames are NEVER double-rendered!
+    perfMeasuring = true;
+    try {
+      return await measureFramePerformance(renderer, scene, () => post.render(), opts);
+    } finally {
+      perfMeasuring = false;
+    }
+  },
+  isReady: () => qaReady,
+  toggleWireframe,
+  toggleHud,
+  capturePngScreenshot,
+  getState: () => ({
+    mode: camMode,
+    flySpeed: Number(flySpeed.toFixed(1)),
+    wireframe: wireframeEnabled,
+    hudVisible,
+    transitionActive: transition.active,
+    lastCaptureSize,
+    bookmark: activeBookmarkName,
+    quality: post.quality,
+    toneMapping: post.getToneMapping(),
+    tod: sky.currentToD,
+    hubVisible: hubGroup.visible,
+    shadowCascades: sunCascade.lights.length,
+    loadedChunks: terrain.loadedChunks,
+    frozen: qaFreeze,
+    cameraPos: camera.position.toArray().map((n) => Number(n.toFixed(2))),
+    targetPos: controls.target.toArray().map((n) => Number(n.toFixed(2))),
+    focusTarget: focusTarget.toArray().map((n) => Number(n.toFixed(2))),
+    calls: post.lastSceneCalls,
+    tris: post.lastSceneTris,
+  }),
+};
+
+const clock = new THREE.Clock();
+const focusTarget = new THREE.Vector3(bm1.target.x, bm1.target.y, bm1.target.z);
+const flyForward = new THREE.Vector3();
+const flyRight = new THREE.Vector3();
+const flyMove = new THREE.Vector3();
+
+let fpsFrames = 0;
+let fpsAccum = 0;
+let currentFps = 60;
+
+function updateCamera(dt: number): void {
+  const safeDt = Math.min(dt, 0.1);
+
+  if (transition.active) {
+    transition.elapsed += safeDt;
+    const rawT = Math.min(transition.elapsed / transition.duration, 1);
+    const t = easeInOutCubic(rawT);
+
+    camera.position.lerpVectors(transition.startPos, transition.endPos, t);
+    controls.target.lerpVectors(transition.startTarget, transition.endTarget, t);
+
+    const newFov = THREE.MathUtils.lerp(transition.startFov, transition.endFov, t);
+    if (Math.abs(newFov - camera.fov) > 0.01) {
+      camera.fov = newFov;
+      camera.updateProjectionMatrix();
+    }
+
+    if (camMode === 'fly') {
+      camera.lookAt(controls.target);
+      flyEuler.setFromQuaternion(camera.quaternion, 'YXZ');
+    } else {
+      controls.update();
+    }
+    clampCameraAboveGround(0.85);
+
+    if (rawT >= 1) {
+      transition.active = false;
+    }
+  } else if (camMode === 'orbit') {
+    controls.update();
+    clampCameraAboveGround(0.85);
+  } else if (camMode === 'play') {
+    player.updateCamera(camera);
+  } else {
+    // Free-fly movement: WASD + Q/E up-down + Shift x3
+    const speedMult = keysDown.has('ShiftLeft') || keysDown.has('ShiftRight') ? 3.0 : 1.0;
+    const moveStep = flySpeed * speedMult * safeDt;
+
+    flyForward.set(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+    flyRight.set(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
+    flyMove.set(0, 0, 0);
+
+    if (keysDown.has('KeyW')) flyMove.add(flyForward);
+    if (keysDown.has('KeyS')) flyMove.sub(flyForward);
+    if (keysDown.has('KeyD')) flyMove.add(flyRight);
+    if (keysDown.has('KeyA')) flyMove.sub(flyRight);
+    if (keysDown.has('KeyE')) flyMove.y += 1;
+    if (keysDown.has('KeyQ')) flyMove.y -= 1;
+
+    if (flyMove.lengthSq() > 0) {
+      flyMove.normalize().multiplyScalar(moveStep);
+      camera.position.add(flyMove);
+    }
+    clampCameraAboveGround(0.6);
+  }
+
+  // Keep SkyAndLighting focus target accurate for shadow cascade placement in both modes
+  if (camMode === 'orbit') {
+    focusTarget.copy(controls.target);
+  } else if (camMode === 'play') {
+    focusTarget.set(player.position.x, player.position.y, player.position.z);
+  } else {
+    flyForward.set(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+    focusTarget.copy(camera.position).addScaledVector(flyForward, 35);
+    const gFocus = getWalkableSurfaceHeight(focusTarget.x, focusTarget.z, seed);
+    focusTarget.y = THREE.MathUtils.clamp(focusTarget.y, gFocus, gFocus + 45);
+  }
+}
+
+// --- World map, region banner, fast travel, per-region atmosphere ---
+const regionBanner = new RegionBanner(appEl);
+
+async function teleportToRegion(id: RegionId): Promise<void> {
+  // Always load destination gameplay tiles BEFORE findRegionSpawn / player.spawnAt (never fall back to macro)
+  const center = regionCenter(id);
+  await tileLoader.ensureTilesInRadius(center.x, center.z, 3200);
+  const sp = findRegionSpawn(id, seed);
+  await tileLoader.ensureTilesInRadius(sp.x, sp.z, 3200);
+  colliderGrid.addColliders(buildWorldColliders(seed, true));
+  regionLandmarks.syncLoadedTiles();
+  townsAndRoads.syncLoadedTiles();
+
+  const target = new THREE.Vector3(sp.x, 0, sp.z);
+  terrain.warm(target, 640);
+  monsters.clear();
+  if (camMode === 'play') {
+    player.spawnAt(sp.x, sp.z, sp.yaw);
+  } else {
+    const g = getWalkableSurfaceHeight(sp.x, sp.z, seed);
+    transition.active = false;
+    camera.position.set(sp.x - Math.sin(sp.yaw) * 90, g + 55, sp.z - Math.cos(sp.yaw) * 90);
+    controls.target.set(sp.x, g + 4, sp.z);
+    camera.lookAt(controls.target);
+    flyEuler.setFromQuaternion(camera.quaternion, 'YXZ');
+    controls.update();
+  }
+  // dying in a region respawns you at the last place you travelled to
+  player.respawn.x = sp.x;
+  player.respawn.z = sp.z;
+  player.respawn.yaw = sp.yaw;
+}
+
+const worldMap = new WorldMapUI(appEl, {
+  onTeleport: (id) => {
+    void teleportToRegion(id);
+  },
+  getViewer: () => {
+    if (camMode === 'play') return { x: player.position.x, z: player.position.z, yaw: player.yaw };
+    flyForward.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    const pos = camMode === 'orbit' ? controls.target : camera.position;
+    return { x: pos.x, z: pos.z, yaw: Math.atan2(flyForward.x, flyForward.z) };
+  },
+});
+
+const atmoTint = new THREE.Color(0xffffff);
+const atmoTarget = new THREE.Color(0xffffff);
+let atmoStrength = 0;
+let atmoDensity = 1;
+let currentRegion: RegionId | null = '1';
+let currentNation = '';
+
+function updateRegionAtmosphere(dt: number, elapsed: number): void {
+  const vx = camMode === 'play' ? player.position.x : camMode === 'orbit' ? controls.target.x : camera.position.x;
+  const vz = camMode === 'play' ? player.position.z : camMode === 'orbit' ? controls.target.z : camera.position.z;
+  const hasTile = terrainData.hasTileAtWorld(vx, vz);
+  currentRegion = hasTile ? getRegionAt(vx, vz, seed) : getMacroRegionAt(vx, vz, seed);
+  const a = currentRegion ? REGIONS[currentRegion].atmosphere : { color: 0xdceaf5, strength: 0.15, densityMul: 1 };
+  atmoTarget.setHex(a.color);
+  const k = Math.min(1, dt * 0.9);
+  atmoTint.lerp(atmoTarget, k);
+  atmoStrength += (a.strength - atmoStrength) * k;
+  atmoDensity += (a.densityMul - atmoDensity) * k;
+  sky.applyRegionAtmosphere(atmoTint, atmoStrength, atmoDensity);
+  currentNation = hasTile ? nationAt(vx, vz, seed) : nationAtMacro(vx, vz, seed);
+  regionBanner.update(currentRegion, elapsed, currentNation);
+}
+
+// --- Mini map (top-left) ---
+const miniMap = new MiniMap(appEl, seed, [...layout.buildings, ...TOWNS.flatMap((t) => townFootprintsForMiniMap(t, seed))], {
+  viewer: () => worldMap.viewer(),
+  markers: () => {
+    const out: MiniMapMarker[] = [];
+    for (const m of monsters.monsters) if (m.alive) out.push({ x: m.x, z: m.z, kind: m.isBoss ? 'boss' : 'monster' });
+    for (const n of npcs.npcs) if (n.alive) out.push({ x: n.x, z: n.z, kind: 'npc' });
+    for (const n of townPeople.npcs) if (n.alive) out.push({ x: n.x, z: n.z, kind: 'npc' });
+    for (const b of droppedBags.positions) out.push({ x: b.x, z: b.z, kind: 'bag' });
+    return out;
+  },
+});
+
+function updateHubVisibility(): void {
+  const distToHub = Math.hypot(camera.position.x, camera.position.z);
+  if (hubGroup.visible && distToHub > 2450) {
+    hubGroup.visible = false;
+  } else if (!hubGroup.visible && distToHub < 2250) {
+    hubGroup.visible = true;
+  }
+}
+
+const aoTintTmp = new THREE.Color();
+function updateOpticsUniforms(elapsed: number): void {
+  const focusDist = camera.position.distanceTo(focusTarget);
+  const underwater = camera.position.y < SEA_LEVEL - 0.15;
+  aoTintTmp.setHex(sky.nightFactor > 0.4 ? 0x16122c : 0x1d2438);
+  post.updateOptics(elapsed, focusDist, underwater, aoTintTmp);
+}
+
+// Initial scene material patching for CSM + aerial perspective + sky rim light
+materialPatcher.patchObject(scene);
+
+function animate(): void {
+  requestAnimationFrame(animate);
+  if (perfMeasuring) return;
+  if (qaFreeze) {
+    // Deterministic QA capture loop (only active when ?freeze=1 is explicitly passed)
+    updateHubVisibility();
+    npcs.updateVisibility(camera.position);
+    vegAndProps.updateShadowCulling(camera.position);
+    regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
+    farHorizon.update(camera.position);
+    townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFixedTime);
+    updateRegionAtmosphere(10, qaFixedTime);
+    sky.update(qaFixedTime, focusTarget, camera.position);
+    aerialPerspective.update(camera.position);
+    updateOpticsUniforms(qaFixedTime);
+    sunCascade.update();
+    foliageAssets.windUniforms.uWindTime.value = qaFixedTime;
+    foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
+    water.update(qaFixedTime, sky, scene);
+    if (hubGroup.visible) {
+      landmarks.update(qaFixedTime, sky.nightFactor);
+      vegAndProps.update(qaFixedTime, sky.nightFactor, camera.position, activeSpillLightLimit());
+      atmosphere.update(qaFixedTime);
+    }
+    buildingKit.windowMaterial.emissiveIntensity = 0.08 + sky.nightFactor * 2.4;
+    post.render();
+    return;
+  }
+  const dt = clock.getDelta();
+  const elapsed = clock.elapsedTime;
+  fpsFrames++;
+  fpsAccum += dt;
+  if (fpsAccum >= 0.5) {
+    currentFps = Math.round(fpsFrames / fpsAccum);
+    fpsFrames = 0;
+    fpsAccum = 0;
+  }
+
+  const safeDt = Math.min(dt, 0.1);
+  npcs.update(safeDt, elapsed, camera, player);
+  townPeople.update(safeDt, elapsed, camera, player, true, sky.nightFactor > 0.5);
+  player.update(safeDt, elapsed, keysDown);
+  monsters.update(safeDt, elapsed, camera, player, sky.nightFactor > 0.5, camMode === 'play');
+  if (camMode === 'play' && player.alive) {
+    const back = droppedBags.pickup(player.position.x, player.position.z, elapsed);
+    if (back.length) {
+      inventory.add(back);
+      combatFx.spawnText('Đã nhặt lại túi đồ', new THREE.Vector3(player.position.x, player.position.y + 2.4, player.position.z), 'heavy');
+    }
+  }
+  updateCamera(dt);
+  combatFx.update(safeDt, camera);
+
+  tileLoader.ensureTilesInBackground(camera.position.x, camera.position.z, 2900);
+  terrain.update(camera.position);
+  farHorizon.update(camera.position);
+  groundClutter.update(camera.position);
+  biomeProps.update(camera.position);
+  foliageAssets.windUniforms.uWindTime.value = elapsed;
+  foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
+  const builtTown = townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), elapsed);
+  if (builtTown) {
+    materialPatcher.patchObject(townsAndRoads.group);
+  }
+  updateHubVisibility();
+  regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
+  updateRegionAtmosphere(safeDt, elapsed);
+  worldMap.update();
+  miniMap.update(safeDt);
+  sky.update(elapsed, focusTarget, camera.position);
+  aerialPerspective.update(camera.position);
+  updateOpticsUniforms(elapsed);
+  sunCascade.update();
+  water.update(elapsed, sky, scene);
+  if (hubGroup.visible) {
+    vegAndProps.updateShadowCulling(camera.position);
+    landmarks.update(elapsed, sky.nightFactor);
+    vegAndProps.update(elapsed, sky.nightFactor, camera.position, activeSpillLightLimit());
+    atmosphere.update(elapsed);
+  }
+  buildingKit.windowMaterial.emissiveIntensity = 0.08 + sky.nightFactor * 2.4;
+  post.render();
+
+  const modeTag = camMode === 'fly' ? `FLY (${Math.round(flySpeed)}m/s)` : camMode === 'play' ? 'PLAY' : 'ORBIT';
+  const wireTag = wireframeEnabled ? ' | WIRE' : '';
+  let playTag = '';
+  if (camMode === 'play') {
+    const zone = queryZoneAt(player.position.x, player.position.y, player.position.z, zones);
+    const s = player.stats;
+    playTag = ` | ${zone?.hudLabel ?? (currentRegion ? REGIONS[currentRegion].name : 'Biển cả')} | Combo: ${player.comboStep}/3 | Hit: ${s.hits} | Dmg: ${s.totalDamage} | KO: ${s.kills} | EXP: ${inventory.exp} | Quái: ${monsters.monsters.filter((m) => m.alive).length}`;
+    hpBar.fill.style.width = `${(player.vitals.hp / player.vitals.maxHp) * 100}%`;
+    hpBar.label.textContent = `HP ${Math.ceil(player.vitals.hp)} / ${player.vitals.maxHp}`;
+    stBar.fill.style.width = `${(player.stamina / 100) * 100}%`;
+    stBar.label.textContent = `Thể lực ${Math.floor(player.stamina)}`;
+    const caster = player.caster;
+    mpBar.fill.style.width = `${(caster.mana / caster.maxMana) * 100}%`;
+    mpBar.label.textContent = `Ma năng ${Math.floor(caster.mana)} / ${caster.maxMana}`;
+    slotEls.forEach((el, i) => {
+      const sp = caster.slots[i];
+      const label = sp ? sp.name : '—';
+      if (el.name.textContent !== label) el.name.textContent = label;
+      el.cd.style.height = `${caster.cooldownFraction(i) * 100}%`;
+      const active = caster.castingSlot === i;
+      const noMana = !!sp && sp.activation === 'instant' && caster.mana < sp.manaCost;
+      el.box.style.borderColor = active ? '#ffb347' : 'rgba(255,255,255,0.25)';
+      el.box.style.opacity = sp ? (noMana ? '0.45' : '1') : '0.4';
+    });
+    const locked = document.pointerLockElement === renderer.domElement;
+    playHint.textContent = locked
+      ? 'WASD: Di chuyển | Shift: Chạy | Space: Nhảy | Chuột phải / J: Đánh (3 đòn) | Chuột trái / K: Né | Q E R T: Chiêu (giữ R để phun, giữ T để thắp lửa) | Lăn chuột: Zoom | I: Túi đồ | P: Thoát | Esc: Nhả chuột'
+      : 'Click vào màn hình để khóa chuột và điều khiển camera | P: Thoát chế độ chơi';
+  }
+  hudStats.textContent =
+    `FPS: ${currentFps} | Calls: ${post.lastSceneCalls} | Tris: ${post.lastSceneTris} | ` +
+    `${modeTag}${wireTag}${playTag} | 1-9: Cam | Tab: Orbit/Fly | P: Play | M: Bản đồ | F1: ToD | F2: Wire | F3: HUD | F4: PNG`;
+}
+
+// Apply URL parameters ONLY if explicitly provided (no effect during normal gameplay)
+if (urlShotId) {
+  await jumpToShot(urlShotId, {
+    tier: urlTierParam ?? undefined,
+    tod: urlTodParam,
+    freeze: urlFreezeParam,
+    hideOverlays: urlHideHudParam,
+  });
+} else {
+  if (urlTierParam === 'low' || urlTierParam === 'medium' || urlTierParam === 'high') {
+    post.setQuality(urlTierParam);
+    updateQButtons();
+  }
+  if (urlTodParam) {
+    sky.applyTimeOfDay(urlTodParam);
+  }
+  if (urlBookmarkParam && Number.isFinite(urlBookmarkParam)) {
+    const bm = spawns.bookmarks.find((b) => b.index === urlBookmarkParam);
+    if (bm) {
+      activeBookmarkName = bm.name;
+      camera.fov = bm.fov ?? 46;
+      camera.updateProjectionMatrix();
+      camera.position.set(bm.position.x, bm.position.y, bm.position.z);
+      controls.target.set(bm.target.x, bm.target.y, bm.target.z);
+      camera.lookAt(controls.target);
+      controls.update();
+      focusTarget.copy(controls.target);
+      terrain.warm(camera.position, 2700);
+      farHorizon.update(camera.position);
+      townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), urlFreezeParam ? 0 : clock.elapsedTime);
+      updateHubVisibility();
+      npcs.updateVisibility(camera.position);
+      vegAndProps.updateShadowCulling(camera.position);
+      regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
+      materialPatcher.patchObject(scene);
+      sunCascade.updateFrustums();
+      sunCascade.update();
+      updateOpticsUniforms(0);
+    }
+  }
+  if (urlFreezeParam) {
+    qaFreeze = true;
+    qaFixedTime = 0;
+  }
+  if (urlHideHudParam) {
+    setAllOverlaysHidden(true);
+  }
+}
+await Promise.all([pbrLoadPromise, foliageLoadPromise]);
+qaReady = true;
+
+animate();

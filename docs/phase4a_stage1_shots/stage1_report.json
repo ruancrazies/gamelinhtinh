@@ -1,0 +1,552 @@
+{
+  "gpu": {
+    "vendor": "Google Inc. (NVIDIA)",
+    "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+    "isSoftwareRenderer": false,
+    "maxTextureSize": 16384,
+    "drawingBufferWidth": 1920,
+    "drawingBufferHeight": 1080,
+    "devicePixelRatio": 1,
+    "viewportWidth": 1920,
+    "viewportHeight": 1080
+  },
+  "foliageAssets": {
+    "ready": true,
+    "downloadMB": 6.84,
+    "gpuVramMB": 20,
+    "loadTimeMs": 5013.4,
+    "cachedChunks": 121,
+    "activeInstances": 1452,
+    "activePools": 18
+  },
+  "foreground": {
+    "S1_twilight": {
+      "r": 66.9,
+      "g": 31.3,
+      "b": 50.3,
+      "luma": 40.21,
+      "rg": 2.141,
+      "lab": [
+        17.54,
+        19.99,
+        -4.77
+      ]
+    },
+    "S1_noon": {
+      "r": 127.6,
+      "g": 82,
+      "b": 74.1,
+      "luma": 91.11,
+      "rg": 1.556,
+      "lab": [
+        39.73,
+        18.04,
+        12.53
+      ]
+    },
+    "R2_twilight": {
+      "r": 48.3,
+      "g": 46.2,
+      "b": 25,
+      "luma": 45.14,
+      "rg": 1.044,
+      "lab": [
+        18.71,
+        -3.03,
+        14
+      ]
+    },
+    "R2_noon": {
+      "r": 62,
+      "g": 76,
+      "b": 50.6,
+      "luma": 71.17,
+      "rg": 0.817,
+      "lab": [
+        30.46,
+        -10.94,
+        13.35
+      ]
+    },
+    "R10_twilight": {
+      "r": 47.3,
+      "g": 28,
+      "b": 10.8,
+      "luma": 30.87,
+      "rg": 1.686,
+      "lab": [
+        12.39,
+        7.34,
+        14.15
+      ]
+    },
+    "R10_noon": {
+      "r": 70.1,
+      "g": 46.9,
+      "b": 31,
+      "luma": 50.68,
+      "rg": 1.495,
+      "lab": [
+        21.69,
+        8.42,
+        14.45
+      ]
+    },
+    "R10_minDeltaE": {
+      "value": 11.75,
+      "nearest": "13",
+      "pass": false
+    }
+  },
+  "perf": {
+    "2": {
+      "medium": {
+        "gpuAvgMs": 16.27,
+        "gpuRange": [
+          13.09,
+          19.16
+        ],
+        "fps": 61.47,
+        "calls": 627,
+        "tris": 689648,
+        "vramMB": 310.88,
+        "vramDetail": {
+          "geo": 59.57,
+          "tex": 47.46,
+          "rt": 140.57
+        },
+        "jsHeapMB": 272,
+        "foliage": {
+          "ready": true,
+          "downloadMB": 6.84,
+          "gpuVramMB": 20,
+          "loadTimeMs": 5013.4,
+          "cachedChunks": 81,
+          "activeInstances": 15887,
+          "activePools": 22
+        },
+        "breakdown": {
+          "passes": {
+            "sceneRender": 11.798,
+            "sceneCopy": 0.327,
+            "gtao": 1.255,
+            "dof": 0,
+            "bloom": 0.935,
+            "output": 0.373,
+            "smaa": 1.485,
+            "film": 0.435,
+            "totalPassesMs": 16.608
+          },
+          "sceneCopyPlainMs": 0.334,
+          "sanitizerDeltaMs": -0.007,
+          "shadowsDeltaMs": 1.729,
+          "terrainDeltaMs": 6.394,
+          "scatterDeltaMs": 6.779
+        }
+      },
+      "high": {
+        "gpuAvgMs": 21.38,
+        "gpuRange": [
+          19.5,
+          24.59
+        ],
+        "fps": 46.78,
+        "calls": 882,
+        "tris": 1228852,
+        "vramMB": 395.64,
+        "vramDetail": {
+          "geo": 59.83,
+          "tex": 51.96,
+          "rt": 220.57
+        },
+        "jsHeapMB": 282.4,
+        "foliage": {
+          "ready": true,
+          "downloadMB": 6.84,
+          "gpuVramMB": 20,
+          "loadTimeMs": 5013.4,
+          "cachedChunks": 121,
+          "activeInstances": 19034,
+          "activePools": 22
+        },
+        "breakdown": {
+          "passes": {
+            "sceneRender": 15.69,
+            "sceneCopy": 0.329,
+            "gtao": 1.84,
+            "dof": 0.441,
+            "bloom": 0.917,
+            "output": 0.368,
+            "smaa": 1.436,
+            "film": 0.427,
+            "totalPassesMs": 21.448
+          },
+          "sceneCopyPlainMs": 0.329,
+          "sanitizerDeltaMs": 0,
+          "shadowsDeltaMs": 2.234,
+          "terrainDeltaMs": 6.651,
+          "scatterDeltaMs": 7.22
+        }
+      }
+    },
+    "9": {
+      "medium": {
+        "gpuAvgMs": 12.22,
+        "gpuRange": [
+          10.32,
+          13.48
+        ],
+        "fps": 81.81,
+        "calls": 359,
+        "tris": 201684,
+        "vramMB": 319.62,
+        "vramDetail": {
+          "geo": 68.31,
+          "tex": 47.46,
+          "rt": 140.57
+        },
+        "jsHeapMB": 322.4,
+        "foliage": {
+          "ready": true,
+          "downloadMB": 6.84,
+          "gpuVramMB": 20,
+          "loadTimeMs": 5013.4,
+          "cachedChunks": 81,
+          "activeInstances": 0,
+          "activePools": 0
+        },
+        "breakdown": {
+          "passes": {
+            "sceneRender": 7.421,
+            "sceneCopy": 0.349,
+            "gtao": 1.208,
+            "dof": 0,
+            "bloom": 0.945,
+            "output": 0.364,
+            "smaa": 1.654,
+            "film": 0.366,
+            "totalPassesMs": 12.307
+          },
+          "sceneCopyPlainMs": 0.349,
+          "sanitizerDeltaMs": 0,
+          "shadowsDeltaMs": 0.868,
+          "terrainDeltaMs": 6.236,
+          "scatterDeltaMs": 0.559
+        }
+      },
+      "high": {
+        "gpuAvgMs": 18.03,
+        "gpuRange": [
+          17.19,
+          20.19
+        ],
+        "fps": 55.47,
+        "calls": 393,
+        "tris": 292449,
+        "vramMB": 404.38,
+        "vramDetail": {
+          "geo": 68.57,
+          "tex": 51.96,
+          "rt": 220.57
+        },
+        "jsHeapMB": 339.9,
+        "foliage": {
+          "ready": true,
+          "downloadMB": 6.84,
+          "gpuVramMB": 20,
+          "loadTimeMs": 5013.4,
+          "cachedChunks": 120,
+          "activeInstances": 622,
+          "activePools": 4
+        },
+        "breakdown": {
+          "passes": {
+            "sceneRender": 12.835,
+            "sceneCopy": 0.281,
+            "gtao": 1.794,
+            "dof": 0.48,
+            "bloom": 0.833,
+            "output": 0.28,
+            "smaa": 1.143,
+            "film": 0.374,
+            "totalPassesMs": 18.02
+          },
+          "sceneCopyPlainMs": 0.282,
+          "sanitizerDeltaMs": -0.001,
+          "shadowsDeltaMs": 0.302,
+          "terrainDeltaMs": 11.125,
+          "scatterDeltaMs": 0.321
+        }
+      }
+    },
+    "11_S1": {
+      "medium": {
+        "gpuAvgMs": 9.92,
+        "gpuRange": [
+          9.68,
+          11.69
+        ],
+        "fps": 100.8,
+        "calls": 619,
+        "tris": 280820,
+        "vramMB": 309.57,
+        "vramDetail": {
+          "geo": 58.26,
+          "tex": 47.46,
+          "rt": 140.57
+        },
+        "jsHeapMB": 274.8,
+        "foliage": {
+          "ready": true,
+          "downloadMB": 6.84,
+          "gpuVramMB": 20,
+          "loadTimeMs": 5013.4,
+          "cachedChunks": 81,
+          "activeInstances": 976,
+          "activePools": 18
+        },
+        "breakdown": {
+          "passes": {
+            "sceneRender": 6.036,
+            "sceneCopy": 0.246,
+            "gtao": 0.644,
+            "dof": 0,
+            "bloom": 0.809,
+            "output": 0.265,
+            "smaa": 1.12,
+            "film": 0.378,
+            "totalPassesMs": 9.498
+          },
+          "sceneCopyPlainMs": 0.25,
+          "sanitizerDeltaMs": -0.004,
+          "shadowsDeltaMs": 0.191,
+          "terrainDeltaMs": 4.289,
+          "scatterDeltaMs": 1.26
+        }
+      },
+      "high": {
+        "gpuAvgMs": 13.95,
+        "gpuRange": [
+          12.65,
+          15.1
+        ],
+        "fps": 71.67,
+        "calls": 828,
+        "tris": 398549,
+        "vramMB": 394.33,
+        "vramDetail": {
+          "geo": 58.52,
+          "tex": 51.96,
+          "rt": 220.57
+        },
+        "jsHeapMB": 269,
+        "foliage": {
+          "ready": true,
+          "downloadMB": 6.84,
+          "gpuVramMB": 20,
+          "loadTimeMs": 5013.4,
+          "cachedChunks": 121,
+          "activeInstances": 1452,
+          "activePools": 18
+        },
+        "breakdown": {
+          "passes": {
+            "sceneRender": 9.76,
+            "sceneCopy": 0.254,
+            "gtao": 0.737,
+            "dof": 0.496,
+            "bloom": 0.821,
+            "output": 0.267,
+            "smaa": 1.175,
+            "film": 0.318,
+            "totalPassesMs": 13.828
+          },
+          "sceneCopyPlainMs": 0.253,
+          "sanitizerDeltaMs": 0.001,
+          "shadowsDeltaMs": 0.802,
+          "terrainDeltaMs": 7.075,
+          "scatterDeltaMs": 0.764
+        }
+      }
+    }
+  },
+  "teleport20": {
+    "maxVramMB": 480.17,
+    "endRegion20": {
+      "step": 20,
+      "id": "21",
+      "vramMB": 433.53,
+      "jsHeapMB": 333.8,
+      "loadedTowns": 1,
+      "cachedPropChunks": 121
+    },
+    "passVramUnder600": true,
+    "log": [
+      {
+        "step": 1,
+        "id": "1",
+        "vramMB": 406.87,
+        "jsHeapMB": 406.7,
+        "loadedTowns": 1,
+        "cachedPropChunks": 120
+      },
+      {
+        "step": 2,
+        "id": "2",
+        "vramMB": 396.87,
+        "jsHeapMB": 443.1,
+        "loadedTowns": 1,
+        "cachedPropChunks": 121
+      },
+      {
+        "step": 3,
+        "id": "4",
+        "vramMB": 424.47,
+        "jsHeapMB": 334.8,
+        "loadedTowns": 1,
+        "cachedPropChunks": 121
+      },
+      {
+        "step": 4,
+        "id": "5",
+        "vramMB": 410.51,
+        "jsHeapMB": 393.7,
+        "loadedTowns": 0,
+        "cachedPropChunks": 120
+      },
+      {
+        "step": 5,
+        "id": "6",
+        "vramMB": 429.28,
+        "jsHeapMB": 273.6,
+        "loadedTowns": 0,
+        "cachedPropChunks": 121
+      },
+      {
+        "step": 6,
+        "id": "6b",
+        "vramMB": 400.15,
+        "jsHeapMB": 384.3,
+        "loadedTowns": 0,
+        "cachedPropChunks": 121
+      },
+      {
+        "step": 7,
+        "id": "7",
+        "vramMB": 399.96,
+        "jsHeapMB": 253.6,
+        "loadedTowns": 1,
+        "cachedPropChunks": 126
+      },
+      {
+        "step": 8,
+        "id": "8",
+        "vramMB": 432.41,
+        "jsHeapMB": 407.8,
+        "loadedTowns": 1,
+        "cachedPropChunks": 121
+      },
+      {
+        "step": 9,
+        "id": "9",
+        "vramMB": 407.79,
+        "jsHeapMB": 267.3,
+        "loadedTowns": 0,
+        "cachedPropChunks": 120
+      },
+      {
+        "step": 10,
+        "id": "10",
+        "vramMB": 427.43,
+        "jsHeapMB": 352.5,
+        "loadedTowns": 1,
+        "cachedPropChunks": 121
+      },
+      {
+        "step": 11,
+        "id": "11",
+        "vramMB": 397.81,
+        "jsHeapMB": 415,
+        "loadedTowns": 1,
+        "cachedPropChunks": 121
+      },
+      {
+        "step": 12,
+        "id": "12",
+        "vramMB": 416.42,
+        "jsHeapMB": 374.3,
+        "loadedTowns": 1,
+        "cachedPropChunks": 121
+      },
+      {
+        "step": 13,
+        "id": "13",
+        "vramMB": 479.97,
+        "jsHeapMB": 545.4,
+        "loadedTowns": 1,
+        "cachedPropChunks": 121
+      },
+      {
+        "step": 14,
+        "id": "14",
+        "vramMB": 417.57,
+        "jsHeapMB": 483.9,
+        "loadedTowns": 1,
+        "cachedPropChunks": 121
+      },
+      {
+        "step": 15,
+        "id": "15",
+        "vramMB": 404.38,
+        "jsHeapMB": 543.9,
+        "loadedTowns": 0,
+        "cachedPropChunks": 121
+      },
+      {
+        "step": 16,
+        "id": "17",
+        "vramMB": 408.08,
+        "jsHeapMB": 400,
+        "loadedTowns": 1,
+        "cachedPropChunks": 121
+      },
+      {
+        "step": 17,
+        "id": "18",
+        "vramMB": 413.83,
+        "jsHeapMB": 482.7,
+        "loadedTowns": 0,
+        "cachedPropChunks": 121
+      },
+      {
+        "step": 18,
+        "id": "19",
+        "vramMB": 407.46,
+        "jsHeapMB": 300.9,
+        "loadedTowns": 0,
+        "cachedPropChunks": 121
+      },
+      {
+        "step": 19,
+        "id": "20",
+        "vramMB": 480.17,
+        "jsHeapMB": 429,
+        "loadedTowns": 1,
+        "cachedPropChunks": 121
+      },
+      {
+        "step": 20,
+        "id": "21",
+        "vramMB": 433.53,
+        "jsHeapMB": 333.8,
+        "loadedTowns": 1,
+        "cachedPropChunks": 121
+      }
+    ]
+  },
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}

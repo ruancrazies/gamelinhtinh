@@ -1,0 +1,2141 @@
+{
+  "capturedAt": "2026-12-10T18:33:56.470Z",
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "browser": {
+    "executablePath": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "version": "158.0.8127.108"
+  },
+  "host": {
+    "platform": "win32 10.0.26300",
+    "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+    "cpuCores": 8,
+    "totalRamGB": 15.7
+  },
+  "gpu": {
+    "vendor": "Google Inc. (NVIDIA)",
+    "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+    "isSoftwareRenderer": false,
+    "maxTextureSize": 16384,
+    "drawingBufferWidth": 1920,
+    "drawingBufferHeight": 1080,
+    "devicePixelRatio": 1,
+    "viewportWidth": 1920,
+    "viewportHeight": 1080
+  },
+  "pageErrors": [
+    "console.error: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "determinism": [
+    {
+      "shotId": "S1",
+      "identicalBytes": true,
+      "meanAbsDiff": 0,
+      "maxAbsDiff": 0,
+      "pctPixelsDiffGt1": 0
+    },
+    {
+      "shotId": "S1_19",
+      "identicalBytes": true,
+      "meanAbsDiff": 0,
+      "maxAbsDiff": 0,
+      "pctPixelsDiffGt1": 0
+    },
+    {
+      "shotId": "S2",
+      "identicalBytes": true,
+      "meanAbsDiff": 0,
+      "maxAbsDiff": 0,
+      "pctPixelsDiffGt1": 0
+    },
+    {
+      "shotId": "S3",
+      "identicalBytes": true,
+      "meanAbsDiff": 0,
+      "maxAbsDiff": 0,
+      "pctPixelsDiffGt1": 0
+    }
+  ],
+  "measurements": [
+    {
+      "shotId": "S1",
+      "tier": "low",
+      "state": {
+        "mode": "fly",
+        "flySpeed": 24,
+        "wireframe": false,
+        "hudVisible": true,
+        "transitionActive": false,
+        "lastCaptureSize": 0,
+        "bookmark": "S1 — Thảo Nguyên Huyết Nguyệt [11]",
+        "quality": "low",
+        "tod": "sunset",
+        "loadedChunks": 398,
+        "frozen": true,
+        "cameraPos": [
+          6742,
+          19.54,
+          -1512
+        ],
+        "targetPos": [
+          6758,
+          49.48,
+          -1629
+        ],
+        "focusTarget": [
+          6758,
+          49.48,
+          -1629
+        ],
+        "calls": 301,
+        "tris": 118492
+      },
+      "perf": {
+        "gpu": {
+          "vendor": "Google Inc. (NVIDIA)",
+          "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+          "isSoftwareRenderer": false,
+          "maxTextureSize": 16384,
+          "drawingBufferWidth": 1920,
+          "drawingBufferHeight": 1080,
+          "devicePixelRatio": 1,
+          "viewportWidth": 1920,
+          "viewportHeight": 1080
+        },
+        "renderPasses": [
+          {
+            "passIndex": 0,
+            "calls": 301,
+            "triangles": 118492,
+            "points": 0,
+            "lines": 0
+          }
+        ],
+        "totalCalls": 301,
+        "totalTriangles": 118492,
+        "totalPoints": 0,
+        "totalLines": 0,
+        "scenePassCalls": 301,
+        "scenePassTriangles": 118492,
+        "postPassCalls": 0,
+        "postPassTriangles": 0,
+        "vram": {
+          "isEstimate": true,
+          "note": "Estimate from scene BufferGeometries, Textures, bound WebGLRenderTargets (composer + shadows), and default framebuffer; WebGL cannot query hardware VRAM directly.",
+          "geometriesCount": 1445,
+          "texturesCount": 55,
+          "renderTargetsCount": 0,
+          "geometriesMB": 59.41,
+          "texturesMB": 10.67,
+          "renderTargetsMB": 0,
+          "framebufferMB": 63.28,
+          "totalEstimatedMB": 133.36
+        },
+        "timing": {
+          "sampleFrames": 45,
+          "rafAvgMs": 6.26,
+          "rafP95Ms": 7.3,
+          "rafMinMs": 2.9,
+          "rafMaxMs": 56.9,
+          "rafFps": 159.8,
+          "gpuTimerMethod": "EXT_disjoint_timer_query_webgl2",
+          "timerQueryExtensionAvailable": true,
+          "gpuSampleRuns": 3,
+          "gpuSampleFramesPerRun": 16,
+          "gpuRunMeansMs": [
+            2.14,
+            2.06,
+            2.24
+          ],
+          "gpuAvgMs": 2.15,
+          "gpuP95Ms": 2.27,
+          "gpuMinMs": 1.74,
+          "gpuMaxMs": 2.28,
+          "gpuStdDevAcrossRunsMs": 0.07,
+          "gpuCvAcrossRunsPct": 3.43,
+          "uncappedEstimatedFps": 465.46,
+          "vsyncLikelyCapped": true
+        }
+      }
+    },
+    {
+      "shotId": "S1",
+      "tier": "medium",
+      "state": {
+        "mode": "fly",
+        "flySpeed": 24,
+        "wireframe": false,
+        "hudVisible": true,
+        "transitionActive": false,
+        "lastCaptureSize": 0,
+        "bookmark": "S1 — Thảo Nguyên Huyết Nguyệt [11]",
+        "quality": "medium",
+        "tod": "sunset",
+        "loadedChunks": 398,
+        "frozen": true,
+        "cameraPos": [
+          6742,
+          19.54,
+          -1512
+        ],
+        "targetPos": [
+          6758,
+          49.48,
+          -1629
+        ],
+        "focusTarget": [
+          6758,
+          49.48,
+          -1629
+        ],
+        "calls": 301,
+        "tris": 118492
+      },
+      "perf": {
+        "gpu": {
+          "vendor": "Google Inc. (NVIDIA)",
+          "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+          "isSoftwareRenderer": false,
+          "maxTextureSize": 16384,
+          "drawingBufferWidth": 1920,
+          "drawingBufferHeight": 1080,
+          "devicePixelRatio": 1,
+          "viewportWidth": 1920,
+          "viewportHeight": 1080
+        },
+        "renderPasses": [
+          {
+            "passIndex": 0,
+            "calls": 1137,
+            "triangles": 618046,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 1,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 2,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 3,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 4,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 5,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 6,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 7,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 8,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 9,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 10,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 11,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 12,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 13,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 14,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 15,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          }
+        ],
+        "totalCalls": 1152,
+        "totalTriangles": 618061,
+        "totalPoints": 0,
+        "totalLines": 0,
+        "scenePassCalls": 1137,
+        "scenePassTriangles": 618046,
+        "postPassCalls": 15,
+        "postPassTriangles": 15,
+        "vram": {
+          "isEstimate": true,
+          "note": "Estimate from scene BufferGeometries, Textures, bound WebGLRenderTargets (composer + shadows), and default framebuffer; WebGL cannot query hardware VRAM directly.",
+          "geometriesCount": 1445,
+          "texturesCount": 55,
+          "renderTargetsCount": 15,
+          "geometriesMB": 59.41,
+          "texturesMB": 10.67,
+          "renderTargetsMB": 109.2,
+          "framebufferMB": 63.28,
+          "totalEstimatedMB": 242.56
+        },
+        "timing": {
+          "sampleFrames": 45,
+          "rafAvgMs": 10.94,
+          "rafP95Ms": 13.2,
+          "rafMinMs": 7.1,
+          "rafMaxMs": 57.5,
+          "rafFps": 91.41,
+          "gpuTimerMethod": "EXT_disjoint_timer_query_webgl2",
+          "timerQueryExtensionAvailable": true,
+          "gpuSampleRuns": 3,
+          "gpuSampleFramesPerRun": 16,
+          "gpuRunMeansMs": [
+            3.91,
+            3.67,
+            3.63
+          ],
+          "gpuAvgMs": 3.74,
+          "gpuP95Ms": 4.01,
+          "gpuMinMs": 3.57,
+          "gpuMaxMs": 4.49,
+          "gpuStdDevAcrossRunsMs": 0.12,
+          "gpuCvAcrossRunsPct": 3.31,
+          "uncappedEstimatedFps": 267.7,
+          "vsyncLikelyCapped": true
+        }
+      }
+    },
+    {
+      "shotId": "S1",
+      "tier": "high",
+      "state": {
+        "mode": "fly",
+        "flySpeed": 24,
+        "wireframe": false,
+        "hudVisible": true,
+        "transitionActive": false,
+        "lastCaptureSize": 0,
+        "bookmark": "S1 — Thảo Nguyên Huyết Nguyệt [11]",
+        "quality": "high",
+        "tod": "sunset",
+        "loadedChunks": 398,
+        "frozen": true,
+        "cameraPos": [
+          6742,
+          19.54,
+          -1512
+        ],
+        "targetPos": [
+          6758,
+          49.48,
+          -1629
+        ],
+        "focusTarget": [
+          6758,
+          49.48,
+          -1629
+        ],
+        "calls": 301,
+        "tris": 118492
+      },
+      "perf": {
+        "gpu": {
+          "vendor": "Google Inc. (NVIDIA)",
+          "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+          "isSoftwareRenderer": false,
+          "maxTextureSize": 16384,
+          "drawingBufferWidth": 1920,
+          "drawingBufferHeight": 1080,
+          "devicePixelRatio": 1,
+          "viewportWidth": 1920,
+          "viewportHeight": 1080
+        },
+        "renderPasses": [
+          {
+            "passIndex": 0,
+            "calls": 1137,
+            "triangles": 618046,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 1,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 2,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 3,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 4,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 5,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 6,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 7,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 8,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 9,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 10,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 11,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 12,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 13,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 14,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 15,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          }
+        ],
+        "totalCalls": 1152,
+        "totalTriangles": 618061,
+        "totalPoints": 0,
+        "totalLines": 0,
+        "scenePassCalls": 1137,
+        "scenePassTriangles": 618046,
+        "postPassCalls": 15,
+        "postPassTriangles": 15,
+        "vram": {
+          "isEstimate": true,
+          "note": "Estimate from scene BufferGeometries, Textures, bound WebGLRenderTargets (composer + shadows), and default framebuffer; WebGL cannot query hardware VRAM directly.",
+          "geometriesCount": 1445,
+          "texturesCount": 55,
+          "renderTargetsCount": 15,
+          "geometriesMB": 59.41,
+          "texturesMB": 10.67,
+          "renderTargetsMB": 109.2,
+          "framebufferMB": 63.28,
+          "totalEstimatedMB": 242.56
+        },
+        "timing": {
+          "sampleFrames": 45,
+          "rafAvgMs": 11.46,
+          "rafP95Ms": 19.1,
+          "rafMinMs": 5.2,
+          "rafMaxMs": 61.3,
+          "rafFps": 87.26,
+          "gpuTimerMethod": "EXT_disjoint_timer_query_webgl2",
+          "timerQueryExtensionAvailable": true,
+          "gpuSampleRuns": 3,
+          "gpuSampleFramesPerRun": 16,
+          "gpuRunMeansMs": [
+            3.66,
+            3.62,
+            3.62
+          ],
+          "gpuAvgMs": 3.63,
+          "gpuP95Ms": 3.86,
+          "gpuMinMs": 3.58,
+          "gpuMaxMs": 4.01,
+          "gpuStdDevAcrossRunsMs": 0.02,
+          "gpuCvAcrossRunsPct": 0.52,
+          "uncappedEstimatedFps": 275.15,
+          "vsyncLikelyCapped": true
+        }
+      }
+    },
+    {
+      "shotId": "S1_19",
+      "tier": "low",
+      "state": {
+        "mode": "fly",
+        "flySpeed": 24,
+        "wireframe": false,
+        "hudVisible": true,
+        "transitionActive": false,
+        "lastCaptureSize": 0,
+        "bookmark": "S1 phụ — Sa Mạc Cát Đỏ [19]",
+        "quality": "low",
+        "tod": "sunset",
+        "loadedChunks": 398,
+        "frozen": true,
+        "cameraPos": [
+          450,
+          112.25,
+          7600
+        ],
+        "targetPos": [
+          1152,
+          196.98,
+          8201
+        ],
+        "focusTarget": [
+          1152,
+          196.98,
+          8201
+        ],
+        "calls": 140,
+        "tris": 93188
+      },
+      "perf": {
+        "gpu": {
+          "vendor": "Google Inc. (NVIDIA)",
+          "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+          "isSoftwareRenderer": false,
+          "maxTextureSize": 16384,
+          "drawingBufferWidth": 1920,
+          "drawingBufferHeight": 1080,
+          "devicePixelRatio": 1,
+          "viewportWidth": 1920,
+          "viewportHeight": 1080
+        },
+        "renderPasses": [
+          {
+            "passIndex": 0,
+            "calls": 140,
+            "triangles": 93188,
+            "points": 0,
+            "lines": 0
+          }
+        ],
+        "totalCalls": 140,
+        "totalTriangles": 93188,
+        "totalPoints": 0,
+        "totalLines": 0,
+        "scenePassCalls": 140,
+        "scenePassTriangles": 93188,
+        "postPassCalls": 0,
+        "postPassTriangles": 0,
+        "vram": {
+          "isEstimate": true,
+          "note": "Estimate from scene BufferGeometries, Textures, bound WebGLRenderTargets (composer + shadows), and default framebuffer; WebGL cannot query hardware VRAM directly.",
+          "geometriesCount": 1466,
+          "texturesCount": 56,
+          "renderTargetsCount": 0,
+          "geometriesMB": 56.21,
+          "texturesMB": 11,
+          "renderTargetsMB": 0,
+          "framebufferMB": 63.28,
+          "totalEstimatedMB": 130.49
+        },
+        "timing": {
+          "sampleFrames": 45,
+          "rafAvgMs": 4.56,
+          "rafP95Ms": 7.8,
+          "rafMinMs": 2.7,
+          "rafMaxMs": 38.4,
+          "rafFps": 219.51,
+          "gpuTimerMethod": "readPixels_1x1_sync",
+          "timerQueryExtensionAvailable": true,
+          "gpuSampleRuns": 3,
+          "gpuSampleFramesPerRun": 16,
+          "gpuRunMeansMs": [
+            1.42,
+            1.71,
+            3.63
+          ],
+          "gpuAvgMs": 2.34,
+          "gpuP95Ms": 4.1,
+          "gpuMinMs": 1.33,
+          "gpuMaxMs": 4.2,
+          "gpuStdDevAcrossRunsMs": 0.98,
+          "gpuCvAcrossRunsPct": 43.52,
+          "uncappedEstimatedFps": 426.55,
+          "vsyncLikelyCapped": true
+        }
+      }
+    },
+    {
+      "shotId": "S1_19",
+      "tier": "medium",
+      "state": {
+        "mode": "fly",
+        "flySpeed": 24,
+        "wireframe": false,
+        "hudVisible": true,
+        "transitionActive": false,
+        "lastCaptureSize": 0,
+        "bookmark": "S1 phụ — Sa Mạc Cát Đỏ [19]",
+        "quality": "medium",
+        "tod": "sunset",
+        "loadedChunks": 398,
+        "frozen": true,
+        "cameraPos": [
+          450,
+          112.25,
+          7600
+        ],
+        "targetPos": [
+          1152,
+          196.98,
+          8201
+        ],
+        "focusTarget": [
+          1152,
+          196.98,
+          8201
+        ],
+        "calls": 140,
+        "tris": 93188
+      },
+      "perf": {
+        "gpu": {
+          "vendor": "Google Inc. (NVIDIA)",
+          "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+          "isSoftwareRenderer": false,
+          "maxTextureSize": 16384,
+          "drawingBufferWidth": 1920,
+          "drawingBufferHeight": 1080,
+          "devicePixelRatio": 1,
+          "viewportWidth": 1920,
+          "viewportHeight": 1080
+        },
+        "renderPasses": [
+          {
+            "passIndex": 0,
+            "calls": 792,
+            "triangles": 541982,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 1,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 2,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 3,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 4,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 5,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 6,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 7,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 8,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 9,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 10,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 11,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 12,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 13,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 14,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 15,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          }
+        ],
+        "totalCalls": 807,
+        "totalTriangles": 541997,
+        "totalPoints": 0,
+        "totalLines": 0,
+        "scenePassCalls": 792,
+        "scenePassTriangles": 541982,
+        "postPassCalls": 15,
+        "postPassTriangles": 15,
+        "vram": {
+          "isEstimate": true,
+          "note": "Estimate from scene BufferGeometries, Textures, bound WebGLRenderTargets (composer + shadows), and default framebuffer; WebGL cannot query hardware VRAM directly.",
+          "geometriesCount": 1466,
+          "texturesCount": 56,
+          "renderTargetsCount": 14,
+          "geometriesMB": 56.21,
+          "texturesMB": 11,
+          "renderTargetsMB": 77.2,
+          "framebufferMB": 63.28,
+          "totalEstimatedMB": 207.69
+        },
+        "timing": {
+          "sampleFrames": 45,
+          "rafAvgMs": 8.57,
+          "rafP95Ms": 14.4,
+          "rafMinMs": 5.5,
+          "rafMaxMs": 39.7,
+          "rafFps": 116.7,
+          "gpuTimerMethod": "EXT_disjoint_timer_query_webgl2",
+          "timerQueryExtensionAvailable": true,
+          "gpuSampleRuns": 3,
+          "gpuSampleFramesPerRun": 16,
+          "gpuRunMeansMs": [
+            3.11,
+            3.19,
+            3.16
+          ],
+          "gpuAvgMs": 3.16,
+          "gpuP95Ms": 3.35,
+          "gpuMinMs": 2.93,
+          "gpuMaxMs": 3.36,
+          "gpuStdDevAcrossRunsMs": 0.03,
+          "gpuCvAcrossRunsPct": 1.05,
+          "uncappedEstimatedFps": 316.88,
+          "vsyncLikelyCapped": true
+        }
+      }
+    },
+    {
+      "shotId": "S1_19",
+      "tier": "high",
+      "state": {
+        "mode": "fly",
+        "flySpeed": 24,
+        "wireframe": false,
+        "hudVisible": true,
+        "transitionActive": false,
+        "lastCaptureSize": 0,
+        "bookmark": "S1 phụ — Sa Mạc Cát Đỏ [19]",
+        "quality": "high",
+        "tod": "sunset",
+        "loadedChunks": 398,
+        "frozen": true,
+        "cameraPos": [
+          450,
+          112.25,
+          7600
+        ],
+        "targetPos": [
+          1152,
+          196.98,
+          8201
+        ],
+        "focusTarget": [
+          1152,
+          196.98,
+          8201
+        ],
+        "calls": 140,
+        "tris": 93188
+      },
+      "perf": {
+        "gpu": {
+          "vendor": "Google Inc. (NVIDIA)",
+          "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+          "isSoftwareRenderer": false,
+          "maxTextureSize": 16384,
+          "drawingBufferWidth": 1920,
+          "drawingBufferHeight": 1080,
+          "devicePixelRatio": 1,
+          "viewportWidth": 1920,
+          "viewportHeight": 1080
+        },
+        "renderPasses": [
+          {
+            "passIndex": 0,
+            "calls": 792,
+            "triangles": 541982,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 1,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 2,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 3,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 4,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 5,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 6,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 7,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 8,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 9,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 10,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 11,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 12,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 13,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 14,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 15,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          }
+        ],
+        "totalCalls": 807,
+        "totalTriangles": 541997,
+        "totalPoints": 0,
+        "totalLines": 0,
+        "scenePassCalls": 792,
+        "scenePassTriangles": 541982,
+        "postPassCalls": 15,
+        "postPassTriangles": 15,
+        "vram": {
+          "isEstimate": true,
+          "note": "Estimate from scene BufferGeometries, Textures, bound WebGLRenderTargets (composer + shadows), and default framebuffer; WebGL cannot query hardware VRAM directly.",
+          "geometriesCount": 1466,
+          "texturesCount": 56,
+          "renderTargetsCount": 14,
+          "geometriesMB": 56.21,
+          "texturesMB": 11,
+          "renderTargetsMB": 77.2,
+          "framebufferMB": 63.28,
+          "totalEstimatedMB": 207.69
+        },
+        "timing": {
+          "sampleFrames": 45,
+          "rafAvgMs": 8.04,
+          "rafP95Ms": 11.1,
+          "rafMinMs": 5.4,
+          "rafMaxMs": 41.2,
+          "rafFps": 124.38,
+          "gpuTimerMethod": "EXT_disjoint_timer_query_webgl2",
+          "timerQueryExtensionAvailable": true,
+          "gpuSampleRuns": 3,
+          "gpuSampleFramesPerRun": 16,
+          "gpuRunMeansMs": [
+            3.14,
+            3.1,
+            3.07
+          ],
+          "gpuAvgMs": 3.1,
+          "gpuP95Ms": 3.33,
+          "gpuMinMs": 2.91,
+          "gpuMaxMs": 3.37,
+          "gpuStdDevAcrossRunsMs": 0.03,
+          "gpuCvAcrossRunsPct": 0.92,
+          "uncappedEstimatedFps": 322.48,
+          "vsyncLikelyCapped": true
+        }
+      }
+    },
+    {
+      "shotId": "S2",
+      "tier": "low",
+      "state": {
+        "mode": "fly",
+        "flySpeed": 24,
+        "wireframe": false,
+        "hudVisible": true,
+        "transitionActive": false,
+        "lastCaptureSize": 0,
+        "bookmark": "S2 — Nghịch Thiên Thành (Bình minh)",
+        "quality": "low",
+        "tod": "golden_hour",
+        "loadedChunks": 398,
+        "frozen": true,
+        "cameraPos": [
+          1610,
+          276.98,
+          -4330
+        ],
+        "targetPos": [
+          2040,
+          1100,
+          -6000
+        ],
+        "focusTarget": [
+          2040,
+          1100,
+          -6000
+        ],
+        "calls": 144,
+        "tris": 130134
+      },
+      "perf": {
+        "gpu": {
+          "vendor": "Google Inc. (NVIDIA)",
+          "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+          "isSoftwareRenderer": false,
+          "maxTextureSize": 16384,
+          "drawingBufferWidth": 1920,
+          "drawingBufferHeight": 1080,
+          "devicePixelRatio": 1,
+          "viewportWidth": 1920,
+          "viewportHeight": 1080
+        },
+        "renderPasses": [
+          {
+            "passIndex": 0,
+            "calls": 144,
+            "triangles": 130134,
+            "points": 0,
+            "lines": 0
+          }
+        ],
+        "totalCalls": 144,
+        "totalTriangles": 130134,
+        "totalPoints": 0,
+        "totalLines": 0,
+        "scenePassCalls": 144,
+        "scenePassTriangles": 130134,
+        "postPassCalls": 0,
+        "postPassTriangles": 0,
+        "vram": {
+          "isEstimate": true,
+          "note": "Estimate from scene BufferGeometries, Textures, bound WebGLRenderTargets (composer + shadows), and default framebuffer; WebGL cannot query hardware VRAM directly.",
+          "geometriesCount": 1322,
+          "texturesCount": 55,
+          "renderTargetsCount": 0,
+          "geometriesMB": 67.74,
+          "texturesMB": 10.67,
+          "renderTargetsMB": 0,
+          "framebufferMB": 63.28,
+          "totalEstimatedMB": 141.69
+        },
+        "timing": {
+          "sampleFrames": 45,
+          "rafAvgMs": 4.94,
+          "rafP95Ms": 8.9,
+          "rafMinMs": 2.5,
+          "rafMaxMs": 47.1,
+          "rafFps": 202.25,
+          "gpuTimerMethod": "EXT_disjoint_timer_query_webgl2",
+          "timerQueryExtensionAvailable": true,
+          "gpuSampleRuns": 3,
+          "gpuSampleFramesPerRun": 16,
+          "gpuRunMeansMs": [
+            0.97,
+            0.95,
+            0.98
+          ],
+          "gpuAvgMs": 0.97,
+          "gpuP95Ms": 1.05,
+          "gpuMinMs": 0.91,
+          "gpuMaxMs": 1.06,
+          "gpuStdDevAcrossRunsMs": 0.01,
+          "gpuCvAcrossRunsPct": 1.29,
+          "uncappedEstimatedFps": 1033.58,
+          "vsyncLikelyCapped": true
+        }
+      }
+    },
+    {
+      "shotId": "S2",
+      "tier": "medium",
+      "state": {
+        "mode": "fly",
+        "flySpeed": 24,
+        "wireframe": false,
+        "hudVisible": true,
+        "transitionActive": false,
+        "lastCaptureSize": 0,
+        "bookmark": "S2 — Nghịch Thiên Thành (Bình minh)",
+        "quality": "medium",
+        "tod": "golden_hour",
+        "loadedChunks": 398,
+        "frozen": true,
+        "cameraPos": [
+          1610,
+          276.98,
+          -4330
+        ],
+        "targetPos": [
+          2040,
+          1100,
+          -6000
+        ],
+        "focusTarget": [
+          2040,
+          1100,
+          -6000
+        ],
+        "calls": 144,
+        "tris": 130134
+      },
+      "perf": {
+        "gpu": {
+          "vendor": "Google Inc. (NVIDIA)",
+          "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+          "isSoftwareRenderer": false,
+          "maxTextureSize": 16384,
+          "drawingBufferWidth": 1920,
+          "drawingBufferHeight": 1080,
+          "devicePixelRatio": 1,
+          "viewportWidth": 1920,
+          "viewportHeight": 1080
+        },
+        "renderPasses": [
+          {
+            "passIndex": 0,
+            "calls": 827,
+            "triangles": 589500,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 1,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 2,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 3,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 4,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 5,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 6,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 7,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 8,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 9,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 10,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 11,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 12,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 13,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 14,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 15,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          }
+        ],
+        "totalCalls": 842,
+        "totalTriangles": 589515,
+        "totalPoints": 0,
+        "totalLines": 0,
+        "scenePassCalls": 827,
+        "scenePassTriangles": 589500,
+        "postPassCalls": 15,
+        "postPassTriangles": 15,
+        "vram": {
+          "isEstimate": true,
+          "note": "Estimate from scene BufferGeometries, Textures, bound WebGLRenderTargets (composer + shadows), and default framebuffer; WebGL cannot query hardware VRAM directly.",
+          "geometriesCount": 1322,
+          "texturesCount": 55,
+          "renderTargetsCount": 14,
+          "geometriesMB": 67.74,
+          "texturesMB": 10.67,
+          "renderTargetsMB": 77.2,
+          "framebufferMB": 63.28,
+          "totalEstimatedMB": 218.89
+        },
+        "timing": {
+          "sampleFrames": 45,
+          "rafAvgMs": 8.67,
+          "rafP95Ms": 10.4,
+          "rafMinMs": 1.1,
+          "rafMaxMs": 58,
+          "rafFps": 115.3,
+          "gpuTimerMethod": "EXT_disjoint_timer_query_webgl2",
+          "timerQueryExtensionAvailable": true,
+          "gpuSampleRuns": 3,
+          "gpuSampleFramesPerRun": 16,
+          "gpuRunMeansMs": [
+            2.9,
+            2.82,
+            2.8
+          ],
+          "gpuAvgMs": 2.84,
+          "gpuP95Ms": 3.01,
+          "gpuMinMs": 2.66,
+          "gpuMaxMs": 3.67,
+          "gpuStdDevAcrossRunsMs": 0.04,
+          "gpuCvAcrossRunsPct": 1.52,
+          "uncappedEstimatedFps": 352.08,
+          "vsyncLikelyCapped": true
+        }
+      }
+    },
+    {
+      "shotId": "S2",
+      "tier": "high",
+      "state": {
+        "mode": "fly",
+        "flySpeed": 24,
+        "wireframe": false,
+        "hudVisible": true,
+        "transitionActive": false,
+        "lastCaptureSize": 0,
+        "bookmark": "S2 — Nghịch Thiên Thành (Bình minh)",
+        "quality": "high",
+        "tod": "golden_hour",
+        "loadedChunks": 398,
+        "frozen": true,
+        "cameraPos": [
+          1610,
+          276.98,
+          -4330
+        ],
+        "targetPos": [
+          2040,
+          1100,
+          -6000
+        ],
+        "focusTarget": [
+          2040,
+          1100,
+          -6000
+        ],
+        "calls": 144,
+        "tris": 130134
+      },
+      "perf": {
+        "gpu": {
+          "vendor": "Google Inc. (NVIDIA)",
+          "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+          "isSoftwareRenderer": false,
+          "maxTextureSize": 16384,
+          "drawingBufferWidth": 1920,
+          "drawingBufferHeight": 1080,
+          "devicePixelRatio": 1,
+          "viewportWidth": 1920,
+          "viewportHeight": 1080
+        },
+        "renderPasses": [
+          {
+            "passIndex": 0,
+            "calls": 827,
+            "triangles": 589500,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 1,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 2,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 3,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 4,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 5,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 6,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 7,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 8,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 9,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 10,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 11,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 12,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 13,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 14,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 15,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          }
+        ],
+        "totalCalls": 842,
+        "totalTriangles": 589515,
+        "totalPoints": 0,
+        "totalLines": 0,
+        "scenePassCalls": 827,
+        "scenePassTriangles": 589500,
+        "postPassCalls": 15,
+        "postPassTriangles": 15,
+        "vram": {
+          "isEstimate": true,
+          "note": "Estimate from scene BufferGeometries, Textures, bound WebGLRenderTargets (composer + shadows), and default framebuffer; WebGL cannot query hardware VRAM directly.",
+          "geometriesCount": 1322,
+          "texturesCount": 55,
+          "renderTargetsCount": 14,
+          "geometriesMB": 67.74,
+          "texturesMB": 10.67,
+          "renderTargetsMB": 77.2,
+          "framebufferMB": 63.28,
+          "totalEstimatedMB": 218.89
+        },
+        "timing": {
+          "sampleFrames": 45,
+          "rafAvgMs": 8.24,
+          "rafP95Ms": 11.9,
+          "rafMinMs": 4.9,
+          "rafMaxMs": 39.2,
+          "rafFps": 121.29,
+          "gpuTimerMethod": "EXT_disjoint_timer_query_webgl2",
+          "timerQueryExtensionAvailable": true,
+          "gpuSampleRuns": 3,
+          "gpuSampleFramesPerRun": 16,
+          "gpuRunMeansMs": [
+            2.83,
+            2.82,
+            2.8
+          ],
+          "gpuAvgMs": 2.82,
+          "gpuP95Ms": 2.98,
+          "gpuMinMs": 2.71,
+          "gpuMaxMs": 3,
+          "gpuStdDevAcrossRunsMs": 0.01,
+          "gpuCvAcrossRunsPct": 0.44,
+          "uncappedEstimatedFps": 354.84,
+          "vsyncLikelyCapped": true
+        }
+      }
+    },
+    {
+      "shotId": "S3",
+      "tier": "low",
+      "state": {
+        "mode": "fly",
+        "flySpeed": 24,
+        "wireframe": false,
+        "hudVisible": true,
+        "transitionActive": false,
+        "lastCaptureSize": 0,
+        "bookmark": "S3 — Cung Điện Đáy Biển [6]",
+        "quality": "low",
+        "tod": "noon",
+        "loadedChunks": 392,
+        "frozen": true,
+        "cameraPos": [
+          -15985,
+          -58.6,
+          -140
+        ],
+        "targetPos": [
+          -16100,
+          -79.44,
+          -180
+        ],
+        "focusTarget": [
+          -16100,
+          -79.44,
+          -180
+        ],
+        "calls": 203,
+        "tris": 107456
+      },
+      "perf": {
+        "gpu": {
+          "vendor": "Google Inc. (NVIDIA)",
+          "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+          "isSoftwareRenderer": false,
+          "maxTextureSize": 16384,
+          "drawingBufferWidth": 1920,
+          "drawingBufferHeight": 1080,
+          "devicePixelRatio": 1,
+          "viewportWidth": 1920,
+          "viewportHeight": 1080
+        },
+        "renderPasses": [
+          {
+            "passIndex": 0,
+            "calls": 203,
+            "triangles": 107456,
+            "points": 0,
+            "lines": 0
+          }
+        ],
+        "totalCalls": 203,
+        "totalTriangles": 107456,
+        "totalPoints": 0,
+        "totalLines": 0,
+        "scenePassCalls": 203,
+        "scenePassTriangles": 107456,
+        "postPassCalls": 0,
+        "postPassTriangles": 0,
+        "vram": {
+          "isEstimate": true,
+          "note": "Estimate from scene BufferGeometries, Textures, bound WebGLRenderTargets (composer + shadows), and default framebuffer; WebGL cannot query hardware VRAM directly.",
+          "geometriesCount": 1609,
+          "texturesCount": 56,
+          "renderTargetsCount": 0,
+          "geometriesMB": 51.9,
+          "texturesMB": 11,
+          "renderTargetsMB": 0,
+          "framebufferMB": 63.28,
+          "totalEstimatedMB": 126.18
+        },
+        "timing": {
+          "sampleFrames": 45,
+          "rafAvgMs": 4.82,
+          "rafP95Ms": 6,
+          "rafMinMs": 3,
+          "rafMaxMs": 40.2,
+          "rafFps": 207.56,
+          "gpuTimerMethod": "readPixels_1x1_sync",
+          "timerQueryExtensionAvailable": true,
+          "gpuSampleRuns": 3,
+          "gpuSampleFramesPerRun": 16,
+          "gpuRunMeansMs": [
+            4.24,
+            1.8,
+            4.63
+          ],
+          "gpuAvgMs": 3.56,
+          "gpuP95Ms": 5.2,
+          "gpuMinMs": 1.43,
+          "gpuMaxMs": 5.3,
+          "gpuStdDevAcrossRunsMs": 1.25,
+          "gpuCvAcrossRunsPct": 35.21,
+          "uncappedEstimatedFps": 281.17,
+          "vsyncLikelyCapped": true
+        }
+      }
+    },
+    {
+      "shotId": "S3",
+      "tier": "medium",
+      "state": {
+        "mode": "fly",
+        "flySpeed": 24,
+        "wireframe": false,
+        "hudVisible": true,
+        "transitionActive": false,
+        "lastCaptureSize": 0,
+        "bookmark": "S3 — Cung Điện Đáy Biển [6]",
+        "quality": "medium",
+        "tod": "noon",
+        "loadedChunks": 392,
+        "frozen": true,
+        "cameraPos": [
+          -15985,
+          -58.6,
+          -140
+        ],
+        "targetPos": [
+          -16100,
+          -79.44,
+          -180
+        ],
+        "focusTarget": [
+          -16100,
+          -79.44,
+          -180
+        ],
+        "calls": 203,
+        "tris": 107456
+      },
+      "perf": {
+        "gpu": {
+          "vendor": "Google Inc. (NVIDIA)",
+          "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+          "isSoftwareRenderer": false,
+          "maxTextureSize": 16384,
+          "drawingBufferWidth": 1920,
+          "drawingBufferHeight": 1080,
+          "devicePixelRatio": 1,
+          "viewportWidth": 1920,
+          "viewportHeight": 1080
+        },
+        "renderPasses": [
+          {
+            "passIndex": 0,
+            "calls": 938,
+            "triangles": 568970,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 1,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 2,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 3,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 4,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 5,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 6,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 7,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 8,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 9,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 10,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 11,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 12,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 13,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 14,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 15,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          }
+        ],
+        "totalCalls": 953,
+        "totalTriangles": 568985,
+        "totalPoints": 0,
+        "totalLines": 0,
+        "scenePassCalls": 938,
+        "scenePassTriangles": 568970,
+        "postPassCalls": 15,
+        "postPassTriangles": 15,
+        "vram": {
+          "isEstimate": true,
+          "note": "Estimate from scene BufferGeometries, Textures, bound WebGLRenderTargets (composer + shadows), and default framebuffer; WebGL cannot query hardware VRAM directly.",
+          "geometriesCount": 1609,
+          "texturesCount": 56,
+          "renderTargetsCount": 15,
+          "geometriesMB": 51.9,
+          "texturesMB": 11,
+          "renderTargetsMB": 109.2,
+          "framebufferMB": 63.28,
+          "totalEstimatedMB": 235.38
+        },
+        "timing": {
+          "sampleFrames": 45,
+          "rafAvgMs": 8.58,
+          "rafP95Ms": 11,
+          "rafMinMs": 5.7,
+          "rafMaxMs": 41.4,
+          "rafFps": 116.61,
+          "gpuTimerMethod": "EXT_disjoint_timer_query_webgl2",
+          "timerQueryExtensionAvailable": true,
+          "gpuSampleRuns": 3,
+          "gpuSampleFramesPerRun": 16,
+          "gpuRunMeansMs": [
+            3.74,
+            3.72,
+            3.62
+          ],
+          "gpuAvgMs": 3.69,
+          "gpuP95Ms": 3.92,
+          "gpuMinMs": 3.46,
+          "gpuMaxMs": 3.95,
+          "gpuStdDevAcrossRunsMs": 0.05,
+          "gpuCvAcrossRunsPct": 1.42,
+          "uncappedEstimatedFps": 270.81,
+          "vsyncLikelyCapped": true
+        }
+      }
+    },
+    {
+      "shotId": "S3",
+      "tier": "high",
+      "state": {
+        "mode": "fly",
+        "flySpeed": 24,
+        "wireframe": false,
+        "hudVisible": true,
+        "transitionActive": false,
+        "lastCaptureSize": 0,
+        "bookmark": "S3 — Cung Điện Đáy Biển [6]",
+        "quality": "high",
+        "tod": "noon",
+        "loadedChunks": 392,
+        "frozen": true,
+        "cameraPos": [
+          -15985,
+          -58.6,
+          -140
+        ],
+        "targetPos": [
+          -16100,
+          -79.44,
+          -180
+        ],
+        "focusTarget": [
+          -16100,
+          -79.44,
+          -180
+        ],
+        "calls": 203,
+        "tris": 107456
+      },
+      "perf": {
+        "gpu": {
+          "vendor": "Google Inc. (NVIDIA)",
+          "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+          "isSoftwareRenderer": false,
+          "maxTextureSize": 16384,
+          "drawingBufferWidth": 1920,
+          "drawingBufferHeight": 1080,
+          "devicePixelRatio": 1,
+          "viewportWidth": 1920,
+          "viewportHeight": 1080
+        },
+        "renderPasses": [
+          {
+            "passIndex": 0,
+            "calls": 938,
+            "triangles": 568970,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 1,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 2,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 3,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 4,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 5,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 6,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 7,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 8,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 9,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 10,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 11,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 12,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 13,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 14,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          },
+          {
+            "passIndex": 15,
+            "calls": 1,
+            "triangles": 1,
+            "points": 0,
+            "lines": 0
+          }
+        ],
+        "totalCalls": 953,
+        "totalTriangles": 568985,
+        "totalPoints": 0,
+        "totalLines": 0,
+        "scenePassCalls": 938,
+        "scenePassTriangles": 568970,
+        "postPassCalls": 15,
+        "postPassTriangles": 15,
+        "vram": {
+          "isEstimate": true,
+          "note": "Estimate from scene BufferGeometries, Textures, bound WebGLRenderTargets (composer + shadows), and default framebuffer; WebGL cannot query hardware VRAM directly.",
+          "geometriesCount": 1609,
+          "texturesCount": 56,
+          "renderTargetsCount": 15,
+          "geometriesMB": 51.9,
+          "texturesMB": 11,
+          "renderTargetsMB": 109.2,
+          "framebufferMB": 63.28,
+          "totalEstimatedMB": 235.38
+        },
+        "timing": {
+          "sampleFrames": 45,
+          "rafAvgMs": 8.73,
+          "rafP95Ms": 11.4,
+          "rafMinMs": 5.7,
+          "rafMaxMs": 57.6,
+          "rafFps": 114.59,
+          "gpuTimerMethod": "EXT_disjoint_timer_query_webgl2",
+          "timerQueryExtensionAvailable": true,
+          "gpuSampleRuns": 3,
+          "gpuSampleFramesPerRun": 16,
+          "gpuRunMeansMs": [
+            3.57,
+            3.64,
+            3.75
+          ],
+          "gpuAvgMs": 3.65,
+          "gpuP95Ms": 3.94,
+          "gpuMinMs": 3.45,
+          "gpuMaxMs": 3.98,
+          "gpuStdDevAcrossRunsMs": 0.07,
+          "gpuCvAcrossRunsPct": 2.03,
+          "uncappedEstimatedFps": 274.05,
+          "vsyncLikelyCapped": true
+        }
+      }
+    }
+  ]
+}

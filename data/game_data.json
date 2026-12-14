@@ -1,0 +1,8740 @@
+{
+ "source": "du_lieu_game_mau.xlsx",
+ "importedAt": "2026-12-06T11:01:28.718Z",
+ "tiers": [
+  {
+   "tier": 1,
+   "title": "Sơ cấp",
+   "hp": 90,
+   "damage": 7,
+   "exp": 10
+  },
+  {
+   "tier": 2,
+   "title": "Trung cấp",
+   "hp": 300,
+   "damage": 15,
+   "exp": 40
+  },
+  {
+   "tier": 3,
+   "title": "Cao cấp",
+   "hp": 1200,
+   "damage": 35,
+   "exp": 150
+  },
+  {
+   "tier": 4,
+   "title": "Thượng cấp",
+   "hp": 6000,
+   "damage": 80,
+   "exp": 600
+  },
+  {
+   "tier": 5,
+   "title": "Tinh thông",
+   "hp": 35000,
+   "damage": 200,
+   "exp": 2500
+  },
+  {
+   "tier": 6,
+   "title": "Đại sư",
+   "hp": 250000,
+   "damage": 500,
+   "exp": 10000
+  },
+  {
+   "tier": 7,
+   "title": "Sử thi",
+   "hp": 2500000,
+   "damage": 1500,
+   "exp": 50000
+  },
+  {
+   "tier": 8,
+   "title": "Huyền thoại",
+   "hp": 40000000,
+   "damage": 6000,
+   "exp": 250000
+  },
+  {
+   "tier": 9,
+   "title": "Thần thoại",
+   "hp": 1500000000,
+   "damage": 50000,
+   "exp": 1500000
+  },
+  {
+   "tier": 10,
+   "title": "Siêu việt",
+   "hp": 999000000000,
+   "damage": 1000000,
+   "exp": 10000000
+  }
+ ],
+ "regions": [
+  {
+   "region": "1",
+   "name": "Đồng Bằng Hoàng Kim",
+   "minTier": 2,
+   "maxTier": 5
+  },
+  {
+   "region": "2",
+   "name": "Rừng Thế Giới Thụ",
+   "minTier": 4,
+   "maxTier": 7
+  },
+  {
+   "region": "3",
+   "name": "Vực Hoàng Hôn",
+   "minTier": 4,
+   "maxTier": 7
+  },
+  {
+   "region": "4",
+   "name": "Thiết Sơn",
+   "minTier": 2,
+   "maxTier": 5
+  },
+  {
+   "region": "5",
+   "name": "Đỉnh Thiên Trụ",
+   "minTier": 7,
+   "maxTier": 9
+  },
+  {
+   "region": "6",
+   "name": "Biển Lam Ngọc",
+   "minTier": 4,
+   "maxTier": 7
+  },
+  {
+   "region": "6b",
+   "name": "Vịnh Đá Ngầm Ca",
+   "minTier": 4,
+   "maxTier": 7
+  },
+  {
+   "region": "7",
+   "name": "Thảo Nguyên Hoang Dã",
+   "minTier": 1,
+   "maxTier": 3
+  },
+  {
+   "region": "8",
+   "name": "Đầm Lầy Vảy Xanh",
+   "minTier": 2,
+   "maxTier": 5
+  },
+  {
+   "region": "9",
+   "name": "Vách Gió Hú",
+   "minTier": 2,
+   "maxTier": 5
+  },
+  {
+   "region": "10",
+   "name": "Vùng Đất Cháy",
+   "minTier": 7,
+   "maxTier": 9
+  },
+  {
+   "region": "11",
+   "name": "Thảo Nguyên Huyết Nguyệt",
+   "minTier": 1,
+   "maxTier": 3
+  },
+  {
+   "region": "12",
+   "name": "Cao Nguyên Đá Vụn",
+   "minTier": 1,
+   "maxTier": 3
+  },
+  {
+   "region": "13",
+   "name": "Rừng Sương Mù",
+   "minTier": 2,
+   "maxTier": 5
+  },
+  {
+   "region": "14",
+   "name": "Quần Đảo Hồng Nguyệt",
+   "minTier": 4,
+   "maxTier": 7
+  },
+  {
+   "region": "15",
+   "name": "Bờ Đông",
+   "minTier": 1,
+   "maxTier": 3
+  },
+  {
+   "region": "16",
+   "name": "Mê Cung Đồng Hoang",
+   "minTier": 1,
+   "maxTier": 3
+  },
+  {
+   "region": "17",
+   "name": "Băng Nguyên Cực Bắc",
+   "minTier": 4,
+   "maxTier": 7
+  },
+  {
+   "region": "18",
+   "name": "Hồ Gương Bạc",
+   "minTier": 2,
+   "maxTier": 5
+  },
+  {
+   "region": "19",
+   "name": "Sa Mạc Cát Đỏ",
+   "minTier": 1,
+   "maxTier": 3
+  },
+  {
+   "region": "20",
+   "name": "Rừng Mưa Lục Bảo",
+   "minTier": 4,
+   "maxTier": 7
+  },
+  {
+   "region": "21",
+   "name": "Bán Đảo Kiếm Gãy",
+   "minTier": 2,
+   "maxTier": 5
+  }
+ ],
+ "monsters": [
+  {
+   "id": "slime",
+   "name": "Slime",
+   "nameVi": "Chất nhờn",
+   "tier": 1,
+   "category": "Nguyên tố quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thủy",
+   "regions": [
+    "16",
+    "19",
+    "12"
+   ],
+   "behavior": "Thụ động",
+   "activeTime": "Cả hai",
+   "height": 0.5,
+   "hpMult": 0.8,
+   "damageMult": 0.6,
+   "reduction": 0,
+   "speed": 2,
+   "detectRange": 8,
+   "resist": [
+    "Vật lý (giảm 30%)"
+   ],
+   "weak": [
+    "Hỏa"
+   ],
+   "skills": [
+    "chia_tach",
+    "phun_axit"
+   ],
+   "dropTable": "drop_slime",
+   "respawnSeconds": 60,
+   "description": "Khối chất nhờn ma lực, chậm chạp, tách đôi khi bị chém."
+  },
+  {
+   "id": "imp",
+   "name": "Imp",
+   "nameVi": "Tiểu quỷ",
+   "tier": 1,
+   "category": "Ma quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Hỏa",
+   "regions": [
+    "19",
+    "11"
+   ],
+   "behavior": "Bỏ chạy",
+   "activeTime": "Chỉ đêm",
+   "height": 0.8,
+   "hpMult": 0.7,
+   "damageMult": 1,
+   "reduction": 0,
+   "speed": 5.5,
+   "detectRange": 15,
+   "resist": [
+    "Hỏa"
+   ],
+   "weak": [
+    "Thủy"
+   ],
+   "skills": [
+    "hoa_cau_q",
+    "dich_chuyen"
+   ],
+   "dropTable": "drop_imp",
+   "respawnSeconds": 60,
+   "description": "Tiểu quỷ tinh nghịch, ném lửa rồi dịch chuyển bỏ chạy."
+  },
+  {
+   "id": "kobold",
+   "name": "Kobold",
+   "nameVi": "Kobold",
+   "tier": 1,
+   "category": "Á nhân hoang dã",
+   "magicType": "",
+   "element": "",
+   "regions": [
+    "16",
+    "12"
+   ],
+   "behavior": "Bầy đàn",
+   "activeTime": "Cả hai",
+   "height": 1,
+   "hpMult": 0.9,
+   "damageMult": 0.9,
+   "reduction": 0.05,
+   "speed": 4.5,
+   "detectRange": 20,
+   "resist": [],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "chem",
+    "cong_kich_bay"
+   ],
+   "dropTable": "drop_kobold",
+   "respawnSeconds": 60,
+   "description": "Sinh vật bò sát nhỏ sống trong hầm mỏ, đặt bẫy và tấn công theo nhóm."
+  },
+  {
+   "id": "skeleton",
+   "name": "Skeleton",
+   "nameVi": "Bộ xương",
+   "tier": 1,
+   "category": "Bất tử hoang dã",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Tử Linh",
+   "regions": [
+    "16",
+    "12",
+    "19"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Chỉ đêm",
+   "height": 1.7,
+   "hpMult": 0.9,
+   "damageMult": 1,
+   "reduction": 0.1,
+   "speed": 3.8,
+   "detectRange": 25,
+   "resist": [
+    "Độc",
+    "Tử Linh"
+   ],
+   "weak": [
+    "Đòn đập",
+    "Trị liệu"
+   ],
+   "skills": [
+    "chem"
+   ],
+   "dropTable": "drop_skeleton",
+   "respawnSeconds": 60,
+   "description": "Xác chết tự đứng dậy nơi ma lực nặng, cầm vũ khí rỉ sét."
+  },
+  {
+   "id": "giant_rat",
+   "name": "Giant Rat",
+   "nameVi": "Chuột khổng lồ",
+   "tier": 1,
+   "category": "Thú quái",
+   "magicType": "",
+   "element": "",
+   "regions": [
+    "7",
+    "15",
+    "16"
+   ],
+   "behavior": "Bầy đàn",
+   "activeTime": "Cả hai",
+   "height": 0.6,
+   "hpMult": 0.6,
+   "damageMult": 0.8,
+   "reduction": 0,
+   "speed": 5,
+   "detectRange": 20,
+   "resist": [],
+   "weak": [
+    "Hỏa"
+   ],
+   "skills": [
+    "can_xe",
+    "cong_kich_bay"
+   ],
+   "dropTable": "drop_giant_rat",
+   "respawnSeconds": 60,
+   "description": "Chuột biến dị cỡ con chó, đi thành đàn, cắn gây nhiễm trùng."
+  },
+  {
+   "id": "zombie",
+   "name": "Zombie",
+   "nameVi": "Thây ma",
+   "tier": 1,
+   "category": "Bất tử hoang dã",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Tử Linh",
+   "regions": [
+    "19",
+    "11",
+    "16"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Chỉ đêm",
+   "height": 1.75,
+   "hpMult": 1.3,
+   "damageMult": 1.1,
+   "reduction": 0,
+   "speed": 2.5,
+   "detectRange": 25,
+   "resist": [
+    "Độc"
+   ],
+   "weak": [
+    "Hỏa",
+    "Trị liệu"
+   ],
+   "skills": [
+    "vuot",
+    "hut_sinh_luc"
+   ],
+   "dropTable": "drop_zombie",
+   "respawnSeconds": 60,
+   "description": "Xác chết chậm chạp nhưng dai, cào gây suy yếu."
+  },
+  {
+   "id": "giant_insect",
+   "name": "Giant Insect",
+   "nameVi": "Bọ khổng lồ",
+   "tier": 1,
+   "category": "Trùng quái",
+   "magicType": "",
+   "element": "",
+   "regions": [
+    "7",
+    "19",
+    "12"
+   ],
+   "behavior": "Thụ động",
+   "activeTime": "Chỉ ngày",
+   "height": 0.8,
+   "hpMult": 1,
+   "damageMult": 0.8,
+   "reduction": 0.2,
+   "speed": 3.5,
+   "detectRange": 8,
+   "resist": [],
+   "weak": [
+    "Hỏa",
+    "Lôi"
+   ],
+   "skills": [
+    "huc",
+    "phun_axit"
+   ],
+   "dropTable": "drop_giant_insect",
+   "respawnSeconds": 60,
+   "description": "Bọ cánh cứng cỡ con dê, vỏ cứng, chỉ tấn công khi bị chọc."
+  },
+  {
+   "id": "minor_spirit",
+   "name": "Minor Spirit",
+   "nameVi": "Tiểu linh",
+   "tier": 1,
+   "category": "Nguyên tố quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Phong",
+   "regions": [
+    "7",
+    "15"
+   ],
+   "behavior": "Thụ động",
+   "activeTime": "Chỉ đêm",
+   "height": 0.6,
+   "hpMult": 0.6,
+   "damageMult": 0.7,
+   "reduction": 0,
+   "speed": 4,
+   "detectRange": 8,
+   "resist": [
+    "Vật lý (giảm 50%)"
+   ],
+   "weak": [
+    "Tử Linh"
+   ],
+   "skills": [
+    "loc_xoay"
+   ],
+   "dropTable": "drop_minor_spirit",
+   "respawnSeconds": 60,
+   "description": "Đốm sáng có ý thức, thường vô hại, bị tấn công thì tạo gió đẩy lùi."
+  },
+  {
+   "id": "mandragora",
+   "name": "Mandragora",
+   "nameVi": "Mandragora",
+   "tier": 1,
+   "category": "Thực quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thổ",
+   "regions": [
+    "7",
+    "11"
+   ],
+   "behavior": "Phục kích",
+   "activeTime": "Cả hai",
+   "height": 0.4,
+   "hpMult": 0.7,
+   "damageMult": 0.8,
+   "reduction": 0,
+   "speed": 2,
+   "detectRange": 12,
+   "resist": [
+    "Thổ"
+   ],
+   "weak": [
+    "Hỏa"
+   ],
+   "skills": [
+    "tieng_thet",
+    "xuc_tu_re"
+   ],
+   "dropTable": "drop_mandragora",
+   "respawnSeconds": 60,
+   "description": "Cây có rễ hình người, hét lên khi bị nhổ khiến người gần đó choáng."
+  },
+  {
+   "id": "mimic",
+   "name": "Mimic",
+   "nameVi": "Rương bẫy",
+   "tier": 1,
+   "category": "Ma quái",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Biến Hình",
+   "regions": [
+    "16",
+    "12"
+   ],
+   "behavior": "Phục kích",
+   "activeTime": "Cả hai",
+   "height": 1,
+   "hpMult": 1.3,
+   "damageMult": 1.5,
+   "reduction": 0.2,
+   "speed": 3,
+   "detectRange": 12,
+   "resist": [],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "gia_dang",
+    "nuot_chung"
+   ],
+   "dropTable": "drop_mimic",
+   "respawnSeconds": 60,
+   "description": "Sinh vật giả dạng rương báu, đớp người mở nắp."
+  },
+  {
+   "id": "dire_wolf",
+   "name": "Dire Wolf",
+   "nameVi": "Sói quỷ",
+   "tier": 1,
+   "category": "Thú quái",
+   "magicType": "",
+   "element": "",
+   "regions": [
+    "7",
+    "11",
+    "19"
+   ],
+   "behavior": "Bầy đàn",
+   "activeTime": "Cả hai",
+   "height": 1,
+   "hpMult": 0.8,
+   "damageMult": 1.2,
+   "reduction": 0,
+   "speed": 6.5,
+   "detectRange": 20,
+   "resist": [],
+   "weak": [
+    "Hỏa"
+   ],
+   "skills": [
+    "can_xe",
+    "nhay_vo",
+    "cong_kich_bay"
+   ],
+   "dropTable": "drop_dire_wolf",
+   "respawnSeconds": 60,
+   "description": "Sói bị ma lực biến dị, săn theo bầy 3–6 con, vây con mồi."
+  },
+  {
+   "id": "giant_bear",
+   "name": "Giant Bear",
+   "nameVi": "Gấu đá",
+   "tier": 1,
+   "category": "Thú quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thổ",
+   "regions": [
+    "12",
+    "7"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 2.6,
+   "hpMult": 1.6,
+   "damageMult": 1.3,
+   "reduction": 0.2,
+   "speed": 5.5,
+   "detectRange": 15,
+   "resist": [
+    "Thổ"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "vuot",
+    "dam_manh"
+   ],
+   "dropTable": "drop_giant_bear",
+   "respawnSeconds": 60,
+   "description": "Gấu có lớp da hóa đá, canh giữ hang và lãnh địa săn."
+  },
+  {
+   "id": "dire_wolf_2",
+   "name": "Dire Wolf",
+   "nameVi": "Sói quỷ (bầy đêm)",
+   "tier": 1,
+   "category": "Thú quái",
+   "magicType": "",
+   "element": "",
+   "regions": [
+    "11",
+    "19"
+   ],
+   "behavior": "Bầy đàn",
+   "activeTime": "Chỉ đêm",
+   "height": 1,
+   "hpMult": 0.8,
+   "damageMult": 1.2,
+   "reduction": 0,
+   "speed": 6.8,
+   "detectRange": 20,
+   "resist": [],
+   "weak": [
+    "Hỏa"
+   ],
+   "skills": [
+    "can_xe",
+    "nhay_vo",
+    "cong_kich_bay"
+   ],
+   "dropTable": "drop_dire_wolf_2",
+   "respawnSeconds": 60,
+   "description": "Biến thể săn đêm của sói quỷ. (Dòng này trùng tên với dòng Dire Wolf ở trên, cần bạn quyết.)"
+  },
+  {
+   "id": "giant_boar",
+   "name": "Giant Boar",
+   "nameVi": "Lợn rừng khổng lồ",
+   "tier": 1,
+   "category": "Thú quái",
+   "magicType": "",
+   "element": "",
+   "regions": [
+    "7",
+    "11"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Chỉ ngày",
+   "height": 1.3,
+   "hpMult": 1.3,
+   "damageMult": 1.2,
+   "reduction": 0.1,
+   "speed": 6,
+   "detectRange": 25,
+   "resist": [],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "huc"
+   ],
+   "dropTable": "drop_giant_boar",
+   "respawnSeconds": 60,
+   "description": "Lợn rừng to như con bò, húc thẳng khi thấy người."
+  },
+  {
+   "id": "satyr",
+   "name": "Satyr",
+   "nameVi": "Thần dê",
+   "tier": 1,
+   "category": "Á nhân hoang dã",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Phong",
+   "regions": [
+    "7",
+    "15"
+   ],
+   "behavior": "Bỏ chạy",
+   "activeTime": "Cả hai",
+   "height": 1.6,
+   "hpMult": 0.9,
+   "damageMult": 0.9,
+   "reduction": 0,
+   "speed": 6,
+   "detectRange": 15,
+   "resist": [],
+   "weak": [
+    "Hỏa"
+   ],
+   "skills": [
+    "khuc_sao",
+    "loc_xoay"
+   ],
+   "dropTable": "drop_satyr",
+   "respawnSeconds": 60,
+   "description": "Nửa người nửa dê, thổi sáo gây rối loạn rồi chạy mất."
+  },
+  {
+   "id": "gargoyle",
+   "name": "Gargoyle",
+   "nameVi": "Gargoyle non",
+   "tier": 1,
+   "category": "Nguyên tố quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thổ",
+   "regions": [
+    "12",
+    "16"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Chỉ đêm",
+   "height": 1.5,
+   "hpMult": 1,
+   "damageMult": 1,
+   "reduction": 0.4,
+   "speed": 4,
+   "detectRange": 15,
+   "resist": [
+    "Vật lý",
+    "Thổ"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "vuot",
+    "bo_nhao"
+   ],
+   "dropTable": "drop_gargoyle",
+   "respawnSeconds": 60,
+   "description": "Tượng đá sống, ban ngày bất động như tượng."
+  },
+  {
+   "id": "giant_spider",
+   "name": "Giant Spider",
+   "nameVi": "Nhện khổng lồ",
+   "tier": 1,
+   "category": "Trùng quái",
+   "magicType": "",
+   "element": "",
+   "regions": [
+    "16",
+    "12",
+    "19"
+   ],
+   "behavior": "Phục kích",
+   "activeTime": "Chỉ đêm",
+   "height": 1.2,
+   "hpMult": 1,
+   "damageMult": 1.1,
+   "reduction": 0.05,
+   "speed": 5,
+   "detectRange": 12,
+   "resist": [
+    "Độc"
+   ],
+   "weak": [
+    "Hỏa"
+   ],
+   "skills": [
+    "noc_doc",
+    "to_nhen"
+   ],
+   "dropTable": "drop_giant_spider",
+   "respawnSeconds": 60,
+   "description": "Nhện cỡ con ngựa, giăng tơ chờ mồi."
+  },
+  {
+   "id": "killer_bee",
+   "name": "Killer Bee",
+   "nameVi": "Ong sát thủ",
+   "tier": 1,
+   "category": "Trùng quái",
+   "magicType": "",
+   "element": "",
+   "regions": [
+    "7",
+    "19"
+   ],
+   "behavior": "Bầy đàn",
+   "activeTime": "Chỉ ngày",
+   "height": 0.4,
+   "hpMult": 0.5,
+   "damageMult": 0.9,
+   "reduction": 0,
+   "speed": 7,
+   "detectRange": 20,
+   "resist": [],
+   "weak": [
+    "Hỏa",
+    "Phong"
+   ],
+   "skills": [
+    "noc_doc",
+    "cong_kich_bay"
+   ],
+   "dropTable": "drop_killer_bee",
+   "respawnSeconds": 60,
+   "description": "Ong cỡ bàn tay, cả tổ cùng đuổi kẻ xâm phạm."
+  },
+  {
+   "id": "ghoul",
+   "name": "Ghoul",
+   "nameVi": "Quỷ ăn xác",
+   "tier": 2,
+   "category": "Bất tử hoang dã",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Tử Linh",
+   "regions": [
+    "13",
+    "16",
+    "19"
+   ],
+   "behavior": "Phục kích",
+   "activeTime": "Chỉ đêm",
+   "height": 1.7,
+   "hpMult": 1,
+   "damageMult": 1.2,
+   "reduction": 0,
+   "speed": 5.5,
+   "detectRange": 12,
+   "resist": [
+    "Độc"
+   ],
+   "weak": [
+    "Hỏa",
+    "Trị liệu"
+   ],
+   "skills": [
+    "vuot",
+    "hut_sinh_luc"
+   ],
+   "dropTable": "drop_ghoul",
+   "respawnSeconds": 120,
+   "description": "Bất tử nhanh nhẹn, móng cào làm tê liệt."
+  },
+  {
+   "id": "lesser_wraith",
+   "name": "Lesser Wraith",
+   "nameVi": "Oan hồn nhỏ",
+   "tier": 2,
+   "category": "Bất tử hoang dã",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Tử Linh",
+   "regions": [
+    "13",
+    "18"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Chỉ đêm",
+   "height": 1.8,
+   "hpMult": 0.8,
+   "damageMult": 1.1,
+   "reduction": 0,
+   "speed": 4.5,
+   "detectRange": 25,
+   "resist": [
+    "Vật lý (giảm 50%)"
+   ],
+   "weak": [
+    "Hỏa",
+    "Trị liệu"
+   ],
+   "skills": [
+    "hut_sinh_luc",
+    "nguyen_rua"
+   ],
+   "dropTable": "drop_lesser_wraith",
+   "respawnSeconds": 120,
+   "description": "Linh hồn oán hận lơ lửng, xuyên qua vật cản."
+  },
+  {
+   "id": "harpy",
+   "name": "Harpy",
+   "nameVi": "Harpy hoang dã",
+   "tier": 2,
+   "category": "Á nhân hoang dã",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Phong",
+   "regions": [
+    "9",
+    "21"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Chỉ ngày",
+   "height": 1.6,
+   "hpMult": 0.9,
+   "damageMult": 1,
+   "reduction": 0,
+   "speed": 7,
+   "detectRange": 25,
+   "resist": [
+    "Phong"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "vuot",
+    "bo_nhao",
+    "quat_canh"
+   ],
+   "dropTable": "drop_harpy",
+   "respawnSeconds": 120,
+   "description": "Bầy Người chim sa đọa sống ngoài xã hội Người chim, cướp của khách qua đường."
+  },
+  {
+   "id": "lesser_ogre",
+   "name": "Lesser Ogre",
+   "nameVi": "Ogre lưu vong",
+   "tier": 2,
+   "category": "Á nhân hoang dã",
+   "magicType": "",
+   "element": "",
+   "regions": [
+    "12",
+    "21"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 2.6,
+   "hpMult": 1.5,
+   "damageMult": 1.4,
+   "reduction": 0.15,
+   "speed": 3.5,
+   "detectRange": 15,
+   "resist": [],
+   "weak": [
+    "Hỏa"
+   ],
+   "skills": [
+    "dam_manh",
+    "dong_dat"
+   ],
+   "dropTable": "drop_lesser_ogre",
+   "respawnSeconds": 120,
+   "description": "Ogre bị đuổi khỏi gia tộc, sống như thú hoang và chiếm hang mỏ."
+  },
+  {
+   "id": "kappa",
+   "name": "Kappa",
+   "nameVi": "Hà đồng",
+   "tier": 2,
+   "category": "Yêu quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thủy",
+   "regions": [
+    "8",
+    "13"
+   ],
+   "behavior": "Phục kích",
+   "activeTime": "Cả hai",
+   "height": 1.1,
+   "hpMult": 1,
+   "damageMult": 1,
+   "reduction": 0.2,
+   "speed": 4,
+   "detectRange": 12,
+   "resist": [
+    "Thủy"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "voi_nuoc",
+    "quan_siet"
+   ],
+   "dropTable": "drop_kappa",
+   "respawnSeconds": 120,
+   "description": "Yêu quái sông có đĩa nước trên đầu, kéo người xuống nước."
+  },
+  {
+   "id": "lesser_merfolk",
+   "name": "Lesser Merfolk",
+   "nameVi": "Người cá hoang",
+   "tier": 2,
+   "category": "Á nhân hoang dã",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thủy",
+   "regions": [
+    "15",
+    "8"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Cả hai",
+   "height": 1.7,
+   "hpMult": 1,
+   "damageMult": 1,
+   "reduction": 0,
+   "speed": 3,
+   "detectRange": 25,
+   "resist": [
+    "Thủy"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "chem",
+    "voi_nuoc"
+   ],
+   "dropTable": "drop_lesser_merfolk",
+   "respawnSeconds": 120,
+   "description": "Nhóm người cá lưu vong cướp thuyền ven bờ, không thuộc Hải quốc Lam Ngọc."
+  },
+  {
+   "id": "lesser_kitsune",
+   "name": "Lesser Kitsune",
+   "nameVi": "Hồ ly non",
+   "tier": 2,
+   "category": "Yêu quái",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Biến Hình",
+   "regions": [
+    "18",
+    "13"
+   ],
+   "behavior": "Bỏ chạy",
+   "activeTime": "Chỉ đêm",
+   "height": 0.9,
+   "hpMult": 0.8,
+   "damageMult": 1,
+   "reduction": 0,
+   "speed": 6.5,
+   "detectRange": 15,
+   "resist": [
+    "Hỏa"
+   ],
+   "weak": [
+    "Tử Linh"
+   ],
+   "skills": [
+    "ao_anh",
+    "lua_ho_ly"
+   ],
+   "dropTable": "drop_lesser_kitsune",
+   "respawnSeconds": 120,
+   "description": "Cáo yêu một đuôi, tạo ảo ảnh lừa lữ khách."
+  },
+  {
+   "id": "lesser_tanuki",
+   "name": "Lesser Tanuki",
+   "nameVi": "Lửng chó tinh",
+   "tier": 2,
+   "category": "Yêu quái",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Biến Hình",
+   "regions": [
+    "1",
+    "7"
+   ],
+   "behavior": "Bỏ chạy",
+   "activeTime": "Chỉ đêm",
+   "height": 0.8,
+   "hpMult": 0.9,
+   "damageMult": 0.7,
+   "reduction": 0,
+   "speed": 4.5,
+   "detectRange": 15,
+   "resist": [],
+   "weak": [
+    "Hỏa"
+   ],
+   "skills": [
+    "gia_dang",
+    "dam_manh"
+   ],
+   "dropTable": "drop_lesser_tanuki",
+   "respawnSeconds": 120,
+   "description": "Yêu tinh tinh nghịch, biến thành đồ vật để trộm đồ."
+  },
+  {
+   "id": "cyclops",
+   "name": "Cyclops",
+   "nameVi": "Cự nhân một mắt",
+   "tier": 2,
+   "category": "Cự thú",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thổ",
+   "regions": [
+    "12",
+    "21"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Chỉ ngày",
+   "height": 4.5,
+   "hpMult": 1.8,
+   "damageMult": 1.5,
+   "reduction": 0.2,
+   "speed": 3.5,
+   "detectRange": 15,
+   "resist": [
+    "Thổ"
+   ],
+   "weak": [
+    "Lôi (đánh vào mắt)"
+   ],
+   "skills": [
+    "dam_manh",
+    "nem_da"
+   ],
+   "dropTable": "drop_cyclops",
+   "respawnSeconds": 120,
+   "description": "Khổng lồ một mắt, ném đá tảng; điểm yếu là con mắt."
+  },
+  {
+   "id": "orc_chieftain",
+   "name": "Orc Chieftain",
+   "nameVi": "Thủ lĩnh Orc phản loạn",
+   "tier": 2,
+   "category": "Á nhân hoang dã",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Cường Hóa",
+   "regions": [
+    "11",
+    "21"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 2.1,
+   "hpMult": 2,
+   "damageMult": 1.6,
+   "reduction": 0.2,
+   "speed": 4.5,
+   "detectRange": 15,
+   "resist": [],
+   "weak": [
+    "Thủy"
+   ],
+   "skills": [
+    "chem",
+    "cuong_hoa",
+    "gam_hieu_trieu"
+   ],
+   "dropTable": "drop_orc_chieftain",
+   "respawnSeconds": 120,
+   "description": "Tộc trưởng Orc bị trục xuất, cầm đầu toán cướp; Hãn quốc Huyết Nguyệt treo thưởng."
+  },
+  {
+   "id": "yamauba",
+   "name": "Yamauba",
+   "nameVi": "Sơn bà",
+   "tier": 2,
+   "category": "Yêu quái",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Biến Hình",
+   "regions": [
+    "13",
+    "4"
+   ],
+   "behavior": "Phục kích",
+   "activeTime": "Chỉ đêm",
+   "height": 1.6,
+   "hpMult": 1.1,
+   "damageMult": 1.3,
+   "reduction": 0,
+   "speed": 4,
+   "detectRange": 12,
+   "resist": [],
+   "weak": [
+    "Hỏa"
+   ],
+   "skills": [
+    "gia_dang",
+    "nguyen_rua"
+   ],
+   "dropTable": "drop_yamauba",
+   "respawnSeconds": 120,
+   "description": "Yêu bà già trên núi, giả làm người tốt bụng mời lữ khách vào nhà."
+  },
+  {
+   "id": "dire_beast",
+   "name": "Dire Beast",
+   "nameVi": "Ác thú",
+   "tier": 2,
+   "category": "Thú quái",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Cường Hóa",
+   "regions": [
+    "11",
+    "19",
+    "21"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Cả hai",
+   "height": 1.8,
+   "hpMult": 1.6,
+   "damageMult": 1.3,
+   "reduction": 0.1,
+   "speed": 6.5,
+   "detectRange": 25,
+   "resist": [],
+   "weak": [
+    "Hỏa"
+   ],
+   "skills": [
+    "vuot",
+    "nhay_vo",
+    "cuong_hoa"
+   ],
+   "dropTable": "drop_dire_beast",
+   "respawnSeconds": 120,
+   "description": "Thú săn mồi lớn bị ma lực ô nhiễm, nổi điên khi bị thương."
+  },
+  {
+   "id": "dullahan",
+   "name": "Dullahan",
+   "nameVi": "Kỵ sĩ không đầu",
+   "tier": 2,
+   "category": "Bất tử hoang dã",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Tử Linh",
+   "regions": [
+    "18",
+    "21",
+    "13"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Chỉ đêm",
+   "height": 2.2,
+   "hpMult": 1.4,
+   "damageMult": 1.4,
+   "reduction": 0.3,
+   "speed": 7.5,
+   "detectRange": 25,
+   "resist": [
+    "Tử Linh"
+   ],
+   "weak": [
+    "Trị liệu",
+    "Lôi"
+   ],
+   "skills": [
+    "chem",
+    "huc"
+   ],
+   "dropTable": "drop_dullahan",
+   "respawnSeconds": 120,
+   "description": "Kỵ sĩ không đầu cưỡi ngựa ma; gọi tên ai thì người đó gặp xui."
+  },
+  {
+   "id": "greater_imp",
+   "name": "Greater Imp",
+   "nameVi": "Đại tiểu quỷ",
+   "tier": 2,
+   "category": "Ma quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Hỏa",
+   "regions": [
+    "19",
+    "11",
+    "4"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Chỉ đêm",
+   "height": 1.2,
+   "hpMult": 1.1,
+   "damageMult": 1.3,
+   "reduction": 0,
+   "speed": 6,
+   "detectRange": 25,
+   "resist": [
+    "Hỏa"
+   ],
+   "weak": [
+    "Thủy"
+   ],
+   "skills": [
+    "hoa_cau_q",
+    "dich_chuyen"
+   ],
+   "dropTable": "drop_greater_imp",
+   "respawnSeconds": 120,
+   "description": "Tiểu quỷ lớn hơn, chỉ huy đám tiểu quỷ."
+  },
+  {
+   "id": "lesser_devil",
+   "name": "Lesser Devil",
+   "nameVi": "Tiểu ác ma hoang",
+   "tier": 2,
+   "category": "Ma quái",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Tử Linh",
+   "regions": [
+    "19",
+    "4",
+    "21"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Chỉ đêm",
+   "height": 1.9,
+   "hpMult": 1.2,
+   "damageMult": 1.4,
+   "reduction": 0.1,
+   "speed": 5.5,
+   "detectRange": 25,
+   "resist": [
+    "Hỏa"
+   ],
+   "weak": [
+    "Trị liệu"
+   ],
+   "skills": [
+    "nguyen_rua",
+    "hoa_cau_q",
+    "vuot"
+   ],
+   "dropTable": "drop_lesser_devil",
+   "respawnSeconds": 120,
+   "description": "Ác ma hạ đẳng trốn khỏi Triều đình Ashkar, sống như dã thú."
+  },
+  {
+   "id": "centaur_chien_binh",
+   "name": "Centaur chiến binh",
+   "nameVi": "Centaur chiến binh lưu vong",
+   "tier": 2,
+   "category": "Á nhân hoang dã",
+   "magicType": "",
+   "element": "",
+   "regions": [
+    "7",
+    "19"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Chỉ ngày",
+   "height": 2.3,
+   "hpMult": 1.2,
+   "damageMult": 1.3,
+   "reduction": 0.1,
+   "speed": 8,
+   "detectRange": 25,
+   "resist": [],
+   "weak": [
+    "Thổ"
+   ],
+   "skills": [
+    "mui_ten",
+    "huc"
+   ],
+   "dropTable": "drop_centaur_chien_binh",
+   "respawnSeconds": 120,
+   "description": "Chiến binh Thú nhân tộc Ngựa bị trục xuất, săn lùng lữ khách."
+  },
+  {
+   "id": "gargoyle_2",
+   "name": "Gargoyle",
+   "nameVi": "Gargoyle trưởng thành",
+   "tier": 3,
+   "category": "Nguyên tố quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thổ",
+   "regions": [
+    "12",
+    "21",
+    "4"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Chỉ đêm",
+   "height": 2,
+   "hpMult": 1.4,
+   "damageMult": 1.2,
+   "reduction": 0.4,
+   "speed": 5,
+   "detectRange": 15,
+   "resist": [
+    "Vật lý",
+    "Thổ"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "vuot",
+    "bo_nhao",
+    "gai_dat"
+   ],
+   "dropTable": "drop_gargoyle_2",
+   "respawnSeconds": 300,
+   "description": "Gargoyle lớn đã sống hàng trăm năm. (Dòng này trùng tên với Gargoyle cấp 1, cần bạn quyết.)"
+  },
+  {
+   "id": "chimera",
+   "name": "Chimera",
+   "nameVi": "Chimera",
+   "tier": 3,
+   "category": "Thú quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Hỏa",
+   "regions": [
+    "21",
+    "4",
+    "19"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Cả hai",
+   "height": 2,
+   "hpMult": 1.6,
+   "damageMult": 1.4,
+   "reduction": 0.1,
+   "speed": 6.5,
+   "detectRange": 25,
+   "resist": [
+    "Hỏa"
+   ],
+   "weak": [
+    "Thủy"
+   ],
+   "skills": [
+    "can_xe",
+    "hoi_tho_lua",
+    "noc_doc"
+   ],
+   "dropTable": "drop_chimera",
+   "respawnSeconds": 300,
+   "description": "Thú ghép đầu sư tử, dê và đuôi rắn, phun lửa."
+  },
+  {
+   "id": "manticore",
+   "name": "Manticore",
+   "nameVi": "Manticore",
+   "tier": 3,
+   "category": "Thú quái",
+   "magicType": "",
+   "element": "",
+   "regions": [
+    "19",
+    "21",
+    "11"
+   ],
+   "behavior": "Phục kích",
+   "activeTime": "Chỉ đêm",
+   "height": 1.8,
+   "hpMult": 1.4,
+   "damageMult": 1.4,
+   "reduction": 0.1,
+   "speed": 7,
+   "detectRange": 12,
+   "resist": [
+    "Độc"
+   ],
+   "weak": [
+    "Hỏa"
+   ],
+   "skills": [
+    "vuot",
+    "ban_gai",
+    "nhay_vo"
+   ],
+   "dropTable": "drop_manticore",
+   "respawnSeconds": 300,
+   "description": "Thân sư tử, đuôi bọ cạp bắn gai độc."
+  },
+  {
+   "id": "griffin",
+   "name": "Griffin",
+   "nameVi": "Sư thứu",
+   "tier": 3,
+   "category": "Thú quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Phong",
+   "regions": [
+    "9",
+    "21"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Chỉ ngày",
+   "height": 2.2,
+   "hpMult": 1.3,
+   "damageMult": 1.3,
+   "reduction": 0.1,
+   "speed": 9,
+   "detectRange": 15,
+   "resist": [
+    "Phong"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "bo_nhao",
+    "quat_canh",
+    "vuot"
+   ],
+   "dropTable": "drop_griffin",
+   "respawnSeconds": 300,
+   "description": "Đầu đại bàng thân sư tử, canh tổ trên vách đá."
+  },
+  {
+   "id": "basilisk",
+   "name": "Basilisk",
+   "nameVi": "Xà vương",
+   "tier": 3,
+   "category": "Thú quái",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Biến Hình",
+   "regions": [
+    "8",
+    "19"
+   ],
+   "behavior": "Phục kích",
+   "activeTime": "Cả hai",
+   "height": 1.2,
+   "hpMult": 1.5,
+   "damageMult": 1.3,
+   "reduction": 0.2,
+   "speed": 4.5,
+   "detectRange": 12,
+   "resist": [
+    "Độc"
+   ],
+   "weak": [
+    "Hỏa"
+   ],
+   "skills": [
+    "anh_mat_hoa_da",
+    "noc_doc"
+   ],
+   "dropTable": "drop_basilisk",
+   "respawnSeconds": 300,
+   "description": "Rắn vương có ánh mắt hóa đá."
+  },
+  {
+   "id": "cockatrice",
+   "name": "Cockatrice",
+   "nameVi": "Gà quỷ",
+   "tier": 3,
+   "category": "Thú quái",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Biến Hình",
+   "regions": [
+    "19",
+    "1",
+    "8"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Chỉ ngày",
+   "height": 1,
+   "hpMult": 1,
+   "damageMult": 1.1,
+   "reduction": 0,
+   "speed": 6,
+   "detectRange": 25,
+   "resist": [
+    "Độc"
+   ],
+   "weak": [
+    "Phong"
+   ],
+   "skills": [
+    "mo",
+    "anh_mat_hoa_da"
+   ],
+   "dropTable": "drop_cockatrice",
+   "respawnSeconds": 300,
+   "description": "Gà đuôi rắn, mổ gây hóa đá dần."
+  },
+  {
+   "id": "cerberus",
+   "name": "Cerberus",
+   "nameVi": "Chó ba đầu",
+   "tier": 3,
+   "category": "Thú quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Hỏa",
+   "regions": [
+    "19",
+    "4"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Chỉ đêm",
+   "height": 2,
+   "hpMult": 1.5,
+   "damageMult": 1.5,
+   "reduction": 0.15,
+   "speed": 6.5,
+   "detectRange": 15,
+   "resist": [
+    "Hỏa"
+   ],
+   "weak": [
+    "Thủy"
+   ],
+   "skills": [
+    "can_xe",
+    "hoi_tho_lua",
+    "tieng_thet"
+   ],
+   "dropTable": "drop_cerberus",
+   "respawnSeconds": 300,
+   "description": "Chó ba đầu canh giữ cổng hầm mộ cổ."
+  },
+  {
+   "id": "hellhound",
+   "name": "Hellhound",
+   "nameVi": "Chó địa ngục",
+   "tier": 3,
+   "category": "Thú quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Hỏa",
+   "regions": [
+    "19",
+    "11",
+    "4"
+   ],
+   "behavior": "Bầy đàn",
+   "activeTime": "Chỉ đêm",
+   "height": 1.2,
+   "hpMult": 1.1,
+   "damageMult": 1.3,
+   "reduction": 0,
+   "speed": 7,
+   "detectRange": 20,
+   "resist": [
+    "Hỏa"
+   ],
+   "weak": [
+    "Thủy"
+   ],
+   "skills": [
+    "can_xe",
+    "hoa_cau_q",
+    "cong_kich_bay"
+   ],
+   "dropTable": "drop_hellhound",
+   "respawnSeconds": 300,
+   "description": "Chó lửa săn theo bầy, để lại dấu chân cháy."
+  },
+  {
+   "id": "giant_squid",
+   "name": "Giant Squid",
+   "nameVi": "Mực khổng lồ",
+   "tier": 3,
+   "category": "Thủy quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thủy",
+   "regions": [
+    "15"
+   ],
+   "behavior": "Phục kích",
+   "activeTime": "Cả hai",
+   "height": 6,
+   "hpMult": 1.8,
+   "damageMult": 1.3,
+   "reduction": 0.1,
+   "speed": 4,
+   "detectRange": 12,
+   "resist": [
+    "Thủy"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "xuc_tu",
+    "quan_siet",
+    "phun_muc"
+   ],
+   "dropTable": "drop_giant_squid",
+   "respawnSeconds": 300,
+   "description": "Mực khổng lồ kéo thuyền nhỏ xuống nước."
+  },
+  {
+   "id": "lesser_kraken",
+   "name": "Lesser Kraken",
+   "nameVi": "Kraken non",
+   "tier": 4,
+   "category": "Thủy quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thủy",
+   "regions": [
+    "6",
+    "6b"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 8,
+   "hpMult": 1.4,
+   "damageMult": 1.3,
+   "reduction": 0.15,
+   "speed": 4,
+   "detectRange": 15,
+   "resist": [
+    "Thủy"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "xuc_tu",
+    "quan_siet",
+    "voi_nuoc"
+   ],
+   "dropTable": "drop_lesser_kraken",
+   "respawnSeconds": 900,
+   "description": "Kraken còn non, đã đủ lật thuyền đánh cá."
+  },
+  {
+   "id": "lesser_lich",
+   "name": "Lesser Lich",
+   "nameVi": "Tiểu vu yêu",
+   "tier": 4,
+   "category": "Bất tử hoang dã",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Tử Linh",
+   "regions": [
+    "3",
+    "13",
+    "18"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Chỉ đêm",
+   "height": 1.8,
+   "hpMult": 1,
+   "damageMult": 1.4,
+   "reduction": 0.1,
+   "speed": 3.5,
+   "detectRange": 15,
+   "resist": [
+    "Tử Linh",
+    "Thủy"
+   ],
+   "weak": [
+    "Trị liệu",
+    "Hỏa"
+   ],
+   "skills": [
+    "tu_linh_trieu",
+    "nguyen_rua",
+    "hut_sinh_luc"
+   ],
+   "dropTable": "drop_lesser_lich",
+   "respawnSeconds": 900,
+   "description": "Pháp sư tự biến mình thành bất tử nhưng chưa hoàn thiện."
+  },
+  {
+   "id": "tengu_cap_cao",
+   "name": "Tengu cấp cao",
+   "nameVi": "Thiên cẩu cấp cao",
+   "tier": 4,
+   "category": "Yêu quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Phong",
+   "regions": [
+    "9",
+    "2",
+    "20"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 1.8,
+   "hpMult": 1.3,
+   "damageMult": 1.5,
+   "reduction": 0.1,
+   "speed": 8,
+   "detectRange": 15,
+   "resist": [
+    "Phong"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "chem",
+    "loc_xoay",
+    "dich_chuyen"
+   ],
+   "dropTable": "drop_tengu_cap_cao",
+   "respawnSeconds": 900,
+   "description": "Yêu quái mũi dài, kiếm thuật nhanh, điều khiển gió."
+  },
+  {
+   "id": "onryo",
+   "name": "Onryō",
+   "nameVi": "Oán linh",
+   "tier": 4,
+   "category": "Bất tử hoang dã",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Tử Linh",
+   "regions": [
+    "13",
+    "3",
+    "18"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Chỉ đêm",
+   "height": 1.6,
+   "hpMult": 1.2,
+   "damageMult": 1.6,
+   "reduction": 0,
+   "speed": 5,
+   "detectRange": 25,
+   "resist": [
+    "Vật lý (giảm 50%)"
+   ],
+   "weak": [
+    "Trị liệu"
+   ],
+   "skills": [
+    "nguyen_rua",
+    "tieng_thet",
+    "dich_chuyen"
+   ],
+   "dropTable": "drop_onryo",
+   "respawnSeconds": 900,
+   "description": "Hồn ma nữ oán hận, xuất hiện rồi biến mất ngay trước mặt."
+  },
+  {
+   "id": "kraken",
+   "name": "Kraken",
+   "nameVi": "Kraken",
+   "tier": 4,
+   "category": "Thủy quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thủy",
+   "regions": [
+    "6",
+    "6b"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 25,
+   "hpMult": 1.8,
+   "damageMult": 1.6,
+   "reduction": 0.2,
+   "speed": 5,
+   "detectRange": 15,
+   "resist": [
+    "Thủy"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "xuc_tu",
+    "quan_siet",
+    "song_than"
+   ],
+   "dropTable": "drop_kraken",
+   "respawnSeconds": 900,
+   "description": "Quái vật biển có xúc tu dài trăm mét, đánh chìm thương thuyền."
+  },
+  {
+   "id": "great_sea_serpent",
+   "name": "Great Sea Serpent",
+   "nameVi": "Đại hải xà",
+   "tier": 4,
+   "category": "Thủy quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thủy",
+   "regions": [
+    "6",
+    "6b",
+    "14"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Cả hai",
+   "height": 30,
+   "hpMult": 1.6,
+   "damageMult": 1.5,
+   "reduction": 0.2,
+   "speed": 9,
+   "detectRange": 25,
+   "resist": [
+    "Thủy"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "can_xe",
+    "quan_siet",
+    "voi_nuoc"
+   ],
+   "dropTable": "drop_great_sea_serpent",
+   "respawnSeconds": 900,
+   "description": "Rắn biển dài như con tàu, quấn và siết thuyền."
+  },
+  {
+   "id": "giant_king",
+   "name": "Giant King",
+   "nameVi": "Vua khổng lồ sa đọa",
+   "tier": 4,
+   "category": "Cự thú",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Lôi",
+   "regions": [
+    "17",
+    "21"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 9,
+   "hpMult": 2,
+   "damageMult": 1.8,
+   "reduction": 0.25,
+   "speed": 4.5,
+   "detectRange": 15,
+   "resist": [
+    "Lôi"
+   ],
+   "weak": [
+    "Hỏa"
+   ],
+   "skills": [
+    "dam_manh",
+    "dong_dat",
+    "tia_set"
+   ],
+   "dropTable": "drop_giant_king",
+   "respawnSeconds": 900,
+   "description": "Khổng lồ mất trí vì ma lực, tự xưng vua một dải núi."
+  },
+  {
+   "id": "mountain_giant",
+   "name": "Mountain Giant",
+   "nameVi": "Khổng lồ núi",
+   "tier": 4,
+   "category": "Cự thú",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thổ",
+   "regions": [
+    "4",
+    "17",
+    "21"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Chỉ ngày",
+   "height": 12,
+   "hpMult": 1.8,
+   "damageMult": 1.7,
+   "reduction": 0.3,
+   "speed": 4,
+   "detectRange": 15,
+   "resist": [
+    "Thổ"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "dam_manh",
+    "nem_da",
+    "dong_dat"
+   ],
+   "dropTable": "drop_mountain_giant",
+   "respawnSeconds": 900,
+   "description": "Khổng lồ bằng đá, ngủ như một ngọn đồi, thức dậy khi bị đào phá."
+  },
+  {
+   "id": "lich",
+   "name": "Lich",
+   "nameVi": "Vu yêu",
+   "tier": 4,
+   "category": "Bất tử hoang dã",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Tử Linh",
+   "regions": [
+    "3",
+    "13"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Chỉ đêm",
+   "height": 1.9,
+   "hpMult": 1.2,
+   "damageMult": 1.8,
+   "reduction": 0.2,
+   "speed": 3.5,
+   "detectRange": 15,
+   "resist": [
+    "Tử Linh",
+    "Thủy"
+   ],
+   "weak": [
+    "Trị liệu",
+    "Hỏa"
+   ],
+   "skills": [
+    "tu_linh_trieu",
+    "nguyen_rua",
+    "dich_chuyen"
+   ],
+   "dropTable": "drop_lich",
+   "respawnSeconds": 900,
+   "description": "Pháp sư bất tử, giấu linh hồn trong hộp hồn."
+  },
+  {
+   "id": "death_knight_lord",
+   "name": "Death Knight Lord",
+   "nameVi": "Lãnh chúa hắc kỵ sĩ",
+   "tier": 4,
+   "category": "Bất tử hoang dã",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Tử Linh",
+   "regions": [
+    "21",
+    "3",
+    "18"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 2.3,
+   "hpMult": 2,
+   "damageMult": 1.8,
+   "reduction": 0.35,
+   "speed": 5,
+   "detectRange": 15,
+   "resist": [
+    "Tử Linh"
+   ],
+   "weak": [
+    "Trị liệu"
+   ],
+   "skills": [
+    "chem",
+    "huc",
+    "tu_linh_trieu"
+   ],
+   "dropTable": "drop_death_knight_lord",
+   "respawnSeconds": 900,
+   "description": "Kỵ sĩ chết trận sống lại, chỉ huy đội quân xương."
+  },
+  {
+   "id": "archdemon",
+   "name": "Archdemon",
+   "nameVi": "Đại ác ma hoang",
+   "tier": 4,
+   "category": "Ma quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Hỏa",
+   "regions": [
+    "3",
+    "14"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Chỉ đêm",
+   "height": 3,
+   "hpMult": 1.8,
+   "damageMult": 1.8,
+   "reduction": 0.2,
+   "speed": 5.5,
+   "detectRange": 25,
+   "resist": [
+    "Hỏa",
+    "Tử Linh"
+   ],
+   "weak": [
+    "Trị liệu",
+    "Thủy"
+   ],
+   "skills": [
+    "hoi_tho_lua",
+    "nguyen_rua",
+    "dich_chuyen"
+   ],
+   "dropTable": "drop_archdemon",
+   "respawnSeconds": 900,
+   "description": "Ác ma mạnh rơi khỏi trật tự Ashkar, tàn phá vô chủ đích."
+  },
+  {
+   "id": "dai_tengu",
+   "name": "Đại Tengu",
+   "nameVi": "Đại Thiên cẩu",
+   "tier": 4,
+   "category": "Yêu quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Phong",
+   "regions": [
+    "9",
+    "2",
+    "20"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 2.5,
+   "hpMult": 1.6,
+   "damageMult": 1.8,
+   "reduction": 0.15,
+   "speed": 8.5,
+   "detectRange": 15,
+   "resist": [
+    "Phong"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "chem",
+    "loc_xoay",
+    "quat_canh"
+   ],
+   "dropTable": "drop_dai_tengu",
+   "respawnSeconds": 900,
+   "description": "Thủ lĩnh thiên cẩu, quạt một cái gây cuồng phong."
+  },
+  {
+   "id": "ancient_treant",
+   "name": "Ancient Treant",
+   "nameVi": "Thụ nhân cổ",
+   "tier": 5,
+   "category": "Thực quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thổ",
+   "regions": [
+    "2",
+    "20",
+    "13"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 10,
+   "hpMult": 2,
+   "damageMult": 1.4,
+   "reduction": 0.35,
+   "speed": 2.5,
+   "detectRange": 15,
+   "resist": [
+    "Thủy",
+    "Thổ"
+   ],
+   "weak": [
+    "Hỏa"
+   ],
+   "skills": [
+    "dam_manh",
+    "xuc_tu_re",
+    "hoi_phuc"
+   ],
+   "dropTable": "drop_ancient_treant",
+   "respawnSeconds": 1800,
+   "description": "Cây cổ thụ thức tỉnh, canh giữ rừng khỏi kẻ chặt phá."
+  },
+  {
+   "id": "worldroot_beast",
+   "name": "Worldroot Beast",
+   "nameVi": "Thú rễ Thế Giới Thụ",
+   "tier": 5,
+   "category": "Thực quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thổ",
+   "regions": [
+    "2"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 8,
+   "hpMult": 2.2,
+   "damageMult": 1.6,
+   "reduction": 0.3,
+   "speed": 4,
+   "detectRange": 15,
+   "resist": [
+    "Thổ"
+   ],
+   "weak": [
+    "Hỏa"
+   ],
+   "skills": [
+    "xuc_tu_re",
+    "gai_dat",
+    "hoi_phuc"
+   ],
+   "dropTable": "drop_worldroot_beast",
+   "respawnSeconds": 1800,
+   "description": "Sinh vật mọc từ rễ Thế Giới Thụ, ra đời khi long mạch bị khai thác quá mức."
+  },
+  {
+   "id": "hydra_truong_thanh",
+   "name": "Hydra trưởng thành",
+   "nameVi": "Hydra trưởng thành",
+   "tier": 5,
+   "category": "Long thú",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thủy",
+   "regions": [
+    "8",
+    "20"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 6,
+   "hpMult": 2.2,
+   "damageMult": 1.6,
+   "reduction": 0.2,
+   "speed": 4,
+   "detectRange": 15,
+   "resist": [
+    "Thủy",
+    "Độc"
+   ],
+   "weak": [
+    "Hỏa"
+   ],
+   "skills": [
+    "can_xe",
+    "phun_axit",
+    "hoi_phuc"
+   ],
+   "dropTable": "drop_hydra_truong_thanh",
+   "respawnSeconds": 1800,
+   "description": "Rắn nhiều đầu; chặt đầu này mọc đầu khác nếu không đốt vết thương."
+  },
+  {
+   "id": "roc_khong_lo",
+   "name": "Roc khổng lồ",
+   "nameVi": "Đại bàng Roc",
+   "tier": 5,
+   "category": "Thú quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Phong",
+   "regions": [
+    "9",
+    "17",
+    "2"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Chỉ ngày",
+   "height": 8,
+   "hpMult": 2,
+   "damageMult": 1.6,
+   "reduction": 0.1,
+   "speed": 12,
+   "detectRange": 25,
+   "resist": [
+    "Phong"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "bo_nhao",
+    "quat_canh",
+    "quap"
+   ],
+   "dropTable": "drop_roc_khong_lo",
+   "respawnSeconds": 1800,
+   "description": "Chim khổng lồ quắp được cả con voi."
+  },
+  {
+   "id": "archdevil",
+   "name": "Archdevil",
+   "nameVi": "Ác ma công tước lưu vong",
+   "tier": 5,
+   "category": "Ma quái",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Tử Linh",
+   "regions": [
+    "3",
+    "14"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Chỉ đêm",
+   "height": 3,
+   "hpMult": 2.2,
+   "damageMult": 1.8,
+   "reduction": 0.3,
+   "speed": 6,
+   "detectRange": 15,
+   "resist": [
+    "Hỏa",
+    "Tử Linh"
+   ],
+   "weak": [
+    "Trị liệu"
+   ],
+   "skills": [
+    "nguyen_rua",
+    "hoi_tho_lua",
+    "tu_linh_trieu",
+    "dich_chuyen"
+   ],
+   "dropTable": "drop_archdevil",
+   "respawnSeconds": 1800,
+   "description": "Công tước ác ma bị phế, lập khế ước với kẻ liều lĩnh."
+  },
+  {
+   "id": "true_vampire",
+   "name": "True Vampire",
+   "nameVi": "Ma cà rồng chân tổ",
+   "tier": 5,
+   "category": "Bất tử hoang dã",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Tử Linh",
+   "regions": [
+    "18",
+    "3",
+    "21"
+   ],
+   "behavior": "Phục kích",
+   "activeTime": "Chỉ đêm",
+   "height": 1.9,
+   "hpMult": 2,
+   "damageMult": 1.8,
+   "reduction": 0.2,
+   "speed": 8,
+   "detectRange": 12,
+   "resist": [
+    "Tử Linh"
+   ],
+   "weak": [
+    "Trị liệu",
+    "Hỏa"
+   ],
+   "skills": [
+    "hut_sinh_luc",
+    "bien_doi",
+    "dich_chuyen"
+   ],
+   "dropTable": "drop_true_vampire",
+   "respawnSeconds": 1800,
+   "description": "Ma cà rồng đời đầu, hóa thành bầy dơi để né đòn."
+  },
+  {
+   "id": "ancient_lich",
+   "name": "Ancient Lich",
+   "nameVi": "Vu yêu cổ đại",
+   "tier": 5,
+   "category": "Bất tử hoang dã",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Tử Linh",
+   "regions": [
+    "3"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Chỉ đêm",
+   "height": 2,
+   "hpMult": 1.8,
+   "damageMult": 2.2,
+   "reduction": 0.3,
+   "speed": 3.5,
+   "detectRange": 15,
+   "resist": [
+    "Tử Linh",
+    "Thủy",
+    "Hỏa"
+   ],
+   "weak": [
+    "Trị liệu"
+   ],
+   "skills": [
+    "tu_linh_trieu",
+    "nguyen_rua",
+    "hu_vo"
+   ],
+   "dropTable": "drop_ancient_lich",
+   "respawnSeconds": 1800,
+   "description": "Vu yêu từ trước Đại chiến, biết ma pháp đã thất truyền."
+  },
+  {
+   "id": "cuu_vi_ho",
+   "name": "Cửu Vĩ Hồ",
+   "nameVi": "Cửu Vĩ Hồ",
+   "tier": 5,
+   "category": "Yêu quái",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Biến Hình",
+   "regions": [
+    "20",
+    "18",
+    "14"
+   ],
+   "behavior": "Bỏ chạy",
+   "activeTime": "Chỉ đêm",
+   "height": 1.8,
+   "hpMult": 1.8,
+   "damageMult": 1.6,
+   "reduction": 0.15,
+   "speed": 9,
+   "detectRange": 15,
+   "resist": [
+    "Hỏa",
+    "Biến Hình"
+   ],
+   "weak": [
+    "Tử Linh"
+   ],
+   "skills": [
+    "ao_anh",
+    "lua_ho_ly",
+    "gia_dang"
+   ],
+   "dropTable": "drop_cuu_vi_ho",
+   "respawnSeconds": 1800,
+   "description": "Hồ ly chín đuôi ngàn năm tuổi, mê hoặc và giả dạng người."
+  },
+  {
+   "id": "behemoth",
+   "name": "Behemoth",
+   "nameVi": "Behemoth",
+   "tier": 5,
+   "category": "Cự thú",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thổ",
+   "regions": [
+    "17",
+    "21"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Cả hai",
+   "height": 15,
+   "hpMult": 2,
+   "damageMult": 1.8,
+   "reduction": 0.4,
+   "speed": 5,
+   "detectRange": 25,
+   "resist": [
+    "Thổ",
+    "Vật lý"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "huc",
+    "dong_dat",
+    "dam_manh"
+   ],
+   "dropTable": "drop_behemoth",
+   "respawnSeconds": 1800,
+   "description": "Thú khổng lồ như ngọn đồi biết đi; mỗi bước làm đất rung."
+  },
+  {
+   "id": "ancient_phoenix",
+   "name": "Ancient Phoenix",
+   "nameVi": "Phượng hoàng cổ",
+   "tier": 5,
+   "category": "Thú quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Hỏa",
+   "regions": [
+    "14",
+    "2"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Chỉ ngày",
+   "height": 4,
+   "hpMult": 1.8,
+   "damageMult": 1.6,
+   "reduction": 0.1,
+   "speed": 11,
+   "detectRange": 15,
+   "resist": [
+    "Hỏa"
+   ],
+   "weak": [
+    "Thủy"
+   ],
+   "skills": [
+    "hoi_tho_lua",
+    "bo_nhao",
+    "tai_sinh_lua"
+   ],
+   "dropTable": "drop_ancient_phoenix",
+   "respawnSeconds": 1800,
+   "description": "Chim lửa bất tử, chết đi sống lại từ tro."
+  },
+  {
+   "id": "high_elemental",
+   "name": "High Elemental",
+   "nameVi": "Đại nguyên tố",
+   "tier": 5,
+   "category": "Nguyên tố quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Lôi",
+   "regions": [
+    "17",
+    "14",
+    "6"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 5,
+   "hpMult": 2,
+   "damageMult": 1.6,
+   "reduction": 0.4,
+   "speed": 5,
+   "detectRange": 15,
+   "resist": [
+    "Năm hệ nguyên tố (giảm 50%)"
+   ],
+   "weak": [
+    "Không gian"
+   ],
+   "skills": [
+    "tia_set",
+    "loc_xoay",
+    "gai_dat"
+   ],
+   "dropTable": "drop_high_elemental",
+   "respawnSeconds": 1800,
+   "description": "Khối nguyên tố khổng lồ hình thành ở long mạch; đổi hệ theo vùng."
+  },
+  {
+   "id": "ancient_spirit",
+   "name": "Ancient Spirit",
+   "nameVi": "Cổ linh",
+   "tier": 5,
+   "category": "Nguyên tố quái",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Trị liệu",
+   "regions": [
+    "2",
+    "18"
+   ],
+   "behavior": "Thụ động",
+   "activeTime": "Chỉ đêm",
+   "height": 4,
+   "hpMult": 1.6,
+   "damageMult": 1.2,
+   "reduction": 0.3,
+   "speed": 4,
+   "detectRange": 8,
+   "resist": [
+    "Vật lý (giảm 50%)"
+   ],
+   "weak": [
+    "Tử Linh"
+   ],
+   "skills": [
+    "hoi_phuc",
+    "loc_xoay",
+    "tieng_thet"
+   ],
+   "dropTable": "drop_ancient_spirit",
+   "respawnSeconds": 1800,
+   "description": "Linh hồn của vùng đất, chỉ nổi giận khi long mạch bị xâm phạm."
+  },
+  {
+   "id": "titan",
+   "name": "Titan",
+   "nameVi": "Titan",
+   "tier": 6,
+   "category": "Cự thú",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Lôi",
+   "regions": [
+    "17",
+    "20"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 20,
+   "hpMult": 2,
+   "damageMult": 2,
+   "reduction": 0.4,
+   "speed": 5,
+   "detectRange": 30,
+   "resist": [
+    "Lôi",
+    "Vật lý"
+   ],
+   "weak": [
+    "Không gian"
+   ],
+   "skills": [
+    "dam_manh",
+    "tia_set",
+    "dong_dat"
+   ],
+   "dropTable": "drop_titan",
+   "respawnSeconds": 3600,
+   "description": "Hậu duệ sa đọa của khổng lồ cổ, cao như tháp canh."
+  },
+  {
+   "id": "colossus",
+   "name": "Colossus",
+   "nameVi": "Cự tượng",
+   "tier": 6,
+   "category": "Nguyên tố quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thổ",
+   "regions": [
+    "17",
+    "3"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 30,
+   "hpMult": 1.8,
+   "damageMult": 1.6,
+   "reduction": 0.6,
+   "speed": 2.5,
+   "detectRange": 30,
+   "resist": [
+    "Vật lý (giảm 60%)",
+    "Thổ"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "dam_manh",
+    "dong_dat",
+    "nem_da"
+   ],
+   "dropTable": "drop_colossus",
+   "respawnSeconds": 3600,
+   "description": "Tượng đá thời trước Đại chiến, vẫn canh giữ một thứ đã mất."
+  },
+  {
+   "id": "world_behemoth",
+   "name": "World Behemoth",
+   "nameVi": "Behemoth thế giới",
+   "tier": 6,
+   "category": "Cự thú",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thổ",
+   "regions": [
+    "20",
+    "17"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 50,
+   "hpMult": 2.2,
+   "damageMult": 2,
+   "reduction": 0.5,
+   "speed": 4,
+   "detectRange": 30,
+   "resist": [
+    "Thổ"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "huc",
+    "dong_dat",
+    "nuot_chung"
+   ],
+   "dropTable": "drop_world_behemoth",
+   "respawnSeconds": 3600,
+   "description": "Behemoth lớn tới mức có cả hệ sinh thái trên lưng."
+  },
+  {
+   "id": "calamity_phoenix",
+   "name": "Calamity Phoenix",
+   "nameVi": "Phượng hoàng tai ương",
+   "tier": 6,
+   "category": "Thú quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Hỏa",
+   "regions": [
+    "14",
+    "2"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Cả hai",
+   "height": 15,
+   "hpMult": 2.2,
+   "damageMult": 2,
+   "reduction": 0.2,
+   "speed": 13,
+   "detectRange": 40,
+   "resist": [
+    "Hỏa"
+   ],
+   "weak": [
+    "Thủy"
+   ],
+   "skills": [
+    "hoi_tho_lua",
+    "mua_thien_thach",
+    "tai_sinh_lua"
+   ],
+   "dropTable": "drop_calamity_phoenix",
+   "respawnSeconds": 3600,
+   "description": "Phượng hoàng nhiễm ma lực ma thần; mỗi lần tái sinh lại đốt rụi một vùng."
+  },
+  {
+   "id": "great_leviathan",
+   "name": "Great Leviathan",
+   "nameVi": "Đại Leviathan",
+   "tier": 6,
+   "category": "Thủy quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thủy",
+   "regions": [
+    "6",
+    "6b"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 60,
+   "hpMult": 2,
+   "damageMult": 1.8,
+   "reduction": 0.4,
+   "speed": 8,
+   "detectRange": 30,
+   "resist": [
+    "Thủy"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "song_than",
+    "nuot_chung",
+    "voi_nuoc"
+   ],
+   "dropTable": "drop_great_leviathan",
+   "respawnSeconds": 3600,
+   "description": "Thủy quái cổ đại, nuốt chửng cả hạm đội."
+  },
+  {
+   "id": "ten_tails",
+   "name": "Ten-Tails",
+   "nameVi": "Thập Vĩ",
+   "tier": 6,
+   "category": "Cự thú",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Không gian",
+   "regions": [
+    "3",
+    "14"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Chỉ đêm",
+   "height": 35,
+   "hpMult": 2.2,
+   "damageMult": 2,
+   "reduction": 0.4,
+   "speed": 6,
+   "detectRange": 40,
+   "resist": [
+    "Mọi hệ (giảm 30%)"
+   ],
+   "weak": [
+    "Trị liệu"
+   ],
+   "skills": [
+    "hu_vo",
+    "quat_duoi",
+    "cuong_hoa"
+   ],
+   "dropTable": "drop_ten_tails",
+   "respawnSeconds": 3600,
+   "description": "Thú mười đuôi sinh ra từ ma lực ô nhiễm của Ma thần Hư Vô."
+  },
+  {
+   "id": "jormungandr",
+   "name": "Jörmungandr",
+   "nameVi": "Xà thế giới",
+   "tier": 6,
+   "category": "Long thú",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thủy",
+   "regions": [
+    "6",
+    "6b"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 40,
+   "hpMult": 2,
+   "damageMult": 1.8,
+   "reduction": 0.4,
+   "speed": 7,
+   "detectRange": 30,
+   "resist": [
+    "Thủy",
+    "Độc"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "quan_siet",
+    "phun_axit",
+    "song_than"
+   ],
+   "dropTable": "drop_jormungandr",
+   "respawnSeconds": 3600,
+   "description": "Rắn biển khổng lồ còn đang lớn."
+  },
+  {
+   "id": "leviathan",
+   "name": "Leviathan",
+   "nameVi": "Leviathan",
+   "tier": 6,
+   "category": "Thủy quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thủy",
+   "regions": [
+    "6",
+    "6b",
+    "14"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Cả hai",
+   "height": 45,
+   "hpMult": 2,
+   "damageMult": 1.8,
+   "reduction": 0.35,
+   "speed": 9,
+   "detectRange": 40,
+   "resist": [
+    "Thủy"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "song_than",
+    "can_xe",
+    "voi_nuoc"
+   ],
+   "dropTable": "drop_leviathan",
+   "respawnSeconds": 3600,
+   "description": "Thủy quái khổng lồ, khuấy biển thành bão."
+  },
+  {
+   "id": "nidhoggr",
+   "name": "Níðhöggr",
+   "nameVi": "Nidhoggr",
+   "tier": 7,
+   "category": "Long thú",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Tử Linh",
+   "regions": [
+    "2",
+    "3"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 40,
+   "hpMult": 2.2,
+   "damageMult": 2,
+   "reduction": 0.4,
+   "speed": 6,
+   "detectRange": 30,
+   "resist": [
+    "Tử Linh",
+    "Độc"
+   ],
+   "weak": [
+    "Trị liệu",
+    "Hỏa"
+   ],
+   "skills": [
+    "can_xe",
+    "phun_axit",
+    "nguyen_rua"
+   ],
+   "dropTable": "drop_nidhoggr",
+   "respawnSeconds": 21600,
+   "description": "Long thú gặm rễ Thế Giới Thụ, kẻ thù truyền kiếp của Tinh linh."
+  },
+  {
+   "id": "apophis",
+   "name": "Apophis",
+   "nameVi": "Apophis",
+   "tier": 7,
+   "category": "Long thú",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Không gian",
+   "regions": [
+    "10"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Chỉ đêm",
+   "height": 50,
+   "hpMult": 2.2,
+   "damageMult": 2,
+   "reduction": 0.4,
+   "speed": 7,
+   "detectRange": 40,
+   "resist": [
+    "Hỏa",
+    "Không gian"
+   ],
+   "weak": [
+    "Trị liệu"
+   ],
+   "skills": [
+    "hu_vo",
+    "nuot_chung",
+    "quan_siet"
+   ],
+   "dropTable": "drop_apophis",
+   "respawnSeconds": 21600,
+   "description": "Rắn bóng tối nuốt ánh sáng, hậu duệ của Ma thần Hư Vô."
+  },
+  {
+   "id": "typhon",
+   "name": "Typhon",
+   "nameVi": "Typhon",
+   "tier": 7,
+   "category": "Cự thú",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Phong",
+   "regions": [
+    "5"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Cả hai",
+   "height": 60,
+   "hpMult": 2.4,
+   "damageMult": 2,
+   "reduction": 0.4,
+   "speed": 8,
+   "detectRange": 40,
+   "resist": [
+    "Phong",
+    "Lôi"
+   ],
+   "weak": [
+    "Thổ"
+   ],
+   "skills": [
+    "loc_xoay",
+    "tia_set",
+    "gam_bao"
+   ],
+   "dropTable": "drop_typhon",
+   "respawnSeconds": 21600,
+   "description": "Cự thú bão tố trăm đầu rắn; mỗi lần thức dậy là một mùa bão."
+  },
+  {
+   "id": "fenrir",
+   "name": "Fenrir",
+   "nameVi": "Fenrir",
+   "tier": 7,
+   "category": "Thú quái",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Cường Hóa",
+   "regions": [
+    "17",
+    "5"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Cả hai",
+   "height": 30,
+   "hpMult": 2.6,
+   "damageMult": 2,
+   "reduction": 0.3,
+   "speed": 12,
+   "detectRange": 40,
+   "resist": [
+    "Thủy",
+    "Phong"
+   ],
+   "weak": [
+    "Hỏa"
+   ],
+   "skills": [
+    "can_xe",
+    "nhay_vo",
+    "cuong_hoa",
+    "nuot_chung"
+   ],
+   "dropTable": "drop_fenrir",
+   "respawnSeconds": 21600,
+   "description": "Sói khổng lồ bị xích từ thời Đại chiến; xích đang dần mục."
+  },
+  {
+   "id": "jormungandr_2",
+   "name": "Jörmungandr",
+   "nameVi": "Jörmungandr",
+   "tier": 7,
+   "category": "Long thú",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thủy",
+   "regions": [
+    "6",
+    "6b"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 70,
+   "hpMult": 2.2,
+   "damageMult": 2,
+   "reduction": 0.45,
+   "speed": 8,
+   "detectRange": 30,
+   "resist": [
+    "Thủy",
+    "Độc"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "quan_siet",
+    "phun_axit",
+    "song_than"
+   ],
+   "dropTable": "drop_jormungandr_2",
+   "respawnSeconds": 21600,
+   "description": "Rắn biển quấn quanh lục địa. (Dòng này trùng tên với Jörmungandr cấp 6, cần bạn quyết.)"
+  },
+  {
+   "id": "surtr",
+   "name": "Surtr",
+   "nameVi": "Surtr",
+   "tier": 7,
+   "category": "Cự thú",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Hỏa",
+   "regions": [
+    "10"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 50,
+   "hpMult": 2.6,
+   "damageMult": 2,
+   "reduction": 0.4,
+   "speed": 6,
+   "detectRange": 30,
+   "resist": [
+    "Hỏa"
+   ],
+   "weak": [
+    "Thủy"
+   ],
+   "skills": [
+    "hoi_tho_lua",
+    "mua_thien_thach",
+    "dam_manh"
+   ],
+   "dropTable": "drop_surtr",
+   "respawnSeconds": 21600,
+   "description": "Khổng lồ lửa cầm kiếm rực cháy, ngủ dưới Vùng Đất Cháy."
+  },
+  {
+   "id": "tiamat",
+   "name": "Tiamat",
+   "nameVi": "Tiamat",
+   "tier": 8,
+   "category": "Long thú",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thủy",
+   "regions": [
+    "10",
+    "5"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 100,
+   "hpMult": 2.4,
+   "damageMult": 2,
+   "reduction": 0.5,
+   "speed": 8,
+   "detectRange": 30,
+   "resist": [
+    "Thủy",
+    "Hỏa",
+    "Tử Linh"
+   ],
+   "weak": [
+    "Trị liệu"
+   ],
+   "skills": [
+    "hoi_tho_lua",
+    "dong_bang",
+    "tu_linh_trieu",
+    "song_than"
+   ],
+   "dropTable": "drop_tiamat",
+   "respawnSeconds": 86400,
+   "description": "Mẹ của các long thú, con rồng phản bội theo ma thần, giờ đã mất trí."
+  },
+  {
+   "id": "primordial_chaos",
+   "name": "Primordial Chaos",
+   "nameVi": "Hỗn mang nguyên thủy",
+   "tier": 8,
+   "category": "Cự thú",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Không gian",
+   "regions": [
+    "10"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Cả hai",
+   "height": 120,
+   "hpMult": 2.6,
+   "damageMult": 2,
+   "reduction": 0.5,
+   "speed": 5,
+   "detectRange": 40,
+   "resist": [
+    "Mọi hệ (giảm 50%)"
+   ],
+   "weak": [
+    "Trị liệu"
+   ],
+   "skills": [
+    "hu_vo",
+    "mua_thien_thach",
+    "gai_dat"
+   ],
+   "dropTable": "drop_primordial_chaos",
+   "respawnSeconds": 86400,
+   "description": "Khối ma lực hỗn mang còn sót lại từ Ma thần Hư Vô."
+  },
+  {
+   "id": "pangu",
+   "name": "Pangu",
+   "nameVi": "Bàn Cổ",
+   "tier": 8,
+   "category": "Cự thú",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thổ",
+   "regions": [
+    "5"
+   ],
+   "behavior": "Thụ động",
+   "activeTime": "Cả hai",
+   "height": 150,
+   "hpMult": 2.6,
+   "damageMult": 2,
+   "reduction": 0.6,
+   "speed": 4,
+   "detectRange": 23,
+   "resist": [
+    "Thổ",
+    "Lôi"
+   ],
+   "weak": [
+    "Không gian"
+   ],
+   "skills": [
+    "dam_manh",
+    "dong_dat",
+    "gai_dat"
+   ],
+   "dropTable": "drop_pangu",
+   "respawnSeconds": 86400,
+   "description": "Khổng lồ tạo núi từ thời sơ khai, đang ngủ say; đánh thức là tai họa."
+  },
+  {
+   "id": "hundun",
+   "name": "Hundun",
+   "nameVi": "Hỗn Độn",
+   "tier": 8,
+   "category": "Cự thú",
+   "magicType": "Ma pháp dị nguyên",
+   "element": "Không gian",
+   "regions": [
+    "5",
+    "10"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Cả hai",
+   "height": 110,
+   "hpMult": 2.4,
+   "damageMult": 2,
+   "reduction": 0.5,
+   "speed": 6,
+   "detectRange": 40,
+   "resist": [
+    "Không gian"
+   ],
+   "weak": [
+    "Trị liệu"
+   ],
+   "skills": [
+    "hu_vo",
+    "nuot_chung",
+    "dich_chuyen"
+   ],
+   "dropTable": "drop_hundun",
+   "respawnSeconds": 86400,
+   "description": "Quái vật không mặt, nuốt mọi thứ, hiện thân của hỗn độn."
+  }
+ ],
+ "skills": [
+  {
+   "id": "can_xe",
+   "name": "Cắn xé",
+   "kind": "Cận chiến",
+   "element": "",
+   "damageMult": 1,
+   "range": 1.8,
+   "area": "90°",
+   "windup": 0.5,
+   "cooldown": 2,
+   "reaction": "Khựng",
+   "knockback": 2,
+   "effect": "Chảy máu",
+   "effectSeconds": 3,
+   "counter": "Lùi ra khi nó há miệng",
+   "description": "Cắn mạnh vào mục tiêu trước mặt."
+  },
+  {
+   "id": "vuot",
+   "name": "Vuốt cào",
+   "kind": "Cận chiến",
+   "element": "",
+   "damageMult": 0.9,
+   "range": 2,
+   "area": "120°",
+   "windup": 0.4,
+   "cooldown": 1.5,
+   "reaction": "Khựng",
+   "knockback": 2,
+   "effect": "",
+   "effectSeconds": 0,
+   "counter": "Né ngang",
+   "description": "Cào một đường rộng phía trước."
+  },
+  {
+   "id": "dam_manh",
+   "name": "Đập mạnh",
+   "kind": "Cận chiến",
+   "element": "",
+   "damageMult": 1.5,
+   "range": 2.8,
+   "area": "90°",
+   "windup": 0.9,
+   "cooldown": 4,
+   "reaction": "Ngã",
+   "knockback": 7,
+   "effect": "",
+   "effectSeconds": 0,
+   "counter": "Né khi nó giơ tay quá đầu",
+   "description": "Đòn đập nặng, gây ngã."
+  },
+  {
+   "id": "huc",
+   "name": "Húc lao tới",
+   "kind": "Lao tới",
+   "element": "",
+   "damageMult": 1.3,
+   "range": 10,
+   "area": "40°",
+   "windup": 0.8,
+   "cooldown": 6,
+   "reaction": "Ngã",
+   "knockback": 8,
+   "effect": "",
+   "effectSeconds": 0,
+   "counter": "Né ngang khi nó cúi đầu cào đất",
+   "description": "Lao thẳng một đoạn dài và húc."
+  },
+  {
+   "id": "nhay_vo",
+   "name": "Nhảy vồ",
+   "kind": "Lao tới",
+   "element": "",
+   "damageMult": 1.1,
+   "range": 6,
+   "area": "60°",
+   "windup": 0.6,
+   "cooldown": 5,
+   "reaction": "Choáng",
+   "knockback": 4,
+   "effect": "",
+   "effectSeconds": 0,
+   "counter": "Né ra sau đúng lúc nó bật nhảy",
+   "description": "Bật nhảy vồ lên mục tiêu."
+  },
+  {
+   "id": "chem",
+   "name": "Chém vũ khí",
+   "kind": "Cận chiến",
+   "element": "",
+   "damageMult": 1,
+   "range": 2.4,
+   "area": "100°",
+   "windup": 0.5,
+   "cooldown": 2,
+   "reaction": "Khựng",
+   "knockback": 3,
+   "effect": "",
+   "effectSeconds": 0,
+   "counter": "Đỡ hoặc né ngang",
+   "description": "Vung vũ khí chém ngang."
+  },
+  {
+   "id": "cong_kich_bay",
+   "name": "Tấn công theo bầy",
+   "kind": "Buff",
+   "element": "",
+   "damageMult": 0,
+   "range": 0,
+   "area": "bán kính 15 m",
+   "windup": 0.3,
+   "cooldown": 20,
+   "reaction": "Khựng",
+   "knockback": 0,
+   "effect": "Cả bầy +20% sát thương",
+   "effectSeconds": 8,
+   "counter": "Hạ con đầu đàn trước",
+   "description": "Tru gọi, cả bầy cùng lao vào."
+  },
+  {
+   "id": "phun_axit",
+   "name": "Phun axit",
+   "kind": "Phóng",
+   "element": "",
+   "damageMult": 0.8,
+   "range": 8,
+   "area": "30°",
+   "windup": 0.7,
+   "cooldown": 6,
+   "reaction": "Khựng",
+   "knockback": 0,
+   "effect": "Giảm giáp 20%",
+   "effectSeconds": 5,
+   "counter": "Né ngang khi nó ngửa cổ",
+   "description": "Phun dịch ăn mòn về phía trước."
+  },
+  {
+   "id": "noc_doc",
+   "name": "Chích độc",
+   "kind": "Cận chiến",
+   "element": "",
+   "damageMult": 0.7,
+   "range": 1.8,
+   "area": "60°",
+   "windup": 0.4,
+   "cooldown": 4,
+   "reaction": "Khựng",
+   "knockback": 1,
+   "effect": "Độc",
+   "effectSeconds": 6,
+   "counter": "Giữ khoảng cách, mang thuốc giải",
+   "description": "Chích hoặc cắn truyền độc."
+  },
+  {
+   "id": "tieng_thet",
+   "name": "Tiếng thét",
+   "kind": "Vùng",
+   "element": "Tử Linh",
+   "damageMult": 0.3,
+   "range": 0,
+   "area": "bán kính 6 m",
+   "windup": 1,
+   "cooldown": 12,
+   "reaction": "Choáng",
+   "knockback": 0,
+   "effect": "Choáng",
+   "effectSeconds": 1.5,
+   "counter": "Rời khỏi vùng khi nó hít hơi",
+   "description": "Tiếng thét chói tai làm choáng xung quanh."
+  },
+  {
+   "id": "chia_tach",
+   "name": "Phân tách",
+   "kind": "Triệu hồi",
+   "element": "",
+   "damageMult": 0,
+   "range": 0,
+   "area": "2 con nhỏ",
+   "windup": 0,
+   "cooldown": 0,
+   "reaction": "Khựng",
+   "knockback": 0,
+   "effect": "Khi chết tách thành 2 con nhỏ (50% máu)",
+   "effectSeconds": 0,
+   "counter": "Dùng Hỏa để không cho tách",
+   "description": "Bị chém chết thì tách đôi."
+  },
+  {
+   "id": "hoa_cau_q",
+   "name": "Cầu lửa",
+   "kind": "Phóng",
+   "element": "Hỏa",
+   "damageMult": 1,
+   "range": 20,
+   "area": "nổ 1.5 m",
+   "windup": 0.7,
+   "cooldown": 4,
+   "reaction": "Khựng",
+   "knockback": 3,
+   "effect": "Bỏng",
+   "effectSeconds": 3,
+   "counter": "Né ngang, nấp sau vật cản",
+   "description": "Ném một quả cầu lửa nổ nhỏ."
+  },
+  {
+   "id": "hoi_tho_lua",
+   "name": "Hơi thở lửa",
+   "kind": "Vùng",
+   "element": "Hỏa",
+   "damageMult": 1.6,
+   "range": 8,
+   "area": "60°",
+   "windup": 1.2,
+   "cooldown": 10,
+   "reaction": "Khựng",
+   "knockback": 2,
+   "effect": "Bỏng",
+   "effectSeconds": 4,
+   "counter": "Chạy ra sau lưng nó",
+   "description": "Phun lửa hình nón trong 2 giây."
+  },
+  {
+   "id": "lua_ho_ly",
+   "name": "Hồ hỏa",
+   "kind": "Phóng",
+   "element": "Hỏa",
+   "damageMult": 0.8,
+   "range": 18,
+   "area": "3 đốm lửa",
+   "windup": 0.6,
+   "cooldown": 5,
+   "reaction": "Khựng",
+   "knockback": 1,
+   "effect": "Bỏng",
+   "effectSeconds": 3,
+   "counter": "Chạy vòng, các đốm lửa bay chậm",
+   "description": "Thả các đốm lửa ma đuổi theo mục tiêu."
+  },
+  {
+   "id": "mua_thien_thach",
+   "name": "Mưa thiên thạch",
+   "kind": "Vùng",
+   "element": "Hỏa",
+   "damageMult": 2,
+   "range": 40,
+   "area": "6 điểm, bán kính 4 m",
+   "windup": 2,
+   "cooldown": 30,
+   "reaction": "Ngã",
+   "knockback": 8,
+   "effect": "Bỏng",
+   "effectSeconds": 5,
+   "counter": "Tránh các vòng đỏ trên mặt đất",
+   "description": "Gọi đá lửa rơi xuống nhiều chỗ."
+  },
+  {
+   "id": "tia_set",
+   "name": "Tia sét",
+   "kind": "Phóng",
+   "element": "Lôi",
+   "damageMult": 1.2,
+   "range": 25,
+   "area": "",
+   "windup": 0.9,
+   "cooldown": 6,
+   "reaction": "Choáng",
+   "knockback": 0,
+   "effect": "Tê liệt",
+   "effectSeconds": 1,
+   "counter": "Né khi thấy tia lóe trên đầu nó",
+   "description": "Gọi sét đánh vào một mục tiêu."
+  },
+  {
+   "id": "gam_bao",
+   "name": "Gầm bão",
+   "kind": "Vùng",
+   "element": "Lôi",
+   "damageMult": 1.4,
+   "range": 0,
+   "area": "bán kính 12 m",
+   "windup": 1.8,
+   "cooldown": 20,
+   "reaction": "Choáng",
+   "knockback": 5,
+   "effect": "Tê liệt",
+   "effectSeconds": 1.5,
+   "counter": "Chạy ra xa khi mây đen tụ lại",
+   "description": "Gầm lên gọi sét đánh khắp xung quanh."
+  },
+  {
+   "id": "loc_xoay",
+   "name": "Lốc xoáy",
+   "kind": "Vùng",
+   "element": "Phong",
+   "damageMult": 0.8,
+   "range": 0,
+   "area": "bán kính 5 m",
+   "windup": 1,
+   "cooldown": 10,
+   "reaction": "Ngã",
+   "knockback": 9,
+   "effect": "",
+   "effectSeconds": 0,
+   "counter": "Lùi ra khỏi vòng gió",
+   "description": "Tạo cơn lốc hất văng mọi thứ quanh mình."
+  },
+  {
+   "id": "quat_canh",
+   "name": "Quạt cánh",
+   "kind": "Vùng",
+   "element": "Phong",
+   "damageMult": 0.6,
+   "range": 10,
+   "area": "60°",
+   "windup": 0.8,
+   "cooldown": 8,
+   "reaction": "Ngã",
+   "knockback": 10,
+   "effect": "",
+   "effectSeconds": 0,
+   "counter": "Nấp sau vật cản",
+   "description": "Quạt cánh tạo luồng gió mạnh phía trước."
+  },
+  {
+   "id": "khuc_sao",
+   "name": "Khúc sáo mê",
+   "kind": "Vùng",
+   "element": "Phong",
+   "damageMult": 0.2,
+   "range": 0,
+   "area": "bán kính 8 m",
+   "windup": 1.2,
+   "cooldown": 15,
+   "reaction": "Choáng",
+   "knockback": 0,
+   "effect": "Mê muội (đi lung tung)",
+   "effectSeconds": 2,
+   "counter": "Rời khỏi vùng nghe",
+   "description": "Thổi sáo làm mục tiêu mất phương hướng."
+  },
+  {
+   "id": "voi_nuoc",
+   "name": "Vòi nước",
+   "kind": "Phóng",
+   "element": "Thủy",
+   "damageMult": 0.9,
+   "range": 14,
+   "area": "20°",
+   "windup": 0.8,
+   "cooldown": 6,
+   "reaction": "Ngã",
+   "knockback": 6,
+   "effect": "Ướt (nhận thêm sát thương Lôi)",
+   "effectSeconds": 5,
+   "counter": "Né ngang",
+   "description": "Bắn một luồng nước áp lực cao."
+  },
+  {
+   "id": "dong_bang",
+   "name": "Hơi thở băng",
+   "kind": "Vùng",
+   "element": "Thủy",
+   "damageMult": 1,
+   "range": 8,
+   "area": "60°",
+   "windup": 1,
+   "cooldown": 10,
+   "reaction": "Khựng",
+   "knockback": 1,
+   "effect": "Chậm 40%",
+   "effectSeconds": 4,
+   "counter": "Chạy ra sau lưng nó",
+   "description": "Phun hơi lạnh làm chậm mục tiêu."
+  },
+  {
+   "id": "song_than",
+   "name": "Sóng thần",
+   "kind": "Vùng",
+   "element": "Thủy",
+   "damageMult": 2,
+   "range": 0,
+   "area": "bán kính 20 m",
+   "windup": 2,
+   "cooldown": 30,
+   "reaction": "Ngã",
+   "knockback": 12,
+   "effect": "",
+   "effectSeconds": 0,
+   "counter": "Leo lên chỗ cao",
+   "description": "Khuấy nước dâng sóng lớn cuốn mọi thứ."
+  },
+  {
+   "id": "gai_dat",
+   "name": "Gai đất",
+   "kind": "Vùng",
+   "element": "Thổ",
+   "damageMult": 1.2,
+   "range": 12,
+   "area": "bán kính 2 m",
+   "windup": 1,
+   "cooldown": 8,
+   "reaction": "Ngã",
+   "knockback": 5,
+   "effect": "",
+   "effectSeconds": 0,
+   "counter": "Thấy đất nứt dưới chân thì chạy",
+   "description": "Gai đá trồi lên dưới chân mục tiêu."
+  },
+  {
+   "id": "dong_dat",
+   "name": "Dậm đất",
+   "kind": "Vùng",
+   "element": "Thổ",
+   "damageMult": 1.5,
+   "range": 0,
+   "area": "bán kính 8 m",
+   "windup": 1.4,
+   "cooldown": 12,
+   "reaction": "Ngã",
+   "knockback": 6,
+   "effect": "Choáng",
+   "effectSeconds": 1,
+   "counter": "Nhảy lên đúng lúc nó dậm",
+   "description": "Dậm mạnh làm rung đất xung quanh."
+  },
+  {
+   "id": "nem_da",
+   "name": "Ném đá tảng",
+   "kind": "Phóng",
+   "element": "Thổ",
+   "damageMult": 1.4,
+   "range": 25,
+   "area": "nổ 2 m",
+   "windup": 1.2,
+   "cooldown": 8,
+   "reaction": "Ngã",
+   "knockback": 6,
+   "effect": "",
+   "effectSeconds": 0,
+   "counter": "Né ngang khi nó nhấc đá qua đầu",
+   "description": "Nhấc và ném một tảng đá lớn."
+  },
+  {
+   "id": "xuc_tu_re",
+   "name": "Rễ trói",
+   "kind": "Vùng",
+   "element": "Thổ",
+   "damageMult": 0.5,
+   "range": 15,
+   "area": "bán kính 3 m",
+   "windup": 1,
+   "cooldown": 12,
+   "reaction": "Choáng",
+   "knockback": 0,
+   "effect": "Trói chân",
+   "effectSeconds": 2,
+   "counter": "Nhảy ra khỏi vòng rễ",
+   "description": "Rễ cây trồi lên quấn chân mục tiêu."
+  },
+  {
+   "id": "tu_linh_trieu",
+   "name": "Triệu xương",
+   "kind": "Triệu hồi",
+   "element": "Tử Linh",
+   "damageMult": 0,
+   "range": 10,
+   "area": "3 bộ xương",
+   "windup": 1.5,
+   "cooldown": 25,
+   "reaction": "Khựng",
+   "knockback": 0,
+   "effect": "Gọi 3 Bộ xương",
+   "effectSeconds": 0,
+   "counter": "Đánh ngắt khi đang niệm",
+   "description": "Gọi bộ xương từ dưới đất lên chiến đấu."
+  },
+  {
+   "id": "hut_sinh_luc",
+   "name": "Hút sinh lực",
+   "kind": "Cận chiến",
+   "element": "Tử Linh",
+   "damageMult": 0.8,
+   "range": 3,
+   "area": "",
+   "windup": 0.6,
+   "cooldown": 8,
+   "reaction": "Khựng",
+   "knockback": 0,
+   "effect": "Hồi máu bằng 50% sát thương gây ra",
+   "effectSeconds": 0,
+   "counter": "Không để nó áp sát lâu",
+   "description": "Rút sinh lực của mục tiêu để hồi máu."
+  },
+  {
+   "id": "nguyen_rua",
+   "name": "Lời nguyền",
+   "kind": "Phóng",
+   "element": "Tử Linh",
+   "damageMult": 0.4,
+   "range": 18,
+   "area": "",
+   "windup": 1.2,
+   "cooldown": 15,
+   "reaction": "Khựng",
+   "knockback": 0,
+   "effect": "Giảm hồi máu 50%",
+   "effectSeconds": 10,
+   "counter": "Ngắt khi nó niệm, hoặc dùng Trị liệu giải",
+   "description": "Ếm lời nguyền lên mục tiêu."
+  },
+  {
+   "id": "gia_dang",
+   "name": "Giả dạng",
+   "kind": "Buff",
+   "element": "Biến Hình",
+   "damageMult": 0,
+   "range": 0,
+   "area": "",
+   "windup": 0,
+   "cooldown": 0,
+   "reaction": "Khựng",
+   "knockback": 0,
+   "effect": "Trông như đồ vật hoặc người thường",
+   "effectSeconds": 0,
+   "counter": "Quan sát dấu hiệu lạ trước khi lại gần",
+   "description": "Ẩn mình dưới hình dạng khác để phục kích."
+  },
+  {
+   "id": "bien_doi",
+   "name": "Hóa bầy dơi",
+   "kind": "Buff",
+   "element": "Biến Hình",
+   "damageMult": 0,
+   "range": 8,
+   "area": "",
+   "windup": 0.3,
+   "cooldown": 12,
+   "reaction": "Khựng",
+   "knockback": 0,
+   "effect": "Không nhận sát thương 2 giây",
+   "effectSeconds": 2,
+   "counter": "Đánh vùng vào chỗ bầy dơi tụ lại",
+   "description": "Tan thành bầy dơi để né đòn rồi tụ lại."
+  },
+  {
+   "id": "anh_mat_hoa_da",
+   "name": "Ánh mắt hóa đá",
+   "kind": "Vùng",
+   "element": "Biến Hình",
+   "damageMult": 0.2,
+   "range": 12,
+   "area": "45°",
+   "windup": 1.2,
+   "cooldown": 15,
+   "reaction": "Choáng",
+   "knockback": 0,
+   "effect": "Hóa đá",
+   "effectSeconds": 3,
+   "counter": "Quay lưng lại khi mắt nó phát sáng",
+   "description": "Nhìn thẳng khiến mục tiêu hóa đá tạm thời."
+  },
+  {
+   "id": "ao_anh",
+   "name": "Phân thân ảo",
+   "kind": "Triệu hồi",
+   "element": "Biến Hình",
+   "damageMult": 0,
+   "range": 0,
+   "area": "2 bản sao",
+   "windup": 0.8,
+   "cooldown": 18,
+   "reaction": "Khựng",
+   "knockback": 0,
+   "effect": "2 bản sao ảo không gây sát thương",
+   "effectSeconds": 6,
+   "counter": "Bản thật có bóng dưới chân",
+   "description": "Tạo các bản sao ảo để đánh lừa."
+  },
+  {
+   "id": "dich_chuyen",
+   "name": "Dịch chuyển chớp",
+   "kind": "Buff",
+   "element": "Không gian",
+   "damageMult": 0,
+   "range": 10,
+   "area": "",
+   "windup": 0.3,
+   "cooldown": 8,
+   "reaction": "Khựng",
+   "knockback": 0,
+   "effect": "Xuất hiện sau lưng mục tiêu",
+   "effectSeconds": 0,
+   "counter": "Quay người ngay khi nó biến mất",
+   "description": "Biến mất rồi xuất hiện ở chỗ khác."
+  },
+  {
+   "id": "hu_vo",
+   "name": "Hố hư vô",
+   "kind": "Vùng",
+   "element": "Không gian",
+   "damageMult": 2.5,
+   "range": 30,
+   "area": "bán kính 6 m",
+   "windup": 2.5,
+   "cooldown": 40,
+   "reaction": "Ngã",
+   "knockback": -8,
+   "effect": "Hút về tâm",
+   "effectSeconds": 4,
+   "counter": "Chạy ngược chiều hút ngay khi thấy vòng đen",
+   "description": "Mở một hố đen hút và nghiền mọi thứ."
+  },
+  {
+   "id": "cuong_hoa",
+   "name": "Cuồng hóa",
+   "kind": "Buff",
+   "element": "Cường Hóa",
+   "damageMult": 0,
+   "range": 0,
+   "area": "",
+   "windup": 1,
+   "cooldown": 30,
+   "reaction": "Khựng",
+   "knockback": 0,
+   "effect": "+30% sát thương, +20% tốc độ",
+   "effectSeconds": 10,
+   "counter": "Thả diều cho hết thời gian",
+   "description": "Nổi điên khi máu dưới 50%."
+  },
+  {
+   "id": "hoi_phuc",
+   "name": "Tái tạo",
+   "kind": "Hồi máu",
+   "element": "Trị liệu",
+   "damageMult": 0,
+   "range": 0,
+   "area": "",
+   "windup": 1.5,
+   "cooldown": 20,
+   "reaction": "Khựng",
+   "knockback": 0,
+   "effect": "Hồi 15% máu",
+   "effectSeconds": 0,
+   "counter": "Ngắt bằng đòn gây Choáng",
+   "description": "Tự hồi phục vết thương."
+  },
+  {
+   "id": "tai_sinh_lua",
+   "name": "Tái sinh từ tro",
+   "kind": "Hồi máu",
+   "element": "Trị liệu",
+   "damageMult": 0,
+   "range": 0,
+   "area": "",
+   "windup": 3,
+   "cooldown": 0,
+   "reaction": "Khựng",
+   "knockback": 0,
+   "effect": "Hồi sinh 1 lần với 50% máu",
+   "effectSeconds": 0,
+   "counter": "Dùng Thủy dập đống tro trong 5 giây",
+   "description": "Khi chết hóa tro rồi sống lại."
+  },
+  {
+   "id": "gam_hieu_trieu",
+   "name": "Gầm hiệu triệu",
+   "kind": "Triệu hồi",
+   "element": "Triệu hồi",
+   "damageMult": 0,
+   "range": 0,
+   "area": "2–3 lính",
+   "windup": 1.2,
+   "cooldown": 40,
+   "reaction": "Khựng",
+   "knockback": 0,
+   "effect": "Gọi 2–3 lính cùng phe",
+   "effectSeconds": 0,
+   "counter": "Hạ thủ lĩnh trước khi lính tới",
+   "description": "Gầm lên gọi thuộc hạ."
+  },
+  {
+   "id": "to_nhen",
+   "name": "Phun tơ",
+   "kind": "Phóng",
+   "element": "",
+   "damageMult": 0.1,
+   "range": 14,
+   "area": "",
+   "windup": 0.6,
+   "cooldown": 8,
+   "reaction": "Choáng",
+   "knockback": 0,
+   "effect": "Trói chân",
+   "effectSeconds": 2.5,
+   "counter": "Né ngang; Hỏa đốt được tơ",
+   "description": "Phun tơ dính trói chân mục tiêu."
+  },
+  {
+   "id": "bo_nhao",
+   "name": "Bổ nhào",
+   "kind": "Lao tới",
+   "element": "",
+   "damageMult": 1.5,
+   "range": 15,
+   "area": "",
+   "windup": 1,
+   "cooldown": 8,
+   "reaction": "Ngã",
+   "knockback": 8,
+   "effect": "",
+   "effectSeconds": 0,
+   "counter": "Né ngang khi nó gập cánh lao xuống",
+   "description": "Lao từ trên cao xuống mục tiêu."
+  },
+  {
+   "id": "mo",
+   "name": "Mổ",
+   "kind": "Cận chiến",
+   "element": "",
+   "damageMult": 0.8,
+   "range": 1.6,
+   "area": "45°",
+   "windup": 0.4,
+   "cooldown": 2,
+   "reaction": "Khựng",
+   "knockback": 1,
+   "effect": "Hóa đá dần (trúng 3 lần = Hóa đá)",
+   "effectSeconds": 4,
+   "counter": "Đừng để trúng liên tiếp",
+   "description": "Mổ nhanh liên tục."
+  },
+  {
+   "id": "ban_gai",
+   "name": "Bắn gai đuôi",
+   "kind": "Phóng",
+   "element": "",
+   "damageMult": 0.9,
+   "range": 18,
+   "area": "3 gai",
+   "windup": 0.7,
+   "cooldown": 6,
+   "reaction": "Khựng",
+   "knockback": 2,
+   "effect": "Độc",
+   "effectSeconds": 5,
+   "counter": "Né ngang khi đuôi giương lên",
+   "description": "Bắn ba gai độc từ đuôi."
+  },
+  {
+   "id": "mui_ten",
+   "name": "Bắn cung",
+   "kind": "Phóng",
+   "element": "",
+   "damageMult": 0.9,
+   "range": 30,
+   "area": "",
+   "windup": 0.6,
+   "cooldown": 2,
+   "reaction": "Khựng",
+   "knockback": 2,
+   "effect": "",
+   "effectSeconds": 0,
+   "counter": "Áp sát hoặc nấp sau vật cản",
+   "description": "Bắn tên từ xa khi đang phi."
+  },
+  {
+   "id": "xuc_tu",
+   "name": "Quất xúc tu",
+   "kind": "Cận chiến",
+   "element": "",
+   "damageMult": 1,
+   "range": 6,
+   "area": "180°",
+   "windup": 0.7,
+   "cooldown": 3,
+   "reaction": "Ngã",
+   "knockback": 6,
+   "effect": "",
+   "effectSeconds": 0,
+   "counter": "Nhảy qua hoặc lùi ra",
+   "description": "Quất xúc tu quét ngang."
+  },
+  {
+   "id": "quan_siet",
+   "name": "Quấn siết",
+   "kind": "Cận chiến",
+   "element": "",
+   "damageMult": 0.5,
+   "range": 4,
+   "area": "",
+   "windup": 0.8,
+   "cooldown": 10,
+   "reaction": "Choáng",
+   "knockback": 0,
+   "effect": "Bị giữ chặt, mất 5% máu mỗi giây",
+   "effectSeconds": 3,
+   "counter": "Đồng đội đánh vào chỗ quấn để giải",
+   "description": "Quấn chặt và siết mục tiêu."
+  },
+  {
+   "id": "phun_muc",
+   "name": "Phun mực",
+   "kind": "Vùng",
+   "element": "",
+   "damageMult": 0,
+   "range": 0,
+   "area": "bán kính 6 m",
+   "windup": 0.6,
+   "cooldown": 15,
+   "reaction": "Khựng",
+   "knockback": 0,
+   "effect": "Mù (tầm nhìn giảm)",
+   "effectSeconds": 4,
+   "counter": "Lùi ra khỏi đám mực",
+   "description": "Phun mực đen che tầm nhìn."
+  },
+  {
+   "id": "nuot_chung",
+   "name": "Nuốt chửng",
+   "kind": "Cận chiến",
+   "element": "",
+   "damageMult": 3,
+   "range": 5,
+   "area": "60°",
+   "windup": 1.6,
+   "cooldown": 25,
+   "reaction": "Ngã",
+   "knockback": 0,
+   "effect": "Bị nuốt 3 giây",
+   "effectSeconds": 3,
+   "counter": "Né ra sau khi nó há miệng rộng",
+   "description": "Há miệng nuốt trọn mục tiêu."
+  },
+  {
+   "id": "quap",
+   "name": "Quắp bay",
+   "kind": "Cận chiến",
+   "element": "",
+   "damageMult": 1.2,
+   "range": 4,
+   "area": "",
+   "windup": 1,
+   "cooldown": 15,
+   "reaction": "Ngã",
+   "knockback": 0,
+   "effect": "Bị nhấc lên cao rồi thả",
+   "effectSeconds": 2,
+   "counter": "Né khi nó hạ thấp sải chân",
+   "description": "Quắp mục tiêu bay lên rồi thả rơi."
+  },
+  {
+   "id": "quat_duoi",
+   "name": "Quất mười đuôi",
+   "kind": "Vùng",
+   "element": "",
+   "damageMult": 1.8,
+   "range": 10,
+   "area": "360°",
+   "windup": 1.4,
+   "cooldown": 12,
+   "reaction": "Ngã",
+   "knockback": 10,
+   "effect": "",
+   "effectSeconds": 0,
+   "counter": "Lùi ra khỏi tầm đuôi",
+   "description": "Quét tất cả đuôi quanh thân."
+  }
+ ],
+ "items": [
+  {
+   "id": "loi_ma_cap_1",
+   "name": "Lõi ma cấp 1",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 50,
+   "price": 20,
+   "dropsOnDeath": true,
+   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 1."
+  },
+  {
+   "id": "loi_ma_cap_2",
+   "name": "Lõi ma cấp 2",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 50,
+   "price": 60,
+   "dropsOnDeath": true,
+   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 2."
+  },
+  {
+   "id": "loi_ma_cap_3",
+   "name": "Lõi ma cấp 3",
+   "type": "Nguyên liệu",
+   "rarity": "Khá",
+   "maxStack": 50,
+   "price": 200,
+   "dropsOnDeath": true,
+   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 3."
+  },
+  {
+   "id": "loi_ma_cap_4",
+   "name": "Lõi ma cấp 4",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 50,
+   "price": 800,
+   "dropsOnDeath": true,
+   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 4."
+  },
+  {
+   "id": "loi_ma_cap_5",
+   "name": "Lõi ma cấp 5",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 50,
+   "price": 3200,
+   "dropsOnDeath": true,
+   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 5."
+  },
+  {
+   "id": "loi_ma_cap_6",
+   "name": "Lõi ma cấp 6",
+   "type": "Nguyên liệu",
+   "rarity": "Sử thi",
+   "maxStack": 50,
+   "price": 12000,
+   "dropsOnDeath": true,
+   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 6."
+  },
+  {
+   "id": "loi_ma_cap_7",
+   "name": "Lõi ma cấp 7",
+   "type": "Nguyên liệu",
+   "rarity": "Sử thi",
+   "maxStack": 50,
+   "price": 48000,
+   "dropsOnDeath": true,
+   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 7."
+  },
+  {
+   "id": "loi_ma_cap_8",
+   "name": "Lõi ma cấp 8",
+   "type": "Nguyên liệu",
+   "rarity": "Huyền thoại",
+   "maxStack": 50,
+   "price": 200000,
+   "dropsOnDeath": true,
+   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 8."
+  },
+  {
+   "id": "gel_chat_nhon",
+   "name": "Gel chất nhờn",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 5,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Chất nhờn."
+  },
+  {
+   "id": "sung_tieu_quy",
+   "name": "Sừng tiểu quỷ",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 5,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Tiểu quỷ."
+  },
+  {
+   "id": "vay_kobold",
+   "name": "Vảy kobold",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 5,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Kobold."
+  },
+  {
+   "id": "xuong_muc",
+   "name": "Xương mục",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 5,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Bộ xương."
+  },
+  {
+   "id": "duoi_chuot_khong_lo",
+   "name": "Đuôi chuột khổng lồ",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 5,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Chuột khổng lồ."
+  },
+  {
+   "id": "thit_thoi",
+   "name": "Thịt thối",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 5,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Thây ma."
+  },
+  {
+   "id": "vo_giap_bo",
+   "name": "Vỏ giáp bọ",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 5,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Bọ khổng lồ."
+  },
+  {
+   "id": "bui_linh_quang",
+   "name": "Bụi linh quang",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 5,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Tiểu linh."
+  },
+  {
+   "id": "re_mandragora",
+   "name": "Rễ mandragora",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 5,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Mandragora."
+  },
+  {
+   "id": "luoi_ruong_bay",
+   "name": "Lưỡi rương bẫy",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 5,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Rương bẫy."
+  },
+  {
+   "id": "da_soi_quy",
+   "name": "Da sói quỷ",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 5,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Sói quỷ."
+  },
+  {
+   "id": "da_gau_da",
+   "name": "Da gấu đá",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 5,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Gấu đá."
+  },
+  {
+   "id": "nanh_lon_rung",
+   "name": "Nanh lợn rừng",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 5,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Lợn rừng khổng lồ."
+  },
+  {
+   "id": "sao_xuong_than_de",
+   "name": "Sáo xương thần dê",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 5,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Thần dê."
+  },
+  {
+   "id": "manh_da_gargoyle",
+   "name": "Mảnh đá gargoyle",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 5,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Gargoyle non."
+  },
+  {
+   "id": "to_nhen_khong_lo",
+   "name": "Tơ nhện khổng lồ",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 5,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Nhện khổng lồ."
+  },
+  {
+   "id": "ngoi_ong_sat_thu",
+   "name": "Ngòi ong sát thủ",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 5,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Ong sát thủ."
+  },
+  {
+   "id": "mong_quy_an_xac",
+   "name": "Móng quỷ ăn xác",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 15,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Quỷ ăn xác."
+  },
+  {
+   "id": "tro_oan_hon",
+   "name": "Tro oan hồn",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 15,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Oan hồn nhỏ."
+  },
+  {
+   "id": "long_harpy",
+   "name": "Lông harpy",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 15,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Harpy hoang dã."
+  },
+  {
+   "id": "rang_ogre",
+   "name": "Răng ogre",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 15,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Ogre lưu vong."
+  },
+  {
+   "id": "mai_ha_dong",
+   "name": "Mai hà đồng",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 15,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Hà đồng."
+  },
+  {
+   "id": "vay_nguoi_ca",
+   "name": "Vảy người cá",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 15,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Người cá hoang."
+  },
+  {
+   "id": "duoi_ho_ly",
+   "name": "Đuôi hồ ly",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 15,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Hồ ly non."
+  },
+  {
+   "id": "la_bien_hinh",
+   "name": "Lá biến hình",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 15,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Lửng chó tinh."
+  },
+  {
+   "id": "mat_cu_nhan",
+   "name": "Mắt cự nhân",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 15,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Cự nhân một mắt."
+  },
+  {
+   "id": "huy_hieu_toc_truong",
+   "name": "Huy hiệu tộc trưởng",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 15,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Thủ lĩnh Orc phản loạn."
+  },
+  {
+   "id": "toc_son_ba",
+   "name": "Tóc sơn bà",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 15,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Sơn bà."
+  },
+  {
+   "id": "nanh_ac_thu",
+   "name": "Nanh ác thú",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 15,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Ác thú."
+  },
+  {
+   "id": "giap_ky_si_khong_dau",
+   "name": "Giáp kỵ sĩ không đầu",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 15,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Kỵ sĩ không đầu."
+  },
+  {
+   "id": "mau_ac_ma",
+   "name": "Máu ác ma",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 15,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Tiểu ác ma hoang."
+  },
+  {
+   "id": "cung_go_centaur",
+   "name": "Cung gỗ centaur",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 15,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Centaur chiến binh lưu vong."
+  },
+  {
+   "id": "duoi_ran_chimera",
+   "name": "Đuôi rắn chimera",
+   "type": "Nguyên liệu",
+   "rarity": "Khá",
+   "maxStack": 99,
+   "price": 50,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Chimera."
+  },
+  {
+   "id": "gai_duoi_manticore",
+   "name": "Gai đuôi manticore",
+   "type": "Nguyên liệu",
+   "rarity": "Khá",
+   "maxStack": 99,
+   "price": 50,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Manticore."
+  },
+  {
+   "id": "long_su_thuu",
+   "name": "Lông sư thứu",
+   "type": "Nguyên liệu",
+   "rarity": "Khá",
+   "maxStack": 99,
+   "price": 50,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Sư thứu."
+  },
+  {
+   "id": "vay_xa_vuong",
+   "name": "Vảy xà vương",
+   "type": "Nguyên liệu",
+   "rarity": "Khá",
+   "maxStack": 99,
+   "price": 50,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Xà vương."
+  },
+  {
+   "id": "long_ga_quy",
+   "name": "Lông gà quỷ",
+   "type": "Nguyên liệu",
+   "rarity": "Khá",
+   "maxStack": 99,
+   "price": 50,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Gà quỷ."
+  },
+  {
+   "id": "dau_cho_ba_dau",
+   "name": "Đầu chó ba đầu",
+   "type": "Nguyên liệu",
+   "rarity": "Khá",
+   "maxStack": 99,
+   "price": 50,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Chó ba đầu."
+  },
+  {
+   "id": "long_cho_dia_nguc",
+   "name": "Lông chó địa ngục",
+   "type": "Nguyên liệu",
+   "rarity": "Khá",
+   "maxStack": 99,
+   "price": 50,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Chó địa ngục."
+  },
+  {
+   "id": "xuc_tu_muc",
+   "name": "Xúc tu mực",
+   "type": "Nguyên liệu",
+   "rarity": "Khá",
+   "maxStack": 99,
+   "price": 50,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Mực khổng lồ."
+  },
+  {
+   "id": "xuc_tu_kraken",
+   "name": "Xúc tu kraken",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 200,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Kraken non."
+  },
+  {
+   "id": "hop_hon_vo",
+   "name": "Hộp hồn vỡ",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 200,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Tiểu vu yêu."
+  },
+  {
+   "id": "quat_long_thien_cau",
+   "name": "Quạt lông thiên cẩu",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 200,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Thiên cẩu cấp cao."
+  },
+  {
+   "id": "toc_oan_linh",
+   "name": "Tóc oán linh",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 200,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Oán linh."
+  },
+  {
+   "id": "vay_hai_xa",
+   "name": "Vảy hải xà",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 200,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Đại hải xà."
+  },
+  {
+   "id": "vuong_mien_da",
+   "name": "Vương miện đá",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 200,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Vua khổng lồ sa đọa."
+  },
+  {
+   "id": "da_tim_nui",
+   "name": "Đá tim núi",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 200,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Khổng lồ núi."
+  },
+  {
+   "id": "hop_hon",
+   "name": "Hộp hồn",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 200,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Vu yêu."
+  },
+  {
+   "id": "giap_hac_ky_si",
+   "name": "Giáp hắc kỵ sĩ",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 200,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Lãnh chúa hắc kỵ sĩ."
+  },
+  {
+   "id": "sung_dai_ac_ma",
+   "name": "Sừng đại ác ma",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 200,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Đại ác ma hoang."
+  },
+  {
+   "id": "loi_go_co_thu",
+   "name": "Lõi gỗ cổ thụ",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 800,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Thụ nhân cổ."
+  },
+  {
+   "id": "tinh_hoa_ancient_treant",
+   "name": "Tinh hoa Thụ nhân cổ",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 1,
+   "price": 8000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Thụ nhân cổ. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "re_the_gioi_thu",
+   "name": "Rễ Thế Giới Thụ",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 800,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Thú rễ Thế Giới Thụ."
+  },
+  {
+   "id": "tinh_hoa_worldroot_beast",
+   "name": "Tinh hoa Thú rễ Thế Giới Thụ",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 1,
+   "price": 8000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Thú rễ Thế Giới Thụ. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "vay_hydra",
+   "name": "Vảy hydra",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 800,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Hydra trưởng thành."
+  },
+  {
+   "id": "tinh_hoa_hydra_truong_thanh",
+   "name": "Tinh hoa Hydra trưởng thành",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 1,
+   "price": 8000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Hydra trưởng thành. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "long_roc",
+   "name": "Lông roc",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 800,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Đại bàng Roc."
+  },
+  {
+   "id": "tinh_hoa_roc_khong_lo",
+   "name": "Tinh hoa Đại bàng Roc",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 1,
+   "price": 8000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Đại bàng Roc. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "an_khe_uoc",
+   "name": "Ấn khế ước",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 800,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Ác ma công tước lưu vong."
+  },
+  {
+   "id": "tinh_hoa_archdevil",
+   "name": "Tinh hoa Ác ma công tước lưu vong",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 1,
+   "price": 8000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Ác ma công tước lưu vong. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "nanh_ma_ca_rong",
+   "name": "Nanh ma cà rồng",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 800,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Ma cà rồng chân tổ."
+  },
+  {
+   "id": "tinh_hoa_true_vampire",
+   "name": "Tinh hoa Ma cà rồng chân tổ",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 1,
+   "price": 8000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Ma cà rồng chân tổ. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "hop_hon_co",
+   "name": "Hộp hồn cổ",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 800,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Vu yêu cổ đại."
+  },
+  {
+   "id": "tinh_hoa_ancient_lich",
+   "name": "Tinh hoa Vu yêu cổ đại",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 1,
+   "price": 8000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Vu yêu cổ đại. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "duoi_cuu_vi",
+   "name": "Đuôi cửu vĩ",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 800,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Cửu Vĩ Hồ."
+  },
+  {
+   "id": "tinh_hoa_cuu_vi_ho",
+   "name": "Tinh hoa Cửu Vĩ Hồ",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 1,
+   "price": 8000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Cửu Vĩ Hồ. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "sung_behemoth",
+   "name": "Sừng behemoth",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 800,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Behemoth."
+  },
+  {
+   "id": "tinh_hoa_behemoth",
+   "name": "Tinh hoa Behemoth",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 1,
+   "price": 8000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Behemoth. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "long_phuong_hoang",
+   "name": "Lông phượng hoàng",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 800,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Phượng hoàng cổ."
+  },
+  {
+   "id": "tinh_hoa_ancient_phoenix",
+   "name": "Tinh hoa Phượng hoàng cổ",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 1,
+   "price": 8000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Phượng hoàng cổ. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "tinh_the_nguyen_to",
+   "name": "Tinh thể nguyên tố",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 800,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Đại nguyên tố."
+  },
+  {
+   "id": "tinh_hoa_high_elemental",
+   "name": "Tinh hoa Đại nguyên tố",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 1,
+   "price": 8000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Đại nguyên tố. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "bui_co_linh",
+   "name": "Bụi cổ linh",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 99,
+   "price": 800,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Cổ linh."
+  },
+  {
+   "id": "tinh_hoa_ancient_spirit",
+   "name": "Tinh hoa Cổ linh",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 1,
+   "price": 8000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Cổ linh. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "tim_titan",
+   "name": "Tim titan",
+   "type": "Nguyên liệu",
+   "rarity": "Sử thi",
+   "maxStack": 99,
+   "price": 3000,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Titan."
+  },
+  {
+   "id": "tinh_hoa_titan",
+   "name": "Tinh hoa Titan",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 1,
+   "price": 30000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Titan. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "loi_cu_tuong",
+   "name": "Lõi cự tượng",
+   "type": "Nguyên liệu",
+   "rarity": "Sử thi",
+   "maxStack": 99,
+   "price": 3000,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Cự tượng."
+  },
+  {
+   "id": "tinh_hoa_colossus",
+   "name": "Tinh hoa Cự tượng",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 1,
+   "price": 30000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Cự tượng. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "sung_behemoth_co",
+   "name": "Sừng behemoth cổ",
+   "type": "Nguyên liệu",
+   "rarity": "Sử thi",
+   "maxStack": 99,
+   "price": 3000,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Behemoth thế giới."
+  },
+  {
+   "id": "tinh_hoa_world_behemoth",
+   "name": "Tinh hoa Behemoth thế giới",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 1,
+   "price": 30000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Behemoth thế giới. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "long_phuong_tai_uong",
+   "name": "Lông phượng tai ương",
+   "type": "Nguyên liệu",
+   "rarity": "Sử thi",
+   "maxStack": 99,
+   "price": 3000,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Phượng hoàng tai ương."
+  },
+  {
+   "id": "tinh_hoa_calamity_phoenix",
+   "name": "Tinh hoa Phượng hoàng tai ương",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 1,
+   "price": 30000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Phượng hoàng tai ương. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "vay_leviathan",
+   "name": "Vảy leviathan",
+   "type": "Nguyên liệu",
+   "rarity": "Sử thi",
+   "maxStack": 99,
+   "price": 3000,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Đại Leviathan."
+  },
+  {
+   "id": "tinh_hoa_great_leviathan",
+   "name": "Tinh hoa Đại Leviathan",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 1,
+   "price": 30000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Đại Leviathan. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "duoi_thap_vi",
+   "name": "Đuôi thập vĩ",
+   "type": "Nguyên liệu",
+   "rarity": "Sử thi",
+   "maxStack": 99,
+   "price": 3000,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Thập Vĩ."
+  },
+  {
+   "id": "tinh_hoa_ten_tails",
+   "name": "Tinh hoa Thập Vĩ",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 1,
+   "price": 30000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Thập Vĩ. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "vay_xa_the_gioi",
+   "name": "Vảy xà thế giới",
+   "type": "Nguyên liệu",
+   "rarity": "Sử thi",
+   "maxStack": 99,
+   "price": 3000,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Xà thế giới."
+  },
+  {
+   "id": "tinh_hoa_jormungandr",
+   "name": "Tinh hoa Xà thế giới",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 1,
+   "price": 30000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Xà thế giới. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "tinh_hoa_leviathan",
+   "name": "Tinh hoa Leviathan",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 1,
+   "price": 30000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Leviathan. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "vay_nidhoggr",
+   "name": "Vảy Nidhoggr",
+   "type": "Nguyên liệu",
+   "rarity": "Sử thi",
+   "maxStack": 99,
+   "price": 12000,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Nidhoggr."
+  },
+  {
+   "id": "tinh_hoa_nidhoggr",
+   "name": "Tinh hoa Nidhoggr",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
+   "maxStack": 1,
+   "price": 120000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Nidhoggr. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "vay_apophis",
+   "name": "Vảy Apophis",
+   "type": "Nguyên liệu",
+   "rarity": "Sử thi",
+   "maxStack": 99,
+   "price": 12000,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Apophis."
+  },
+  {
+   "id": "tinh_hoa_apophis",
+   "name": "Tinh hoa Apophis",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
+   "maxStack": 1,
+   "price": 120000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Apophis. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "mat_bao_typhon",
+   "name": "Mắt bão typhon",
+   "type": "Nguyên liệu",
+   "rarity": "Sử thi",
+   "maxStack": 99,
+   "price": 12000,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Typhon."
+  },
+  {
+   "id": "tinh_hoa_typhon",
+   "name": "Tinh hoa Typhon",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
+   "maxStack": 1,
+   "price": 120000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Typhon. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "nanh_fenrir",
+   "name": "Nanh Fenrir",
+   "type": "Nguyên liệu",
+   "rarity": "Sử thi",
+   "maxStack": 99,
+   "price": 12000,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Fenrir."
+  },
+  {
+   "id": "tinh_hoa_fenrir",
+   "name": "Tinh hoa Fenrir",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
+   "maxStack": 1,
+   "price": 120000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Fenrir. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "tinh_hoa_jormungandr_2",
+   "name": "Tinh hoa Jörmungandr",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
+   "maxStack": 1,
+   "price": 120000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Jörmungandr. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "manh_kiem_lua",
+   "name": "Mảnh kiếm lửa",
+   "type": "Nguyên liệu",
+   "rarity": "Sử thi",
+   "maxStack": 99,
+   "price": 12000,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Surtr."
+  },
+  {
+   "id": "tinh_hoa_surtr",
+   "name": "Tinh hoa Surtr",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
+   "maxStack": 1,
+   "price": 120000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Surtr. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "vay_tiamat",
+   "name": "Vảy Tiamat",
+   "type": "Nguyên liệu",
+   "rarity": "Huyền thoại",
+   "maxStack": 99,
+   "price": 50000,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Tiamat."
+  },
+  {
+   "id": "tinh_hoa_tiamat",
+   "name": "Tinh hoa Tiamat",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
+   "maxStack": 1,
+   "price": 500000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Tiamat. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "manh_hon_mang",
+   "name": "Mảnh hỗn mang",
+   "type": "Nguyên liệu",
+   "rarity": "Huyền thoại",
+   "maxStack": 99,
+   "price": 50000,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Hỗn mang nguyên thủy."
+  },
+  {
+   "id": "tinh_hoa_primordial_chaos",
+   "name": "Tinh hoa Hỗn mang nguyên thủy",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
+   "maxStack": 1,
+   "price": 500000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Hỗn mang nguyên thủy. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "riu_da_ban_co",
+   "name": "Rìu đá Bàn Cổ",
+   "type": "Nguyên liệu",
+   "rarity": "Huyền thoại",
+   "maxStack": 99,
+   "price": 50000,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Bàn Cổ."
+  },
+  {
+   "id": "tinh_hoa_pangu",
+   "name": "Tinh hoa Bàn Cổ",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
+   "maxStack": 1,
+   "price": 500000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Bàn Cổ. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  },
+  {
+   "id": "manh_hon_don",
+   "name": "Mảnh hỗn độn",
+   "type": "Nguyên liệu",
+   "rarity": "Huyền thoại",
+   "maxStack": 99,
+   "price": 50000,
+   "dropsOnDeath": true,
+   "description": "Nguyên liệu lấy từ Hỗn Độn."
+  },
+  {
+   "id": "tinh_hoa_hundun",
+   "name": "Tinh hoa Hỗn Độn",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
+   "maxStack": 1,
+   "price": 500000,
+   "dropsOnDeath": false,
+   "description": "Phần ma lực tinh túy nhất của Hỗn Độn. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+  }
+ ],
+ "drops": [
+  {
+   "table": "drop_slime",
+   "item": "gel_chat_nhon",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_slime",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_imp",
+   "item": "sung_tieu_quy",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_imp",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_kobold",
+   "item": "vay_kobold",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_kobold",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_skeleton",
+   "item": "xuong_muc",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_skeleton",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_rat",
+   "item": "duoi_chuot_khong_lo",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_rat",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_zombie",
+   "item": "thit_thoi",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_zombie",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_insect",
+   "item": "vo_giap_bo",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_insect",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_minor_spirit",
+   "item": "bui_linh_quang",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_minor_spirit",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_mandragora",
+   "item": "re_mandragora",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_mandragora",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_mimic",
+   "item": "luoi_ruong_bay",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_mimic",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_dire_wolf",
+   "item": "da_soi_quy",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_dire_wolf",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_bear",
+   "item": "da_gau_da",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_bear",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_dire_wolf_2",
+   "item": "da_soi_quy",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_dire_wolf_2",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_boar",
+   "item": "nanh_lon_rung",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_boar",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_satyr",
+   "item": "sao_xuong_than_de",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_satyr",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_gargoyle",
+   "item": "manh_da_gargoyle",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_gargoyle",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_spider",
+   "item": "to_nhen_khong_lo",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_spider",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_killer_bee",
+   "item": "ngoi_ong_sat_thu",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_killer_bee",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_ghoul",
+   "item": "mong_quy_an_xac",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_ghoul",
+   "item": "loi_ma_cap_2",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_wraith",
+   "item": "tro_oan_hon",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_wraith",
+   "item": "loi_ma_cap_2",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_harpy",
+   "item": "long_harpy",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_harpy",
+   "item": "loi_ma_cap_2",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_ogre",
+   "item": "rang_ogre",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_ogre",
+   "item": "loi_ma_cap_2",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_kappa",
+   "item": "mai_ha_dong",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_kappa",
+   "item": "loi_ma_cap_2",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_merfolk",
+   "item": "vay_nguoi_ca",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_merfolk",
+   "item": "loi_ma_cap_2",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_kitsune",
+   "item": "duoi_ho_ly",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_kitsune",
+   "item": "loi_ma_cap_2",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_tanuki",
+   "item": "la_bien_hinh",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_tanuki",
+   "item": "loi_ma_cap_2",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_cyclops",
+   "item": "mat_cu_nhan",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_cyclops",
+   "item": "loi_ma_cap_2",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_orc_chieftain",
+   "item": "huy_hieu_toc_truong",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_orc_chieftain",
+   "item": "loi_ma_cap_2",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_yamauba",
+   "item": "toc_son_ba",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_yamauba",
+   "item": "loi_ma_cap_2",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_dire_beast",
+   "item": "nanh_ac_thu",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_dire_beast",
+   "item": "loi_ma_cap_2",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_dullahan",
+   "item": "giap_ky_si_khong_dau",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_dullahan",
+   "item": "loi_ma_cap_2",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_greater_imp",
+   "item": "sung_tieu_quy",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_greater_imp",
+   "item": "loi_ma_cap_2",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_devil",
+   "item": "mau_ac_ma",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_devil",
+   "item": "loi_ma_cap_2",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_centaur_chien_binh",
+   "item": "cung_go_centaur",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_centaur_chien_binh",
+   "item": "loi_ma_cap_2",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_gargoyle_2",
+   "item": "manh_da_gargoyle",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_gargoyle_2",
+   "item": "loi_ma_cap_3",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_chimera",
+   "item": "duoi_ran_chimera",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_chimera",
+   "item": "loi_ma_cap_3",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_manticore",
+   "item": "gai_duoi_manticore",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_manticore",
+   "item": "loi_ma_cap_3",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_griffin",
+   "item": "long_su_thuu",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_griffin",
+   "item": "loi_ma_cap_3",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_basilisk",
+   "item": "vay_xa_vuong",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_basilisk",
+   "item": "loi_ma_cap_3",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_cockatrice",
+   "item": "long_ga_quy",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_cockatrice",
+   "item": "loi_ma_cap_3",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_cerberus",
+   "item": "dau_cho_ba_dau",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_cerberus",
+   "item": "loi_ma_cap_3",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_hellhound",
+   "item": "long_cho_dia_nguc",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_hellhound",
+   "item": "loi_ma_cap_3",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_squid",
+   "item": "xuc_tu_muc",
+   "rate": 0.7,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_squid",
+   "item": "loi_ma_cap_3",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_kraken",
+   "item": "xuc_tu_kraken",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_kraken",
+   "item": "loi_ma_cap_4",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_lich",
+   "item": "hop_hon_vo",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_lich",
+   "item": "loi_ma_cap_4",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_tengu_cap_cao",
+   "item": "quat_long_thien_cau",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_tengu_cap_cao",
+   "item": "loi_ma_cap_4",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_onryo",
+   "item": "toc_oan_linh",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_onryo",
+   "item": "loi_ma_cap_4",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_kraken",
+   "item": "xuc_tu_kraken",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_kraken",
+   "item": "loi_ma_cap_4",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_great_sea_serpent",
+   "item": "vay_hai_xa",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_great_sea_serpent",
+   "item": "loi_ma_cap_4",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_king",
+   "item": "vuong_mien_da",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_king",
+   "item": "loi_ma_cap_4",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_mountain_giant",
+   "item": "da_tim_nui",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_mountain_giant",
+   "item": "loi_ma_cap_4",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_lich",
+   "item": "hop_hon",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_lich",
+   "item": "loi_ma_cap_4",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_death_knight_lord",
+   "item": "giap_hac_ky_si",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_death_knight_lord",
+   "item": "loi_ma_cap_4",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_archdemon",
+   "item": "sung_dai_ac_ma",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_archdemon",
+   "item": "loi_ma_cap_4",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_dai_tengu",
+   "item": "quat_long_thien_cau",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_dai_tengu",
+   "item": "loi_ma_cap_4",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_ancient_treant",
+   "item": "loi_go_co_thu",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_ancient_treant",
+   "item": "loi_ma_cap_5",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_ancient_treant",
+   "item": "tinh_hoa_ancient_treant",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_worldroot_beast",
+   "item": "re_the_gioi_thu",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_worldroot_beast",
+   "item": "loi_ma_cap_5",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_worldroot_beast",
+   "item": "tinh_hoa_worldroot_beast",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_hydra_truong_thanh",
+   "item": "vay_hydra",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_hydra_truong_thanh",
+   "item": "loi_ma_cap_5",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_hydra_truong_thanh",
+   "item": "tinh_hoa_hydra_truong_thanh",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_roc_khong_lo",
+   "item": "long_roc",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_roc_khong_lo",
+   "item": "loi_ma_cap_5",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_roc_khong_lo",
+   "item": "tinh_hoa_roc_khong_lo",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_archdevil",
+   "item": "an_khe_uoc",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_archdevil",
+   "item": "loi_ma_cap_5",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_archdevil",
+   "item": "tinh_hoa_archdevil",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_true_vampire",
+   "item": "nanh_ma_ca_rong",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_true_vampire",
+   "item": "loi_ma_cap_5",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_true_vampire",
+   "item": "tinh_hoa_true_vampire",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_ancient_lich",
+   "item": "hop_hon_co",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_ancient_lich",
+   "item": "loi_ma_cap_5",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_ancient_lich",
+   "item": "tinh_hoa_ancient_lich",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_cuu_vi_ho",
+   "item": "duoi_cuu_vi",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_cuu_vi_ho",
+   "item": "loi_ma_cap_5",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_cuu_vi_ho",
+   "item": "tinh_hoa_cuu_vi_ho",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_behemoth",
+   "item": "sung_behemoth",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_behemoth",
+   "item": "loi_ma_cap_5",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_behemoth",
+   "item": "tinh_hoa_behemoth",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_ancient_phoenix",
+   "item": "long_phuong_hoang",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_ancient_phoenix",
+   "item": "loi_ma_cap_5",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_ancient_phoenix",
+   "item": "tinh_hoa_ancient_phoenix",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_high_elemental",
+   "item": "tinh_the_nguyen_to",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_high_elemental",
+   "item": "loi_ma_cap_5",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_high_elemental",
+   "item": "tinh_hoa_high_elemental",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_ancient_spirit",
+   "item": "bui_co_linh",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_ancient_spirit",
+   "item": "loi_ma_cap_5",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_ancient_spirit",
+   "item": "tinh_hoa_ancient_spirit",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_titan",
+   "item": "tim_titan",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_titan",
+   "item": "loi_ma_cap_6",
+   "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_titan",
+   "item": "tinh_hoa_titan",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_colossus",
+   "item": "loi_cu_tuong",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_colossus",
+   "item": "loi_ma_cap_6",
+   "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_colossus",
+   "item": "tinh_hoa_colossus",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_world_behemoth",
+   "item": "sung_behemoth_co",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_world_behemoth",
+   "item": "loi_ma_cap_6",
+   "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_world_behemoth",
+   "item": "tinh_hoa_world_behemoth",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_calamity_phoenix",
+   "item": "long_phuong_tai_uong",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_calamity_phoenix",
+   "item": "loi_ma_cap_6",
+   "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_calamity_phoenix",
+   "item": "tinh_hoa_calamity_phoenix",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_great_leviathan",
+   "item": "vay_leviathan",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_great_leviathan",
+   "item": "loi_ma_cap_6",
+   "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_great_leviathan",
+   "item": "tinh_hoa_great_leviathan",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_ten_tails",
+   "item": "duoi_thap_vi",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_ten_tails",
+   "item": "loi_ma_cap_6",
+   "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_ten_tails",
+   "item": "tinh_hoa_ten_tails",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_jormungandr",
+   "item": "vay_xa_the_gioi",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_jormungandr",
+   "item": "loi_ma_cap_6",
+   "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_jormungandr",
+   "item": "tinh_hoa_jormungandr",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_leviathan",
+   "item": "vay_leviathan",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_leviathan",
+   "item": "loi_ma_cap_6",
+   "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_leviathan",
+   "item": "tinh_hoa_leviathan",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_nidhoggr",
+   "item": "vay_nidhoggr",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_nidhoggr",
+   "item": "loi_ma_cap_7",
+   "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_nidhoggr",
+   "item": "tinh_hoa_nidhoggr",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_apophis",
+   "item": "vay_apophis",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_apophis",
+   "item": "loi_ma_cap_7",
+   "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_apophis",
+   "item": "tinh_hoa_apophis",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_typhon",
+   "item": "mat_bao_typhon",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_typhon",
+   "item": "loi_ma_cap_7",
+   "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_typhon",
+   "item": "tinh_hoa_typhon",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_fenrir",
+   "item": "nanh_fenrir",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_fenrir",
+   "item": "loi_ma_cap_7",
+   "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_fenrir",
+   "item": "tinh_hoa_fenrir",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_jormungandr_2",
+   "item": "vay_xa_the_gioi",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_jormungandr_2",
+   "item": "loi_ma_cap_7",
+   "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_jormungandr_2",
+   "item": "tinh_hoa_jormungandr_2",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_surtr",
+   "item": "manh_kiem_lua",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_surtr",
+   "item": "loi_ma_cap_7",
+   "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_surtr",
+   "item": "tinh_hoa_surtr",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_tiamat",
+   "item": "vay_tiamat",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_tiamat",
+   "item": "loi_ma_cap_8",
+   "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_tiamat",
+   "item": "tinh_hoa_tiamat",
+   "rate": 0.25,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_primordial_chaos",
+   "item": "manh_hon_mang",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_primordial_chaos",
+   "item": "loi_ma_cap_8",
+   "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_primordial_chaos",
+   "item": "tinh_hoa_primordial_chaos",
+   "rate": 0.25,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_pangu",
+   "item": "riu_da_ban_co",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_pangu",
+   "item": "loi_ma_cap_8",
+   "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_pangu",
+   "item": "tinh_hoa_pangu",
+   "rate": 0.25,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
+   "table": "drop_hundun",
+   "item": "manh_hon_don",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_hundun",
+   "item": "loi_ma_cap_8",
+   "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_hundun",
+   "item": "tinh_hoa_hundun",
+   "rate": 0.25,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  }
+ ],
+ "spawns": [
+  {
+   "region": "16",
+   "monster": "slime",
+   "area": "Hang ẩm, ven suối",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "19",
+   "monster": "slime",
+   "area": "Hang ẩm, ven suối",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "12",
+   "monster": "slime",
+   "area": "Hang ẩm, ven suối",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "19",
+   "monster": "imp",
+   "area": "Tàn tích, khe nứt",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "11",
+   "monster": "imp",
+   "area": "Tàn tích, khe nứt",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "16",
+   "monster": "kobold",
+   "area": "Hầm mỏ bỏ hoang",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "12",
+   "monster": "kobold",
+   "area": "Hầm mỏ bỏ hoang",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "16",
+   "monster": "skeleton",
+   "area": "Nghĩa địa, tàn tích",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "12",
+   "monster": "skeleton",
+   "area": "Nghĩa địa, tàn tích",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "19",
+   "monster": "skeleton",
+   "area": "Nghĩa địa, tàn tích",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "7",
+   "monster": "giant_rat",
+   "area": "Cống ngầm, kho lương",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "15",
+   "monster": "giant_rat",
+   "area": "Cống ngầm, kho lương",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "16",
+   "monster": "giant_rat",
+   "area": "Cống ngầm, kho lương",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "19",
+   "monster": "zombie",
+   "area": "Nghĩa địa, làng bỏ hoang",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "11",
+   "monster": "zombie",
+   "area": "Nghĩa địa, làng bỏ hoang",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "16",
+   "monster": "zombie",
+   "area": "Nghĩa địa, làng bỏ hoang",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "7",
+   "monster": "giant_insect",
+   "area": "Đồng cỏ, bãi đá",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "19",
+   "monster": "giant_insect",
+   "area": "Đồng cỏ, bãi đá",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "12",
+   "monster": "giant_insect",
+   "area": "Đồng cỏ, bãi đá",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "7",
+   "monster": "minor_spirit",
+   "area": "Đồng cỏ đêm, ven hồ",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "15",
+   "monster": "minor_spirit",
+   "area": "Đồng cỏ đêm, ven hồ",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "7",
+   "monster": "mandragora",
+   "area": "Ruộng hoang, ven rừng",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "11",
+   "monster": "mandragora",
+   "area": "Ruộng hoang, ven rừng",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "16",
+   "monster": "mimic",
+   "area": "Hầm ngục, tàn tích",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "12",
+   "monster": "mimic",
+   "area": "Hầm ngục, tàn tích",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "7",
+   "monster": "dire_wolf",
+   "area": "Đồng cỏ, bìa rừng",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "11",
+   "monster": "dire_wolf",
+   "area": "Đồng cỏ, bìa rừng",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "19",
+   "monster": "dire_wolf",
+   "area": "Đồng cỏ, bìa rừng",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "12",
+   "monster": "giant_bear",
+   "area": "Hang đồi đá",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "7",
+   "monster": "giant_bear",
+   "area": "Hang đồi đá",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "11",
+   "monster": "dire_wolf_2",
+   "area": "Thảo nguyên đêm",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "19",
+   "monster": "dire_wolf_2",
+   "area": "Thảo nguyên đêm",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "7",
+   "monster": "giant_boar",
+   "area": "Rừng thưa, ruộng",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "11",
+   "monster": "giant_boar",
+   "area": "Rừng thưa, ruộng",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "7",
+   "monster": "satyr",
+   "area": "Đồi cỏ, suối",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "15",
+   "monster": "satyr",
+   "area": "Đồi cỏ, suối",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "12",
+   "monster": "gargoyle",
+   "area": "Tàn tích, tường thành đổ",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "16",
+   "monster": "gargoyle",
+   "area": "Tàn tích, tường thành đổ",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "16",
+   "monster": "giant_spider",
+   "area": "Hang, rừng rậm",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "12",
+   "monster": "giant_spider",
+   "area": "Hang, rừng rậm",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "19",
+   "monster": "giant_spider",
+   "area": "Hang, rừng rậm",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "7",
+   "monster": "killer_bee",
+   "area": "Đồng hoa, tổ cây",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "19",
+   "monster": "killer_bee",
+   "area": "Đồng hoa, tổ cây",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "13",
+   "monster": "ghoul",
+   "area": "Nghĩa địa, chiến trường cũ",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "16",
+   "monster": "ghoul",
+   "area": "Nghĩa địa, chiến trường cũ",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "19",
+   "monster": "ghoul",
+   "area": "Nghĩa địa, chiến trường cũ",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "13",
+   "monster": "lesser_wraith",
+   "area": "Rừng sương, hồ đêm",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "18",
+   "monster": "lesser_wraith",
+   "area": "Rừng sương, hồ đêm",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "9",
+   "monster": "harpy",
+   "area": "Vách đá",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "21",
+   "monster": "harpy",
+   "area": "Vách đá",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "12",
+   "monster": "lesser_ogre",
+   "area": "Hang đá, mỏ bỏ hoang",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "21",
+   "monster": "lesser_ogre",
+   "area": "Hang đá, mỏ bỏ hoang",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "8",
+   "monster": "kappa",
+   "area": "Đầm, sông",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "13",
+   "monster": "kappa",
+   "area": "Đầm, sông",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "15",
+   "monster": "lesser_merfolk",
+   "area": "Rạn ven bờ",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "8",
+   "monster": "lesser_merfolk",
+   "area": "Rạn ven bờ",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "18",
+   "monster": "lesser_kitsune",
+   "area": "Rừng sương, đền hoang",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "13",
+   "monster": "lesser_kitsune",
+   "area": "Rừng sương, đền hoang",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "1",
+   "monster": "lesser_tanuki",
+   "area": "Ven làng, ruộng",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "7",
+   "monster": "lesser_tanuki",
+   "area": "Ven làng, ruộng",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "12",
+   "monster": "cyclops",
+   "area": "Núi đá",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "21",
+   "monster": "cyclops",
+   "area": "Núi đá",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "11",
+   "monster": "orc_chieftain",
+   "area": "Trại cướp",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "21",
+   "monster": "orc_chieftain",
+   "area": "Trại cướp",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "13",
+   "monster": "yamauba",
+   "area": "Núi rừng",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "4",
+   "monster": "yamauba",
+   "area": "Núi rừng",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "11",
+   "monster": "dire_beast",
+   "area": "Thảo nguyên, sa mạc",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "19",
+   "monster": "dire_beast",
+   "area": "Thảo nguyên, sa mạc",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "21",
+   "monster": "dire_beast",
+   "area": "Thảo nguyên, sa mạc",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "18",
+   "monster": "dullahan",
+   "area": "Đường mòn, cầu đá đêm",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "21",
+   "monster": "dullahan",
+   "area": "Đường mòn, cầu đá đêm",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "13",
+   "monster": "dullahan",
+   "area": "Đường mòn, cầu đá đêm",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "19",
+   "monster": "greater_imp",
+   "area": "Khe nứt núi lửa",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "11",
+   "monster": "greater_imp",
+   "area": "Khe nứt núi lửa",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "4",
+   "monster": "greater_imp",
+   "area": "Khe nứt núi lửa",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "19",
+   "monster": "lesser_devil",
+   "area": "Tàn tích, khe nứt",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "4",
+   "monster": "lesser_devil",
+   "area": "Tàn tích, khe nứt",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "21",
+   "monster": "lesser_devil",
+   "area": "Tàn tích, khe nứt",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "7",
+   "monster": "centaur_chien_binh",
+   "area": "Thảo nguyên",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "19",
+   "monster": "centaur_chien_binh",
+   "area": "Thảo nguyên",
+   "weight": 8,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "12",
+   "monster": "gargoyle_2",
+   "area": "Pháo đài đổ",
+   "weight": 6,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "21",
+   "monster": "gargoyle_2",
+   "area": "Pháo đài đổ",
+   "weight": 6,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "4",
+   "monster": "gargoyle_2",
+   "area": "Pháo đài đổ",
+   "weight": 6,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "21",
+   "monster": "chimera",
+   "area": "Núi đá, hẻm",
+   "weight": 6,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "4",
+   "monster": "chimera",
+   "area": "Núi đá, hẻm",
+   "weight": 6,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "19",
+   "monster": "chimera",
+   "area": "Núi đá, hẻm",
+   "weight": 6,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "19",
+   "monster": "manticore",
+   "area": "Sa mạc, hẻm đá",
+   "weight": 6,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "21",
+   "monster": "manticore",
+   "area": "Sa mạc, hẻm đá",
+   "weight": 6,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "11",
+   "monster": "manticore",
+   "area": "Sa mạc, hẻm đá",
+   "weight": 6,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "9",
+   "monster": "griffin",
+   "area": "Vách đá cao",
+   "weight": 6,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Vừa",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "21",
+   "monster": "griffin",
+   "area": "Vách đá cao",
+   "weight": 6,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Vừa",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "8",
+   "monster": "basilisk",
+   "area": "Đầm lầy, sa mạc",
+   "weight": 6,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "19",
+   "monster": "basilisk",
+   "area": "Đầm lầy, sa mạc",
+   "weight": 6,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "19",
+   "monster": "cockatrice",
+   "area": "Bãi đá, ruộng hoang",
+   "weight": 6,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Vừa",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "1",
+   "monster": "cockatrice",
+   "area": "Bãi đá, ruộng hoang",
+   "weight": 6,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Vừa",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "8",
+   "monster": "cockatrice",
+   "area": "Bãi đá, ruộng hoang",
+   "weight": 6,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Vừa",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "19",
+   "monster": "cerberus",
+   "area": "Cổng tàn tích",
+   "weight": 6,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "4",
+   "monster": "cerberus",
+   "area": "Cổng tàn tích",
+   "weight": 6,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "19",
+   "monster": "hellhound",
+   "area": "Khe nham thạch",
+   "weight": 6,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "11",
+   "monster": "hellhound",
+   "area": "Khe nham thạch",
+   "weight": 6,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "4",
+   "monster": "hellhound",
+   "area": "Khe nham thạch",
+   "weight": 6,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "15",
+   "monster": "giant_squid",
+   "area": "Vùng nước sâu ven bờ",
+   "weight": 6,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "6",
+   "monster": "lesser_kraken",
+   "area": "Biển sâu",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "6b",
+   "monster": "lesser_kraken",
+   "area": "Biển sâu",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "3",
+   "monster": "lesser_lich",
+   "area": "Hầm mộ",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "13",
+   "monster": "lesser_lich",
+   "area": "Hầm mộ",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "18",
+   "monster": "lesser_lich",
+   "area": "Hầm mộ",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "9",
+   "monster": "tengu_cap_cao",
+   "area": "Đỉnh vách gió",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "2",
+   "monster": "tengu_cap_cao",
+   "area": "Đỉnh vách gió",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "20",
+   "monster": "tengu_cap_cao",
+   "area": "Đỉnh vách gió",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "13",
+   "monster": "onryo",
+   "area": "Đền hoang, giếng cũ",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "3",
+   "monster": "onryo",
+   "area": "Đền hoang, giếng cũ",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "18",
+   "monster": "onryo",
+   "area": "Đền hoang, giếng cũ",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "6",
+   "monster": "kraken",
+   "area": "Biển sâu",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "6b",
+   "monster": "kraken",
+   "area": "Biển sâu",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "6",
+   "monster": "great_sea_serpent",
+   "area": "Biển khơi",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "6b",
+   "monster": "great_sea_serpent",
+   "area": "Biển khơi",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "14",
+   "monster": "great_sea_serpent",
+   "area": "Biển khơi",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "17",
+   "monster": "giant_king",
+   "area": "Đỉnh núi hoang",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "21",
+   "monster": "giant_king",
+   "area": "Đỉnh núi hoang",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "4",
+   "monster": "mountain_giant",
+   "area": "Sườn núi",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "17",
+   "monster": "mountain_giant",
+   "area": "Sườn núi",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "21",
+   "monster": "mountain_giant",
+   "area": "Sườn núi",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "3",
+   "monster": "lich",
+   "area": "Hầm mộ sâu",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "13",
+   "monster": "lich",
+   "area": "Hầm mộ sâu",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "21",
+   "monster": "death_knight_lord",
+   "area": "Pháo đài đổ",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "3",
+   "monster": "death_knight_lord",
+   "area": "Pháo đài đổ",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "18",
+   "monster": "death_knight_lord",
+   "area": "Pháo đài đổ",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "3",
+   "monster": "archdemon",
+   "area": "Khe nứt sâu",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "14",
+   "monster": "archdemon",
+   "area": "Khe nứt sâu",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "9",
+   "monster": "dai_tengu",
+   "area": "Đỉnh núi",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "2",
+   "monster": "dai_tengu",
+   "area": "Đỉnh núi",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "20",
+   "monster": "dai_tengu",
+   "area": "Đỉnh núi",
+   "weight": 4,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Vừa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "2",
+   "monster": "ancient_treant",
+   "area": "Rừng cổ",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "20",
+   "monster": "ancient_treant",
+   "area": "Rừng cổ",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "13",
+   "monster": "ancient_treant",
+   "area": "Rừng cổ",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "2",
+   "monster": "worldroot_beast",
+   "area": "Gốc Thế Giới Thụ",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "8",
+   "monster": "hydra_truong_thanh",
+   "area": "Đầm lầy sâu",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "20",
+   "monster": "hydra_truong_thanh",
+   "area": "Đầm lầy sâu",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "9",
+   "monster": "roc_khong_lo",
+   "area": "Trời cao trên núi",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "17",
+   "monster": "roc_khong_lo",
+   "area": "Trời cao trên núi",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "2",
+   "monster": "roc_khong_lo",
+   "area": "Trời cao trên núi",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "3",
+   "monster": "archdevil",
+   "area": "Cung điện đổ",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "14",
+   "monster": "archdevil",
+   "area": "Cung điện đổ",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "18",
+   "monster": "true_vampire",
+   "area": "Lâu đài cổ",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "3",
+   "monster": "true_vampire",
+   "area": "Lâu đài cổ",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "21",
+   "monster": "true_vampire",
+   "area": "Lâu đài cổ",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "3",
+   "monster": "ancient_lich",
+   "area": "Đáy Vực Hoàng Hôn",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "20",
+   "monster": "cuu_vi_ho",
+   "area": "Rừng sâu, đền thờ",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "18",
+   "monster": "cuu_vi_ho",
+   "area": "Rừng sâu, đền thờ",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "14",
+   "monster": "cuu_vi_ho",
+   "area": "Rừng sâu, đền thờ",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "17",
+   "monster": "behemoth",
+   "area": "Bình nguyên",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "21",
+   "monster": "behemoth",
+   "area": "Bình nguyên",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "14",
+   "monster": "ancient_phoenix",
+   "area": "Miệng núi lửa",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "2",
+   "monster": "ancient_phoenix",
+   "area": "Miệng núi lửa",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "17",
+   "monster": "high_elemental",
+   "area": "Điểm ma lực",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "14",
+   "monster": "high_elemental",
+   "area": "Điểm ma lực",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "6",
+   "monster": "high_elemental",
+   "area": "Điểm ma lực",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "2",
+   "monster": "ancient_spirit",
+   "area": "Hồ thiêng, rừng cổ",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "18",
+   "monster": "ancient_spirit",
+   "area": "Hồ thiêng, rừng cổ",
+   "weight": 3,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "17",
+   "monster": "titan",
+   "area": "Thung lũng sấm",
+   "weight": 2,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "20",
+   "monster": "titan",
+   "area": "Thung lũng sấm",
+   "weight": 2,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "17",
+   "monster": "colossus",
+   "area": "Tàn tích cổ",
+   "weight": 2,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "3",
+   "monster": "colossus",
+   "area": "Tàn tích cổ",
+   "weight": 2,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "20",
+   "monster": "world_behemoth",
+   "area": "Trung tâm vùng",
+   "weight": 2,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "17",
+   "monster": "world_behemoth",
+   "area": "Trung tâm vùng",
+   "weight": 2,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "14",
+   "monster": "calamity_phoenix",
+   "area": "Bầu trời trên núi lửa",
+   "weight": 2,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "2",
+   "monster": "calamity_phoenix",
+   "area": "Bầu trời trên núi lửa",
+   "weight": 2,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "6",
+   "monster": "great_leviathan",
+   "area": "Biển sâu nhất",
+   "weight": 2,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "6b",
+   "monster": "great_leviathan",
+   "area": "Biển sâu nhất",
+   "weight": 2,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "3",
+   "monster": "ten_tails",
+   "area": "Nơi ma lực ô nhiễm",
+   "weight": 2,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "14",
+   "monster": "ten_tails",
+   "area": "Nơi ma lực ô nhiễm",
+   "weight": 2,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "6",
+   "monster": "jormungandr",
+   "area": "Biển khơi",
+   "weight": 2,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "6b",
+   "monster": "jormungandr",
+   "area": "Biển khơi",
+   "weight": 2,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "6",
+   "monster": "leviathan",
+   "area": "Biển khơi",
+   "weight": 2,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "6b",
+   "monster": "leviathan",
+   "area": "Biển khơi",
+   "weight": 2,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "14",
+   "monster": "leviathan",
+   "area": "Biển khơi",
+   "weight": 2,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "2",
+   "monster": "nidhoggr",
+   "area": "Rễ sâu Thế Giới Thụ",
+   "weight": 1,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "3",
+   "monster": "nidhoggr",
+   "area": "Rễ sâu Thế Giới Thụ",
+   "weight": 1,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "10",
+   "monster": "apophis",
+   "area": "Hố sâu Vùng Đất Cháy",
+   "weight": 1,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "5",
+   "monster": "typhon",
+   "area": "Đỉnh mây",
+   "weight": 1,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "17",
+   "monster": "fenrir",
+   "area": "Băng nguyên",
+   "weight": 1,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "5",
+   "monster": "fenrir",
+   "area": "Băng nguyên",
+   "weight": 1,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "6",
+   "monster": "jormungandr_2",
+   "area": "Vòng quanh lục địa",
+   "weight": 1,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "6b",
+   "monster": "jormungandr_2",
+   "area": "Vòng quanh lục địa",
+   "weight": 1,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "10",
+   "monster": "surtr",
+   "area": "Lõi núi lửa",
+   "weight": 1,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "10",
+   "monster": "tiamat",
+   "area": "Hồ máu Vùng Đất Cháy",
+   "weight": 1,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "5",
+   "monster": "tiamat",
+   "area": "Hồ máu Vùng Đất Cháy",
+   "weight": 1,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "10",
+   "monster": "primordial_chaos",
+   "area": "Vết nứt thế giới",
+   "weight": 1,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "5",
+   "monster": "pangu",
+   "area": "Lõi Đỉnh Thiên Trụ",
+   "weight": 1,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "5",
+   "monster": "hundun",
+   "area": "Mắt bão hư không",
+   "weight": 1,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "10",
+   "monster": "hundun",
+   "area": "Mắt bão hư không",
+   "weight": 1,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  }
+ ]
+}

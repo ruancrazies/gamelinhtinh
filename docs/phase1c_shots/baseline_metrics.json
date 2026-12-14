@@ -1,0 +1,64 @@
+{
+  "capturedAt": "2026-12-11T13:30:20.779Z",
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "browser": {
+    "executablePath": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "version": "158.0.8127.108"
+  },
+  "host": {
+    "platform": "win32 10.0.26300",
+    "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+    "cpuCores": 8,
+    "totalRamGB": 15.7
+  },
+  "gpu": {
+    "vendor": "Google Inc. (NVIDIA)",
+    "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+    "isSoftwareRenderer": false,
+    "maxTextureSize": 16384,
+    "drawingBufferWidth": 1920,
+    "drawingBufferHeight": 1080,
+    "devicePixelRatio": 1,
+    "viewportWidth": 1920,
+    "viewportHeight": 1080
+  },
+  "pageErrors": [
+    "console.error: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "determinism": [
+    {
+      "shotId": "S1",
+      "identicalBytes": true,
+      "meanAbsDiff": 0,
+      "maxAbsDiff": 0,
+      "pctPixelsDiffGt1": 0
+    },
+    {
+      "shotId": "S1_19",
+      "identicalBytes": true,
+      "meanAbsDiff": 0,
+      "maxAbsDiff": 0,
+      "pctPixelsDiffGt1": 0
+    },
+    {
+      "shotId": "S2",
+      "identicalBytes": true,
+      "meanAbsDiff": 0,
+      "maxAbsDiff": 0,
+      "pctPixelsDiffGt1": 0
+    },
+    {
+      "shotId": "S3",
+      "identicalBytes": true,
+      "meanAbsDiff": 0,
+      "maxAbsDiff": 0,
+      "pctPixelsDiffGt1": 0
+    }
+  ],
+  "measurements": []
+}

@@ -1,0 +1,810 @@
+{
+  "gpu": {
+    "vendor": "Google Inc. (NVIDIA)",
+    "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+    "isSoftwareRenderer": false,
+    "maxTextureSize": 16384,
+    "drawingBufferWidth": 1920,
+    "drawingBufferHeight": 1080,
+    "devicePixelRatio": 1,
+    "viewportWidth": 1920,
+    "viewportHeight": 1080
+  },
+  "pbrStats": {
+    "ready": true,
+    "loadTimeMs": 3237.4,
+    "gpuFormat": "36492",
+    "gpuArrayVramMB": 72,
+    "activeStones": 2476,
+    "manifest": {
+      "version": 2,
+      "resolution": 1024,
+      "region": "all",
+      "totalDownloadBytes": 45993674,
+      "totalDownloadMB": 43.86,
+      "materials": [
+        {
+          "id": "r11_red_earth",
+          "polyHavenId": "red_laterite_soil_stones",
+          "layerIndex": 0,
+          "label": "Warm red-brown laterite soil & stones",
+          "tileMeters": 6.5,
+          "authors": [
+            "Amal Kumar"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/red_laterite_soil_stones",
+          "meanLinearAlbedo": [
+            0.1325,
+            0.0495,
+            0.0277
+          ],
+          "meanArm": [
+            0.6265,
+            0.7383,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/r11_red_earth_albedo.ktx2",
+            "normal": "/assets/textures/terrain/r11_red_earth_normal.ktx2",
+            "arm": "/assets/textures/terrain/r11_red_earth_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 221548,
+            "normal": 1348906,
+            "arm": 1153641,
+            "total": 2724095
+          }
+        },
+        {
+          "id": "r11_grey_gravel",
+          "polyHavenId": "rocky_gravel",
+          "layerIndex": 1,
+          "label": "Dusty grey-brown gravel & scree",
+          "tileMeters": 3.4,
+          "authors": [
+            "Dario Barresi",
+            "Dimitrios Savva"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/rocky_gravel",
+          "meanLinearAlbedo": [
+            0.1605,
+            0.0675,
+            0.0261
+          ],
+          "meanArm": [
+            0.5851,
+            0.8121,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/r11_grey_gravel_albedo.ktx2",
+            "normal": "/assets/textures/terrain/r11_grey_gravel_normal.ktx2",
+            "arm": "/assets/textures/terrain/r11_grey_gravel_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 279113,
+            "normal": 1358498,
+            "arm": 1050244,
+            "total": 2687855
+          }
+        },
+        {
+          "id": "r11_cliff_rock",
+          "polyHavenId": "rock_face_03",
+          "layerIndex": 2,
+          "label": "Weathered stratified mountain cliff rock",
+          "tileMeters": 14,
+          "authors": [
+            "Dario Barresi",
+            "Rico Cilliers"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/rock_face_03",
+          "meanLinearAlbedo": [
+            0.2328,
+            0.1453,
+            0.0833
+          ],
+          "meanArm": [
+            0.9167,
+            0.8195,
+            0.0239
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/r11_cliff_rock_albedo.ktx2",
+            "normal": "/assets/textures/terrain/r11_cliff_rock_normal.ktx2",
+            "arm": "/assets/textures/terrain/r11_cliff_rock_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 234855,
+            "normal": 1349641,
+            "arm": 1077430,
+            "total": 2661926
+          }
+        },
+        {
+          "id": "r11_moist_path",
+          "polyHavenId": "stony_dirt_path",
+          "layerIndex": 3,
+          "label": "Damp compacted stony dirt & trail shoulder",
+          "tileMeters": 5,
+          "authors": [
+            "eye-candy.xyz"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/stony_dirt_path",
+          "meanLinearAlbedo": [
+            0.0806,
+            0.048,
+            0.0257
+          ],
+          "meanArm": [
+            0.8906,
+            0.8754,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/r11_moist_path_albedo.ktx2",
+            "normal": "/assets/textures/terrain/r11_moist_path_normal.ktx2",
+            "arm": "/assets/textures/terrain/r11_moist_path_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 258355,
+            "normal": 1352239,
+            "arm": 914084,
+            "total": 2524678
+          }
+        },
+        {
+          "id": "meadow_grass",
+          "polyHavenId": "leafy_grass",
+          "layerIndex": 4,
+          "label": "Lush emerald meadow & woodland grass",
+          "tileMeters": 5.2,
+          "authors": [
+            "Charlotte Baglioni"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/leafy_grass",
+          "meanLinearAlbedo": [
+            0.3221,
+            0.2362,
+            0.1062
+          ],
+          "meanArm": [
+            0.7407,
+            0.6857,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/meadow_grass_albedo.ktx2",
+            "normal": "/assets/textures/terrain/meadow_grass_normal.ktx2",
+            "arm": "/assets/textures/terrain/meadow_grass_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 274293,
+            "normal": 1346726,
+            "arm": 962656,
+            "total": 2583675
+          }
+        },
+        {
+          "id": "dry_savanna_grass",
+          "polyHavenId": "sparse_grass",
+          "layerIndex": 5,
+          "label": "Sun-baked golden-olive grass & loam",
+          "tileMeters": 6,
+          "authors": [
+            "Amal Kumar"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/sparse_grass",
+          "meanLinearAlbedo": [
+            0.0817,
+            0.0489,
+            0.0083
+          ],
+          "meanArm": [
+            0.8565,
+            0.945,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/dry_savanna_grass_albedo.ktx2",
+            "normal": "/assets/textures/terrain/dry_savanna_grass_normal.ktx2",
+            "arm": "/assets/textures/terrain/dry_savanna_grass_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 236032,
+            "normal": 1357707,
+            "arm": 948507,
+            "total": 2542246
+          }
+        },
+        {
+          "id": "withered_grass",
+          "polyHavenId": "withered_grass",
+          "layerIndex": 6,
+          "label": "Dry highland steppe straw & tussock grass",
+          "tileMeters": 5.5,
+          "authors": [
+            "Charlotte Baglioni"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/withered_grass",
+          "meanLinearAlbedo": [
+            0.4261,
+            0.3046,
+            0.2014
+          ],
+          "meanArm": [
+            0.8027,
+            0.8095,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/withered_grass_albedo.ktx2",
+            "normal": "/assets/textures/terrain/withered_grass_normal.ktx2",
+            "arm": "/assets/textures/terrain/withered_grass_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 240031,
+            "normal": 1347162,
+            "arm": 1213637,
+            "total": 2800830
+          }
+        },
+        {
+          "id": "forest_floor",
+          "polyHavenId": "forest_floor",
+          "layerIndex": 7,
+          "label": "Deep woodland humus, twigs & moss carpet",
+          "tileMeters": 4.8,
+          "authors": [
+            "eye-candy.xyz"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/forest_floor",
+          "meanLinearAlbedo": [
+            0.3846,
+            0.2372,
+            0.1102
+          ],
+          "meanArm": [
+            0.8605,
+            0.7414,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/forest_floor_albedo.ktx2",
+            "normal": "/assets/textures/terrain/forest_floor_normal.ktx2",
+            "arm": "/assets/textures/terrain/forest_floor_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 276668,
+            "normal": 1354453,
+            "arm": 1164572,
+            "total": 2795693
+          }
+        },
+        {
+          "id": "forest_leaves",
+          "polyHavenId": "forest_leaves_03",
+          "layerIndex": 8,
+          "label": "Damp fallen forest leaves & shaded litter",
+          "tileMeters": 4.2,
+          "authors": [
+            "Rob Tuytel",
+            "Dimitrios Savva"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/forest_leaves_03",
+          "meanLinearAlbedo": [
+            0.0713,
+            0.0463,
+            0.0182
+          ],
+          "meanArm": [
+            0.6879,
+            0.7867,
+            0.0219
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/forest_leaves_albedo.ktx2",
+            "normal": "/assets/textures/terrain/forest_leaves_normal.ktx2",
+            "arm": "/assets/textures/terrain/forest_leaves_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 256162,
+            "normal": 1368994,
+            "arm": 1184722,
+            "total": 2809878
+          }
+        },
+        {
+          "id": "mossy_rock",
+          "polyHavenId": "mossy_rock",
+          "layerIndex": 9,
+          "label": "Moss-draped forest boulders & humid cliffs",
+          "tileMeters": 11,
+          "authors": [
+            "Rob Tuytel"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/mossy_rock",
+          "meanLinearAlbedo": [
+            0.1658,
+            0.1583,
+            0.1029
+          ],
+          "meanArm": [
+            0.8507,
+            0.8058,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/mossy_rock_albedo.ktx2",
+            "normal": "/assets/textures/terrain/mossy_rock_normal.ktx2",
+            "arm": "/assets/textures/terrain/mossy_rock_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 264594,
+            "normal": 1324952,
+            "arm": 1023864,
+            "total": 2613410
+          }
+        },
+        {
+          "id": "swamp_mud",
+          "polyHavenId": "brown_mud_02",
+          "layerIndex": 10,
+          "label": "Wet dark peat mud & swamp banks",
+          "tileMeters": 4.5,
+          "authors": [
+            "Rob Tuytel"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/brown_mud_02",
+          "meanLinearAlbedo": [
+            0.0794,
+            0.0623,
+            0.0413
+          ],
+          "meanArm": [
+            0.7866,
+            0.9521,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/swamp_mud_albedo.ktx2",
+            "normal": "/assets/textures/terrain/swamp_mud_normal.ktx2",
+            "arm": "/assets/textures/terrain/swamp_mud_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 221986,
+            "normal": 1363598,
+            "arm": 1066453,
+            "total": 2652037
+          }
+        },
+        {
+          "id": "snow_fresh",
+          "polyHavenId": "snow_02",
+          "layerIndex": 11,
+          "label": "Crisp wind-packed arctic & alpine snow",
+          "tileMeters": 6.8,
+          "authors": [
+            "Rob Tuytel"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/snow_02",
+          "meanLinearAlbedo": [
+            0.3787,
+            0.3786,
+            0.39
+          ],
+          "meanArm": [
+            0.5495,
+            0.8013,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/snow_fresh_albedo.ktx2",
+            "normal": "/assets/textures/terrain/snow_fresh_normal.ktx2",
+            "arm": "/assets/textures/terrain/snow_fresh_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 191423,
+            "normal": 1318857,
+            "arm": 517156,
+            "total": 2027436
+          }
+        },
+        {
+          "id": "snow_crust",
+          "polyHavenId": "snow_04",
+          "layerIndex": 12,
+          "label": "Wind-sculpted blue-shadowed snowdrifts & crust",
+          "tileMeters": 9,
+          "authors": [
+            "Rob Tuytel"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/snow_04",
+          "meanLinearAlbedo": [
+            0.3828,
+            0.3798,
+            0.3731
+          ],
+          "meanArm": [
+            0.4841,
+            0.8832,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/snow_crust_albedo.ktx2",
+            "normal": "/assets/textures/terrain/snow_crust_normal.ktx2",
+            "arm": "/assets/textures/terrain/snow_crust_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 236819,
+            "normal": 1355614,
+            "arm": 981611,
+            "total": 2574044
+          }
+        },
+        {
+          "id": "alpine_rock",
+          "polyHavenId": "gray_rocks",
+          "layerIndex": 13,
+          "label": "Cold frost-shattered grey-blue alpine granite",
+          "tileMeters": 12,
+          "authors": [
+            "Dimitrios Savva"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/gray_rocks",
+          "meanLinearAlbedo": [
+            0.198,
+            0.1737,
+            0.1373
+          ],
+          "meanArm": [
+            0.7885,
+            0.8121,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/alpine_rock_albedo.ktx2",
+            "normal": "/assets/textures/terrain/alpine_rock_normal.ktx2",
+            "arm": "/assets/textures/terrain/alpine_rock_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 248613,
+            "normal": 1369162,
+            "arm": 888467,
+            "total": 2506242
+          }
+        },
+        {
+          "id": "dark_volcanic_rock",
+          "polyHavenId": "dark_rock_02",
+          "layerIndex": 14,
+          "label": "Charred dark basalt & volcanic crags",
+          "tileMeters": 11,
+          "authors": [
+            "Amal Kumar"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/dark_rock_02",
+          "meanLinearAlbedo": [
+            0.0431,
+            0.0341,
+            0.0254
+          ],
+          "meanArm": [
+            0.9073,
+            0.8252,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/dark_volcanic_rock_albedo.ktx2",
+            "normal": "/assets/textures/terrain/dark_volcanic_rock_normal.ktx2",
+            "arm": "/assets/textures/terrain/dark_volcanic_rock_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 189196,
+            "normal": 1312929,
+            "arm": 788934,
+            "total": 2291059
+          }
+        },
+        {
+          "id": "scorched_ash",
+          "polyHavenId": "burned_ground_01",
+          "layerIndex": 15,
+          "label": "Cracked volcanic ash, soot & cinder earth",
+          "tileMeters": 6.5,
+          "authors": [
+            "Rob Tuytel"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/burned_ground_01",
+          "meanLinearAlbedo": [
+            0.1569,
+            0.1165,
+            0.0829
+          ],
+          "meanArm": [
+            0.6038,
+            0.519,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/scorched_ash_albedo.ktx2",
+            "normal": "/assets/textures/terrain/scorched_ash_normal.ktx2",
+            "arm": "/assets/textures/terrain/scorched_ash_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 265184,
+            "normal": 1336065,
+            "arm": 1008420,
+            "total": 2609669
+          }
+        },
+        {
+          "id": "red_desert_sand",
+          "polyHavenId": "red_sand",
+          "layerIndex": 16,
+          "label": "Wind-rippled crimson-ochre desert sand dunes",
+          "tileMeters": 7.5,
+          "authors": [
+            "Rohit Seervi"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/red_sand",
+          "meanLinearAlbedo": [
+            0.2183,
+            0.1008,
+            0.0602
+          ],
+          "meanArm": [
+            0.8514,
+            0.8262,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/red_desert_sand_albedo.ktx2",
+            "normal": "/assets/textures/terrain/red_desert_sand_normal.ktx2",
+            "arm": "/assets/textures/terrain/red_desert_sand_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 157839,
+            "normal": 1288403,
+            "arm": 785911,
+            "total": 2232153
+          }
+        },
+        {
+          "id": "coast_sand",
+          "polyHavenId": "coast_sand_02",
+          "layerIndex": 17,
+          "label": "Warm coastal beach sand, lake shores & shoals",
+          "tileMeters": 6,
+          "authors": [
+            "Rob Tuytel"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/coast_sand_02",
+          "meanLinearAlbedo": [
+            0.2238,
+            0.172,
+            0.1083
+          ],
+          "meanArm": [
+            0.9505,
+            0.9292,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/coast_sand_albedo.ktx2",
+            "normal": "/assets/textures/terrain/coast_sand_normal.ktx2",
+            "arm": "/assets/textures/terrain/coast_sand_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 230325,
+            "normal": 1329034,
+            "arm": 797389,
+            "total": 2356748
+          }
+        }
+      ]
+    }
+  },
+  "foreground": {
+    "R11_twilight": {
+      "luma": 42.9,
+      "r": 69,
+      "g": 34,
+      "b": 53.9,
+      "rg": 2.03
+    },
+    "R11_noon": {
+      "luma": 95,
+      "r": 132.4,
+      "g": 85.7,
+      "b": 77.6,
+      "rg": 1.55
+    },
+    "R17_twilight": {
+      "luma": 97.9,
+      "r": 86.1,
+      "g": 96.6,
+      "b": 146.3,
+      "rg": 0.89
+    },
+    "R17_noon": {
+      "luma": 163.6,
+      "r": 157.1,
+      "g": 163.7,
+      "b": 181.7,
+      "rg": 0.96
+    },
+    "R2_twilight": {
+      "luma": 47.9,
+      "r": 35.2,
+      "g": 52,
+      "b": 44.8,
+      "rg": 0.68
+    },
+    "R2_noon": {
+      "luma": 95.3,
+      "r": 87.4,
+      "g": 100.4,
+      "b": 67.3,
+      "rg": 0.87
+    }
+  },
+  "performance": [
+    {
+      "region": "R11",
+      "tier": "low",
+      "method": "EXT_disjoint_timer_query_webgl2",
+      "gpuAvgMs": 4.17,
+      "gpuStdMs": 0.18,
+      "gpuCvPct": 4.3,
+      "uncapFps": 240.07,
+      "rafAvgMs": 3.69,
+      "rafFps": 270.82,
+      "cpuAvgMs": 2.63,
+      "calls": 474,
+      "tris": 202436,
+      "estVramMB": 131.42
+    },
+    {
+      "region": "R11",
+      "tier": "medium",
+      "method": "EXT_disjoint_timer_query_webgl2",
+      "gpuAvgMs": 10.47,
+      "gpuStdMs": 0.03,
+      "gpuCvPct": 0.25,
+      "uncapFps": 95.47,
+      "rafAvgMs": 9.05,
+      "rafFps": 110.53,
+      "cpuAvgMs": 5.62,
+      "calls": 668,
+      "tris": 262896,
+      "estVramMB": 302.59
+    },
+    {
+      "region": "R11",
+      "tier": "high",
+      "method": "EXT_disjoint_timer_query_webgl2",
+      "gpuAvgMs": 12.37,
+      "gpuStdMs": 0.01,
+      "gpuCvPct": 0.08,
+      "uncapFps": 80.82,
+      "rafAvgMs": 9.18,
+      "rafFps": 108.96,
+      "cpuAvgMs": 8.23,
+      "calls": 875,
+      "tris": 349539,
+      "estVramMB": 367.35
+    },
+    {
+      "region": "R17",
+      "tier": "low",
+      "method": "EXT_disjoint_timer_query_webgl2",
+      "gpuAvgMs": 4.2,
+      "gpuStdMs": 0.11,
+      "gpuCvPct": 2.57,
+      "uncapFps": 238.33,
+      "rafAvgMs": 3.04,
+      "rafFps": 328.95,
+      "cpuAvgMs": 2.15,
+      "calls": 332,
+      "tris": 137176,
+      "estVramMB": 135.32
+    },
+    {
+      "region": "R17",
+      "tier": "medium",
+      "method": "EXT_disjoint_timer_query_webgl2",
+      "gpuAvgMs": 11.53,
+      "gpuStdMs": 0.14,
+      "gpuCvPct": 1.19,
+      "uncapFps": 86.75,
+      "rafAvgMs": 3.81,
+      "rafFps": 262.3,
+      "cpuAvgMs": 3.6,
+      "calls": 434,
+      "tris": 223032,
+      "estVramMB": 306.5
+    },
+    {
+      "region": "R17",
+      "tier": "high",
+      "method": "EXT_disjoint_timer_query_webgl2",
+      "gpuAvgMs": 13.75,
+      "gpuStdMs": 0.1,
+      "gpuCvPct": 0.75,
+      "uncapFps": 72.71,
+      "rafAvgMs": 3.73,
+      "rafFps": 268.46,
+      "cpuAvgMs": 2.6,
+      "calls": 525,
+      "tris": 283387,
+      "estVramMB": 371.25
+    },
+    {
+      "region": "R2",
+      "tier": "low",
+      "method": "EXT_disjoint_timer_query_webgl2",
+      "gpuAvgMs": 4.67,
+      "gpuStdMs": 0.09,
+      "gpuCvPct": 2.03,
+      "uncapFps": 214.16,
+      "rafAvgMs": 3.89,
+      "rafFps": 257.23,
+      "cpuAvgMs": 2.85,
+      "calls": 522,
+      "tris": 392644,
+      "estVramMB": 206.92
+    },
+    {
+      "region": "R2",
+      "tier": "medium",
+      "method": "EXT_disjoint_timer_query_webgl2",
+      "gpuAvgMs": 11.79,
+      "gpuStdMs": 0.02,
+      "gpuCvPct": 0.18,
+      "uncapFps": 84.79,
+      "rafAvgMs": 6.29,
+      "rafFps": 159.05,
+      "cpuAvgMs": 5.23,
+      "calls": 730,
+      "tris": 752794,
+      "estVramMB": 378.1
+    },
+    {
+      "region": "R2",
+      "tier": "high",
+      "method": "EXT_disjoint_timer_query_webgl2",
+      "gpuAvgMs": 14.53,
+      "gpuStdMs": 0.04,
+      "gpuCvPct": 0.26,
+      "uncapFps": 68.84,
+      "rafAvgMs": 9.95,
+      "rafFps": 100.55,
+      "cpuAvgMs": 8.83,
+      "calls": 925,
+      "tris": 1011895,
+      "estVramMB": 442.86
+    }
+  ],
+  "errors": []
+}

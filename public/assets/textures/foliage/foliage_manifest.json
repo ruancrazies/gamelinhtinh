@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "stage": "phase4a_stage1",
+  "totalDownloadBytes": 12652313,
+  "totalDownloadMB": 12.07,
+  "barks": [
+    {
+      "id": "bark_oak",
+      "polyHavenId": "bark_brown_02",
+      "label": "Deep furrowed oak & elder world-tree bark",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "license": "CC0 1.0 Universal",
+      "sourceUrl": "https://polyhaven.com/a/bark_brown_02",
+      "files": {
+        "albedo": "/assets/textures/foliage/bark_oak_albedo.ktx2",
+        "normal": "/assets/textures/foliage/bark_oak_normal.ktx2",
+        "arm": "/assets/textures/foliage/bark_oak_arm.ktx2"
+      },
+      "bytes": {
+        "albedo": 251695,
+        "normal": 1285150,
+        "arm": 1032061,
+        "total": 2568906
+      }
+    },
+    {
+      "id": "bark_birch",
+      "polyHavenId": "bark_willow",
+      "label": "Lighter ridged woodland willow/birch bark",
+      "authors": [
+        "Dario Barresi",
+        "Dimitrios Savva"
+      ],
+      "license": "CC0 1.0 Universal",
+      "sourceUrl": "https://polyhaven.com/a/bark_willow",
+      "files": {
+        "albedo": "/assets/textures/foliage/bark_birch_albedo.ktx2",
+        "normal": "/assets/textures/foliage/bark_birch_normal.ktx2",
+        "arm": "/assets/textures/foliage/bark_birch_arm.ktx2"
+      },
+      "bytes": {
+        "albedo": 212001,
+        "normal": 1372561,
+        "arm": 1088937,
+        "total": 2673499
+      }
+    }
+  ],
+  "atlases": {
+    "albedo": {
+      "file": "/assets/textures/foliage/foliage_atlas_albedo.png",
+      "bytes": 990177,
+      "size": 1024
+    },
+    "normal": {
+      "file": "/assets/textures/foliage/foliage_atlas_normal.png",
+      "bytes": 1027430,
+      "size": 1024
+    },
+    "forest2Albedo": {
+      "file": "/assets/textures/foliage/forest2_atlas_albedo.png",
+      "bytes": 1752756,
+      "size": 2048
+    },
+    "forest2Normal": {
+      "file": "/assets/textures/foliage/forest2_atlas_normal.png",
+      "bytes": 1767949,
+      "size": 2048
+    },
+    "drylandAlbedo": {
+      "file": "/assets/textures/foliage/dryland_atlas_albedo.png",
+      "bytes": 857817,
+      "size": 1024
+    },
+    "drylandNormal": {
+      "file": "/assets/textures/foliage/dryland_atlas_normal.png",
+      "bytes": 861222,
+      "size": 1024
+    },
+    "leafLitterDecal": {
+      "file": "/assets/textures/foliage/leaf_litter_decal.png",
+      "bytes": 152557,
+      "size": 512
+    }
+  }
+}

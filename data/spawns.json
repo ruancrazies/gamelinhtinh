@@ -1,0 +1,173 @@
+{
+  "spawns": [
+    {
+      "id": "spawn_city_default",
+      "label": "Angel Plaza South Arrival",
+      "x": 0,
+      "y": 0,
+      "z": 18,
+      "rotationY": 3.141592653589793
+    },
+    {
+      "id": "spawn_respawn_shrine",
+      "label": "Respawn Shrine (Mana Crystal)",
+      "x": 0,
+      "y": 0,
+      "z": 7,
+      "rotationY": 3.141592653589793
+    },
+    {
+      "id": "spawn_harbor_arrival",
+      "label": "East Harbor Ferry Arrival",
+      "x": 122,
+      "y": 0.35,
+      "z": 6,
+      "rotationY": -1.5707963267948966
+    },
+    {
+      "id": "spawn_south_gate",
+      "label": "South Gate Entrance",
+      "x": 0,
+      "y": 0,
+      "z": 232,
+      "rotationY": 3.141592653589793
+    }
+  ],
+  "bookmarks": [
+    {
+      "index": 1,
+      "name": "Capital Hero Shot",
+      "position": {
+        "x": 0,
+        "y": 92,
+        "z": 222
+      },
+      "target": {
+        "x": 0,
+        "y": 16,
+        "z": -155
+      },
+      "fov": 46
+    },
+    {
+      "index": 2,
+      "name": "Ground Hero (Bridge & Market)",
+      "position": {
+        "x": -12,
+        "y": 5.5,
+        "z": 68
+      },
+      "target": {
+        "x": 10,
+        "y": 12,
+        "z": -105
+      },
+      "fov": 50
+    },
+    {
+      "index": 3,
+      "name": "Avenue Walk",
+      "position": {
+        "x": 0,
+        "y": 4.5,
+        "z": -32
+      },
+      "target": {
+        "x": 0,
+        "y": 18,
+        "z": -245
+      },
+      "fov": 52
+    },
+    {
+      "index": 4,
+      "name": "Castle Forecourt",
+      "position": {
+        "x": 24,
+        "y": 20,
+        "z": -220
+      },
+      "target": {
+        "x": 0,
+        "y": 34,
+        "z": -282
+      },
+      "fov": 52
+    },
+    {
+      "index": 5,
+      "name": "Craft Quarter Street",
+      "position": {
+        "x": -34,
+        "y": 4.2,
+        "z": -74
+      },
+      "target": {
+        "x": -72,
+        "y": 5,
+        "z": -120
+      },
+      "fov": 52
+    },
+    {
+      "index": 6,
+      "name": "East Harbor",
+      "position": {
+        "x": 102,
+        "y": 8.5,
+        "z": 32
+      },
+      "target": {
+        "x": 132,
+        "y": 3,
+        "z": -6
+      },
+      "fov": 50
+    },
+    {
+      "index": 7,
+      "name": "Park Fountain Lake",
+      "position": {
+        "x": 35,
+        "y": 14,
+        "z": 205
+      },
+      "target": {
+        "x": 96,
+        "y": 10,
+        "z": 158
+      },
+      "fov": 50
+    },
+    {
+      "index": 8,
+      "name": "Riverfront Promenade",
+      "position": {
+        "x": -136,
+        "y": 12,
+        "z": 42
+      },
+      "target": {
+        "x": -165,
+        "y": 5,
+        "z": -32
+      },
+      "fov": 50
+    },
+    {
+      "index": 9,
+      "name": "Top-Down Full Map",
+      "position": {
+        "x": 0,
+        "y": 480,
+        "z": 10
+      },
+      "target": {
+        "x": 0,
+        "y": 0,
+        "z": -40
+      },
+      "fov": 55
+    }
+  ]
+}

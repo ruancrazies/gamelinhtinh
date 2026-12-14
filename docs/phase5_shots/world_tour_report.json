@@ -1,0 +1,210 @@
+{
+  "vram": [
+    {
+      "region": "1",
+      "probeMB": 455.05,
+      "imposterMB": 117.1,
+      "calls": 349,
+      "totalMB": 572.1
+    },
+    {
+      "region": "2",
+      "probeMB": 453.88,
+      "imposterMB": 117.1,
+      "calls": 919,
+      "totalMB": 571
+    },
+    {
+      "region": "4",
+      "probeMB": 454.99,
+      "imposterMB": 117.1,
+      "calls": 360,
+      "totalMB": 572.1
+    },
+    {
+      "region": "5",
+      "probeMB": 452.76,
+      "imposterMB": 117.1,
+      "calls": 518,
+      "totalMB": 569.9
+    },
+    {
+      "region": "6",
+      "probeMB": 454.42,
+      "imposterMB": 117.1,
+      "calls": 256,
+      "totalMB": 571.5
+    },
+    {
+      "region": "6b",
+      "probeMB": 454.45,
+      "imposterMB": 117.1,
+      "calls": 399,
+      "totalMB": 571.5
+    },
+    {
+      "region": "7",
+      "probeMB": 453.89,
+      "imposterMB": 117.1,
+      "calls": 341,
+      "totalMB": 571
+    },
+    {
+      "region": "8",
+      "probeMB": 457.59,
+      "imposterMB": 117.1,
+      "calls": 1266,
+      "totalMB": 574.7
+    },
+    {
+      "region": "9",
+      "probeMB": 454.47,
+      "imposterMB": 117.1,
+      "calls": 217,
+      "totalMB": 571.6
+    },
+    {
+      "region": "10",
+      "probeMB": 457.03,
+      "imposterMB": 117.1,
+      "calls": 1346,
+      "totalMB": 574.1
+    },
+    {
+      "region": "11",
+      "probeMB": 456.2,
+      "imposterMB": 117.1,
+      "calls": 241,
+      "totalMB": 573.3
+    },
+    {
+      "region": "12",
+      "probeMB": 456.05,
+      "imposterMB": 117.1,
+      "calls": 591,
+      "totalMB": 573.1
+    },
+    {
+      "region": "13",
+      "probeMB": 457.85,
+      "imposterMB": 117.1,
+      "calls": 1199,
+      "totalMB": 575
+    },
+    {
+      "region": "14",
+      "probeMB": 459.26,
+      "imposterMB": 117.1,
+      "calls": 194,
+      "totalMB": 576.4
+    },
+    {
+      "region": "15",
+      "probeMB": 463.2,
+      "imposterMB": 117.1,
+      "calls": 264,
+      "totalMB": 580.3
+    },
+    {
+      "region": "17",
+      "probeMB": 461.34,
+      "imposterMB": 117.1,
+      "calls": 505,
+      "totalMB": 578.4
+    },
+    {
+      "region": "18",
+      "probeMB": 460.3,
+      "imposterMB": 117.1,
+      "calls": 402,
+      "totalMB": 577.4
+    },
+    {
+      "region": "19",
+      "probeMB": 461.45,
+      "imposterMB": 117.1,
+      "calls": 375,
+      "totalMB": 578.5
+    },
+    {
+      "region": "20",
+      "probeMB": 464.58,
+      "imposterMB": 117.1,
+      "calls": 1202,
+      "totalMB": 581.7
+    },
+    {
+      "region": "21",
+      "probeMB": 462.32,
+      "imposterMB": 117.1,
+      "calls": 1353,
+      "totalMB": 579.4
+    },
+    {
+      "region": "hub",
+      "probeMB": 469.88,
+      "imposterMB": 117.1,
+      "calls": 992,
+      "totalMB": 587
+    }
+  ],
+  "maxMB": 587,
+  "walks": [
+    {
+      "region": "1",
+      "frames": 3600,
+      "p50": 0,
+      "p95": 3.2,
+      "p99": 9.8,
+      "max": 16.3
+    },
+    {
+      "region": "7",
+      "frames": 3600,
+      "p50": 0,
+      "p95": 3.2,
+      "p99": 7.7,
+      "max": 16.3
+    },
+    {
+      "region": "15",
+      "frames": 3600,
+      "p50": 0,
+      "p95": 0,
+      "p99": 6.2,
+      "max": 10.6
+    },
+    {
+      "region": "18",
+      "frames": 3600,
+      "p50": 0,
+      "p95": 3.3,
+      "p99": 17.6,
+      "max": 52.2
+    },
+    {
+      "region": "19",
+      "frames": 3600,
+      "p50": 0,
+      "p95": 3.4,
+      "p99": 9.5,
+      "max": 15.8
+    },
+    {
+      "region": "20",
+      "frames": 3600,
+      "p50": 0,
+      "p95": 0,
+      "p99": 13.7,
+      "max": 25.8
+    },
+    {
+      "region": "6",
+      "frames": 3600,
+      "p50": 0,
+      "p95": 0,
+      "p99": 3.1,
+      "max": 12.5
+    }
+  ]
+}

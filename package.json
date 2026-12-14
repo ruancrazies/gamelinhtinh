@@ -1,0 +1,38 @@
+{
+  "name": "hub-city-demo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "export:data": "tsx scripts/exportData.ts",
+    "qa:spells": "tsx scripts/qaSpellTest.ts",
+    "qa:world": "tsx scripts/qaWorldWalk.ts && tsx scripts/qaWorldChunks.ts && tsx scripts/qaWorldLandmarks.ts",
+    "qa:worldmap": "tsx scripts/qaWorldMap.ts 16",
+    "qa:shots": "tsx scripts/qaShots.ts",
+    "qa:forest": "tsx scripts/qaTreeAttachment.ts && tsx scripts/qaForestCanopy.ts --metrics",
+    "qa:perf": "tsx scripts/qaPerfProtocol.ts",
+    "qa:tour": "tsx scripts/qaWorldTour.ts",
+    "import:data": "tsx scripts/importGameData.ts",
+    "qa:data": "tsx scripts/qaGameData.ts",
+    "build:roads": "tsx scripts/buildRoads.ts",
+    "build:terrain": "tsx scripts/buildTerrain.ts",
+    "build:textures": "tsx scripts/buildTextures.ts",
+    "build:foliage": "tsx scripts/buildFoliageTextures.ts"
+  },
+  "dependencies": {
+    "three": "0.172.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/three": "0.172.0",
+    "ktx2-encoder": "^0.6.0",
+    "playwright-core": "1.65.2",
+    "sharp": "^0.35.6",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0"
+  }
+}

@@ -1,0 +1,2271 @@
+{
+  "gpu": {
+    "vendor": "Google Inc. (NVIDIA)",
+    "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+    "isSoftwareRenderer": false,
+    "maxTextureSize": 16384,
+    "drawingBufferWidth": 1920,
+    "drawingBufferHeight": 1080,
+    "devicePixelRatio": 1,
+    "viewportWidth": 1920,
+    "viewportHeight": 1080
+  },
+  "pbrStats": {
+    "ready": true,
+    "loadTimeMs": 4660.2,
+    "gpuFormat": "36492",
+    "gpuArrayVramMB": 72,
+    "activeStones": 2476,
+    "manifest": {
+      "version": 2,
+      "resolution": 1024,
+      "region": "all",
+      "totalDownloadBytes": 45993674,
+      "totalDownloadMB": 43.86,
+      "materials": [
+        {
+          "id": "r11_red_earth",
+          "polyHavenId": "red_laterite_soil_stones",
+          "layerIndex": 0,
+          "label": "Warm red-brown laterite soil & stones",
+          "tileMeters": 6.5,
+          "authors": [
+            "Amal Kumar"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/red_laterite_soil_stones",
+          "meanLinearAlbedo": [
+            0.1325,
+            0.0495,
+            0.0277
+          ],
+          "meanArm": [
+            0.6265,
+            0.7383,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/r11_red_earth_albedo.ktx2",
+            "normal": "/assets/textures/terrain/r11_red_earth_normal.ktx2",
+            "arm": "/assets/textures/terrain/r11_red_earth_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 221548,
+            "normal": 1348906,
+            "arm": 1153641,
+            "total": 2724095
+          }
+        },
+        {
+          "id": "r11_grey_gravel",
+          "polyHavenId": "rocky_gravel",
+          "layerIndex": 1,
+          "label": "Dusty grey-brown gravel & scree",
+          "tileMeters": 3.4,
+          "authors": [
+            "Dario Barresi",
+            "Dimitrios Savva"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/rocky_gravel",
+          "meanLinearAlbedo": [
+            0.1605,
+            0.0675,
+            0.0261
+          ],
+          "meanArm": [
+            0.5851,
+            0.8121,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/r11_grey_gravel_albedo.ktx2",
+            "normal": "/assets/textures/terrain/r11_grey_gravel_normal.ktx2",
+            "arm": "/assets/textures/terrain/r11_grey_gravel_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 279113,
+            "normal": 1358498,
+            "arm": 1050244,
+            "total": 2687855
+          }
+        },
+        {
+          "id": "r11_cliff_rock",
+          "polyHavenId": "rock_face_03",
+          "layerIndex": 2,
+          "label": "Weathered stratified mountain cliff rock",
+          "tileMeters": 14,
+          "authors": [
+            "Dario Barresi",
+            "Rico Cilliers"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/rock_face_03",
+          "meanLinearAlbedo": [
+            0.2328,
+            0.1453,
+            0.0833
+          ],
+          "meanArm": [
+            0.9167,
+            0.8195,
+            0.0239
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/r11_cliff_rock_albedo.ktx2",
+            "normal": "/assets/textures/terrain/r11_cliff_rock_normal.ktx2",
+            "arm": "/assets/textures/terrain/r11_cliff_rock_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 234855,
+            "normal": 1349641,
+            "arm": 1077430,
+            "total": 2661926
+          }
+        },
+        {
+          "id": "r11_moist_path",
+          "polyHavenId": "stony_dirt_path",
+          "layerIndex": 3,
+          "label": "Damp compacted stony dirt & trail shoulder",
+          "tileMeters": 5,
+          "authors": [
+            "eye-candy.xyz"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/stony_dirt_path",
+          "meanLinearAlbedo": [
+            0.0806,
+            0.048,
+            0.0257
+          ],
+          "meanArm": [
+            0.8906,
+            0.8754,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/r11_moist_path_albedo.ktx2",
+            "normal": "/assets/textures/terrain/r11_moist_path_normal.ktx2",
+            "arm": "/assets/textures/terrain/r11_moist_path_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 258355,
+            "normal": 1352239,
+            "arm": 914084,
+            "total": 2524678
+          }
+        },
+        {
+          "id": "meadow_grass",
+          "polyHavenId": "leafy_grass",
+          "layerIndex": 4,
+          "label": "Lush emerald meadow & woodland grass",
+          "tileMeters": 5.2,
+          "authors": [
+            "Charlotte Baglioni"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/leafy_grass",
+          "meanLinearAlbedo": [
+            0.3221,
+            0.2362,
+            0.1062
+          ],
+          "meanArm": [
+            0.7407,
+            0.6857,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/meadow_grass_albedo.ktx2",
+            "normal": "/assets/textures/terrain/meadow_grass_normal.ktx2",
+            "arm": "/assets/textures/terrain/meadow_grass_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 274293,
+            "normal": 1346726,
+            "arm": 962656,
+            "total": 2583675
+          }
+        },
+        {
+          "id": "dry_savanna_grass",
+          "polyHavenId": "sparse_grass",
+          "layerIndex": 5,
+          "label": "Sun-baked golden-olive grass & loam",
+          "tileMeters": 6,
+          "authors": [
+            "Amal Kumar"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/sparse_grass",
+          "meanLinearAlbedo": [
+            0.0817,
+            0.0489,
+            0.0083
+          ],
+          "meanArm": [
+            0.8565,
+            0.945,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/dry_savanna_grass_albedo.ktx2",
+            "normal": "/assets/textures/terrain/dry_savanna_grass_normal.ktx2",
+            "arm": "/assets/textures/terrain/dry_savanna_grass_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 236032,
+            "normal": 1357707,
+            "arm": 948507,
+            "total": 2542246
+          }
+        },
+        {
+          "id": "withered_grass",
+          "polyHavenId": "withered_grass",
+          "layerIndex": 6,
+          "label": "Dry highland steppe straw & tussock grass",
+          "tileMeters": 5.5,
+          "authors": [
+            "Charlotte Baglioni"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/withered_grass",
+          "meanLinearAlbedo": [
+            0.4261,
+            0.3046,
+            0.2014
+          ],
+          "meanArm": [
+            0.8027,
+            0.8095,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/withered_grass_albedo.ktx2",
+            "normal": "/assets/textures/terrain/withered_grass_normal.ktx2",
+            "arm": "/assets/textures/terrain/withered_grass_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 240031,
+            "normal": 1347162,
+            "arm": 1213637,
+            "total": 2800830
+          }
+        },
+        {
+          "id": "forest_floor",
+          "polyHavenId": "forest_floor",
+          "layerIndex": 7,
+          "label": "Deep woodland humus, twigs & moss carpet",
+          "tileMeters": 4.8,
+          "authors": [
+            "eye-candy.xyz"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/forest_floor",
+          "meanLinearAlbedo": [
+            0.3846,
+            0.2372,
+            0.1102
+          ],
+          "meanArm": [
+            0.8605,
+            0.7414,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/forest_floor_albedo.ktx2",
+            "normal": "/assets/textures/terrain/forest_floor_normal.ktx2",
+            "arm": "/assets/textures/terrain/forest_floor_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 276668,
+            "normal": 1354453,
+            "arm": 1164572,
+            "total": 2795693
+          }
+        },
+        {
+          "id": "forest_leaves",
+          "polyHavenId": "forest_leaves_03",
+          "layerIndex": 8,
+          "label": "Damp fallen forest leaves & shaded litter",
+          "tileMeters": 4.2,
+          "authors": [
+            "Rob Tuytel",
+            "Dimitrios Savva"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/forest_leaves_03",
+          "meanLinearAlbedo": [
+            0.0713,
+            0.0463,
+            0.0182
+          ],
+          "meanArm": [
+            0.6879,
+            0.7867,
+            0.0219
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/forest_leaves_albedo.ktx2",
+            "normal": "/assets/textures/terrain/forest_leaves_normal.ktx2",
+            "arm": "/assets/textures/terrain/forest_leaves_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 256162,
+            "normal": 1368994,
+            "arm": 1184722,
+            "total": 2809878
+          }
+        },
+        {
+          "id": "mossy_rock",
+          "polyHavenId": "mossy_rock",
+          "layerIndex": 9,
+          "label": "Moss-draped forest boulders & humid cliffs",
+          "tileMeters": 11,
+          "authors": [
+            "Rob Tuytel"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/mossy_rock",
+          "meanLinearAlbedo": [
+            0.1658,
+            0.1583,
+            0.1029
+          ],
+          "meanArm": [
+            0.8507,
+            0.8058,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/mossy_rock_albedo.ktx2",
+            "normal": "/assets/textures/terrain/mossy_rock_normal.ktx2",
+            "arm": "/assets/textures/terrain/mossy_rock_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 264594,
+            "normal": 1324952,
+            "arm": 1023864,
+            "total": 2613410
+          }
+        },
+        {
+          "id": "swamp_mud",
+          "polyHavenId": "brown_mud_02",
+          "layerIndex": 10,
+          "label": "Wet dark peat mud & swamp banks",
+          "tileMeters": 4.5,
+          "authors": [
+            "Rob Tuytel"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/brown_mud_02",
+          "meanLinearAlbedo": [
+            0.0794,
+            0.0623,
+            0.0413
+          ],
+          "meanArm": [
+            0.7866,
+            0.9521,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/swamp_mud_albedo.ktx2",
+            "normal": "/assets/textures/terrain/swamp_mud_normal.ktx2",
+            "arm": "/assets/textures/terrain/swamp_mud_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 221986,
+            "normal": 1363598,
+            "arm": 1066453,
+            "total": 2652037
+          }
+        },
+        {
+          "id": "snow_fresh",
+          "polyHavenId": "snow_02",
+          "layerIndex": 11,
+          "label": "Crisp wind-packed arctic & alpine snow",
+          "tileMeters": 6.8,
+          "authors": [
+            "Rob Tuytel"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/snow_02",
+          "meanLinearAlbedo": [
+            0.3787,
+            0.3786,
+            0.39
+          ],
+          "meanArm": [
+            0.5495,
+            0.8013,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/snow_fresh_albedo.ktx2",
+            "normal": "/assets/textures/terrain/snow_fresh_normal.ktx2",
+            "arm": "/assets/textures/terrain/snow_fresh_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 191423,
+            "normal": 1318857,
+            "arm": 517156,
+            "total": 2027436
+          }
+        },
+        {
+          "id": "snow_crust",
+          "polyHavenId": "snow_04",
+          "layerIndex": 12,
+          "label": "Wind-sculpted blue-shadowed snowdrifts & crust",
+          "tileMeters": 9,
+          "authors": [
+            "Rob Tuytel"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/snow_04",
+          "meanLinearAlbedo": [
+            0.3828,
+            0.3798,
+            0.3731
+          ],
+          "meanArm": [
+            0.4841,
+            0.8832,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/snow_crust_albedo.ktx2",
+            "normal": "/assets/textures/terrain/snow_crust_normal.ktx2",
+            "arm": "/assets/textures/terrain/snow_crust_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 236819,
+            "normal": 1355614,
+            "arm": 981611,
+            "total": 2574044
+          }
+        },
+        {
+          "id": "alpine_rock",
+          "polyHavenId": "gray_rocks",
+          "layerIndex": 13,
+          "label": "Cold frost-shattered grey-blue alpine granite",
+          "tileMeters": 12,
+          "authors": [
+            "Dimitrios Savva"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/gray_rocks",
+          "meanLinearAlbedo": [
+            0.198,
+            0.1737,
+            0.1373
+          ],
+          "meanArm": [
+            0.7885,
+            0.8121,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/alpine_rock_albedo.ktx2",
+            "normal": "/assets/textures/terrain/alpine_rock_normal.ktx2",
+            "arm": "/assets/textures/terrain/alpine_rock_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 248613,
+            "normal": 1369162,
+            "arm": 888467,
+            "total": 2506242
+          }
+        },
+        {
+          "id": "dark_volcanic_rock",
+          "polyHavenId": "dark_rock_02",
+          "layerIndex": 14,
+          "label": "Charred dark basalt & volcanic crags",
+          "tileMeters": 11,
+          "authors": [
+            "Amal Kumar"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/dark_rock_02",
+          "meanLinearAlbedo": [
+            0.0431,
+            0.0341,
+            0.0254
+          ],
+          "meanArm": [
+            0.9073,
+            0.8252,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/dark_volcanic_rock_albedo.ktx2",
+            "normal": "/assets/textures/terrain/dark_volcanic_rock_normal.ktx2",
+            "arm": "/assets/textures/terrain/dark_volcanic_rock_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 189196,
+            "normal": 1312929,
+            "arm": 788934,
+            "total": 2291059
+          }
+        },
+        {
+          "id": "scorched_ash",
+          "polyHavenId": "burned_ground_01",
+          "layerIndex": 15,
+          "label": "Cracked volcanic ash, soot & cinder earth",
+          "tileMeters": 6.5,
+          "authors": [
+            "Rob Tuytel"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/burned_ground_01",
+          "meanLinearAlbedo": [
+            0.1569,
+            0.1165,
+            0.0829
+          ],
+          "meanArm": [
+            0.6038,
+            0.519,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/scorched_ash_albedo.ktx2",
+            "normal": "/assets/textures/terrain/scorched_ash_normal.ktx2",
+            "arm": "/assets/textures/terrain/scorched_ash_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 265184,
+            "normal": 1336065,
+            "arm": 1008420,
+            "total": 2609669
+          }
+        },
+        {
+          "id": "red_desert_sand",
+          "polyHavenId": "red_sand",
+          "layerIndex": 16,
+          "label": "Wind-rippled crimson-ochre desert sand dunes",
+          "tileMeters": 7.5,
+          "authors": [
+            "Rohit Seervi"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/red_sand",
+          "meanLinearAlbedo": [
+            0.2183,
+            0.1008,
+            0.0602
+          ],
+          "meanArm": [
+            0.8514,
+            0.8262,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/red_desert_sand_albedo.ktx2",
+            "normal": "/assets/textures/terrain/red_desert_sand_normal.ktx2",
+            "arm": "/assets/textures/terrain/red_desert_sand_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 157839,
+            "normal": 1288403,
+            "arm": 785911,
+            "total": 2232153
+          }
+        },
+        {
+          "id": "coast_sand",
+          "polyHavenId": "coast_sand_02",
+          "layerIndex": 17,
+          "label": "Warm coastal beach sand, lake shores & shoals",
+          "tileMeters": 6,
+          "authors": [
+            "Rob Tuytel"
+          ],
+          "license": "CC0 1.0 Universal",
+          "sourceUrl": "https://polyhaven.com/a/coast_sand_02",
+          "meanLinearAlbedo": [
+            0.2238,
+            0.172,
+            0.1083
+          ],
+          "meanArm": [
+            0.9505,
+            0.9292,
+            0
+          ],
+          "files": {
+            "albedo": "/assets/textures/terrain/coast_sand_albedo.ktx2",
+            "normal": "/assets/textures/terrain/coast_sand_normal.ktx2",
+            "arm": "/assets/textures/terrain/coast_sand_arm.ktx2"
+          },
+          "bytes": {
+            "albedo": 230325,
+            "normal": 1329034,
+            "arm": 797389,
+            "total": 2356748
+          }
+        }
+      ]
+    }
+  },
+  "records": [
+    {
+      "id": "1",
+      "name": "Đồng Bằng Hoàng Kim",
+      "tiers": {
+        "low": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 4.48,
+          "stdMs": 0.1,
+          "uncapFps": 223.3,
+          "rafFps": 120.1,
+          "calls": 548,
+          "tris": 329084,
+          "sceneVramMB": 141.9,
+          "geoVramMB": 77.6,
+          "texVramMB": 10.6,
+          "rtVramMB": 8,
+          "totalVramMB": 224.6
+        },
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 11.11,
+          "stdMs": 0.04,
+          "uncapFps": 90,
+          "rafFps": 102,
+          "calls": 686,
+          "tris": 387740,
+          "sceneVramMB": 313.1,
+          "geoVramMB": 77.8,
+          "texVramMB": 11.5,
+          "rtVramMB": 160.6,
+          "totalVramMB": 395.8
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 14.52,
+          "stdMs": 0.3,
+          "uncapFps": 68.9,
+          "rafFps": 115.9,
+          "calls": 866,
+          "tris": 499549,
+          "sceneVramMB": 377.8,
+          "geoVramMB": 78,
+          "texVramMB": 16,
+          "rtVramMB": 220.6,
+          "totalVramMB": 460.5
+        }
+      },
+      "twilight": {
+        "luma": 54,
+        "r": 67.1,
+        "g": 52,
+        "b": 35.3,
+        "rg": 1.29,
+        "targetLuma": [
+          38,
+          56
+        ],
+        "targetRG": [
+          1.05,
+          1.55
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 103,
+        "r": 116.2,
+        "g": 102.6,
+        "b": 67.1,
+        "rg": 1.13,
+        "targetLuma": [
+          82,
+          116
+        ],
+        "targetRG": [
+          0.9,
+          1.22
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "2",
+      "name": "Rừng Thế Giới Thụ",
+      "tiers": {
+        "low": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 5.76,
+          "stdMs": 0.36,
+          "uncapFps": 173.7,
+          "rafFps": 48.8,
+          "calls": 532,
+          "tris": 412298,
+          "sceneVramMB": 213.4,
+          "geoVramMB": 149.1,
+          "texVramMB": 10.6,
+          "rtVramMB": 8,
+          "totalVramMB": 296.1
+        },
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 11.5,
+          "stdMs": 0.14,
+          "uncapFps": 87,
+          "rafFps": 110.3,
+          "calls": 730,
+          "tris": 524226,
+          "sceneVramMB": 384.6,
+          "geoVramMB": 149.3,
+          "texVramMB": 11.5,
+          "rtVramMB": 160.6,
+          "totalVramMB": 467.3
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 15.88,
+          "stdMs": 0.52,
+          "uncapFps": 63,
+          "rafFps": 109.5,
+          "calls": 938,
+          "tris": 1040585,
+          "sceneVramMB": 449.4,
+          "geoVramMB": 149.6,
+          "texVramMB": 16,
+          "rtVramMB": 220.6,
+          "totalVramMB": 532.1
+        }
+      },
+      "twilight": {
+        "luma": 46.9,
+        "r": 48.1,
+        "g": 48,
+        "b": 32.2,
+        "rg": 1,
+        "targetLuma": [
+          32,
+          48
+        ],
+        "targetRG": [
+          0.95,
+          1.35
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 94.3,
+        "r": 89.5,
+        "g": 98.5,
+        "b": 66.7,
+        "rg": 0.91,
+        "targetLuma": [
+          70,
+          102
+        ],
+        "targetRG": [
+          0.78,
+          1.1
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "4",
+      "name": "Thiết Sơn",
+      "tiers": {
+        "low": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 5.13,
+          "stdMs": 0.68,
+          "uncapFps": 195.1,
+          "rafFps": 21,
+          "calls": 176,
+          "tris": 299390,
+          "sceneVramMB": 177.3,
+          "geoVramMB": 113,
+          "texVramMB": 10.6,
+          "rtVramMB": 8,
+          "totalVramMB": 260.1
+        },
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 10.51,
+          "stdMs": 0.69,
+          "uncapFps": 95.2,
+          "rafFps": 149.1,
+          "calls": 206,
+          "tris": 340396,
+          "sceneVramMB": 348.5,
+          "geoVramMB": 113.2,
+          "texVramMB": 11.5,
+          "rtVramMB": 160.6,
+          "totalVramMB": 431.2
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 13.07,
+          "stdMs": 0.06,
+          "uncapFps": 76.5,
+          "rafFps": 195.6,
+          "calls": 246,
+          "tris": 547853,
+          "sceneVramMB": 413.3,
+          "geoVramMB": 113.5,
+          "texVramMB": 16,
+          "rtVramMB": 220.6,
+          "totalVramMB": 496
+        }
+      },
+      "twilight": {
+        "luma": 47,
+        "r": 53.2,
+        "g": 42.5,
+        "b": 73,
+        "rg": 1.25,
+        "targetLuma": [
+          36,
+          54
+        ],
+        "targetRG": [
+          1.15,
+          1.6
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 91.3,
+        "r": 98.1,
+        "g": 88.7,
+        "b": 96.1,
+        "rg": 1.11,
+        "targetLuma": [
+          78,
+          112
+        ],
+        "targetRG": [
+          0.98,
+          1.28
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "5",
+      "name": "Đỉnh Thiên Trụ",
+      "tiers": {
+        "low": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 6.81,
+          "stdMs": 0.84,
+          "uncapFps": 146.9,
+          "rafFps": 23.5,
+          "calls": 195,
+          "tris": 272070,
+          "sceneVramMB": 166.8,
+          "geoVramMB": 102.8,
+          "texVramMB": 10.3,
+          "rtVramMB": 8,
+          "totalVramMB": 249.6
+        },
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 16.51,
+          "stdMs": 0.31,
+          "uncapFps": 60.6,
+          "rafFps": 129,
+          "calls": 243,
+          "tris": 329730,
+          "sceneVramMB": 338,
+          "geoVramMB": 103,
+          "texVramMB": 11.1,
+          "rtVramMB": 160.6,
+          "totalVramMB": 420.7
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 21.83,
+          "stdMs": 0.04,
+          "uncapFps": 45.8,
+          "rafFps": 140.5,
+          "calls": 296,
+          "tris": 448317,
+          "sceneVramMB": 402.8,
+          "geoVramMB": 103.3,
+          "texVramMB": 15.6,
+          "rtVramMB": 220.6,
+          "totalVramMB": 485.5
+        }
+      },
+      "twilight": {
+        "luma": 69.5,
+        "r": 61.3,
+        "g": 67.5,
+        "b": 112.7,
+        "rg": 0.91,
+        "targetLuma": [
+          44,
+          78
+        ],
+        "targetRG": [
+          0.9,
+          1.35
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 145.6,
+        "r": 138.8,
+        "g": 145.8,
+        "b": 164,
+        "rg": 0.95,
+        "targetLuma": [
+          95,
+          158
+        ],
+        "targetRG": [
+          0.9,
+          1.15
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "6",
+      "name": "Biển Lam Ngọc (S3)",
+      "tiers": {
+        "low": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 5.27,
+          "stdMs": 0.27,
+          "uncapFps": 189.7,
+          "rafFps": 23.9,
+          "calls": 203,
+          "tris": 108960,
+          "sceneVramMB": 154.4,
+          "geoVramMB": 90,
+          "texVramMB": 10.6,
+          "rtVramMB": 8,
+          "totalVramMB": 237.1
+        },
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 9.34,
+          "stdMs": 0.18,
+          "uncapFps": 107.1,
+          "rafFps": 180.7,
+          "calls": 225,
+          "tris": 108982,
+          "sceneVramMB": 325.4,
+          "geoVramMB": 90,
+          "texVramMB": 11.5,
+          "rtVramMB": 160.6,
+          "totalVramMB": 408.1
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 11.45,
+          "stdMs": 0.54,
+          "uncapFps": 87.3,
+          "rafFps": 167.5,
+          "calls": 226,
+          "tris": 108983,
+          "sceneVramMB": 389.9,
+          "geoVramMB": 90,
+          "texVramMB": 16,
+          "rtVramMB": 220.6,
+          "totalVramMB": 472.6
+        }
+      },
+      "twilight": {
+        "luma": 39.9,
+        "r": 9.3,
+        "g": 46.2,
+        "b": 67.6,
+        "rg": 0.2,
+        "targetLuma": [
+          24,
+          55
+        ],
+        "targetRG": [
+          0.18,
+          0.55
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 68.6,
+        "r": 34.3,
+        "g": 75.9,
+        "b": 96.9,
+        "rg": 0.45,
+        "targetLuma": [
+          55,
+          88
+        ],
+        "targetRG": [
+          0.2,
+          0.48
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "6b",
+      "name": "Vịnh Đá Ngầm Ca",
+      "tiers": {
+        "low": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 4.09,
+          "stdMs": 0.38,
+          "uncapFps": 244.6,
+          "rafFps": 38.8,
+          "calls": 235,
+          "tris": 118432,
+          "sceneVramMB": 131,
+          "geoVramMB": 66.6,
+          "texVramMB": 10.6,
+          "rtVramMB": 8,
+          "totalVramMB": 213.7
+        },
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 9.64,
+          "stdMs": 0.38,
+          "uncapFps": 103.7,
+          "rafFps": 193.7,
+          "calls": 261,
+          "tris": 130798,
+          "sceneVramMB": 302.1,
+          "geoVramMB": 66.8,
+          "texVramMB": 11.5,
+          "rtVramMB": 160.6,
+          "totalVramMB": 384.8
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 11.42,
+          "stdMs": 0.12,
+          "uncapFps": 87.6,
+          "rafFps": 218.4,
+          "calls": 299,
+          "tris": 191823,
+          "sceneVramMB": 366.9,
+          "geoVramMB": 67.1,
+          "texVramMB": 16,
+          "rtVramMB": 220.6,
+          "totalVramMB": 449.6
+        }
+      },
+      "twilight": {
+        "luma": 52.9,
+        "r": 60.1,
+        "g": 50.5,
+        "b": 55.5,
+        "rg": 1.19,
+        "targetLuma": [
+          34,
+          58
+        ],
+        "targetRG": [
+          0.95,
+          1.55
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 114.6,
+        "r": 126.5,
+        "g": 113.3,
+        "b": 93.2,
+        "rg": 1.12,
+        "targetLuma": [
+          78,
+          126
+        ],
+        "targetRG": [
+          0.85,
+          1.25
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "7",
+      "name": "Thảo Nguyên Hoang Dã",
+      "tiers": {
+        "low": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 5.44,
+          "stdMs": 0.09,
+          "uncapFps": 183.8,
+          "rafFps": 131,
+          "calls": 380,
+          "tris": 309056,
+          "sceneVramMB": 134.8,
+          "geoVramMB": 70.5,
+          "texVramMB": 10.6,
+          "rtVramMB": 8,
+          "totalVramMB": 217.5
+        },
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 11.72,
+          "stdMs": 0.66,
+          "uncapFps": 85.3,
+          "rafFps": 115.1,
+          "calls": 533,
+          "tris": 332920,
+          "sceneVramMB": 306,
+          "geoVramMB": 70.7,
+          "texVramMB": 11.5,
+          "rtVramMB": 160.6,
+          "totalVramMB": 388.7
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 15.06,
+          "stdMs": 0.77,
+          "uncapFps": 66.4,
+          "rafFps": 109.4,
+          "calls": 632,
+          "tris": 370871,
+          "sceneVramMB": 370.7,
+          "geoVramMB": 70.9,
+          "texVramMB": 16,
+          "rtVramMB": 220.6,
+          "totalVramMB": 453.4
+        }
+      },
+      "twilight": {
+        "luma": 47.8,
+        "r": 61.7,
+        "g": 44,
+        "b": 45,
+        "rg": 1.4,
+        "targetLuma": [
+          38,
+          56
+        ],
+        "targetRG": [
+          1.35,
+          1.85
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 98.9,
+        "r": 115.8,
+        "g": 96.2,
+        "b": 75.9,
+        "rg": 1.2,
+        "targetLuma": [
+          86,
+          120
+        ],
+        "targetRG": [
+          1.08,
+          1.35
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "8",
+      "name": "Đầm Lầy Vảy Xanh",
+      "tiers": {
+        "low": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 5.42,
+          "stdMs": 0.12,
+          "uncapFps": 184.3,
+          "rafFps": 66.1,
+          "calls": 936,
+          "tris": 700130,
+          "sceneVramMB": 175.1,
+          "geoVramMB": 110.8,
+          "texVramMB": 10.6,
+          "rtVramMB": 8,
+          "totalVramMB": 257.8
+        },
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 11.75,
+          "stdMs": 0.07,
+          "uncapFps": 85.1,
+          "rafFps": 58.4,
+          "calls": 1132,
+          "tris": 831308,
+          "sceneVramMB": 346.3,
+          "geoVramMB": 111,
+          "texVramMB": 11.5,
+          "rtVramMB": 160.6,
+          "totalVramMB": 429
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 14.72,
+          "stdMs": 0.69,
+          "uncapFps": 67.9,
+          "rafFps": 80.9,
+          "calls": 1356,
+          "tris": 1371183,
+          "sceneVramMB": 411.1,
+          "geoVramMB": 111.3,
+          "texVramMB": 16,
+          "rtVramMB": 220.6,
+          "totalVramMB": 493.8
+        }
+      },
+      "twilight": {
+        "luma": 39.6,
+        "r": 53.5,
+        "g": 35.1,
+        "b": 42.1,
+        "rg": 1.52,
+        "targetLuma": [
+          24,
+          42
+        ],
+        "targetRG": [
+          1.1,
+          1.6
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 64.7,
+        "r": 72.5,
+        "g": 62.9,
+        "b": 59.6,
+        "rg": 1.15,
+        "targetLuma": [
+          54,
+          84
+        ],
+        "targetRG": [
+          0.95,
+          1.3
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "9",
+      "name": "Vách Gió Hú",
+      "tiers": {
+        "low": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 5.28,
+          "stdMs": 0.71,
+          "uncapFps": 189.4,
+          "rafFps": 130.9,
+          "calls": 297,
+          "tris": 195728,
+          "sceneVramMB": 138.7,
+          "geoVramMB": 74.4,
+          "texVramMB": 10.6,
+          "rtVramMB": 8,
+          "totalVramMB": 221.4
+        },
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 13.87,
+          "stdMs": 0.16,
+          "uncapFps": 72.1,
+          "rafFps": 208.7,
+          "calls": 327,
+          "tris": 222534,
+          "sceneVramMB": 309.9,
+          "geoVramMB": 74.6,
+          "texVramMB": 11.5,
+          "rtVramMB": 160.6,
+          "totalVramMB": 392.6
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 18.74,
+          "stdMs": 0.57,
+          "uncapFps": 53.4,
+          "rafFps": 239,
+          "calls": 368,
+          "tris": 310861,
+          "sceneVramMB": 374.6,
+          "geoVramMB": 74.8,
+          "texVramMB": 16,
+          "rtVramMB": 220.6,
+          "totalVramMB": 457.3
+        }
+      },
+      "twilight": {
+        "luma": 43.1,
+        "r": 49.3,
+        "g": 39,
+        "b": 65.9,
+        "rg": 1.26,
+        "targetLuma": [
+          38,
+          56
+        ],
+        "targetRG": [
+          1.2,
+          1.7
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 89.8,
+        "r": 98.1,
+        "g": 87.2,
+        "b": 91.1,
+        "rg": 1.12,
+        "targetLuma": [
+          84,
+          118
+        ],
+        "targetRG": [
+          1,
+          1.3
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "10",
+      "name": "Vùng Đất Cháy",
+      "tiers": {
+        "low": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 7.01,
+          "stdMs": 0.18,
+          "uncapFps": 142.7,
+          "rafFps": 87.9,
+          "calls": 1052,
+          "tris": 521188,
+          "sceneVramMB": 180.6,
+          "geoVramMB": 116.3,
+          "texVramMB": 10.6,
+          "rtVramMB": 8,
+          "totalVramMB": 263.3
+        },
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 15.05,
+          "stdMs": 0.58,
+          "uncapFps": 66.4,
+          "rafFps": 60.2,
+          "calls": 1269,
+          "tris": 591970,
+          "sceneVramMB": 351.8,
+          "geoVramMB": 116.5,
+          "texVramMB": 11.5,
+          "rtVramMB": 160.6,
+          "totalVramMB": 434.5
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 20.85,
+          "stdMs": 1.05,
+          "uncapFps": 48,
+          "rafFps": 54,
+          "calls": 1495,
+          "tris": 814537,
+          "sceneVramMB": 416.5,
+          "geoVramMB": 116.7,
+          "texVramMB": 16,
+          "rtVramMB": 220.6,
+          "totalVramMB": 499.2
+        }
+      },
+      "twilight": {
+        "luma": 25.4,
+        "r": 34.5,
+        "g": 20.3,
+        "b": 48.6,
+        "rg": 1.7,
+        "targetLuma": [
+          22,
+          38
+        ],
+        "targetRG": [
+          1.2,
+          1.75
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 64.5,
+        "r": 65.4,
+        "g": 63.5,
+        "b": 72.7,
+        "rg": 1.03,
+        "targetLuma": [
+          48,
+          78
+        ],
+        "targetRG": [
+          1.02,
+          1.32
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "11",
+      "name": "Thảo Nguyên Huyết Nguyệt",
+      "tiers": {
+        "low": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 4.55,
+          "stdMs": 0.61,
+          "uncapFps": 219.7,
+          "rafFps": 152,
+          "calls": 474,
+          "tris": 202436,
+          "sceneVramMB": 128.9,
+          "geoVramMB": 64.5,
+          "texVramMB": 10.6,
+          "rtVramMB": 8,
+          "totalVramMB": 211.6
+        },
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 10.32,
+          "stdMs": 0.46,
+          "uncapFps": 96.9,
+          "rafFps": 115,
+          "calls": 663,
+          "tris": 256548,
+          "sceneVramMB": 300.1,
+          "geoVramMB": 64.7,
+          "texVramMB": 11.5,
+          "rtVramMB": 160.6,
+          "totalVramMB": 382.8
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 16.32,
+          "stdMs": 0.25,
+          "uncapFps": 61.3,
+          "rafFps": 120.7,
+          "calls": 875,
+          "tris": 349539,
+          "sceneVramMB": 364.8,
+          "geoVramMB": 65,
+          "texVramMB": 16,
+          "rtVramMB": 220.6,
+          "totalVramMB": 447.5
+        }
+      },
+      "twilight": {
+        "luma": 42.7,
+        "r": 69,
+        "g": 33.8,
+        "b": 53.5,
+        "rg": 2.04,
+        "targetLuma": [
+          40,
+          55
+        ],
+        "targetRG": [
+          2,
+          2.3
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 94.7,
+        "r": 132.3,
+        "g": 85.3,
+        "b": 77.1,
+        "rg": 1.55,
+        "targetLuma": [
+          75,
+          100
+        ],
+        "targetRG": [
+          1.3,
+          2.2
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "12",
+      "name": "Cao Nguyên Đá Vụn",
+      "tiers": {
+        "low": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 3.83,
+          "stdMs": 0.01,
+          "uncapFps": 261.1,
+          "rafFps": 147.3,
+          "calls": 505,
+          "tris": 243354,
+          "sceneVramMB": 149.2,
+          "geoVramMB": 84.9,
+          "texVramMB": 10.6,
+          "rtVramMB": 8,
+          "totalVramMB": 231.9
+        },
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 11.33,
+          "stdMs": 0.4,
+          "uncapFps": 88.3,
+          "rafFps": 112.6,
+          "calls": 543,
+          "tris": 309984,
+          "sceneVramMB": 320.4,
+          "geoVramMB": 85.1,
+          "texVramMB": 11.5,
+          "rtVramMB": 160.6,
+          "totalVramMB": 403.1
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 14.85,
+          "stdMs": 0.88,
+          "uncapFps": 67.3,
+          "rafFps": 137.6,
+          "calls": 582,
+          "tris": 454889,
+          "sceneVramMB": 385.1,
+          "geoVramMB": 85.3,
+          "texVramMB": 16,
+          "rtVramMB": 220.6,
+          "totalVramMB": 467.8
+        }
+      },
+      "twilight": {
+        "luma": 42.9,
+        "r": 57,
+        "g": 38.8,
+        "b": 42.4,
+        "rg": 1.47,
+        "targetLuma": [
+          38,
+          56
+        ],
+        "targetRG": [
+          1.25,
+          1.7
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 90.3,
+        "r": 106.6,
+        "g": 87.7,
+        "b": 68.5,
+        "rg": 1.22,
+        "targetLuma": [
+          82,
+          116
+        ],
+        "targetRG": [
+          1.05,
+          1.32
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "13",
+      "name": "Rừng Sương Mù",
+      "tiers": {
+        "low": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 5.8,
+          "stdMs": 0.08,
+          "uncapFps": 172.6,
+          "rafFps": 83.4,
+          "calls": 999,
+          "tris": 725138,
+          "sceneVramMB": 215,
+          "geoVramMB": 150.6,
+          "texVramMB": 10.6,
+          "rtVramMB": 8,
+          "totalVramMB": 297.7
+        },
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 15.9,
+          "stdMs": 3.92,
+          "uncapFps": 62.9,
+          "rafFps": 62.4,
+          "calls": 1156,
+          "tris": 837780,
+          "sceneVramMB": 386.1,
+          "geoVramMB": 150.8,
+          "texVramMB": 11.5,
+          "rtVramMB": 160.6,
+          "totalVramMB": 468.8
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 19.94,
+          "stdMs": 0.63,
+          "uncapFps": 50.1,
+          "rafFps": 53.5,
+          "calls": 1378,
+          "tris": 1338937,
+          "sceneVramMB": 450.9,
+          "geoVramMB": 151.1,
+          "texVramMB": 16,
+          "rtVramMB": 220.6,
+          "totalVramMB": 533.6
+        }
+      },
+      "twilight": {
+        "luma": 45.8,
+        "r": 57.2,
+        "g": 42.8,
+        "b": 42.4,
+        "rg": 1.34,
+        "targetLuma": [
+          28,
+          46
+        ],
+        "targetRG": [
+          1.1,
+          1.65
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 83.9,
+        "r": 87.7,
+        "g": 84.2,
+        "b": 70.4,
+        "rg": 1.04,
+        "targetLuma": [
+          64,
+          96
+        ],
+        "targetRG": [
+          0.95,
+          1.35
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "14",
+      "name": "Quần Đảo Hồng Nguyệt",
+      "tiers": {
+        "low": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 3.49,
+          "stdMs": 0.35,
+          "uncapFps": 286.2,
+          "rafFps": 29.9,
+          "calls": 201,
+          "tris": 139156,
+          "sceneVramMB": 154,
+          "geoVramMB": 89.7,
+          "texVramMB": 10.6,
+          "rtVramMB": 8,
+          "totalVramMB": 236.7
+        },
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 8.43,
+          "stdMs": 0.4,
+          "uncapFps": 118.7,
+          "rafFps": 203.4,
+          "calls": 228,
+          "tris": 170648,
+          "sceneVramMB": 325.2,
+          "geoVramMB": 89.9,
+          "texVramMB": 11.5,
+          "rtVramMB": 160.6,
+          "totalVramMB": 407.9
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 11.63,
+          "stdMs": 0.09,
+          "uncapFps": 86,
+          "rafFps": 152.6,
+          "calls": 263,
+          "tris": 305363,
+          "sceneVramMB": 390,
+          "geoVramMB": 90.2,
+          "texVramMB": 16,
+          "rtVramMB": 220.6,
+          "totalVramMB": 472.7
+        }
+      },
+      "twilight": {
+        "luma": 29,
+        "r": 29.9,
+        "g": 25.8,
+        "b": 57.9,
+        "rg": 1.16,
+        "targetLuma": [
+          26,
+          52
+        ],
+        "targetRG": [
+          1.15,
+          1.75
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 68.7,
+        "r": 70.6,
+        "g": 67.4,
+        "b": 76.7,
+        "rg": 1.05,
+        "targetLuma": [
+          58,
+          112
+        ],
+        "targetRG": [
+          1,
+          1.35
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "15",
+      "name": "Bờ Đông",
+      "tiers": {
+        "low": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 3.49,
+          "stdMs": 0.12,
+          "uncapFps": 286.3,
+          "rafFps": 37,
+          "calls": 241,
+          "tris": 220366,
+          "sceneVramMB": 149.1,
+          "geoVramMB": 84.8,
+          "texVramMB": 10.6,
+          "rtVramMB": 8,
+          "totalVramMB": 231.8
+        },
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 8.71,
+          "stdMs": 0.06,
+          "uncapFps": 114.8,
+          "rafFps": 140,
+          "calls": 290,
+          "tris": 260200,
+          "sceneVramMB": 320.3,
+          "geoVramMB": 85,
+          "texVramMB": 11.5,
+          "rtVramMB": 160.6,
+          "totalVramMB": 403
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 10.73,
+          "stdMs": 0.11,
+          "uncapFps": 93.2,
+          "rafFps": 164.6,
+          "calls": 333,
+          "tris": 316919,
+          "sceneVramMB": 385,
+          "geoVramMB": 85.2,
+          "texVramMB": 16,
+          "rtVramMB": 220.6,
+          "totalVramMB": 467.7
+        }
+      },
+      "twilight": {
+        "luma": 57.4,
+        "r": 72.3,
+        "g": 53.1,
+        "b": 56.4,
+        "rg": 1.36,
+        "targetLuma": [
+          44,
+          64
+        ],
+        "targetRG": [
+          1.25,
+          1.75
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 117.3,
+        "r": 131.5,
+        "g": 115.3,
+        "b": 95.6,
+        "rg": 1.14,
+        "targetLuma": [
+          96,
+          136
+        ],
+        "targetRG": [
+          1.06,
+          1.35
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "17",
+      "name": "Băng Nguyên Cực Bắc",
+      "tiers": {
+        "low": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 4.95,
+          "stdMs": 0.08,
+          "uncapFps": 202.1,
+          "rafFps": 87.4,
+          "calls": 332,
+          "tris": 137176,
+          "sceneVramMB": 132.9,
+          "geoVramMB": 68.6,
+          "texVramMB": 10.6,
+          "rtVramMB": 8,
+          "totalVramMB": 215.6
+        },
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 11.24,
+          "stdMs": 0.13,
+          "uncapFps": 89,
+          "rafFps": 91.3,
+          "calls": 426,
+          "tris": 184280,
+          "sceneVramMB": 304.1,
+          "geoVramMB": 68.8,
+          "texVramMB": 11.5,
+          "rtVramMB": 160.6,
+          "totalVramMB": 386.8
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 14.89,
+          "stdMs": 0.32,
+          "uncapFps": 67.1,
+          "rafFps": 81.7,
+          "calls": 525,
+          "tris": 283387,
+          "sceneVramMB": 368.8,
+          "geoVramMB": 69,
+          "texVramMB": 16,
+          "rtVramMB": 220.6,
+          "totalVramMB": 451.5
+        }
+      },
+      "twilight": {
+        "luma": 87.8,
+        "r": 77.1,
+        "g": 86.5,
+        "b": 131.4,
+        "rg": 0.89,
+        "targetLuma": [
+          68,
+          95
+        ],
+        "targetRG": [
+          0.85,
+          1.18
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 162.2,
+        "r": 155.4,
+        "g": 162.3,
+        "b": 180.1,
+        "rg": 0.96,
+        "targetLuma": [
+          135,
+          185
+        ],
+        "targetRG": [
+          0.9,
+          1.06
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "18",
+      "name": "Hồ Gương Bạc",
+      "tiers": {
+        "low": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 5.42,
+          "stdMs": 0.24,
+          "uncapFps": 184.4,
+          "rafFps": 38.5,
+          "calls": 300,
+          "tris": 486600,
+          "sceneVramMB": 164.9,
+          "geoVramMB": 100.5,
+          "texVramMB": 10.6,
+          "rtVramMB": 8,
+          "totalVramMB": 247.6
+        },
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 10.48,
+          "stdMs": 0,
+          "uncapFps": 95.5,
+          "rafFps": 179.9,
+          "calls": 352,
+          "tris": 577884,
+          "sceneVramMB": 336.1,
+          "geoVramMB": 100.8,
+          "texVramMB": 11.5,
+          "rtVramMB": 160.6,
+          "totalVramMB": 418.8
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 13.86,
+          "stdMs": 0.41,
+          "uncapFps": 72.2,
+          "rafFps": 202.2,
+          "calls": 394,
+          "tris": 664783,
+          "sceneVramMB": 400.8,
+          "geoVramMB": 101,
+          "texVramMB": 16,
+          "rtVramMB": 220.6,
+          "totalVramMB": 483.5
+        }
+      },
+      "twilight": {
+        "luma": 52,
+        "r": 65.9,
+        "g": 49.5,
+        "b": 34.9,
+        "rg": 1.33,
+        "targetLuma": [
+          36,
+          56
+        ],
+        "targetRG": [
+          1,
+          1.5
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 106.3,
+        "r": 119.9,
+        "g": 105.9,
+        "b": 70.7,
+        "rg": 1.13,
+        "targetLuma": [
+          82,
+          120
+        ],
+        "targetRG": [
+          0.85,
+          1.2
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "19",
+      "name": "Sa Mạc Cát Đỏ",
+      "tiers": {
+        "low": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 4.38,
+          "stdMs": 0.02,
+          "uncapFps": 228.3,
+          "rafFps": 53.5,
+          "calls": 493,
+          "tris": 436430,
+          "sceneVramMB": 145.4,
+          "geoVramMB": 81,
+          "texVramMB": 10.6,
+          "rtVramMB": 8,
+          "totalVramMB": 228.1
+        },
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 9.17,
+          "stdMs": 0.1,
+          "uncapFps": 109,
+          "rafFps": 72.9,
+          "calls": 540,
+          "tris": 481402,
+          "sceneVramMB": 316.6,
+          "geoVramMB": 81.2,
+          "texVramMB": 11.5,
+          "rtVramMB": 160.6,
+          "totalVramMB": 399.3
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 12.39,
+          "stdMs": 0.19,
+          "uncapFps": 80.7,
+          "rafFps": 97,
+          "calls": 593,
+          "tris": 582589,
+          "sceneVramMB": 381.3,
+          "geoVramMB": 81.5,
+          "texVramMB": 16,
+          "rtVramMB": 220.6,
+          "totalVramMB": 464
+        }
+      },
+      "twilight": {
+        "luma": 51.2,
+        "r": 92.8,
+        "g": 40.1,
+        "b": 38.2,
+        "rg": 2.31,
+        "targetLuma": [
+          38,
+          58
+        ],
+        "targetRG": [
+          1.85,
+          2.65
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 104,
+        "r": 163.3,
+        "g": 90.4,
+        "b": 63.6,
+        "rg": 1.81,
+        "targetLuma": [
+          90,
+          126
+        ],
+        "targetRG": [
+          1.45,
+          1.95
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "20",
+      "name": "Rừng Mưa Lục Bảo",
+      "tiers": {
+        "low": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 6.95,
+          "stdMs": 0.18,
+          "uncapFps": 143.9,
+          "rafFps": 74,
+          "calls": 1013,
+          "tris": 858132,
+          "sceneVramMB": 239.9,
+          "geoVramMB": 175.6,
+          "texVramMB": 10.6,
+          "rtVramMB": 8,
+          "totalVramMB": 322.6
+        },
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 13.95,
+          "stdMs": 0.06,
+          "uncapFps": 71.7,
+          "rafFps": 58.2,
+          "calls": 1214,
+          "tris": 1194374,
+          "sceneVramMB": 411.1,
+          "geoVramMB": 175.8,
+          "texVramMB": 11.5,
+          "rtVramMB": 160.6,
+          "totalVramMB": 493.8
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 18.91,
+          "stdMs": 0.18,
+          "uncapFps": 52.9,
+          "rafFps": 65.1,
+          "calls": 1446,
+          "tris": 1885639,
+          "sceneVramMB": 475.9,
+          "geoVramMB": 176.1,
+          "texVramMB": 16,
+          "rtVramMB": 220.6,
+          "totalVramMB": 558.6
+        }
+      },
+      "twilight": {
+        "luma": 39.5,
+        "r": 44.6,
+        "g": 38.1,
+        "b": 38.5,
+        "rg": 1.17,
+        "targetLuma": [
+          28,
+          46
+        ],
+        "targetRG": [
+          0.85,
+          1.35
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 92.6,
+        "r": 98.3,
+        "g": 92.6,
+        "b": 75.9,
+        "rg": 1.06,
+        "targetLuma": [
+          64,
+          96
+        ],
+        "targetRG": [
+          0.72,
+          1.08
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "21",
+      "name": "Bán Đảo Kiếm Gãy",
+      "tiers": {
+        "low": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 6.86,
+          "stdMs": 0.05,
+          "uncapFps": 145.8,
+          "rafFps": 82.5,
+          "calls": 1178,
+          "tris": 727448,
+          "sceneVramMB": 202.4,
+          "geoVramMB": 138.1,
+          "texVramMB": 10.6,
+          "rtVramMB": 8,
+          "totalVramMB": 285.1
+        },
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 13.15,
+          "stdMs": 0.49,
+          "uncapFps": 76.1,
+          "rafFps": 76.8,
+          "calls": 1356,
+          "tris": 820018,
+          "sceneVramMB": 373.6,
+          "geoVramMB": 138.3,
+          "texVramMB": 11.5,
+          "rtVramMB": 160.6,
+          "totalVramMB": 456.3
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 18.01,
+          "stdMs": 0.92,
+          "uncapFps": 55.5,
+          "rafFps": 59.5,
+          "calls": 1573,
+          "tris": 1079439,
+          "sceneVramMB": 438.3,
+          "geoVramMB": 138.5,
+          "texVramMB": 16,
+          "rtVramMB": 220.6,
+          "totalVramMB": 521
+        }
+      },
+      "twilight": {
+        "luma": 45.1,
+        "r": 59.8,
+        "g": 40.8,
+        "b": 45.1,
+        "rg": 1.47,
+        "targetLuma": [
+          38,
+          56
+        ],
+        "targetRG": [
+          1.25,
+          1.7
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 94.7,
+        "r": 109.9,
+        "g": 92.2,
+        "b": 74.8,
+        "rg": 1.19,
+        "targetLuma": [
+          84,
+          118
+        ],
+        "targetRG": [
+          1.02,
+          1.32
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    }
+  ],
+  "errors": []
+}

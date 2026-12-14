@@ -1,0 +1,183 @@
+/**
+ * Headless QA for tier-1 spells (shared logic only, no rendering).
+ * Run: npm run qa:spells
+ */
+import assert from 'node:assert/strict';
+import { MANA, SPELL_BOOK, SpellCaster, spellDamage, stepProjectile, targetsInRadius, type CastEvent, type ProjectileState } from '../src/shared/spells.ts';
+import type { CombatTarget } from '../src/shared/combat.ts';
+
+let passed = 0;
+function test(name: string, fn: () => void): void {
+  fn();
+  passed++;
+  console.log(`  ok  ${name}`);
+}
+const near = (a: number, b: number, eps: number, msg: string) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} vs ${b}`);
+const count = (evs: CastEvent[], type: CastEvent['type']) => evs.filter((e) => e.type === type).length;
+
+/** Runs `caster` for `seconds` in 1/60 s steps and collects every event. */
+function run(c: SpellCaster, seconds: number): CastEvent[] {
+  const out: CastEvent[] = [];
+  const steps = Math.round(seconds * 60);
+  for (let i = 0; i < steps; i++) out.push(...c.update(1 / 60));
+  return out;
+}
+
+console.log('Spell QA');
+
+test('Hỏa Cầu: spends mana only when fired, then goes on cooldown', () => {
+  const c = new SpellCaster(['hoa_cau']);
+  c.press(0);
+  const evs = c.update(0);
+  assert.equal(count(evs, 'cast'), 1);
+  near(c.mana, 100 - SPELL_BOOK.hoa_cau.manaCost, 1e-9, 'mana after cast');
+  c.press(0);
+  const fail = c.update(0);
+  assert.equal(fail[0].type, 'fail');
+  assert.equal((fail[0] as { reason: string }).reason, 'cooldown');
+  run(c, 0.75);
+  assert.equal(c.check(0), 'ok');
+});
+
+test('Not enough mana: fails without spending anything', () => {
+  const c = new SpellCaster(['ma_luc_dan']);
+  c.mana = 4;
+  c.press(0);
+  const evs = c.update(0);
+  assert.equal((evs[0] as { reason: string }).reason, 'no_mana');
+  assert.equal(c.mana, 4);
+  assert.equal(c.cooldownLeft(0), 0);
+});
+
+test('Empty slot reports "empty"', () => {
+  const c = new SpellCaster([null]);
+  c.press(0);
+  assert.equal((c.update(0)[0] as { reason: string }).reason, 'empty');
+});
+
+test('Mana does not regenerate for regenDelay after spending, then regenerates', () => {
+  const c = new SpellCaster(['hoa_cau']);
+  c.press(0);
+  c.update(0);
+  const after = c.mana;
+  run(c, MANA.regenDelay - 0.1);
+  assert.equal(c.mana, after);
+  run(c, 1.1 + 1);
+  assert.ok(c.mana > after + MANA.regenPerSecond * 0.9, `mana ${c.mana}`);
+});
+
+test('Phun Lửa: drains ~14 mana/s, ticks every 0.12 s, release starts cooldown', () => {
+  const c = new SpellCaster(['phun_lua']);
+  c.press(0);
+  const evs = [...c.update(0), ...run(c, 1)];
+  assert.equal(count(evs, 'holdStart'), 1);
+  near(c.mana, 100 - 14, 0.3, 'mana after 1 s');
+  near(count(evs, 'holdTick'), 1 / 0.12, 1, 'ticks in 1 s');
+  c.release(0);
+  const end = c.update(0);
+  assert.equal(count(end, 'holdEnd'), 1);
+  assert.equal(c.cooldownLeft(0), SPELL_BOOK.phun_lua.cooldown);
+  assert.equal(c.check(0), 'cooldown');
+});
+
+test('Phun Lửa: runs dry → ends by itself, never goes negative, ticks never exceed paid mana', () => {
+  const c = new SpellCaster(['phun_lua']);
+  c.press(0);
+  const evs: CastEvent[] = [...c.update(0)];
+  let manaAtEnd = -1;
+  for (let i = 0; i < 60 * 12 && manaAtEnd < 0; i++) {
+    const step = c.update(1 / 60);
+    evs.push(...step);
+    if (step.some((e) => e.type === 'holdEnd')) manaAtEnd = c.mana;
+  }
+  const end = evs.find((e) => e.type === 'holdEnd') as { reason: string } | undefined;
+  assert.equal(end?.reason, 'no_mana');
+  assert.equal(manaAtEnd, 0);
+  const maxTicks = Math.floor(100 / 14 / 0.12) + 1;
+  assert.ok(count(evs, 'holdTick') <= maxTicks, `ticks ${count(evs, 'holdTick')} > ${maxTicks}`);
+  assert.equal(c.castingSlot, -1);
+});
+
+test('Phun Lửa: needs minManaToStart', () => {
+  const c = new SpellCaster(['phun_lua']);
+  c.mana = 3;
+  assert.equal(c.check(0), 'no_mana');
+});
+
+test('Interrupt (hit / dodge) ends a hold; mana already drained stays spent', () => {
+  const c = new SpellCaster(['phun_lua']);
+  c.press(0);
+  c.update(0);
+  run(c, 0.5);
+  const mana = c.mana;
+  c.interrupt();
+  const evs = c.update(0);
+  assert.equal((evs.find((e) => e.type === 'holdEnd') as { reason: string }).reason, 'interrupted');
+  assert.ok(mana < 100);
+  assert.ok(c.mana <= mana);
+});
+
+test('Can not start a second hold while one is active ("busy")', () => {
+  const c = new SpellCaster(['phun_lua', 'dom_lua']);
+  c.press(0);
+  c.update(0);
+  assert.equal(c.check(1), 'busy');
+});
+
+test('Đốm Lửa: free hold — no mana drain, no damage ticks', () => {
+  const c = new SpellCaster(['dom_lua']);
+  c.mana = 50;
+  c.press(0);
+  const evs = [...c.update(0), ...run(c, 3)];
+  assert.equal(count(evs, 'holdTick'), 0);
+  assert.ok(c.mana >= 50, `mana ${c.mana}`);
+  assert.equal(SPELL_BOOK.dom_lua.damageMult, 0);
+});
+
+test('Damage numbers (reduction 0 and 0.2)', () => {
+  assert.equal(spellDamage(SPELL_BOOK.hoa_cau, 0), 24);
+  assert.equal(spellDamage(SPELL_BOOK.hoa_cau, 0.2), 19);
+  assert.equal(spellDamage(SPELL_BOOK.ma_luc_dan, 0), 14);
+  const tick = spellDamage(SPELL_BOOK.phun_lua, 0); // 24 × 1.5 × 0.12 = 4.32 → 4
+  near((tick / 0.12), 33, 4, 'Phun Lửa dps');
+});
+
+const target = (x: number, z: number): CombatTarget => ({ id: 't', x, z, radius: 0.4, alive: true });
+const proj = (speed: number, range: number, radius: number): ProjectileState => ({ x: 0, z: 0, dirX: 0, dirZ: 1, speed, traveled: 0, range, radius });
+
+test('Projectile hits a target straight ahead', () => {
+  const p = proj(17, 28, 0.35);
+  const t = target(0, 10);
+  let hit: CombatTarget | null = null;
+  for (let i = 0; i < 120 && !hit; i++) hit = stepProjectile(p, 1 / 60, [t], () => false).hit;
+  assert.equal(hit, t);
+  assert.ok(p.z > 9 && p.z < 10.2, `z ${p.z}`);
+});
+
+test('Fast bolt does not tunnel through a target on a huge time step', () => {
+  const p = proj(40, 32, 0.22);
+  const t = target(0, 6);
+  const step = stepProjectile(p, 0.5, [t], () => false); // 20 m in one frame
+  assert.equal(step.hit, t);
+});
+
+test('Projectile stops at a wall and at max range', () => {
+  const wall = stepProjectile(proj(17, 28, 0.3), 1, [], (_x, z) => z > 8);
+  assert.equal(wall.blocked, true);
+  const far = stepProjectile(proj(17, 28, 0.3), 5, [], () => false);
+  assert.equal(far.expired, true);
+});
+
+test('Projectile ignores dead targets and misses off-axis targets', () => {
+  const dead = { ...target(0, 5), alive: false };
+  const off = target(3, 5);
+  const step = stepProjectile(proj(17, 28, 0.35), 2, [dead, off], () => false);
+  assert.equal(step.hit, null);
+});
+
+test('Splash radius picks up neighbours by body surface', () => {
+  const list = [target(0, 0), target(1.9, 0), target(3.5, 0)];
+  assert.equal(targetsInRadius(0, 0, 1.7, list).length, 2);
+});
+
+console.log(`\n${passed} tests passed`);

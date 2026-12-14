@@ -1,0 +1,128 @@
+{
+  "gpu": {
+    "vendor": "Google Inc. (NVIDIA)",
+    "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+    "isSoftwareRenderer": false,
+    "maxTextureSize": 16384,
+    "drawingBufferWidth": 1920,
+    "drawingBufferHeight": 1080,
+    "devicePixelRatio": 1,
+    "viewportWidth": 1920,
+    "viewportHeight": 1080
+  },
+  "otherGpuLoadPct": 0,
+  "protocol": {
+    "warmupFrames": 60,
+    "cooldownBetweenSpotsMs": 12000,
+    "cooldownBetweenRepeatsMs": 3000,
+    "repeats": 3,
+    "framesPerRepeat": 10,
+    "order": [
+      "5"
+    ]
+  },
+  "results": [
+    {
+      "region": "5",
+      "label": "Đỉnh Thiên Trụ",
+      "tier": "medium",
+      "gpuTelemetry": "P0, 58.80, 1440 MHz",
+      "repeatMeansMs": [
+        13.51,
+        13.49,
+        13.76
+      ],
+      "medianMs": 13.51,
+      "minMs": 13.49,
+      "maxMs": 13.76,
+      "spreadMs": 0.27,
+      "fpsMedian": 74,
+      "limitMs": 14,
+      "pass": true,
+      "calls": 422,
+      "tris": 415988,
+      "vramMB": 365.88,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3910.3,
+        "imposterMB": 117.1,
+        "cachedChunks": 169,
+        "activeInstances": 4541,
+        "activePools": 40
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 10.3,
+          "sceneCopy": 0.255,
+          "gtao": 0.812,
+          "dof": 0,
+          "bloom": 0.834,
+          "output": 0.253,
+          "smaa": 1.16,
+          "film": 0.367,
+          "totalPassesMs": 13.981
+        },
+        "sceneCopyPlainMs": 0.259,
+        "sanitizerDeltaMs": -0.004,
+        "shadowsDeltaMs": 0.011,
+        "terrainDeltaMs": 7.881,
+        "scatterDeltaMs": 2.199
+      }
+    },
+    {
+      "region": "5",
+      "label": "Đỉnh Thiên Trụ",
+      "tier": "high",
+      "gpuTelemetry": "P0, 59.30, 1500 MHz",
+      "repeatMeansMs": [
+        21.36,
+        21.96,
+        21.61
+      ],
+      "medianMs": 21.61,
+      "minMs": 21.36,
+      "maxMs": 21.96,
+      "spreadMs": 0.6,
+      "fpsMedian": 46.3,
+      "limitMs": 33.3,
+      "pass": true,
+      "calls": 518,
+      "tris": 783409,
+      "vramMB": 450.74,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3910.3,
+        "imposterMB": 117.1,
+        "cachedChunks": 289,
+        "activeInstances": 8523,
+        "activePools": 43
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 17.076,
+          "sceneCopy": 0.256,
+          "gtao": 1.17,
+          "dof": 0.428,
+          "bloom": 0.826,
+          "output": 0.251,
+          "smaa": 1.145,
+          "film": 0.369,
+          "totalPassesMs": 21.521
+        },
+        "sceneCopyPlainMs": 0.258,
+        "sanitizerDeltaMs": -0.002,
+        "shadowsDeltaMs": 0.669,
+        "terrainDeltaMs": 13.749,
+        "scatterDeltaMs": 2.267
+      }
+    }
+  ],
+  "r2Check": null,
+  "s1Check": null
+}

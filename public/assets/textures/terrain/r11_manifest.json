@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "resolution": 1024,
+  "region": "11",
+  "totalDownloadBytes": 10598554,
+  "totalDownloadMB": 10.11,
+  "materials": [
+    {
+      "id": "r11_red_earth",
+      "polyHavenId": "red_laterite_soil_stones",
+      "layerIndex": 0,
+      "label": "Blood-red dusty laterite earth & stones",
+      "tileMeters": 6.5,
+      "authors": [
+        "Amal Kumar"
+      ],
+      "license": "CC0 1.0 Universal",
+      "sourceUrl": "https://polyhaven.com/a/red_laterite_soil_stones",
+      "meanLinearAlbedo": [
+        0.1325,
+        0.0495,
+        0.0277
+      ],
+      "meanArm": [
+        0.6265,
+        0.7383,
+        0
+      ],
+      "files": {
+        "albedo": "/assets/textures/terrain/r11_red_earth_albedo.ktx2",
+        "normal": "/assets/textures/terrain/r11_red_earth_normal.ktx2",
+        "arm": "/assets/textures/terrain/r11_red_earth_arm.ktx2"
+      },
+      "bytes": {
+        "albedo": 221548,
+        "normal": 1348906,
+        "arm": 1153641,
+        "total": 2724095
+      }
+    },
+    {
+      "id": "r11_grey_gravel",
+      "polyHavenId": "rocky_gravel",
+      "layerIndex": 1,
+      "label": "Dense grey-brown gravel & small stones",
+      "tileMeters": 3.4,
+      "authors": [
+        "Dario Barresi",
+        "Dimitrios Savva"
+      ],
+      "license": "CC0 1.0 Universal",
+      "sourceUrl": "https://polyhaven.com/a/rocky_gravel",
+      "meanLinearAlbedo": [
+        0.1605,
+        0.0675,
+        0.0261
+      ],
+      "meanArm": [
+        0.5851,
+        0.8121,
+        0
+      ],
+      "files": {
+        "albedo": "/assets/textures/terrain/r11_grey_gravel_albedo.ktx2",
+        "normal": "/assets/textures/terrain/r11_grey_gravel_normal.ktx2",
+        "arm": "/assets/textures/terrain/r11_grey_gravel_arm.ktx2"
+      },
+      "bytes": {
+        "albedo": 279113,
+        "normal": 1358498,
+        "arm": 1050244,
+        "total": 2687855
+      }
+    },
+    {
+      "id": "r11_cliff_rock",
+      "polyHavenId": "rock_face_03",
+      "layerIndex": 2,
+      "label": "Weathered mountain rock face & cliff strata",
+      "tileMeters": 14,
+      "authors": [
+        "Dario Barresi",
+        "Rico Cilliers"
+      ],
+      "license": "CC0 1.0 Universal",
+      "sourceUrl": "https://polyhaven.com/a/rock_face_03",
+      "meanLinearAlbedo": [
+        0.2328,
+        0.1453,
+        0.0833
+      ],
+      "meanArm": [
+        0.9167,
+        0.8195,
+        0.0239
+      ],
+      "files": {
+        "albedo": "/assets/textures/terrain/r11_cliff_rock_albedo.ktx2",
+        "normal": "/assets/textures/terrain/r11_cliff_rock_normal.ktx2",
+        "arm": "/assets/textures/terrain/r11_cliff_rock_arm.ktx2"
+      },
+      "bytes": {
+        "albedo": 234855,
+        "normal": 1349641,
+        "arm": 1077430,
+        "total": 2661926
+      }
+    },
+    {
+      "id": "r11_moist_path",
+      "polyHavenId": "stony_dirt_path",
+      "layerIndex": 3,
+      "label": "Moist dark stony dirt & road-shoulder blend",
+      "tileMeters": 5,
+      "authors": [
+        "eye-candy.xyz"
+      ],
+      "license": "CC0 1.0 Universal",
+      "sourceUrl": "https://polyhaven.com/a/stony_dirt_path",
+      "meanLinearAlbedo": [
+        0.0806,
+        0.048,
+        0.0257
+      ],
+      "meanArm": [
+        0.8906,
+        0.8754,
+        0
+      ],
+      "files": {
+        "albedo": "/assets/textures/terrain/r11_moist_path_albedo.ktx2",
+        "normal": "/assets/textures/terrain/r11_moist_path_normal.ktx2",
+        "arm": "/assets/textures/terrain/r11_moist_path_arm.ktx2"
+      },
+      "bytes": {
+        "albedo": 258355,
+        "normal": 1352239,
+        "arm": 914084,
+        "total": 2524678
+      }
+    }
+  ]
+}

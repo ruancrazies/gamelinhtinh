@@ -1,0 +1,36 @@
+{
+  "noon": {
+    "mid": {
+      "pixels": 401185,
+      "lumaLod": 38.53,
+      "lumaHero": 38.19,
+      "deltaPct": 0.9
+    },
+    "imposterTo260m": {
+      "pixels": 127215,
+      "lumaLod": 43.68,
+      "lumaHero": 39.25,
+      "deltaPct": 11.3
+    },
+    "treePixels": 1249119,
+    "blackPct": 0.38,
+    "heroBlackPct": 0.36
+  },
+  "twilight": {
+    "mid": {
+      "pixels": 405523,
+      "lumaLod": 23.61,
+      "lumaHero": 24.07,
+      "deltaPct": -1.9
+    },
+    "imposterTo260m": {
+      "pixels": 128058,
+      "lumaLod": 29.41,
+      "lumaHero": 25.61,
+      "deltaPct": 14.8
+    },
+    "treePixels": 1253845,
+    "blackPct": 2.22,
+    "heroBlackPct": 4.54
+  }
+}

@@ -1,0 +1,1475 @@
+{
+  "gpu": {
+    "vendor": "Google Inc. (NVIDIA)",
+    "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+    "isSoftwareRenderer": false,
+    "maxTextureSize": 16384,
+    "drawingBufferWidth": 1920,
+    "drawingBufferHeight": 1080,
+    "devicePixelRatio": 1,
+    "viewportWidth": 1920,
+    "viewportHeight": 1080
+  },
+  "records": [
+    {
+      "id": "1",
+      "name": "Đồng Bằng Hoàng Kim",
+      "tiers": {
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 9.91,
+          "uncapFps": 100.9,
+          "calls": 641,
+          "tris": 261064,
+          "geoVramMB": 69.5,
+          "totalVramMB": 367.5,
+          "jsHeapMB": 224.3,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 1
+          }
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 13.74,
+          "uncapFps": 72.8,
+          "calls": 818,
+          "tris": 349351,
+          "geoVramMB": 69.8,
+          "totalVramMB": 452.3,
+          "jsHeapMB": 217.3,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 1
+          }
+        }
+      },
+      "twilight": {
+        "luma": 61.9,
+        "r": 82.1,
+        "g": 60.6,
+        "b": 16.1,
+        "rg": 1.35,
+        "targetLuma": [
+          46,
+          64
+        ],
+        "targetRG": [
+          1.25,
+          1.75
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 117.2,
+        "r": 146.2,
+        "g": 115.6,
+        "b": 46.8,
+        "rg": 1.26,
+        "targetLuma": [
+          112,
+          146
+        ],
+        "targetRG": [
+          1.12,
+          1.38
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "2",
+      "name": "Rừng Thế Giới Thụ",
+      "tiers": {
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 12.22,
+          "uncapFps": 81.8,
+          "calls": 700,
+          "tris": 477392,
+          "geoVramMB": 133.1,
+          "totalVramMB": 431.1,
+          "jsHeapMB": 301.2,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 2
+          }
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 17.81,
+          "uncapFps": 56.1,
+          "calls": 902,
+          "tris": 985255,
+          "geoVramMB": 133.4,
+          "totalVramMB": 515.9,
+          "jsHeapMB": 279.8,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 2
+          }
+        }
+      },
+      "twilight": {
+        "luma": 46.9,
+        "r": 48.1,
+        "g": 48,
+        "b": 32.2,
+        "rg": 1,
+        "targetLuma": [
+          32,
+          48
+        ],
+        "targetRG": [
+          0.95,
+          1.35
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 94.3,
+        "r": 89.5,
+        "g": 98.5,
+        "b": 66.7,
+        "rg": 0.91,
+        "targetLuma": [
+          70,
+          102
+        ],
+        "targetRG": [
+          0.78,
+          1.1
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "4",
+      "name": "Thiết Sơn",
+      "tiers": {
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 9.74,
+          "uncapFps": 102.6,
+          "calls": 180,
+          "tris": 234436,
+          "geoVramMB": 86.8,
+          "totalVramMB": 384.8,
+          "jsHeapMB": 225.9,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 3
+          }
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 14.2,
+          "uncapFps": 70.4,
+          "calls": 214,
+          "tris": 422293,
+          "geoVramMB": 87,
+          "totalVramMB": 469.5,
+          "jsHeapMB": 226.3,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 3
+          }
+        }
+      },
+      "twilight": {
+        "luma": 46.8,
+        "r": 52,
+        "g": 42.3,
+        "b": 76.5,
+        "rg": 1.23,
+        "targetLuma": [
+          36,
+          54
+        ],
+        "targetRG": [
+          1.15,
+          1.6
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 90.8,
+        "r": 96,
+        "g": 88.4,
+        "b": 99.8,
+        "rg": 1.09,
+        "targetLuma": [
+          78,
+          112
+        ],
+        "targetRG": [
+          0.98,
+          1.28
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "5",
+      "name": "Đỉnh Thiên Trụ",
+      "tiers": {
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 12.28,
+          "uncapFps": 81.5,
+          "calls": 172,
+          "tris": 164618,
+          "geoVramMB": 71.3,
+          "totalVramMB": 368.9,
+          "jsHeapMB": 205.3,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 0,
+            "unloadedCount": 1
+          }
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 21.89,
+          "uncapFps": 45.7,
+          "calls": 210,
+          "tris": 250859,
+          "geoVramMB": 71.5,
+          "totalVramMB": 453.7,
+          "jsHeapMB": 200.7,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 0,
+            "unloadedCount": 1
+          }
+        }
+      },
+      "twilight": {
+        "luma": 67.7,
+        "r": 61.5,
+        "g": 65,
+        "b": 112.8,
+        "rg": 0.95,
+        "targetLuma": [
+          44,
+          78
+        ],
+        "targetRG": [
+          0.9,
+          1.35
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 143.6,
+        "r": 135.4,
+        "g": 143.7,
+        "b": 166.1,
+        "rg": 0.94,
+        "targetLuma": [
+          95,
+          158
+        ],
+        "targetRG": [
+          0.9,
+          1.15
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "6",
+      "name": "Biển Lam Ngọc (S3)",
+      "tiers": {
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 10.7,
+          "uncapFps": 93.5,
+          "calls": 225,
+          "tris": 108982,
+          "geoVramMB": 59.2,
+          "totalVramMB": 357.2,
+          "jsHeapMB": 208.1,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 0,
+            "unloadedCount": 4
+          }
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 17.23,
+          "uncapFps": 58,
+          "calls": 226,
+          "tris": 108983,
+          "geoVramMB": 59.2,
+          "totalVramMB": 441.7,
+          "jsHeapMB": 208.1,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 0,
+            "unloadedCount": 4
+          }
+        }
+      },
+      "twilight": {
+        "luma": 39.9,
+        "r": 9.3,
+        "g": 46.2,
+        "b": 67.6,
+        "rg": 0.2,
+        "targetLuma": [
+          24,
+          55
+        ],
+        "targetRG": [
+          0.18,
+          0.55
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 68.6,
+        "r": 34.3,
+        "g": 75.9,
+        "b": 96.9,
+        "rg": 0.45,
+        "targetLuma": [
+          55,
+          88
+        ],
+        "targetRG": [
+          0.2,
+          0.48
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "6b",
+      "name": "Vịnh Đá Ngầm Ca",
+      "tiers": {
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 9.25,
+          "uncapFps": 108.1,
+          "calls": 261,
+          "tris": 130798,
+          "geoVramMB": 60.4,
+          "totalVramMB": 358.4,
+          "jsHeapMB": 221.4,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 0,
+            "unloadedCount": 1
+          }
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 12.81,
+          "uncapFps": 78.1,
+          "calls": 299,
+          "tris": 191823,
+          "geoVramMB": 60.7,
+          "totalVramMB": 443.2,
+          "jsHeapMB": 197.9,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 0,
+            "unloadedCount": 1
+          }
+        }
+      },
+      "twilight": {
+        "luma": 55.1,
+        "r": 56.7,
+        "g": 54.2,
+        "b": 59.3,
+        "rg": 1.05,
+        "targetLuma": [
+          34,
+          58
+        ],
+        "targetRG": [
+          0.95,
+          1.55
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 121.6,
+        "r": 114.4,
+        "g": 125.7,
+        "b": 102.1,
+        "rg": 0.91,
+        "targetLuma": [
+          78,
+          126
+        ],
+        "targetRG": [
+          0.85,
+          1.25
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "7",
+      "name": "Thảo Nguyên Hoang Dã",
+      "tiers": {
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 9.99,
+          "uncapFps": 100.1,
+          "calls": 671,
+          "tris": 264250,
+          "geoVramMB": 62.3,
+          "totalVramMB": 360.3,
+          "jsHeapMB": 234.4,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 4
+          }
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 14.37,
+          "uncapFps": 69.6,
+          "calls": 797,
+          "tris": 296085,
+          "geoVramMB": 62.5,
+          "totalVramMB": 445.1,
+          "jsHeapMB": 235.2,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 4
+          }
+        }
+      },
+      "twilight": {
+        "luma": 52.7,
+        "r": 53.2,
+        "g": 56,
+        "b": 18.9,
+        "rg": 0.95,
+        "targetLuma": [
+          38,
+          56
+        ],
+        "targetRG": [
+          0.95,
+          1.45
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 104.9,
+        "r": 99.7,
+        "g": 111.8,
+        "b": 52,
+        "rg": 0.89,
+        "targetLuma": [
+          86,
+          120
+        ],
+        "targetRG": [
+          0.88,
+          1.16
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "8",
+      "name": "Đầm Lầy Vảy Xanh",
+      "tiers": {
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 12.16,
+          "uncapFps": 82.2,
+          "calls": 1228,
+          "tris": 764178,
+          "geoVramMB": 95.2,
+          "totalVramMB": 393.2,
+          "jsHeapMB": 302.7,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 5
+          }
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 17.92,
+          "uncapFps": 55.8,
+          "calls": 1469,
+          "tris": 1298879,
+          "geoVramMB": 95.5,
+          "totalVramMB": 478,
+          "jsHeapMB": 286.4,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 5
+          }
+        }
+      },
+      "twilight": {
+        "luma": 38.6,
+        "r": 50.2,
+        "g": 35.2,
+        "b": 37.7,
+        "rg": 1.43,
+        "targetLuma": [
+          24,
+          42
+        ],
+        "targetRG": [
+          1.1,
+          1.6
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 58.5,
+        "r": 61.7,
+        "g": 58.1,
+        "b": 53,
+        "rg": 1.06,
+        "targetLuma": [
+          54,
+          84
+        ],
+        "targetRG": [
+          0.95,
+          1.3
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "9",
+      "name": "Vách Gió Hú",
+      "tiers": {
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 15.79,
+          "uncapFps": 63.3,
+          "calls": 299,
+          "tris": 188372,
+          "geoVramMB": 70,
+          "totalVramMB": 368,
+          "jsHeapMB": 213.4,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 0,
+            "unloadedCount": 1
+          }
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 23.82,
+          "uncapFps": 42,
+          "calls": 340,
+          "tris": 276699,
+          "geoVramMB": 70.2,
+          "totalVramMB": 452.8,
+          "jsHeapMB": 213.4,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 0,
+            "unloadedCount": 1
+          }
+        }
+      },
+      "twilight": {
+        "luma": 51.1,
+        "r": 67.5,
+        "g": 47.1,
+        "b": 42.2,
+        "rg": 1.43,
+        "targetLuma": [
+          46,
+          64
+        ],
+        "targetRG": [
+          1.25,
+          1.75
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 108.4,
+        "r": 127.4,
+        "g": 105.1,
+        "b": 85.6,
+        "rg": 1.21,
+        "targetLuma": [
+          104,
+          138
+        ],
+        "targetRG": [
+          1.08,
+          1.36
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "10",
+      "name": "Vùng Đất Cháy",
+      "tiers": {
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 13.14,
+          "uncapFps": 76.1,
+          "calls": 1093,
+          "tris": 385726,
+          "geoVramMB": 87.1,
+          "totalVramMB": 385.1,
+          "jsHeapMB": 271.9,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 1
+          }
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 23.85,
+          "uncapFps": 41.9,
+          "calls": 1320,
+          "tris": 586915,
+          "geoVramMB": 87.3,
+          "totalVramMB": 469.8,
+          "jsHeapMB": 254.9,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 1
+          }
+        }
+      },
+      "twilight": {
+        "luma": 22,
+        "r": 34.9,
+        "g": 18.7,
+        "b": 17.2,
+        "rg": 1.87,
+        "targetLuma": [
+          16,
+          32
+        ],
+        "targetRG": [
+          1.45,
+          2.05
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 46.5,
+        "r": 64.7,
+        "g": 42.5,
+        "b": 31.8,
+        "rg": 1.52,
+        "targetLuma": [
+          34,
+          64
+        ],
+        "targetRG": [
+          1.18,
+          1.55
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "11",
+      "name": "Thảo Nguyên Huyết Nguyệt",
+      "tiers": {
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 10.62,
+          "uncapFps": 94.2,
+          "calls": 625,
+          "tris": 219098,
+          "geoVramMB": 67.6,
+          "totalVramMB": 365.6,
+          "jsHeapMB": 261.4,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 7
+          }
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 15.71,
+          "uncapFps": 63.7,
+          "calls": 853,
+          "tris": 302515,
+          "geoVramMB": 67.9,
+          "totalVramMB": 450.4,
+          "jsHeapMB": 262.9,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 7
+          }
+        }
+      },
+      "twilight": {
+        "luma": 42.7,
+        "r": 69,
+        "g": 33.8,
+        "b": 53.5,
+        "rg": 2.04,
+        "targetLuma": [
+          40,
+          55
+        ],
+        "targetRG": [
+          2,
+          2.3
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 94.7,
+        "r": 132.3,
+        "g": 85.3,
+        "b": 77.1,
+        "rg": 1.55,
+        "targetLuma": [
+          75,
+          100
+        ],
+        "targetRG": [
+          1.3,
+          2.2
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "12",
+      "name": "Cao Nguyên Đá Vụn",
+      "tiers": {
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 10.38,
+          "uncapFps": 96.3,
+          "calls": 470,
+          "tris": 221780,
+          "geoVramMB": 76,
+          "totalVramMB": 374.1,
+          "jsHeapMB": 241.5,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 2
+          }
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 14.14,
+          "uncapFps": 70.7,
+          "calls": 500,
+          "tris": 347405,
+          "geoVramMB": 76.3,
+          "totalVramMB": 458.8,
+          "jsHeapMB": 241.6,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 2
+          }
+        }
+      },
+      "twilight": {
+        "luma": 62.1,
+        "r": 66.7,
+        "g": 59,
+        "b": 79.1,
+        "rg": 1.13,
+        "targetLuma": [
+          52,
+          70
+        ],
+        "targetRG": [
+          1.05,
+          1.45
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 133.1,
+        "r": 146.1,
+        "g": 130.5,
+        "b": 120.4,
+        "rg": 1.12,
+        "targetLuma": [
+          118,
+          152
+        ],
+        "targetRG": [
+          0.98,
+          1.22
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "13",
+      "name": "Rừng Sương Mù",
+      "tiers": {
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 14.29,
+          "uncapFps": 70,
+          "calls": 966,
+          "tris": 734040,
+          "geoVramMB": 139.1,
+          "totalVramMB": 437.1,
+          "jsHeapMB": 327.2,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 3
+          }
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 20.54,
+          "uncapFps": 48.7,
+          "calls": 1205,
+          "tris": 1232301,
+          "geoVramMB": 139.4,
+          "totalVramMB": 521.9,
+          "jsHeapMB": 318.5,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 3
+          }
+        }
+      },
+      "twilight": {
+        "luma": 40.4,
+        "r": 57,
+        "g": 36.4,
+        "b": 30.6,
+        "rg": 1.57,
+        "targetLuma": [
+          28,
+          46
+        ],
+        "targetRG": [
+          1.1,
+          1.65
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 76.2,
+        "r": 90.9,
+        "g": 73.8,
+        "b": 56.1,
+        "rg": 1.23,
+        "targetLuma": [
+          64,
+          96
+        ],
+        "targetRG": [
+          0.95,
+          1.35
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "14",
+      "name": "Quần Đảo Hồng Nguyệt",
+      "tiers": {
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 9.76,
+          "uncapFps": 102.5,
+          "calls": 228,
+          "tris": 170648,
+          "geoVramMB": 81.2,
+          "totalVramMB": 379.2,
+          "jsHeapMB": 288.2,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 10
+          }
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 22.78,
+          "uncapFps": 43.9,
+          "calls": 263,
+          "tris": 305363,
+          "geoVramMB": 81.4,
+          "totalVramMB": 463.9,
+          "jsHeapMB": 288.2,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 10
+          }
+        }
+      },
+      "twilight": {
+        "luma": 28.8,
+        "r": 29.5,
+        "g": 25.2,
+        "b": 61.6,
+        "rg": 1.17,
+        "targetLuma": [
+          26,
+          52
+        ],
+        "targetRG": [
+          1.15,
+          1.75
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 67.3,
+        "r": 67.9,
+        "g": 65.8,
+        "b": 80,
+        "rg": 1.03,
+        "targetLuma": [
+          58,
+          112
+        ],
+        "targetRG": [
+          1,
+          1.35
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "15",
+      "name": "Bờ Đông",
+      "tiers": {
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 9.58,
+          "uncapFps": 104.3,
+          "calls": 246,
+          "tris": 147300,
+          "geoVramMB": 68,
+          "totalVramMB": 366,
+          "jsHeapMB": 278,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 0,
+            "unloadedCount": 11
+          }
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 13.13,
+          "uncapFps": 76.2,
+          "calls": 281,
+          "tris": 187155,
+          "geoVramMB": 68.3,
+          "totalVramMB": 450.8,
+          "jsHeapMB": 278,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 0,
+            "unloadedCount": 11
+          }
+        }
+      },
+      "twilight": {
+        "luma": 78.5,
+        "r": 89,
+        "g": 75.5,
+        "b": 77.5,
+        "rg": 1.18,
+        "targetLuma": [
+          60,
+          80
+        ],
+        "targetRG": [
+          1.15,
+          1.6
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 154.6,
+        "r": 174.7,
+        "g": 151.6,
+        "b": 124.1,
+        "rg": 1.15,
+        "targetLuma": [
+          138,
+          178
+        ],
+        "targetRG": [
+          1.02,
+          1.28
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "17",
+      "name": "Băng Nguyên Cực Bắc",
+      "tiers": {
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 11.57,
+          "uncapFps": 86.5,
+          "calls": 426,
+          "tris": 184280,
+          "geoVramMB": 71.7,
+          "totalVramMB": 369.7,
+          "jsHeapMB": 292.9,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 11
+          }
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 16.95,
+          "uncapFps": 59,
+          "calls": 525,
+          "tris": 283593,
+          "geoVramMB": 72,
+          "totalVramMB": 454.5,
+          "jsHeapMB": 293.5,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 11
+          }
+        }
+      },
+      "twilight": {
+        "luma": 87.8,
+        "r": 77.1,
+        "g": 86.5,
+        "b": 131.4,
+        "rg": 0.89,
+        "targetLuma": [
+          68,
+          95
+        ],
+        "targetRG": [
+          0.85,
+          1.18
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 162.2,
+        "r": 155.4,
+        "g": 162.3,
+        "b": 180.1,
+        "rg": 0.96,
+        "targetLuma": [
+          135,
+          185
+        ],
+        "targetRG": [
+          0.9,
+          1.06
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "18",
+      "name": "Hồ Gương Bạc",
+      "tiers": {
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 11.35,
+          "uncapFps": 88.1,
+          "calls": 230,
+          "tris": 293830,
+          "geoVramMB": 71.9,
+          "totalVramMB": 369.9,
+          "jsHeapMB": 286.8,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 0,
+            "unloadedCount": 4
+          }
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 19.89,
+          "uncapFps": 50.3,
+          "calls": 258,
+          "tris": 339653,
+          "geoVramMB": 72.1,
+          "totalVramMB": 454.6,
+          "jsHeapMB": 242.8,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 0,
+            "unloadedCount": 4
+          }
+        }
+      },
+      "twilight": {
+        "luma": 56.1,
+        "r": 47.6,
+        "g": 55.6,
+        "b": 86.8,
+        "rg": 0.86,
+        "targetLuma": [
+          44,
+          64
+        ],
+        "targetRG": [
+          0.78,
+          1.18
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 114.6,
+        "r": 99.9,
+        "g": 117.8,
+        "b": 126.2,
+        "rg": 0.85,
+        "targetLuma": [
+          104,
+          142
+        ],
+        "targetRG": [
+          0.78,
+          1.06
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "19",
+      "name": "Sa Mạc Cát Đỏ",
+      "tiers": {
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 8.86,
+          "uncapFps": 112.9,
+          "calls": 413,
+          "tris": 402074,
+          "geoVramMB": 71.1,
+          "totalVramMB": 369.1,
+          "jsHeapMB": 297.3,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 0,
+            "unloadedCount": 12
+          }
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 13.62,
+          "uncapFps": 73.4,
+          "calls": 454,
+          "tris": 476279,
+          "geoVramMB": 71.3,
+          "totalVramMB": 453.8,
+          "jsHeapMB": 297.4,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 0,
+            "unloadedCount": 12
+          }
+        }
+      },
+      "twilight": {
+        "luma": 51.2,
+        "r": 92.8,
+        "g": 40.1,
+        "b": 38.2,
+        "rg": 2.31,
+        "targetLuma": [
+          38,
+          58
+        ],
+        "targetRG": [
+          1.85,
+          2.65
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 104,
+        "r": 163.3,
+        "g": 90.4,
+        "b": 63.6,
+        "rg": 1.81,
+        "targetLuma": [
+          90,
+          126
+        ],
+        "targetRG": [
+          1.45,
+          1.95
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "20",
+      "name": "Rừng Mưa Lục Bảo",
+      "tiers": {
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 13.07,
+          "uncapFps": 76.5,
+          "calls": 1000,
+          "tris": 789302,
+          "geoVramMB": 143.8,
+          "totalVramMB": 441.8,
+          "jsHeapMB": 401.4,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 12
+          }
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 19.84,
+          "uncapFps": 50.4,
+          "calls": 1208,
+          "tris": 1398665,
+          "geoVramMB": 144,
+          "totalVramMB": 526.6,
+          "jsHeapMB": 381.2,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 12
+          }
+        }
+      },
+      "twilight": {
+        "luma": 42,
+        "r": 40.8,
+        "g": 43.8,
+        "b": 28.6,
+        "rg": 0.93,
+        "targetLuma": [
+          28,
+          46
+        ],
+        "targetRG": [
+          0.85,
+          1.35
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 92.7,
+        "r": 83.8,
+        "g": 97.8,
+        "b": 67.9,
+        "rg": 0.86,
+        "targetLuma": [
+          64,
+          96
+        ],
+        "targetRG": [
+          0.72,
+          1.08
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    },
+    {
+      "id": "21",
+      "name": "Bán Đảo Kiếm Gãy",
+      "tiers": {
+        "medium": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 11.06,
+          "uncapFps": 90.4,
+          "calls": 1171,
+          "tris": 394548,
+          "geoVramMB": 87.6,
+          "totalVramMB": 385.6,
+          "jsHeapMB": 255.9,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 1
+          }
+        },
+        "high": {
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "gpuMs": 17.19,
+          "uncapFps": 58.2,
+          "calls": 1384,
+          "tris": 623817,
+          "geoVramMB": 87.9,
+          "totalVramMB": 470.4,
+          "jsHeapMB": 257.1,
+          "townStats": {
+            "totalTowns": 28,
+            "loadedTowns": 1,
+            "unloadedCount": 1
+          }
+        }
+      },
+      "twilight": {
+        "luma": 48.5,
+        "r": 59.5,
+        "g": 44.7,
+        "b": 53.7,
+        "rg": 1.33,
+        "targetLuma": [
+          32,
+          50
+        ],
+        "targetRG": [
+          1.05,
+          1.5
+        ],
+        "passLuma": true,
+        "passRG": true
+      },
+      "noon": {
+        "luma": 95.2,
+        "r": 95.8,
+        "g": 95.8,
+        "b": 86.8,
+        "rg": 1,
+        "targetLuma": [
+          70,
+          104
+        ],
+        "targetRG": [
+          0.96,
+          1.24
+        ],
+        "passLuma": true,
+        "passRG": true
+      }
+    }
+  ],
+  "breakdowns": {
+    "5": {
+      "passes": {
+        "sceneRender": 0,
+        "sceneCopy": 0,
+        "gtao": 0,
+        "dof": 0,
+        "bloom": 0,
+        "output": 0,
+        "smaa": 0,
+        "film": 0,
+        "totalPassesMs": 0
+      },
+      "sceneCopyPlainMs": 0,
+      "sanitizerDeltaMs": 0,
+      "shadowsDeltaMs": 0,
+      "terrainDeltaMs": 0,
+      "scatterDeltaMs": 0
+    },
+    "10": {
+      "passes": {
+        "sceneRender": 10.757,
+        "sceneCopy": 0.247,
+        "gtao": 1.289,
+        "dof": 0,
+        "bloom": 0.819,
+        "output": 0.277,
+        "smaa": 1.218,
+        "film": 0.369,
+        "totalPassesMs": 14.976
+      },
+      "sceneCopyPlainMs": 0.249,
+      "sanitizerDeltaMs": -0.002,
+      "shadowsDeltaMs": 1.397,
+      "terrainDeltaMs": 6.239,
+      "scatterDeltaMs": 0
+    },
+    "13": {
+      "passes": {
+        "sceneRender": 13.955,
+        "sceneCopy": 0.285,
+        "gtao": 1.057,
+        "dof": 0,
+        "bloom": 1.348,
+        "output": 0.319,
+        "smaa": 1.37,
+        "film": 0.384,
+        "totalPassesMs": 18.718
+      },
+      "sceneCopyPlainMs": 0.286,
+      "sanitizerDeltaMs": -0.001,
+      "shadowsDeltaMs": 1.219,
+      "terrainDeltaMs": 7.803,
+      "scatterDeltaMs": 6.66
+    }
+  },
+  "nanAuditSanitizerOffPureBlack": 0,
+  "errors": []
+}

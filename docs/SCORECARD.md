@@ -1,0 +1,79 @@
+# Bảng chấm điểm chất lượng hình ảnh — Giai đoạn 0 (`SCORECARD`)
+
+Thang điểm 8 tiêu chí từ Mục 2.3 của [`docs/KE_HOACH_DO_HOA_VA_DIA_DIEM_MOI.md`](KE_HOACH_DO_HOA_VA_DIA_DIEM_MOI.md), chấm theo thang **0–5** cho 3 shot mẫu chuẩn trên tier **High (`1920×1080`)**.
+
+- **Ngưỡng ĐẠT cuối dự án:** Điểm trung bình **≥ 4.0 / 5** ở cả 3 shot mẫu (`S1`, `S2`, `S3`) trên tier High và **không tiêu chí nào < 3**.
+- **Quyết định S1 đã chốt:** **Vùng `[11]` Thảo Nguyên Huyết Nguyệt** là shot **`S1`** chính (camera hạ xuống `groundOffset = 2 m` nhìn dọc con đường ở trung cảnh về Làng Trại Chiến Mã và hai tầng núi Thiết Sơn `[4]`, không bị cột đá che núi). Shot `S1_19` (Sa Mạc Cát Đỏ `[19]`) giữ lại làm shot phụ tham khảo, **không chấm điểm**.
+- **Trạng thái hiện tại:**
+  - **`S1`:** Đã có ảnh tham chiếu [`docs/reference.png`](reference.png) (dùng làm chuẩn tâm trạng/ánh sáng chạng vạng sau hoàng hôn, **không** lấy vật thể hiện đại). Điểm Pha 2A & Pha 2B đã cập nhật ở Mục 4 (đã duyệt mốc `phase2b-complete`).
+  - **`S2` & `S3`:** **`PROVISIONAL` (tạm tính)** — chờ ảnh tham chiếu ở Pha 7–8.
+- **Nguyên tắc chấm điểm:** Chấm **chất lượng thị giác và ánh sáng** (bầu trời, khí quyển, hướng sáng, bóng đổ, vật liệu mặt đất, cây bụi tiền cảnh, phát sáng tràn, quang học máy ảnh, chi tiết vật thể), **KHÔNG đưa vật thể hiện đại** từ ảnh tham chiếu vào thế giới Aurelia.
+
+---
+
+## 1. Định nghĩa thang chấm 8 tiêu chí (Mức 1 / 3 / 5)
+
+| # | Tiêu chí | Mức **1** (Rất yếu / Thô) | Mức **3** (Chấp nhận được / Bán thực) | Mức **5** (Đạt trần WebGL photoreal ~75–85%) |
+| --- | --- | --- | --- | --- |
+| **1** | **Bầu trời & dải màu** | Gradient màu bệt 2–3 màu, đĩa mặt trời tròn trắng mờ nhân tạo, không mây hoặc vệt noise nhòe. | Dải hoàng hôn/bình minh tự nhiên hơn, có lớp mây đọc được hình khối nhưng còn lặp hoặc thiếu dải động. | Bầu trời Rayleigh/Mie giàu dải động (hồng-cam-tím / xanh-vàng bình minh), nhiều lớp mây dài/tầng có chiếu sáng từ mặt trời, không banding. |
+| **2** | **Khí quyển / độ sâu lớp** | Sương đều một màu `FogExp2` hoặc hoàn toàn không có lớp độ sâu; núi xa và gần lẫn vào nhau. | Thấy tách lớp tiền–trung–hậu cảnh cơ bản, có mờ dần theo khoảng cách nhưng màu sương chưa khớp bầu trời. | Aerial perspective rõ nhiều lớp núi/vách đá/dưới nước mờ dần và đổi sắc tự nhiên theo độ cao/độ sâu; màu tán xạ khớp bầu trời hoặc nước. |
+| **3** | **Hướng sáng, bóng, rim** | Không thấy bóng đổ mặt đất, hoặc bóng sai/ám tím giả; vật thể trông như đang bay trên mặt đất. | Có hướng nắng rõ và bóng đổ cơ bản ở cự ly gần, nhưng thiếu độ mềm/cascade xa, thiếu rim và AO khe. | Ánh sáng thấp ấm/rõ hướng, bóng đổ dài liên tục qua nhiều cascade, có contact AO và viền sáng (rim) tự nhiên trên gờ vật thể/kiến trúc. |
+| **4** | **Vật liệu mặt đất** | Màu đỉnh (vertex color) trơn hoặc 1 texture lặp rõ; không có normal map, roughness hay hạt sỏi/đất. | Đã có PBR splat với normal/roughness cơ bản, nhưng còn thấy lặp gạch hoặc chuyển tiếp vùng/độ dốc cứng. | PBR nhiều lớp (đất, cát, sỏi lớn nhỏ, đá triplanar trên vách dốc), không lộ lặp, có biến thiên màu quy mô lớn và chi tiết gần sắc nét. |
+| **5** | **Cây bụi & clutter tiền cảnh** | Trống trơn hoặc vài khối hình học low-poly (hình nón, trụ, khối cầu) rời rạc, không có cỏ/sỏi nền. | Có model thực vật/đá tốt hơn, mật độ vừa phải nhưng silhouette còn cứng, thiếu rác nền nhỏ hoặc thiếu gió. | Tiền cảnh dày lớp tự nhiên (bụi khô, cỏ, sỏi đá nhỏ, san hô/rong biển ở S3) bằng asset LOD + instancing, có gió/dòng nước và tán lá thật. |
+| **6** | **Phát sáng & ánh sáng tràn** | Không có nguồn phát sáng, hoặc bề mặt emissive phát sáng khô cứng nhưng không hề hắt ánh sáng ra mặt đất/vật xung quanh. | Có nguồn sáng thuộc lore Aurelia (đuốc, lửa trại, tinh thể, cửa sổ, sinh vật phát quang) kèm bloom cơ bản nhưng thiếu spill ra mặt đất. | Nguồn sáng Aurelia phát sáng có ngưỡng bloom vật lý, ánh sáng tràn rõ lên nền đất/tường/nước xung quanh (light thật gần hoặc projected/decal light). |
+| **7** | **Quang học máy ảnh** | Răng cưa nặng (không AA sau composer), viền anime/bóng tím/bão hòa gắt, không có cảm giác ống kính. | Đã bỏ grade hoạt hình, có tone mapping AgX/Neutral + SMAA và bloom dịu nhưng hình còn "khô" như CGI thô. | Hình ảnh sạch răng cưa (SMAA/TAA), tone mapping điện ảnh tự nhiên, bloom kiểm soát, DOF nhẹ có chọn lọc ở tiền/hậu cảnh, hạt phim & vignette tinh tế. |
+| **8** | **Chi tiết vật thể** | Chưa có vật thể chính hoặc chỉ là khối hộp/hình nón blockout trơn màu không có chi tiết kiến trúc/bề mặt. | Vật thể Aurelia có hình khối đọc rõ từ xa và vật liệu PBR cơ bản nhưng thiếu chi tiết vừa/nhỏ (mái, cột, hoa văn, mòn cũ). | Công trình/đạo cụ hero (làng Trại Chiến Mã, Nghịch Thiên thành, Cung điện đáy biển) có silhouette ấn tượng, vật liệu PBR nhiều lớp, mòn tự nhiên và tỷ lệ rõ ràng. |
+
+---
+
+## 2. Bảng điểm Baseline — Giai đoạn 0
+
+| # | Tiêu chí | **`S1`** *(Huyết Nguyệt `[11]`, cao `2 m`)* | **`S2`** *(Nghịch Thiên thành)* | **`S3`** *(Đáy biển `[6]`)* |
+| --- | --- | :---: | :---: | :---: |
+| 1 | Bầu trời & dải màu | *Pending* | **2.0** *(prov.)* | **0.5** *(prov.)* |
+| 2 | Khí quyển / độ sâu lớp | *Pending* | **1.5** *(prov.)* | **0.0** *(prov.)* |
+| 3 | Hướng sáng, bóng, rim | *Pending* | **1.0** *(prov.)* | **0.5** *(prov.)* |
+| 4 | Vật liệu mặt đất | *Pending* | **1.0** *(prov.)* | **0.5** *(prov.)* |
+| 5 | Cây bụi & clutter tiền cảnh | *Pending* | **1.0** *(prov.)* | **0.0** *(prov.)* |
+| 6 | Phát sáng & ánh sáng tràn | *Pending* | **0.0** *(prov., thiếu nguồn sáng)* | **0.0** *(prov., thiếu nguồn sáng)* |
+| 7 | Quang học máy ảnh | *Pending* | **1.5** *(prov.)* | **1.0** *(prov.)* |
+| 8 | Chi tiết vật thể | *Pending* | **0.0** *(prov., chưa có đảo)* | **0.0** *(prov., chưa có cung điện)* |
+| — | **Trung bình** | **Pending** | **1.00 / 5** *(provisional)* | **0.31 / 5** *(provisional)* |
+
+> *Shot phụ `S1_19` ([`S1_19.png`](baseline/S1_19.png), vùng `[19]` Sa Mạc Cát Đỏ) được giữ lại để đối chiếu bổ sung và **không chấm điểm**.*
+
+---
+
+## 3. Nhận xét chi tiết theo từng Shot
+
+### A. `S1` — Thảo Nguyên Huyết Nguyệt `[11]` ([`S1.png`](baseline/S1.png)) — trạng thái `PENDING`
+- **Bố cục đã tinh chỉnh (`x = 2900, z = -500, groundOffset = 2.0 m`, nhìn về `town_chien_ma` `(2816, -711)`):**
+  - Camera ngang tầm mắt (`2 m`), có bụi cây tiền cảnh bên trái, con đường đất chạy chéo từ tiền cảnh trái qua trung cảnh dẫn thẳng vào **Làng Trại Chiến Mã** (`town_chien_ma`).
+  - Làng ở trung–hậu cảnh có cối xay gió, nhà mái ngói, hàng rào và **cửa sổ đang phát sáng vàng ấm** — tức đã có sẵn cả **vật thể chính Aurelia** (tiêu chí 8) lẫn **nguồn sáng Aurelia** (tiêu chí 6, dù hiện chưa có ánh sáng tràn ra mặt đất).
+  - Phía sau là **hai tầng núi Thiết Sơn `[4]`** trải rộng toàn bộ đường chân trời, **không bị các cột đá che khuất** (cột đá chỉ đứng rìa trái/phải xa).
+- **Hạn chế đồ họa hiện tại (sẽ khắc phục ở Pha 2–4):** mặt đất đỏ trơn không PBR/sỏi, bụi cây là khối đa diện `icosahedron` xanh phẳng, trời hoàng hôn hồng-tím phẳng với vệt cirrus nhòe, bóng đổ bị ám tím và cửa sổ phát sáng chưa hắt sáng ra nền đất.
+- **Ràng buộc cho Pha 1B:** khi tạo địa hình mới quanh `S1`, **phải giữ ít nhất 2 lớp núi tách biệt** nhìn thấy từ điểm đặt camera này và kiểm tra lại bố cục trước khi đề xuất dời camera.
+
+### B. `S2` — Nghịch Thiên Thành lúc bình minh ([`S2.png`](baseline/S2.png)) — `PROVISIONAL: 1.00 / 5`
+- Bầu trời xanh coban kiểu anime (tạm dùng `golden_hour` do chưa có preset `dawn`), thiếu mây cumulus 3D (bị khóa tại Hub), núi vùng `[5]` có các cột đá/thông tuyết hình nón thô.
+- Phần trời phía trên trống rộng, toàn bộ khối đảo bay rộng `400 m` (chiếm `~11.3°` góc ngang ở `2,029 m`) nằm gọn trong khung.
+- Tiêu chí 6 & 8 tạm `0.0` do đảo bay và vòng rune/pha lê chưa tồn tại (chỉ xây ở Pha 7).
+
+### C. `S3` — Cung điện đáy biển vùng `[6]` ([`S3.png`](baseline/S3.png)) — `PROVISIONAL: 0.31 / 5`
+- Camera đặt ở độ sâu `58.0 m` dưới mặt nước (`+13.6 m` trên đáy biển cục bộ), cách vị trí dự kiến Cung điện đáy biển (`-7150, -180`, sâu `94.46 m`) đúng `123.1 m`, góc nhìn `-8.62°`.
+- Hiện không có cảm giác dưới nước vì mặt nước 1 mặt `FrontSide` tàng hình khi nhìn từ dưới lên, lộ bầu trời ban ngày; đáy biển trơn xanh, chưa có san hô/rong biển sâu, chưa có hấp thụ màu/caustics/god rays, và chưa có Cung điện phát quang sinh học (chỉ xây ở Pha 5 & 8).
+
+---
+
+## 4. Nhật ký tiến độ chấm điểm S1 (so với [`docs/reference.png`](reference.png))
+
+| # (Mục 2.3) | Tiêu chí | Pha 0/1 | Pha 2A | **Pha 2B** (`phase2b-complete`) | Ghi chú giới hạn chính |
+| :---: | :--- | :---: | :---: | :---: | :--- |
+| **1** | Bầu trời & dải màu | 1.5 | 3.5 | **4.0** | Đỉnh trời dịu hơn, mây đứt đoạn đa độ dày toàn khung (hết sọc lặp); `NeutralToneMapping`. |
+| **2** | Khí quyển / độ sâu lớp | 1.0 | 3.5 | **3.8** | 4 lớp chiều sâu rõ, 0 halo/barcode; chờ vật liệu đá & normal địa hình (Pha 3) để đạt ≥ 4.0. |
+| **3** | Hướng sáng, bóng, rim | 1.5 | 3.0 | **3.5** | Đã có GTAO tiếp xúc (`0` rò trời) + Sky Rim + bóng núi; chờ normal/sỏi PBR (Pha 3) và tán bụi thật (Pha 4) để đạt ≥ 4.0. |
+| **4** | Vật liệu mặt đất | 1.0 | *—* | *Chưa đổi (Pha 3)* | Giữ nguyên vertex color + plaster cũ. |
+| **5** | Cây bụi & clutter tiền cảnh | 1.0 | *—* | *Chưa đổi (Pha 4)* | Giữ nguyên bụi icosahedron & tháp đá cũ. |
+| **6** | Phát sáng & ánh sáng tràn | 1.0 | *2A* | **3.8** | Cửa sổ + đèn lồng Aurelia + pool `PointLight` hoạt động cho mọi thị trấn & Hub; chờ bề mặt đất PBR bắt sáng hạt sỏi (Pha 3) để đạt ≥ 4.0. |
+| **7** | Quang học máy ảnh | 1.5 | *2A* | **4.0** | Neutral tone mapping, SMAA, bloom ngưỡng vật lý, Light DOF (tự tắt ở `play`), film grain & vignette tinh tế. |
+| **8** | Chi tiết vật thể | 1.5 | *—* | *Chưa đổi (Pha 6–8)* | Kiến trúc khối cơ bản cũ. |

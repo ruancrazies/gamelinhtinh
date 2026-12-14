@@ -1,0 +1,1386 @@
+{
+  "shots": [
+    {
+      "id": "spot1a_east10_ground",
+      "title": "Spot 1a: East [10] volcano flank (ground-level, looking along x=16712)",
+      "file": "C:\\linh tinh\\hub-city\\docs\\phase1c_verify\\spot1a_east10_ground.png",
+      "cameraPos": [
+        16760,
+        680.44,
+        16820
+      ],
+      "targetPos": [
+        16712,
+        929.43,
+        16420
+      ],
+      "loadedChunks": 394
+    },
+    {
+      "id": "spot1a_east10_aerial",
+      "title": "Spot 1a: East [10] volcano flank (low-aerial over x=16712)",
+      "file": "C:\\linh tinh\\hub-city\\docs\\phase1c_verify\\spot1a_east10_aerial.png",
+      "cameraPos": [
+        16400,
+        920.62,
+        17050
+      ],
+      "targetPos": [
+        16712,
+        897.35,
+        16450
+      ],
+      "loadedChunks": 421
+    },
+    {
+      "id": "spot1b_top12_ground",
+      "title": "Spot 1b: Top [12] terraces (ground-level at 14500,-7580)",
+      "file": "C:\\linh tinh\\hub-city\\docs\\phase1c_verify\\spot1b_top12_ground.png",
+      "cameraPos": [
+        14500,
+        530.36,
+        -7580
+      ],
+      "targetPos": [
+        14820,
+        533.72,
+        -7980
+      ],
+      "loadedChunks": 398
+    },
+    {
+      "id": "spot1b_top12_aerial",
+      "title": "Spot 1b: Top [12] terraces (low-aerial over 14800,-7950)",
+      "file": "C:\\linh tinh\\hub-city\\docs\\phase1c_verify\\spot1b_top12_aerial.png",
+      "cameraPos": [
+        14250,
+        770.07,
+        -7150
+      ],
+      "targetPos": [
+        14850,
+        520.31,
+        -7950
+      ],
+      "loadedChunks": 422
+    },
+    {
+      "id": "spot1c_alpine4_ground",
+      "title": "Spot 1c: [4] Alpine area (ground-level at 7150,-5100)",
+      "file": "C:\\linh tinh\\hub-city\\docs\\phase1c_verify\\spot1c_alpine4_ground.png",
+      "cameraPos": [
+        7150,
+        77.19,
+        -5100
+      ],
+      "targetPos": [
+        6550,
+        157.25,
+        -5750
+      ],
+      "loadedChunks": 394
+    },
+    {
+      "id": "spot1c_alpine4_aerial",
+      "title": "Spot 1c: [4] Alpine area (low-aerial over 6650,-5750)",
+      "file": "C:\\linh tinh\\hub-city\\docs\\phase1c_verify\\spot1c_alpine4_aerial.png",
+      "cameraPos": [
+        7250,
+        300.59,
+        -5050
+      ],
+      "targetPos": [
+        6550,
+        147.85,
+        -5850
+      ],
+      "loadedChunks": 404
+    },
+    {
+      "id": "spot2_swamp8_ground",
+      "title": "Spot 2: [8] Braided swamp river (ground-level at 1210,14860)",
+      "file": "C:\\linh tinh\\hub-city\\docs\\phase1c_verify\\spot2_swamp8_ground.png",
+      "cameraPos": [
+        1210,
+        4.24,
+        14860
+      ],
+      "targetPos": [
+        1420,
+        -0.1,
+        15280
+      ],
+      "loadedChunks": 394
+    },
+    {
+      "id": "spot2_swamp8_aerial",
+      "title": "Spot 2: [8] Braided swamp river (low-aerial over 1150,14800)",
+      "file": "C:\\linh tinh\\hub-city\\docs\\phase1c_verify\\spot2_swamp8_aerial.png",
+      "cameraPos": [
+        520,
+        239.4,
+        13650
+      ],
+      "targetPos": [
+        1280,
+        -0.6,
+        15100
+      ],
+      "loadedChunks": 422
+    },
+    {
+      "id": "spot3_reefs6b_ground",
+      "title": "Spot 3: SW sea [6b] reef strips (low sea-level at -11720,15580)",
+      "file": "C:\\linh tinh\\hub-city\\docs\\phase1c_verify\\spot3_reefs6b_ground.png",
+      "cameraPos": [
+        -11720,
+        7.4,
+        15580
+      ],
+      "targetPos": [
+        -11440,
+        24.4,
+        15760
+      ],
+      "loadedChunks": 394
+    },
+    {
+      "id": "spot3_reefs6b_aerial",
+      "title": "Spot 3: SW sea [6b] reef strips (low-aerial over -11600,15800)",
+      "file": "C:\\linh tinh\\hub-city\\docs\\phase1c_verify\\spot3_reefs6b_aerial.png",
+      "cameraPos": [
+        -12180,
+        164.4,
+        15280
+      ],
+      "targetPos": [
+        -11580,
+        4.4,
+        15780
+      ],
+      "loadedChunks": 424
+    },
+    {
+      "id": "spot4a_mountain_river_ground",
+      "title": "Spot 4a: Mountain river river_hub_north (ground-level at 1008,-3920, wy~24m)",
+      "file": "C:\\linh tinh\\hub-city\\docs\\phase1c_verify\\spot4a_mountain_river_ground.png",
+      "cameraPos": [
+        1008,
+        28.34,
+        -3920
+      ],
+      "targetPos": [
+        1063,
+        41.28,
+        -4140
+      ],
+      "loadedChunks": 398
+    },
+    {
+      "id": "spot4a_mountain_river_aerial",
+      "title": "Spot 4a: Mountain river river_hub_north (low-aerial over chunk border z=-3840)",
+      "file": "C:\\linh tinh\\hub-city\\docs\\phase1c_verify\\spot4a_mountain_river_aerial.png",
+      "cameraPos": [
+        860,
+        171.26,
+        -3660
+      ],
+      "targetPos": [
+        1063,
+        32.27,
+        -4060
+      ],
+      "loadedChunks": 418
+    },
+    {
+      "id": "spot4b_confluence_ground",
+      "title": "Spot 4b: Confluence trib_sylvaris_nw + river_sylvaris_2 (ground-level at -8565,-3780)",
+      "file": "C:\\linh tinh\\hub-city\\docs\\phase1c_verify\\spot4b_confluence_ground.png",
+      "cameraPos": [
+        -8565,
+        29.16,
+        -3780
+      ],
+      "targetPos": [
+        -8536,
+        24.02,
+        -3875
+      ],
+      "loadedChunks": 396
+    },
+    {
+      "id": "spot4b_confluence_aerial",
+      "title": "Spot 4b: Confluence trib_sylvaris_nw + river_sylvaris_2 (low-aerial over -8536,-3867)",
+      "file": "C:\\linh tinh\\hub-city\\docs\\phase1c_verify\\spot4b_confluence_aerial.png",
+      "cameraPos": [
+        -8780,
+        196.68,
+        -3560
+      ],
+      "targetPos": [
+        -8536,
+        22.02,
+        -3880
+      ],
+      "loadedChunks": 421
+    },
+    {
+      "id": "spot4c_estuary_ground",
+      "title": "Spot 4c: Estuary river_hub_south (ground-level at -1195,3420)",
+      "file": "C:\\linh tinh\\hub-city\\docs\\phase1c_verify\\spot4c_estuary_ground.png",
+      "cameraPos": [
+        -1195,
+        5.74,
+        3420
+      ],
+      "targetPos": [
+        -1385,
+        0.4,
+        3640
+      ],
+      "loadedChunks": 396
+    },
+    {
+      "id": "spot4c_estuary_aerial",
+      "title": "Spot 4c: Estuary river_hub_south (low-aerial over -1360,3600)",
+      "file": "C:\\linh tinh\\hub-city\\docs\\phase1c_verify\\spot4c_estuary_aerial.png",
+      "cameraPos": [
+        -920,
+        198.71,
+        2980
+      ],
+      "targetPos": [
+        -1380,
+        -0.6,
+        3650
+      ],
+      "loadedChunks": 423
+    },
+    {
+      "id": "spot5a_bridge_ground",
+      "title": "Spot 5a: Bridge crossing_8_river_hub_north (ground-level)",
+      "file": "C:\\linh tinh\\hub-city\\docs\\phase1c_verify\\spot5a_bridge_ground.png",
+      "cameraPos": [
+        1007,
+        12.12,
+        -3279
+      ],
+      "targetPos": [
+        1063,
+        7.01,
+        -3333
+      ],
+      "loadedChunks": 398
+    },
+    {
+      "id": "spot5a_bridge_aerial",
+      "title": "Spot 5a: Bridge crossing_8_river_hub_north (low-aerial)",
+      "file": "C:\\linh tinh\\hub-city\\docs\\phase1c_verify\\spot5a_bridge_aerial.png",
+      "cameraPos": [
+        1011,
+        103.37,
+        -3221
+      ],
+      "targetPos": [
+        1063,
+        4.51,
+        -3333
+      ],
+      "loadedChunks": 403
+    },
+    {
+      "id": "spot5b_ford_ground",
+      "title": "Spot 5b: Ford crossing_11_river_hub_north (ground-level)",
+      "file": "C:\\linh tinh\\hub-city\\docs\\phase1c_verify\\spot5b_ford_ground.png",
+      "cameraPos": [
+        613,
+        10.74,
+        -2119
+      ],
+      "targetPos": [
+        660,
+        6.64,
+        -2084
+      ],
+      "loadedChunks": 425
+    },
+    {
+      "id": "spot5b_ford_aerial",
+      "title": "Spot 5b: Ford crossing_11_river_hub_north (low-aerial)",
+      "file": "C:\\linh tinh\\hub-city\\docs\\phase1c_verify\\spot5b_ford_aerial.png",
+      "cameraPos": [
+        560,
+        96.58,
+        -2109
+      ],
+      "targetPos": [
+        660,
+        5.64,
+        -2084
+      ],
+      "loadedChunks": 423
+    }
+  ],
+  "walkTests": {
+    "bridgeWalk": {
+      "name": "Bridge crossing_8_river_hub_north",
+      "start": {
+        "x": 1014,
+        "z": -3286,
+        "y": 8.49
+      },
+      "goal": {
+        "x": 1113,
+        "z": -3380
+      },
+      "end": {
+        "t": 17.87,
+        "x": 1109.91,
+        "y": 8.87,
+        "z": -3377.07,
+        "distToGoal": 4.26
+      },
+      "totalDist": 136.5,
+      "movedDist": 132.3,
+      "reachedGoal": true,
+      "minY": 8.35,
+      "maxY": 10.19,
+      "midShot": "spot5a_bridge_play_walk.png",
+      "samples": [
+        {
+          "t": 0.27,
+          "x": 1015.51,
+          "y": 8.49,
+          "z": -3287.43,
+          "distToGoal": 134.44
+        },
+        {
+          "t": 0.53,
+          "x": 1016.94,
+          "y": 8.47,
+          "z": -3288.79,
+          "distToGoal": 132.46
+        },
+        {
+          "t": 0.8,
+          "x": 1018.37,
+          "y": 8.46,
+          "z": -3290.15,
+          "distToGoal": 130.49
+        },
+        {
+          "t": 1.07,
+          "x": 1019.8,
+          "y": 8.44,
+          "z": -3291.51,
+          "distToGoal": 128.52
+        },
+        {
+          "t": 1.33,
+          "x": 1021.23,
+          "y": 8.43,
+          "z": -3292.87,
+          "distToGoal": 126.54
+        },
+        {
+          "t": 1.6,
+          "x": 1022.66,
+          "y": 8.41,
+          "z": -3294.23,
+          "distToGoal": 124.57
+        },
+        {
+          "t": 1.87,
+          "x": 1024.09,
+          "y": 8.4,
+          "z": -3295.58,
+          "distToGoal": 122.6
+        },
+        {
+          "t": 2.15,
+          "x": 1025.61,
+          "y": 8.39,
+          "z": -3297.03,
+          "distToGoal": 120.5
+        },
+        {
+          "t": 2.42,
+          "x": 1027.05,
+          "y": 8.38,
+          "z": -3298.39,
+          "distToGoal": 118.53
+        },
+        {
+          "t": 2.71,
+          "x": 1028.47,
+          "y": 8.37,
+          "z": -3299.73,
+          "distToGoal": 116.57
+        },
+        {
+          "t": 2.98,
+          "x": 1030.02,
+          "y": 8.36,
+          "z": -3301.21,
+          "distToGoal": 114.43
+        },
+        {
+          "t": 3.25,
+          "x": 1031.47,
+          "y": 8.35,
+          "z": -3302.59,
+          "distToGoal": 112.43
+        },
+        {
+          "t": 3.52,
+          "x": 1032.97,
+          "y": 8.4,
+          "z": -3304.01,
+          "distToGoal": 110.36
+        },
+        {
+          "t": 3.79,
+          "x": 1034.39,
+          "y": 8.65,
+          "z": -3305.36,
+          "distToGoal": 108.4
+        },
+        {
+          "t": 4.05,
+          "x": 1035.81,
+          "y": 8.87,
+          "z": -3306.71,
+          "distToGoal": 106.44
+        },
+        {
+          "t": 4.32,
+          "x": 1037.24,
+          "y": 9.06,
+          "z": -3308.07,
+          "distToGoal": 104.47
+        },
+        {
+          "t": 4.58,
+          "x": 1038.67,
+          "y": 9.21,
+          "z": -3309.42,
+          "distToGoal": 102.5
+        },
+        {
+          "t": 4.86,
+          "x": 1040.12,
+          "y": 9.31,
+          "z": -3310.8,
+          "distToGoal": 100.5
+        },
+        {
+          "t": 5.12,
+          "x": 1041.53,
+          "y": 9.34,
+          "z": -3312.14,
+          "distToGoal": 98.55
+        },
+        {
+          "t": 5.39,
+          "x": 1043,
+          "y": 9.43,
+          "z": -3313.53,
+          "distToGoal": 96.53
+        },
+        {
+          "t": 5.67,
+          "x": 1044.48,
+          "y": 9.52,
+          "z": -3314.94,
+          "distToGoal": 94.48
+        },
+        {
+          "t": 5.94,
+          "x": 1045.91,
+          "y": 9.6,
+          "z": -3316.3,
+          "distToGoal": 92.51
+        },
+        {
+          "t": 6.22,
+          "x": 1047.44,
+          "y": 9.69,
+          "z": -3317.75,
+          "distToGoal": 90.41
+        },
+        {
+          "t": 6.57,
+          "x": 1048.75,
+          "y": 9.76,
+          "z": -3319,
+          "distToGoal": 88.6
+        },
+        {
+          "t": 6.83,
+          "x": 1050.72,
+          "y": 9.86,
+          "z": -3320.86,
+          "distToGoal": 85.88
+        },
+        {
+          "t": 7.1,
+          "x": 1052.17,
+          "y": 9.93,
+          "z": -3322.25,
+          "distToGoal": 83.88
+        },
+        {
+          "t": 7.36,
+          "x": 1053.56,
+          "y": 9.98,
+          "z": -3323.56,
+          "distToGoal": 81.97
+        },
+        {
+          "t": 7.65,
+          "x": 1055.07,
+          "y": 10.04,
+          "z": -3325,
+          "distToGoal": 79.88
+        },
+        {
+          "t": 7.93,
+          "x": 1056.58,
+          "y": 10.09,
+          "z": -3326.43,
+          "distToGoal": 77.8
+        },
+        {
+          "t": 8.2,
+          "x": 1058.03,
+          "y": 10.13,
+          "z": -3327.81,
+          "distToGoal": 75.8
+        },
+        {
+          "t": 8.45,
+          "x": 1059.42,
+          "y": 10.15,
+          "z": -3329.12,
+          "distToGoal": 73.89
+        },
+        {
+          "t": 8.72,
+          "x": 1060.85,
+          "y": 10.17,
+          "z": -3330.48,
+          "distToGoal": 71.91
+        },
+        {
+          "t": 8.98,
+          "x": 1062.28,
+          "y": 10.18,
+          "z": -3331.84,
+          "distToGoal": 69.94
+        },
+        {
+          "t": 9.25,
+          "x": 1063.71,
+          "y": 10.19,
+          "z": -3333.2,
+          "distToGoal": 67.97
+        },
+        {
+          "t": 9.52,
+          "x": 1065.14,
+          "y": 10.18,
+          "z": -3334.56,
+          "distToGoal": 65.99
+        },
+        {
+          "t": 10.12,
+          "x": 1068.36,
+          "y": 10.13,
+          "z": -3337.62,
+          "distToGoal": 61.56
+        },
+        {
+          "t": 10.38,
+          "x": 1069.76,
+          "y": 10.1,
+          "z": -3338.95,
+          "distToGoal": 59.62
+        },
+        {
+          "t": 10.65,
+          "x": 1071.23,
+          "y": 10.06,
+          "z": -3340.34,
+          "distToGoal": 57.6
+        },
+        {
+          "t": 10.92,
+          "x": 1072.65,
+          "y": 10.01,
+          "z": -3341.69,
+          "distToGoal": 55.64
+        },
+        {
+          "t": 11.18,
+          "x": 1074.08,
+          "y": 9.95,
+          "z": -3343.05,
+          "distToGoal": 53.66
+        },
+        {
+          "t": 11.45,
+          "x": 1075.53,
+          "y": 9.89,
+          "z": -3344.42,
+          "distToGoal": 51.67
+        },
+        {
+          "t": 11.73,
+          "x": 1077.02,
+          "y": 9.81,
+          "z": -3345.84,
+          "distToGoal": 49.61
+        },
+        {
+          "t": 12,
+          "x": 1078.47,
+          "y": 9.74,
+          "z": -3347.21,
+          "distToGoal": 47.62
+        },
+        {
+          "t": 12.27,
+          "x": 1079.9,
+          "y": 9.66,
+          "z": -3348.57,
+          "distToGoal": 45.65
+        },
+        {
+          "t": 12.54,
+          "x": 1081.33,
+          "y": 9.58,
+          "z": -3349.93,
+          "distToGoal": 43.67
+        },
+        {
+          "t": 12.79,
+          "x": 1082.73,
+          "y": 9.49,
+          "z": -3351.26,
+          "distToGoal": 41.74
+        },
+        {
+          "t": 13.08,
+          "x": 1084.23,
+          "y": 9.4,
+          "z": -3352.68,
+          "distToGoal": 39.67
+        },
+        {
+          "t": 13.35,
+          "x": 1085.71,
+          "y": 9.33,
+          "z": -3354.09,
+          "distToGoal": 37.63
+        },
+        {
+          "t": 13.61,
+          "x": 1087.07,
+          "y": 9.29,
+          "z": -3355.38,
+          "distToGoal": 35.76
+        },
+        {
+          "t": 13.87,
+          "x": 1088.48,
+          "y": 9.18,
+          "z": -3356.72,
+          "distToGoal": 33.81
+        },
+        {
+          "t": 14.13,
+          "x": 1089.91,
+          "y": 9.02,
+          "z": -3358.08,
+          "distToGoal": 31.84
+        },
+        {
+          "t": 14.4,
+          "x": 1091.34,
+          "y": 8.82,
+          "z": -3359.44,
+          "distToGoal": 29.86
+        },
+        {
+          "t": 14.66,
+          "x": 1092.77,
+          "y": 8.65,
+          "z": -3360.8,
+          "distToGoal": 27.89
+        },
+        {
+          "t": 14.94,
+          "x": 1094.21,
+          "y": 8.67,
+          "z": -3362.15,
+          "distToGoal": 25.92
+        },
+        {
+          "t": 15.2,
+          "x": 1095.64,
+          "y": 8.68,
+          "z": -3363.51,
+          "distToGoal": 23.94
+        },
+        {
+          "t": 15.46,
+          "x": 1097.07,
+          "y": 8.7,
+          "z": -3364.87,
+          "distToGoal": 21.97
+        },
+        {
+          "t": 15.73,
+          "x": 1098.5,
+          "y": 8.72,
+          "z": -3366.23,
+          "distToGoal": 20
+        },
+        {
+          "t": 15.99,
+          "x": 1099.93,
+          "y": 8.73,
+          "z": -3367.59,
+          "distToGoal": 18.02
+        },
+        {
+          "t": 16.25,
+          "x": 1101.27,
+          "y": 8.75,
+          "z": -3368.86,
+          "distToGoal": 16.17
+        },
+        {
+          "t": 16.52,
+          "x": 1102.71,
+          "y": 8.77,
+          "z": -3370.23,
+          "distToGoal": 14.19
+        },
+        {
+          "t": 16.78,
+          "x": 1104.13,
+          "y": 8.78,
+          "z": -3371.58,
+          "distToGoal": 12.23
+        },
+        {
+          "t": 17.05,
+          "x": 1105.56,
+          "y": 8.8,
+          "z": -3372.94,
+          "distToGoal": 10.26
+        },
+        {
+          "t": 17.33,
+          "x": 1106.92,
+          "y": 8.82,
+          "z": -3374.22,
+          "distToGoal": 8.39
+        },
+        {
+          "t": 17.59,
+          "x": 1108.43,
+          "y": 8.85,
+          "z": -3375.66,
+          "distToGoal": 6.3
+        },
+        {
+          "t": 17.87,
+          "x": 1109.91,
+          "y": 8.87,
+          "z": -3377.07,
+          "distToGoal": 4.26
+        }
+      ]
+    },
+    "fordWalk": {
+      "name": "Ford crossing_11_river_hub_north",
+      "start": {
+        "x": 621,
+        "z": -2113,
+        "y": 7.57
+      },
+      "goal": {
+        "x": 698,
+        "z": -2055
+      },
+      "end": {
+        "t": 12.47,
+        "x": 694.46,
+        "y": 7.45,
+        "z": -2057.66,
+        "distToGoal": 4.43
+      },
+      "totalDist": 96.4,
+      "movedDist": 92,
+      "reachedGoal": true,
+      "minY": 5.63,
+      "maxY": 7.57,
+      "midShot": "spot5b_ford_play_walk.png",
+      "samples": [
+        {
+          "t": 0.27,
+          "x": 622.62,
+          "y": 7.57,
+          "z": -2111.78,
+          "distToGoal": 94.37
+        },
+        {
+          "t": 0.54,
+          "x": 624.25,
+          "y": 7.55,
+          "z": -2110.55,
+          "distToGoal": 92.33
+        },
+        {
+          "t": 0.8,
+          "x": 625.83,
+          "y": 7.53,
+          "z": -2109.36,
+          "distToGoal": 90.36
+        },
+        {
+          "t": 1.07,
+          "x": 627.4,
+          "y": 7.51,
+          "z": -2108.18,
+          "distToGoal": 88.38
+        },
+        {
+          "t": 1.33,
+          "x": 628.98,
+          "y": 7.5,
+          "z": -2106.99,
+          "distToGoal": 86.41
+        },
+        {
+          "t": 1.6,
+          "x": 630.47,
+          "y": 7.48,
+          "z": -2105.87,
+          "distToGoal": 84.55
+        },
+        {
+          "t": 1.85,
+          "x": 632.03,
+          "y": 7.47,
+          "z": -2104.69,
+          "distToGoal": 82.59
+        },
+        {
+          "t": 2.12,
+          "x": 633.61,
+          "y": 7.46,
+          "z": -2103.5,
+          "distToGoal": 80.61
+        },
+        {
+          "t": 2.38,
+          "x": 635.19,
+          "y": 7.45,
+          "z": -2102.31,
+          "distToGoal": 78.64
+        },
+        {
+          "t": 2.65,
+          "x": 636.76,
+          "y": 7.45,
+          "z": -2101.13,
+          "distToGoal": 76.67
+        },
+        {
+          "t": 2.92,
+          "x": 638.34,
+          "y": 7.44,
+          "z": -2099.94,
+          "distToGoal": 74.69
+        },
+        {
+          "t": 3.18,
+          "x": 639.91,
+          "y": 7.42,
+          "z": -2098.75,
+          "distToGoal": 72.72
+        },
+        {
+          "t": 3.45,
+          "x": 641.43,
+          "y": 7.37,
+          "z": -2097.61,
+          "distToGoal": 70.82
+        },
+        {
+          "t": 3.71,
+          "x": 642.97,
+          "y": 7.29,
+          "z": -2096.45,
+          "distToGoal": 68.9
+        },
+        {
+          "t": 3.97,
+          "x": 644.54,
+          "y": 7.18,
+          "z": -2095.27,
+          "distToGoal": 66.93
+        },
+        {
+          "t": 4.24,
+          "x": 646.13,
+          "y": 6.84,
+          "z": -2094.07,
+          "distToGoal": 64.94
+        },
+        {
+          "t": 4.5,
+          "x": 647.69,
+          "y": 6.67,
+          "z": -2092.89,
+          "distToGoal": 62.98
+        },
+        {
+          "t": 4.78,
+          "x": 649.3,
+          "y": 6.49,
+          "z": -2091.68,
+          "distToGoal": 60.97
+        },
+        {
+          "t": 5.04,
+          "x": 650.86,
+          "y": 6.31,
+          "z": -2090.51,
+          "distToGoal": 59.02
+        },
+        {
+          "t": 5.31,
+          "x": 652.46,
+          "y": 6.14,
+          "z": -2089.31,
+          "distToGoal": 57.02
+        },
+        {
+          "t": 5.58,
+          "x": 654.1,
+          "y": 5.98,
+          "z": -2088.07,
+          "distToGoal": 54.96
+        },
+        {
+          "t": 5.85,
+          "x": 655.67,
+          "y": 5.84,
+          "z": -2086.88,
+          "distToGoal": 52.99
+        },
+        {
+          "t": 6.12,
+          "x": 657.25,
+          "y": 5.74,
+          "z": -2085.7,
+          "distToGoal": 51.02
+        },
+        {
+          "t": 6.38,
+          "x": 658.83,
+          "y": 5.66,
+          "z": -2084.51,
+          "distToGoal": 49.04
+        },
+        {
+          "t": 6.65,
+          "x": 660.4,
+          "y": 5.63,
+          "z": -2083.32,
+          "distToGoal": 47.07
+        },
+        {
+          "t": 7.13,
+          "x": 663.26,
+          "y": 5.66,
+          "z": -2081.17,
+          "distToGoal": 43.5
+        },
+        {
+          "t": 7.41,
+          "x": 664.84,
+          "y": 5.74,
+          "z": -2079.98,
+          "distToGoal": 41.52
+        },
+        {
+          "t": 7.67,
+          "x": 666.35,
+          "y": 5.84,
+          "z": -2078.84,
+          "distToGoal": 39.63
+        },
+        {
+          "t": 7.93,
+          "x": 667.94,
+          "y": 5.97,
+          "z": -2077.64,
+          "distToGoal": 37.63
+        },
+        {
+          "t": 8.2,
+          "x": 669.57,
+          "y": 6.13,
+          "z": -2076.42,
+          "distToGoal": 35.59
+        },
+        {
+          "t": 8.47,
+          "x": 671.14,
+          "y": 6.3,
+          "z": -2075.23,
+          "distToGoal": 33.63
+        },
+        {
+          "t": 8.76,
+          "x": 672.73,
+          "y": 6.48,
+          "z": -2074.04,
+          "distToGoal": 31.64
+        },
+        {
+          "t": 9.03,
+          "x": 674.46,
+          "y": 6.67,
+          "z": -2072.73,
+          "distToGoal": 29.47
+        },
+        {
+          "t": 9.34,
+          "x": 676.02,
+          "y": 6.84,
+          "z": -2071.55,
+          "distToGoal": 27.51
+        },
+        {
+          "t": 9.61,
+          "x": 677.79,
+          "y": 7.18,
+          "z": -2070.22,
+          "distToGoal": 25.3
+        },
+        {
+          "t": 9.89,
+          "x": 679.46,
+          "y": 7.29,
+          "z": -2068.96,
+          "distToGoal": 23.21
+        },
+        {
+          "t": 10.15,
+          "x": 681.03,
+          "y": 7.36,
+          "z": -2067.78,
+          "distToGoal": 21.25
+        },
+        {
+          "t": 10.45,
+          "x": 682.63,
+          "y": 7.4,
+          "z": -2066.58,
+          "distToGoal": 19.24
+        },
+        {
+          "t": 10.73,
+          "x": 684.43,
+          "y": 7.41,
+          "z": -2065.22,
+          "distToGoal": 16.99
+        },
+        {
+          "t": 11.01,
+          "x": 686.09,
+          "y": 7.41,
+          "z": -2063.97,
+          "distToGoal": 14.91
+        },
+        {
+          "t": 11.29,
+          "x": 687.78,
+          "y": 7.42,
+          "z": -2062.7,
+          "distToGoal": 12.8
+        },
+        {
+          "t": 11.59,
+          "x": 689.47,
+          "y": 7.42,
+          "z": -2061.42,
+          "distToGoal": 10.67
+        },
+        {
+          "t": 11.89,
+          "x": 691.17,
+          "y": 7.43,
+          "z": -2060.15,
+          "distToGoal": 8.55
+        },
+        {
+          "t": 12.16,
+          "x": 692.96,
+          "y": 7.44,
+          "z": -2058.79,
+          "distToGoal": 6.31
+        },
+        {
+          "t": 12.47,
+          "x": 694.46,
+          "y": 7.45,
+          "z": -2057.66,
+          "distToGoal": 4.43
+        }
+      ]
+    },
+    "deepWaterBlock": {
+      "name": "Deep-Water Block (>0.8 m upstream of ford)",
+      "start": {
+        "x": 660,
+        "z": -2084,
+        "y": 5.64
+      },
+      "goal": {
+        "x": 699,
+        "z": -2166
+      },
+      "end": {
+        "t": 8.22,
+        "x": 674.22,
+        "y": 5.26,
+        "z": -2113.35,
+        "distToGoal": 58.19
+      },
+      "totalDist": 90.8,
+      "movedDist": 32.6,
+      "reachedGoal": false,
+      "minY": 5.26,
+      "maxY": 5.64,
+      "midShot": "spot5b_deep_block.png",
+      "samples": [
+        {
+          "t": 0.28,
+          "x": 661.22,
+          "y": 5.64,
+          "z": -2086.56,
+          "distToGoal": 87.97
+        },
+        {
+          "t": 0.55,
+          "x": 662.07,
+          "y": 5.64,
+          "z": -2088.35,
+          "distToGoal": 85.99
+        },
+        {
+          "t": 0.82,
+          "x": 662.87,
+          "y": 5.63,
+          "z": -2090.04,
+          "distToGoal": 84.12
+        },
+        {
+          "t": 1.1,
+          "x": 663.8,
+          "y": 5.63,
+          "z": -2091.98,
+          "distToGoal": 81.96
+        },
+        {
+          "t": 1.37,
+          "x": 664.68,
+          "y": 5.63,
+          "z": -2093.83,
+          "distToGoal": 79.92
+        },
+        {
+          "t": 1.94,
+          "x": 666.2,
+          "y": 5.63,
+          "z": -2097.03,
+          "distToGoal": 76.37
+        },
+        {
+          "t": 2.27,
+          "x": 667.05,
+          "y": 5.63,
+          "z": -2098.83,
+          "distToGoal": 74.38
+        },
+        {
+          "t": 2.6,
+          "x": 668.3,
+          "y": 5.63,
+          "z": -2101.46,
+          "distToGoal": 71.47
+        },
+        {
+          "t": 2.86,
+          "x": 669.34,
+          "y": 5.63,
+          "z": -2103.63,
+          "distToGoal": 69.06
+        },
+        {
+          "t": 3.13,
+          "x": 670.21,
+          "y": 5.62,
+          "z": -2105.46,
+          "distToGoal": 67.04
+        },
+        {
+          "t": 3.42,
+          "x": 671.12,
+          "y": 5.58,
+          "z": -2107.38,
+          "distToGoal": 64.91
+        },
+        {
+          "t": 3.69,
+          "x": 671.99,
+          "y": 5.51,
+          "z": -2109.21,
+          "distToGoal": 62.89
+        },
+        {
+          "t": 3.96,
+          "x": 672.88,
+          "y": 5.41,
+          "z": -2111.07,
+          "distToGoal": 60.82
+        },
+        {
+          "t": 4.24,
+          "x": 673.74,
+          "y": 5.3,
+          "z": -2112.89,
+          "distToGoal": 58.81
+        },
+        {
+          "t": 4.53,
+          "x": 674.22,
+          "y": 5.26,
+          "z": -2113.35,
+          "distToGoal": 58.19
+        },
+        {
+          "t": 4.8,
+          "x": 674.22,
+          "y": 5.26,
+          "z": -2113.35,
+          "distToGoal": 58.19
+        },
+        {
+          "t": 5.09,
+          "x": 674.22,
+          "y": 5.26,
+          "z": -2113.35,
+          "distToGoal": 58.19
+        },
+        {
+          "t": 5.38,
+          "x": 674.22,
+          "y": 5.26,
+          "z": -2113.35,
+          "distToGoal": 58.19
+        },
+        {
+          "t": 5.66,
+          "x": 674.22,
+          "y": 5.26,
+          "z": -2113.35,
+          "distToGoal": 58.19
+        },
+        {
+          "t": 5.94,
+          "x": 674.22,
+          "y": 5.26,
+          "z": -2113.35,
+          "distToGoal": 58.19
+        },
+        {
+          "t": 6.22,
+          "x": 674.22,
+          "y": 5.26,
+          "z": -2113.35,
+          "distToGoal": 58.19
+        },
+        {
+          "t": 6.52,
+          "x": 674.22,
+          "y": 5.26,
+          "z": -2113.35,
+          "distToGoal": 58.19
+        },
+        {
+          "t": 6.79,
+          "x": 674.22,
+          "y": 5.26,
+          "z": -2113.35,
+          "distToGoal": 58.19
+        },
+        {
+          "t": 7.09,
+          "x": 674.22,
+          "y": 5.26,
+          "z": -2113.35,
+          "distToGoal": 58.19
+        },
+        {
+          "t": 7.36,
+          "x": 674.22,
+          "y": 5.26,
+          "z": -2113.35,
+          "distToGoal": 58.19
+        },
+        {
+          "t": 7.65,
+          "x": 674.22,
+          "y": 5.26,
+          "z": -2113.35,
+          "distToGoal": 58.19
+        },
+        {
+          "t": 7.93,
+          "x": 674.22,
+          "y": 5.26,
+          "z": -2113.35,
+          "distToGoal": 58.19
+        },
+        {
+          "t": 8.22,
+          "x": 674.22,
+          "y": 5.26,
+          "z": -2113.35,
+          "distToGoal": 58.19
+        }
+      ]
+    }
+  },
+  "gpu": {
+    "vendor": "Google Inc. (NVIDIA)",
+    "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+    "isSoftwareRenderer": false,
+    "maxTextureSize": 16384,
+    "drawingBufferWidth": 1280,
+    "drawingBufferHeight": 720,
+    "devicePixelRatio": 1,
+    "viewportWidth": 1280,
+    "viewportHeight": 720
+  }
+}

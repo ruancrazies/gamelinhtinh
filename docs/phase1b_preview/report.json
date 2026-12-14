@@ -1,0 +1,3269 @@
+{
+  "generatedAt": "2026-12-10T17:52:51.410Z",
+  "syntheticBorderCheck": {
+    "gridPct": 100,
+    "circlePct": 8.25,
+    "diagonalPct": 0,
+    "passed": true
+  },
+  "old": {
+    "id": "old",
+    "label": "Bản đồ CŨ (Phase 1A — Lưới 4×5)",
+    "description": "Bản đồ gốc 19,2 × 18,5 km (WORLD_SCALE = 3,2), đất liền 204,7 km².",
+    "scale": 3.2,
+    "boundsKm": "19.2×18.5 km",
+    "borderFinePct": 29.86,
+    "borderFineMpp": 8,
+    "borderFineKm": 101.54,
+    "borderCoarsePct": 33.52,
+    "borderCoarseMpp": 32,
+    "totalLandAreaKm2": 204.7,
+    "areaKm2ByRegion": {
+      "1": 10.66,
+      "2": 9.98,
+      "4": 10.54,
+      "5": 10.4,
+      "6": 0.08,
+      "7": 9.65,
+      "8": 8.39,
+      "9": 9.81,
+      "10": 10.36,
+      "11": 10.22,
+      "12": 9.66,
+      "13": 9.78,
+      "14": 4.28,
+      "15": 9.23,
+      "17": 39.27,
+      "18": 8.7,
+      "19": 9.9,
+      "20": 9.94,
+      "21": 12.68,
+      "6b": 1.16
+    },
+    "siteChecks": [
+      {
+        "id": "site_hub",
+        "label": "Hub City",
+        "expectedRegion": "1",
+        "actualRegion": "1",
+        "x": 0,
+        "z": 0,
+        "height": 0,
+        "slopeDeg": 0,
+        "ok": true
+      },
+      {
+        "id": "site_world_tree",
+        "label": "Thế Giới Thụ",
+        "expectedRegion": "2",
+        "actualRegion": "2",
+        "x": -3200,
+        "z": -176,
+        "height": 97.2,
+        "slopeDeg": 6.1,
+        "ok": true
+      },
+      {
+        "id": "site_dark_elf_entrance",
+        "label": "Lối xuống Vực Hoàng Hôn",
+        "expectedRegion": "3",
+        "actualRegion": "2",
+        "x": -2304,
+        "z": 832,
+        "height": 15.7,
+        "slopeDeg": 0.3,
+        "ok": true
+      },
+      {
+        "id": "site_dwarf_gate",
+        "label": "Cổng Thiết Sơn",
+        "expectedRegion": "4",
+        "actualRegion": "4",
+        "x": 3200,
+        "z": -2304,
+        "height": 242.9,
+        "slopeDeg": 7.4,
+        "ok": true
+      },
+      {
+        "id": "site_thunder_pillars",
+        "label": "Trụ Sấm Thiên Trụ",
+        "expectedRegion": "5",
+        "actualRegion": "5",
+        "x": 0,
+        "z": -3376,
+        "height": 730.6,
+        "slopeDeg": 17.6,
+        "ok": true
+      },
+      {
+        "id": "site_coral_towers",
+        "label": "Thành San Hô Lam Ngọc",
+        "expectedRegion": "6",
+        "actualRegion": "6",
+        "x": -6240,
+        "z": -176,
+        "height": -9.4,
+        "slopeDeg": 1.8,
+        "ok": true
+      },
+      {
+        "id": "site_siren_rocks",
+        "label": "Đá Ngầm Ca",
+        "expectedRegion": "6b",
+        "actualRegion": "6b",
+        "x": -5248,
+        "z": 6464,
+        "height": -97,
+        "slopeDeg": 11.3,
+        "ok": true
+      },
+      {
+        "id": "site_fang_city",
+        "label": "Thủ phủ Nanh Vàng",
+        "expectedRegion": "7",
+        "actualRegion": "7",
+        "x": -3200,
+        "z": 6224,
+        "height": 5.4,
+        "slopeDeg": 0,
+        "ok": true
+      },
+      {
+        "id": "site_goblin_entrance",
+        "label": "Lối xuống Mê Cung Đồng Hoang",
+        "expectedRegion": "16",
+        "actualRegion": "7",
+        "x": -2048,
+        "z": 5408,
+        "height": 4.8,
+        "slopeDeg": 1.2,
+        "ok": true
+      },
+      {
+        "id": "site_lizard_temple",
+        "label": "Đền Vảy Xanh",
+        "expectedRegion": "8",
+        "actualRegion": "8",
+        "x": 0,
+        "z": 6224,
+        "height": 8.4,
+        "slopeDeg": 0,
+        "ok": true
+      },
+      {
+        "id": "site_harpy_nests",
+        "label": "Tổ Người Chim",
+        "expectedRegion": "9",
+        "actualRegion": "9",
+        "x": -3200,
+        "z": -3376,
+        "height": 218.6,
+        "slopeDeg": 1.6,
+        "ok": true
+      },
+      {
+        "id": "site_ashkar",
+        "label": "Thành Ashkar",
+        "expectedRegion": "10",
+        "actualRegion": "10",
+        "x": 5440,
+        "z": 6224,
+        "height": 123.9,
+        "slopeDeg": 0,
+        "ok": true
+      },
+      {
+        "id": "site_orc_camp",
+        "label": "Doanh trại Huyết Nguyệt",
+        "expectedRegion": "11",
+        "actualRegion": "11",
+        "x": 3200,
+        "z": -176,
+        "height": 16.1,
+        "slopeDeg": 1.7,
+        "ok": true
+      },
+      {
+        "id": "site_ogre_den",
+        "label": "Hang Ogre",
+        "expectedRegion": "12",
+        "actualRegion": "12",
+        "x": 6400,
+        "z": -3376,
+        "height": 114.2,
+        "slopeDeg": 1.7,
+        "ok": true
+      },
+      {
+        "id": "site_troll_bridge",
+        "label": "Cầu Troll",
+        "expectedRegion": "13",
+        "actualRegion": "13",
+        "x": 2560,
+        "z": 6288,
+        "height": 9.5,
+        "slopeDeg": 6.7,
+        "ok": true
+      },
+      {
+        "id": "site_oni_shrine",
+        "label": "Đền Hồng Nguyệt",
+        "expectedRegion": "14",
+        "actualRegion": "14",
+        "x": 9488,
+        "z": -688,
+        "height": 215.1,
+        "slopeDeg": 32.6,
+        "ok": true
+      },
+      {
+        "id": "site_east_port",
+        "label": "Cảng Bờ Đông",
+        "expectedRegion": "15",
+        "actualRegion": "15",
+        "x": 7376,
+        "z": -176,
+        "height": 4.2,
+        "slopeDeg": 1.1,
+        "ok": true
+      },
+      {
+        "id": "site_ice_spires",
+        "label": "Trại Băng Hà",
+        "expectedRegion": "17",
+        "actualRegion": "17",
+        "x": 1600,
+        "z": -6576,
+        "height": 130.9,
+        "slopeDeg": 23.5,
+        "ok": true
+      },
+      {
+        "id": "site_lake_shrine",
+        "label": "Tháp Hồ Gương Bạc",
+        "expectedRegion": "18",
+        "actualRegion": "18",
+        "x": -3200,
+        "z": 3024,
+        "height": -10.4,
+        "slopeDeg": 13,
+        "ok": false,
+        "issue": "ngập nước h=-10.4m"
+      },
+      {
+        "id": "site_desert_pyramid",
+        "label": "Kim Tự Tháp Cát Đỏ",
+        "expectedRegion": "19",
+        "actualRegion": "19",
+        "x": 480,
+        "z": 3264,
+        "height": 32.4,
+        "slopeDeg": 5.1,
+        "ok": true
+      },
+      {
+        "id": "site_treehouse",
+        "label": "Làng Cây Lục Bảo",
+        "expectedRegion": "20",
+        "actualRegion": "20",
+        "x": 3200,
+        "z": 3024,
+        "height": 26.8,
+        "slopeDeg": 3.3,
+        "ok": true
+      },
+      {
+        "id": "site_broken_sword",
+        "label": "Thanh Kiếm Gãy",
+        "expectedRegion": "21",
+        "actualRegion": "21",
+        "x": 6400,
+        "z": 3024,
+        "height": 105.6,
+        "slopeDeg": 6.2,
+        "ok": true
+      },
+      {
+        "id": "town_valdor",
+        "label": "Valdor (thủ đô Valdoria)",
+        "expectedRegion": "1",
+        "actualRegion": "1",
+        "x": 0,
+        "z": -1216,
+        "height": 6.5,
+        "slopeDeg": 0.3,
+        "ok": true
+      },
+      {
+        "id": "town_lumen",
+        "label": "Thánh thành Lumen",
+        "expectedRegion": "1",
+        "actualRegion": "1",
+        "x": -1152,
+        "z": -128,
+        "height": 9.5,
+        "slopeDeg": 0.1,
+        "ok": true
+      },
+      {
+        "id": "town_mercato",
+        "label": "Mercato (thủ đô Mercato)",
+        "expectedRegion": "1",
+        "actualRegion": "1",
+        "x": 192,
+        "z": 1056,
+        "height": 4.4,
+        "slopeDeg": 0.9,
+        "ok": true
+      },
+      {
+        "id": "town_lua_vang",
+        "label": "Làng Lúa Vàng",
+        "expectedRegion": "1",
+        "actualRegion": "1",
+        "x": 1056,
+        "z": 608,
+        "height": 3.8,
+        "slopeDeg": 0.2,
+        "ok": true
+      },
+      {
+        "id": "town_elarion",
+        "label": "Elarion (thủ đô Sylvaris)",
+        "expectedRegion": "2",
+        "actualRegion": "2",
+        "x": -3808,
+        "z": -768,
+        "height": 14.1,
+        "slopeDeg": 6.4,
+        "ok": true
+      },
+      {
+        "id": "town_guong_bac",
+        "label": "Thị trấn Gương Bạc",
+        "expectedRegion": "18",
+        "actualRegion": "18",
+        "x": -2688,
+        "z": 2528,
+        "height": 7.3,
+        "slopeDeg": 10.2,
+        "ok": true
+      },
+      {
+        "id": "town_oc_dao",
+        "label": "Ốc đảo Nanh Vàng",
+        "expectedRegion": "19",
+        "actualRegion": "19",
+        "x": -736,
+        "z": 2752,
+        "height": 43.9,
+        "slopeDeg": 10.4,
+        "ok": true
+      },
+      {
+        "id": "town_kiem_gay",
+        "label": "Pháo đài Kiếm Gãy",
+        "expectedRegion": "21",
+        "actualRegion": "21",
+        "x": 7008,
+        "z": 2528,
+        "height": 133.1,
+        "slopeDeg": 33.2,
+        "ok": true
+      },
+      {
+        "id": "town_thao_nguyen",
+        "label": "Làng Thảo Nguyên Đỏ",
+        "expectedRegion": "11",
+        "actualRegion": "11",
+        "x": 3744,
+        "z": 608,
+        "height": 15.4,
+        "slopeDeg": 1,
+        "ok": true
+      },
+      {
+        "id": "town_mo_ogre",
+        "label": "Làng mỏ Đá Vụn",
+        "expectedRegion": "12",
+        "actualRegion": "12",
+        "x": 5856,
+        "z": -2816,
+        "height": 114.9,
+        "slopeDeg": 0.4,
+        "ok": true
+      },
+      {
+        "id": "town_khazdur",
+        "label": "Khazdur Ngoại thành",
+        "expectedRegion": "4",
+        "actualRegion": "4",
+        "x": 3680,
+        "z": -2880,
+        "height": 269.1,
+        "slopeDeg": 38.5,
+        "ok": true
+      },
+      {
+        "id": "town_dam_lay",
+        "label": "Làng Đầm Lầy",
+        "expectedRegion": "8",
+        "actualRegion": "8",
+        "x": -544,
+        "z": 5696,
+        "height": 7.2,
+        "slopeDeg": 3,
+        "ok": true
+      },
+      {
+        "id": "town_nga_tu",
+        "label": "Thị trấn Ngã Tư",
+        "expectedRegion": "1",
+        "actualRegion": "1",
+        "x": -832,
+        "z": 832,
+        "height": 2.4,
+        "slopeDeg": 0.9,
+        "ok": true
+      },
+      {
+        "id": "town_coi_xay",
+        "label": "Làng Cối Xay",
+        "expectedRegion": "1",
+        "actualRegion": "1",
+        "x": 832,
+        "z": -832,
+        "height": 3.4,
+        "slopeDeg": 0.5,
+        "ok": true
+      },
+      {
+        "id": "town_tinh_linh",
+        "label": "Làng Tán Lá",
+        "expectedRegion": "2",
+        "actualRegion": "2",
+        "x": -2624,
+        "z": -1056,
+        "height": 11.1,
+        "slopeDeg": 4.4,
+        "ok": true
+      },
+      {
+        "id": "town_hoi_the",
+        "label": "Đá Hội Thề",
+        "expectedRegion": "5",
+        "actualRegion": "5",
+        "x": 544,
+        "z": -3776,
+        "height": 528.2,
+        "slopeDeg": 42.8,
+        "ok": true
+      },
+      {
+        "id": "town_tho_san",
+        "label": "Làng Thợ Săn",
+        "expectedRegion": "7",
+        "actualRegion": "7",
+        "x": -3936,
+        "z": 5504,
+        "height": 7.5,
+        "slopeDeg": 0.4,
+        "ok": true
+      },
+      {
+        "id": "town_vach_gio",
+        "label": "Làng Vách Gió",
+        "expectedRegion": "9",
+        "actualRegion": "9",
+        "x": -3744,
+        "z": -2976,
+        "height": 166.2,
+        "slopeDeg": 0.9,
+        "ok": true
+      },
+      {
+        "id": "town_tro_den",
+        "label": "Thị trấn Tro Đen",
+        "expectedRegion": "10",
+        "actualRegion": "10",
+        "x": 6080,
+        "z": 5632,
+        "height": 115.2,
+        "slopeDeg": 67.1,
+        "ok": true
+      },
+      {
+        "id": "town_suong_mu",
+        "label": "Làng Sương Mù",
+        "expectedRegion": "13",
+        "actualRegion": "13",
+        "x": 3584,
+        "z": 5440,
+        "height": 19,
+        "slopeDeg": 3.1,
+        "ok": true
+      },
+      {
+        "id": "town_bo_dong",
+        "label": "Thị trấn Bờ Đông",
+        "expectedRegion": "15",
+        "actualRegion": "15",
+        "x": 6976,
+        "z": 544,
+        "height": 3.5,
+        "slopeDeg": 0.8,
+        "ok": true
+      },
+      {
+        "id": "town_bang_ha",
+        "label": "Làng Băng Hà",
+        "expectedRegion": "17",
+        "actualRegion": "17",
+        "x": 1056,
+        "z": -6432,
+        "height": 104.2,
+        "slopeDeg": 10.1,
+        "ok": true
+      },
+      {
+        "id": "town_luc_bao",
+        "label": "Làng Lục Bảo",
+        "expectedRegion": "20",
+        "actualRegion": "20",
+        "x": 2656,
+        "z": 2560,
+        "height": 20.3,
+        "slopeDeg": 3.7,
+        "ok": true
+      },
+      {
+        "id": "town_ho_bac",
+        "label": "Làng Hồ Bạc",
+        "expectedRegion": "18",
+        "actualRegion": "18",
+        "x": -4000,
+        "z": 3552,
+        "height": 15.2,
+        "slopeDeg": 4.3,
+        "ok": true
+      },
+      {
+        "id": "town_cat_do",
+        "label": "Trạm Cát Đỏ",
+        "expectedRegion": "19",
+        "actualRegion": "19",
+        "x": 832,
+        "z": 2528,
+        "height": 31.6,
+        "slopeDeg": 8.5,
+        "ok": true
+      },
+      {
+        "id": "town_mo_bien",
+        "label": "Làng Mỏ Biên Giới",
+        "expectedRegion": "21",
+        "actualRegion": "21",
+        "x": 5856,
+        "z": 3392,
+        "height": 96.3,
+        "slopeDeg": 4.4,
+        "ok": true
+      },
+      {
+        "id": "town_chien_ma",
+        "label": "Trại Chiến Mã",
+        "expectedRegion": "11",
+        "actualRegion": "11",
+        "x": 2816,
+        "z": -832,
+        "height": 8.4,
+        "slopeDeg": 0.4,
+        "ok": true
+      },
+      {
+        "id": "town_oni",
+        "label": "Làng Võ Sĩ Oni",
+        "expectedRegion": "14",
+        "actualRegion": "14",
+        "x": 9680,
+        "z": -768,
+        "height": 220.9,
+        "slopeDeg": 16,
+        "ok": true
+      }
+    ],
+    "siteFailures": [
+      {
+        "id": "site_lake_shrine",
+        "label": "Tháp Hồ Gương Bạc",
+        "expectedRegion": "18",
+        "actualRegion": "18",
+        "x": -3200,
+        "z": 3024,
+        "height": -10.4,
+        "slopeDeg": 13,
+        "ok": false,
+        "issue": "ngập nước h=-10.4m"
+      }
+    ],
+    "landmassCount": 1,
+    "landmasses": [
+      {
+        "id": 0,
+        "hasHub": true,
+        "areaKm2": 199.74,
+        "regions": [
+          "1",
+          "2",
+          "4",
+          "5",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "15",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21"
+        ]
+      }
+    ],
+    "intraLandmassSitesWalkablePct": 97.8,
+    "hubMaxDiffM": 0,
+    "s1Layers": {
+      "camY": 16.4,
+      "visiblePeakCount": 1,
+      "layers": [
+        {
+          "distM": 1140,
+          "heightM": 154.6,
+          "elevDeg": 6.91,
+          "rayOffsetDeg": 0
+        }
+      ],
+      "hasTwoDistinctLayers": false
+    },
+    "s2GroundY": 390.2,
+    "s2ClearanceM": 709.8,
+    "s2SkyClear": true,
+    "s3PalaceHeight": -95.06,
+    "s3PalaceDepthM": 94.46,
+    "s3CamSeabedY": -72.22,
+    "s3Region": "6",
+    "coralTowersHeight": -9.38,
+    "pierStartH": 3.4,
+    "pierTipH": -8.3,
+    "region14MaxStep4m": 121.82,
+    "region14MaxSlopeDeg": 88.7,
+    "region6bMaxStep4m": 123.15,
+    "region6bMaxSlopeDeg": 88.7,
+    "minHeight": -124.3,
+    "maxHeight": 786.5,
+    "regionCentroids": {
+      "1": {
+        "x": -69,
+        "z": -156
+      },
+      "2": {
+        "x": -3209,
+        "z": -103
+      },
+      "4": {
+        "x": 3240,
+        "z": -3132
+      },
+      "5": {
+        "x": -63,
+        "z": -3388
+      },
+      "6": {
+        "x": -4910,
+        "z": 698
+      },
+      "7": {
+        "x": -3118,
+        "z": 6281
+      },
+      "8": {
+        "x": 17,
+        "z": 6362
+      },
+      "9": {
+        "x": -3261,
+        "z": -3276
+      },
+      "10": {
+        "x": 6306,
+        "z": 6317
+      },
+      "11": {
+        "x": 3184,
+        "z": -18
+      },
+      "12": {
+        "x": 6361,
+        "z": -3224
+      },
+      "13": {
+        "x": 3240,
+        "z": 6336
+      },
+      "14": {
+        "x": 9727,
+        "z": -388
+      },
+      "15": {
+        "x": 6360,
+        "z": -14
+      },
+      "17": {
+        "x": 1558,
+        "z": -6422
+      },
+      "18": {
+        "x": -3199,
+        "z": 3086
+      },
+      "19": {
+        "x": 46,
+        "z": 3112
+      },
+      "20": {
+        "x": 3151,
+        "z": 3120
+      },
+      "21": {
+        "x": 6813,
+        "z": 3131
+      },
+      "6b": {
+        "x": -5601,
+        "z": 7665
+      }
+    }
+  },
+  "variants": [
+    {
+      "id": "variantA",
+      "label": "Phương án A — Vòng Cung Nội Hải & Quần Đảo Băng Cực",
+      "description": "Địa hình hình cánh cung ôm lấy Biển Nội Địa lớn ở trung-nam: Lục địa Đế Quốc trung tâm nối Bán đảo Kiếm Gãy [21]; chuỗi đảo Băng Bắc [17] cong hình lưỡi liềm có vịnh hẹp; Lục địa Rừng-Hồ Tây [2]-[18]-[7] uốn chữ S; chuỗi đảo Hoang Mạc [19]-[8], Rừng Mưa [20]-[13] và Đảo Lửa Ashkar [10] tách biển tự nhiên.",
+      "scale": 7.68,
+      "boundsKm": "46.1×46.1 km",
+      "borderFinePct": 15.86,
+      "borderFineMpp": 16,
+      "borderFineKm": 181.38,
+      "borderCoarsePct": 17.54,
+      "borderCoarseMpp": 64,
+      "totalLandAreaKm2": 879.7,
+      "areaKm2ByRegion": {
+        "1": 54.8,
+        "2": 47.18,
+        "4": 23.16,
+        "5": 40.05,
+        "6": 0.51,
+        "7": 49.51,
+        "8": 23.26,
+        "9": 35.31,
+        "10": 51.99,
+        "11": 46.01,
+        "12": 33.6,
+        "13": 29.44,
+        "14": 18.69,
+        "15": 54.9,
+        "17": 195.72,
+        "18": 55.78,
+        "19": 32.79,
+        "20": 26.64,
+        "21": 53.65,
+        "6b": 6.71
+      },
+      "siteChecks": [
+        {
+          "id": "site_hub",
+          "label": "Hub City",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": 0,
+          "z": 0,
+          "height": 0,
+          "slopeDeg": 0,
+          "ok": true
+        },
+        {
+          "id": "site_world_tree",
+          "label": "Thế Giới Thụ",
+          "expectedRegion": "2",
+          "actualRegion": "2",
+          "x": -7680,
+          "z": -422,
+          "height": 187.1,
+          "slopeDeg": 1.6,
+          "ok": true
+        },
+        {
+          "id": "site_dark_elf_entrance",
+          "label": "Lối xuống Vực Hoàng Hôn",
+          "expectedRegion": "3",
+          "actualRegion": "2",
+          "x": -5530,
+          "z": 1997,
+          "height": 40.5,
+          "slopeDeg": 3.2,
+          "ok": true
+        },
+        {
+          "id": "site_dwarf_gate",
+          "label": "Cổng Thiết Sơn",
+          "expectedRegion": "4",
+          "actualRegion": "4",
+          "x": 7680,
+          "z": -5530,
+          "height": 725.6,
+          "slopeDeg": 5.5,
+          "ok": true
+        },
+        {
+          "id": "site_thunder_pillars",
+          "label": "Trụ Sấm Thiên Trụ",
+          "expectedRegion": "5",
+          "actualRegion": "5",
+          "x": 0,
+          "z": -8102,
+          "height": 958.1,
+          "slopeDeg": 10.1,
+          "ok": true
+        },
+        {
+          "id": "site_coral_towers",
+          "label": "Thành San Hô Lam Ngọc",
+          "expectedRegion": "6",
+          "actualRegion": "6",
+          "x": -14976,
+          "z": -422,
+          "height": -10.3,
+          "slopeDeg": 0.2,
+          "ok": true
+        },
+        {
+          "id": "site_siren_rocks",
+          "label": "Đá Ngầm Ca",
+          "expectedRegion": "6b",
+          "actualRegion": "6b",
+          "x": -12595,
+          "z": 15514,
+          "height": -117.1,
+          "slopeDeg": 0,
+          "ok": true
+        },
+        {
+          "id": "site_fang_city",
+          "label": "Thủ phủ Nanh Vàng",
+          "expectedRegion": "7",
+          "actualRegion": "7",
+          "x": -7680,
+          "z": 14938,
+          "height": 7.4,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "site_goblin_entrance",
+          "label": "Lối xuống Mê Cung Đồng Hoang",
+          "expectedRegion": "16",
+          "actualRegion": "7",
+          "x": -4915,
+          "z": 12979,
+          "height": 9.2,
+          "slopeDeg": 0.2,
+          "ok": true
+        },
+        {
+          "id": "site_lizard_temple",
+          "label": "Đền Vảy Xanh",
+          "expectedRegion": "8",
+          "actualRegion": "8",
+          "x": 0,
+          "z": 14938,
+          "height": 5.3,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "site_harpy_nests",
+          "label": "Tổ Người Chim",
+          "expectedRegion": "9",
+          "actualRegion": "9",
+          "x": -7680,
+          "z": -8102,
+          "height": 574.1,
+          "slopeDeg": 3.8,
+          "ok": true
+        },
+        {
+          "id": "site_ashkar",
+          "label": "Thành Ashkar",
+          "expectedRegion": "10",
+          "actualRegion": "10",
+          "x": 13056,
+          "z": 14938,
+          "height": 369.5,
+          "slopeDeg": 20.7,
+          "ok": true
+        },
+        {
+          "id": "site_orc_camp",
+          "label": "Doanh trại Huyết Nguyệt",
+          "expectedRegion": "11",
+          "actualRegion": "11",
+          "x": 7680,
+          "z": -422,
+          "height": 13.7,
+          "slopeDeg": 0.4,
+          "ok": true
+        },
+        {
+          "id": "site_ogre_den",
+          "label": "Hang Ogre",
+          "expectedRegion": "12",
+          "actualRegion": "12",
+          "x": 15360,
+          "z": -8102,
+          "height": 404.2,
+          "slopeDeg": 4.3,
+          "ok": true
+        },
+        {
+          "id": "site_troll_bridge",
+          "label": "Cầu Troll",
+          "expectedRegion": "13",
+          "actualRegion": "13",
+          "x": 6144,
+          "z": 15134,
+          "height": 19.8,
+          "slopeDeg": 0.4,
+          "ok": true
+        },
+        {
+          "id": "site_oni_shrine",
+          "label": "Đền Hồng Nguyệt",
+          "expectedRegion": "14",
+          "actualRegion": "14",
+          "x": 22771,
+          "z": -1651,
+          "height": 240.3,
+          "slopeDeg": 7.9,
+          "ok": true
+        },
+        {
+          "id": "site_east_port",
+          "label": "Cảng Bờ Đông",
+          "expectedRegion": "15",
+          "actualRegion": "15",
+          "x": 17702,
+          "z": -422,
+          "height": 1.5,
+          "slopeDeg": 0.7,
+          "ok": true
+        },
+        {
+          "id": "site_ice_spires",
+          "label": "Trại Băng Hà",
+          "expectedRegion": "17",
+          "actualRegion": "17",
+          "x": 3840,
+          "z": -15782,
+          "height": 421.1,
+          "slopeDeg": 12.7,
+          "ok": true
+        },
+        {
+          "id": "site_lake_shrine",
+          "label": "Tháp Hồ Gương Bạc",
+          "expectedRegion": "18",
+          "actualRegion": "18",
+          "x": -7680,
+          "z": 7258,
+          "height": 13.2,
+          "slopeDeg": 0.2,
+          "ok": true
+        },
+        {
+          "id": "site_desert_pyramid",
+          "label": "Kim Tự Tháp Cát Đỏ",
+          "expectedRegion": "19",
+          "actualRegion": "19",
+          "x": 1152,
+          "z": 7834,
+          "height": 167.1,
+          "slopeDeg": 10.9,
+          "ok": true
+        },
+        {
+          "id": "site_treehouse",
+          "label": "Làng Cây Lục Bảo",
+          "expectedRegion": "20",
+          "actualRegion": "20",
+          "x": 7680,
+          "z": 7258,
+          "height": 29.6,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "site_broken_sword",
+          "label": "Thanh Kiếm Gãy",
+          "expectedRegion": "21",
+          "actualRegion": "21",
+          "x": 15360,
+          "z": 7258,
+          "height": 398.4,
+          "slopeDeg": 6.3,
+          "ok": true
+        },
+        {
+          "id": "town_valdor",
+          "label": "Valdor (thủ đô Valdoria)",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": 0,
+          "z": -2918,
+          "height": 8.4,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "town_lumen",
+          "label": "Thánh thành Lumen",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": -2765,
+          "z": -307,
+          "height": 9.4,
+          "slopeDeg": 0,
+          "ok": true
+        },
+        {
+          "id": "town_mercato",
+          "label": "Mercato (thủ đô Mercato)",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": 461,
+          "z": 2534,
+          "height": 5.2,
+          "slopeDeg": 0.3,
+          "ok": true
+        },
+        {
+          "id": "town_lua_vang",
+          "label": "Làng Lúa Vàng",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": 2534,
+          "z": 1459,
+          "height": 6.7,
+          "slopeDeg": 0.2,
+          "ok": true
+        },
+        {
+          "id": "town_elarion",
+          "label": "Elarion (thủ đô Sylvaris)",
+          "expectedRegion": "2",
+          "actualRegion": "2",
+          "x": -9139,
+          "z": -1843,
+          "height": 90,
+          "slopeDeg": 1.5,
+          "ok": true
+        },
+        {
+          "id": "town_guong_bac",
+          "label": "Thị trấn Gương Bạc",
+          "expectedRegion": "18",
+          "actualRegion": "18",
+          "x": -6451,
+          "z": 6067,
+          "height": 13.5,
+          "slopeDeg": 0.3,
+          "ok": true
+        },
+        {
+          "id": "town_oc_dao",
+          "label": "Ốc đảo Nanh Vàng",
+          "expectedRegion": "19",
+          "actualRegion": "19",
+          "x": -1766,
+          "z": 6605,
+          "height": 40.9,
+          "slopeDeg": 0.7,
+          "ok": true
+        },
+        {
+          "id": "town_kiem_gay",
+          "label": "Pháo đài Kiếm Gãy",
+          "expectedRegion": "21",
+          "actualRegion": "21",
+          "x": 16819,
+          "z": 6067,
+          "height": 199.4,
+          "slopeDeg": 15.7,
+          "ok": true
+        },
+        {
+          "id": "town_thao_nguyen",
+          "label": "Làng Thảo Nguyên Đỏ",
+          "expectedRegion": "11",
+          "actualRegion": "11",
+          "x": 8986,
+          "z": 1459,
+          "height": 14.5,
+          "slopeDeg": 0.4,
+          "ok": true
+        },
+        {
+          "id": "town_mo_ogre",
+          "label": "Làng mỏ Đá Vụn",
+          "expectedRegion": "12",
+          "actualRegion": "12",
+          "x": 14054,
+          "z": -6758,
+          "height": 494.7,
+          "slopeDeg": 16.6,
+          "ok": true
+        },
+        {
+          "id": "town_khazdur",
+          "label": "Khazdur Ngoại thành",
+          "expectedRegion": "4",
+          "actualRegion": "4",
+          "x": 8832,
+          "z": -6912,
+          "height": 904.3,
+          "slopeDeg": 7.9,
+          "ok": true
+        },
+        {
+          "id": "town_dam_lay",
+          "label": "Làng Đầm Lầy",
+          "expectedRegion": "8",
+          "actualRegion": "8",
+          "x": -1306,
+          "z": 13670,
+          "height": 4.4,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "town_nga_tu",
+          "label": "Thị trấn Ngã Tư",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": -1997,
+          "z": 1997,
+          "height": 10.5,
+          "slopeDeg": 0.5,
+          "ok": true
+        },
+        {
+          "id": "town_coi_xay",
+          "label": "Làng Cối Xay",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": 1997,
+          "z": -1997,
+          "height": 9.3,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "town_tinh_linh",
+          "label": "Làng Tán Lá",
+          "expectedRegion": "2",
+          "actualRegion": "2",
+          "x": -6298,
+          "z": -2534,
+          "height": 16.8,
+          "slopeDeg": 0.2,
+          "ok": true
+        },
+        {
+          "id": "town_hoi_the",
+          "label": "Đá Hội Thề",
+          "expectedRegion": "5",
+          "actualRegion": "5",
+          "x": 1306,
+          "z": -9062,
+          "height": 548.6,
+          "slopeDeg": 75.7,
+          "ok": true
+        },
+        {
+          "id": "town_tho_san",
+          "label": "Làng Thợ Săn",
+          "expectedRegion": "7",
+          "actualRegion": "7",
+          "x": -9446,
+          "z": 13210,
+          "height": 10.7,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "town_vach_gio",
+          "label": "Làng Vách Gió",
+          "expectedRegion": "9",
+          "actualRegion": "9",
+          "x": -8986,
+          "z": -7142,
+          "height": 551,
+          "slopeDeg": 9.9,
+          "ok": true
+        },
+        {
+          "id": "town_tro_den",
+          "label": "Thị trấn Tro Đen",
+          "expectedRegion": "10",
+          "actualRegion": "10",
+          "x": 14592,
+          "z": 13517,
+          "height": 390.6,
+          "slopeDeg": 18.9,
+          "ok": true
+        },
+        {
+          "id": "town_suong_mu",
+          "label": "Làng Sương Mù",
+          "expectedRegion": "13",
+          "actualRegion": "13",
+          "x": 8602,
+          "z": 13056,
+          "height": 21.9,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "town_bo_dong",
+          "label": "Thị trấn Bờ Đông",
+          "expectedRegion": "15",
+          "actualRegion": "15",
+          "x": 16742,
+          "z": 1306,
+          "height": 6,
+          "slopeDeg": 0.2,
+          "ok": true
+        },
+        {
+          "id": "town_bang_ha",
+          "label": "Làng Băng Hà",
+          "expectedRegion": "17",
+          "actualRegion": "17",
+          "x": 2534,
+          "z": -15437,
+          "height": 347.3,
+          "slopeDeg": 8.1,
+          "ok": true
+        },
+        {
+          "id": "town_luc_bao",
+          "label": "Làng Lục Bảo",
+          "expectedRegion": "20",
+          "actualRegion": "20",
+          "x": 6374,
+          "z": 6144,
+          "height": 27.6,
+          "slopeDeg": 0.4,
+          "ok": true
+        },
+        {
+          "id": "town_ho_bac",
+          "label": "Làng Hồ Bạc",
+          "expectedRegion": "18",
+          "actualRegion": "18",
+          "x": -9600,
+          "z": 8525,
+          "height": 13.9,
+          "slopeDeg": 0.3,
+          "ok": true
+        },
+        {
+          "id": "town_cat_do",
+          "label": "Trạm Cát Đỏ",
+          "expectedRegion": "19",
+          "actualRegion": "19",
+          "x": 1997,
+          "z": 6067,
+          "height": 45.8,
+          "slopeDeg": 7.9,
+          "ok": true
+        },
+        {
+          "id": "town_mo_bien",
+          "label": "Làng Mỏ Biên Giới",
+          "expectedRegion": "21",
+          "actualRegion": "21",
+          "x": 14054,
+          "z": 8141,
+          "height": 207.8,
+          "slopeDeg": 6.9,
+          "ok": true
+        },
+        {
+          "id": "town_chien_ma",
+          "label": "Trại Chiến Mã",
+          "expectedRegion": "11",
+          "actualRegion": "11",
+          "x": 6758,
+          "z": -1997,
+          "height": 17.8,
+          "slopeDeg": 0.4,
+          "ok": true
+        },
+        {
+          "id": "town_oni",
+          "label": "Làng Võ Sĩ Oni",
+          "expectedRegion": "14",
+          "actualRegion": "14",
+          "x": 23232,
+          "z": -1843,
+          "height": 271.4,
+          "slopeDeg": 1.1,
+          "ok": true
+        }
+      ],
+      "siteFailures": [],
+      "landmassCount": 9,
+      "landmasses": [
+        {
+          "id": 79,
+          "hasHub": true,
+          "areaKm2": 274.28,
+          "regions": [
+            "1",
+            "4",
+            "5",
+            "11",
+            "12",
+            "15",
+            "21"
+          ]
+        },
+        {
+          "id": 0,
+          "hasHub": false,
+          "areaKm2": 179.89,
+          "regions": [
+            "17"
+          ]
+        },
+        {
+          "id": 213,
+          "hasHub": false,
+          "areaKm2": 146.17,
+          "regions": [
+            "2",
+            "7",
+            "18"
+          ]
+        },
+        {
+          "id": 216,
+          "hasHub": false,
+          "areaKm2": 56.05,
+          "regions": [
+            "13",
+            "20"
+          ]
+        },
+        {
+          "id": 217,
+          "hasHub": false,
+          "areaKm2": 55.69,
+          "regions": [
+            "8",
+            "19"
+          ]
+        },
+        {
+          "id": 258,
+          "hasHub": false,
+          "areaKm2": 52.2,
+          "regions": [
+            "10"
+          ]
+        },
+        {
+          "id": 91,
+          "hasHub": false,
+          "areaKm2": 34.77,
+          "regions": [
+            "12",
+            "15"
+          ]
+        },
+        {
+          "id": 104,
+          "hasHub": false,
+          "areaKm2": 30.07,
+          "regions": [
+            "2",
+            "9"
+          ]
+        },
+        {
+          "id": 7,
+          "hasHub": false,
+          "areaKm2": 24.63,
+          "regions": [
+            "9",
+            "17"
+          ]
+        }
+      ],
+      "intraLandmassSitesWalkablePct": 97.8,
+      "hubMaxDiffM": 0,
+      "s1Layers": {
+        "camY": 18.6,
+        "visiblePeakCount": 2,
+        "layers": [
+          {
+            "distM": 1860,
+            "heightM": 222.4,
+            "elevDeg": 6.25,
+            "rayOffsetDeg": 0
+          },
+          {
+            "distM": 3840,
+            "heightM": 1059,
+            "elevDeg": 15.16,
+            "rayOffsetDeg": 0
+          }
+        ],
+        "hasTwoDistinctLayers": true
+      },
+      "s2GroundY": 326.3,
+      "s2ClearanceM": 773.7,
+      "s2SkyClear": true,
+      "s3PalaceHeight": -95.49,
+      "s3PalaceDepthM": 94.89,
+      "s3CamSeabedY": -95.38,
+      "s3Region": "6",
+      "coralTowersHeight": -10.34,
+      "pierStartH": 1,
+      "pierTipH": -8.8,
+      "region14MaxStep4m": 2.33,
+      "region14MaxSlopeDeg": 31.9,
+      "region6bMaxStep4m": 4.49,
+      "region6bMaxSlopeDeg": 49.3,
+      "minHeight": -117.1,
+      "maxHeight": 1093.1,
+      "regionCentroids": {
+        "1": {
+          "x": -309,
+          "z": -969
+        },
+        "2": {
+          "x": -9455,
+          "z": 576
+        },
+        "4": {
+          "x": 7394,
+          "z": -6091
+        },
+        "5": {
+          "x": 773,
+          "z": -6810
+        },
+        "6": {
+          "x": -12409,
+          "z": -5066
+        },
+        "7": {
+          "x": -7909,
+          "z": 14071
+        },
+        "8": {
+          "x": 801,
+          "z": 14550
+        },
+        "9": {
+          "x": -10272,
+          "z": -8810
+        },
+        "10": {
+          "x": 15084,
+          "z": 15997
+        },
+        "11": {
+          "x": 7097,
+          "z": 145
+        },
+        "12": {
+          "x": 16080,
+          "z": -5729
+        },
+        "13": {
+          "x": 7003,
+          "z": 16419
+        },
+        "14": {
+          "x": 23298,
+          "z": -1394
+        },
+        "15": {
+          "x": 15245,
+          "z": 411
+        },
+        "17": {
+          "x": 5432,
+          "z": -16835
+        },
+        "18": {
+          "x": -8909,
+          "z": 7539
+        },
+        "19": {
+          "x": 448,
+          "z": 8435
+        },
+        "20": {
+          "x": 7309,
+          "z": 8893
+        },
+        "21": {
+          "x": 16887,
+          "z": 6078
+        },
+        "6b": {
+          "x": -13701,
+          "z": 18086
+        }
+      },
+      "landScaleVsOld": 4.3,
+      "normalizedShareRatioVsOld": {
+        "1": 119.6,
+        "2": 110,
+        "4": 51.1,
+        "5": 89.6,
+        "7": 119.4,
+        "8": 64.5,
+        "9": 83.8,
+        "10": 116.8,
+        "11": 104.8,
+        "12": 80.9,
+        "13": 70,
+        "14": 101.6,
+        "15": 138.4,
+        "17": 116,
+        "18": 149.2,
+        "19": 77.1,
+        "20": 62.4,
+        "21": 98.5,
+        "6b": 134.6
+      },
+      "areaOutOfRangeRegions": []
+    },
+    {
+      "id": "variantB",
+      "label": "Phương án B — Hai Đại Lục Rạn Nứt Chéo & Chuỗi Đảo Đuôi Rồng",
+      "description": "Một đại hải lưu chéo Tây Nam – Đông Bắc xẻ đôi thế giới thành Đại lục Rừng-Băng Tây Bắc ([9]-[2]-[18]), Đại lục Hoàng Gia Trung-Đông ([5]-[4]-[1]-[11]-[15]-[21] nối sâu xuống [20]-[13]), cùng Lục địa Băng Cực [17], Đảo Hoang Mạc [19]-[8], Đảo Thảo Nguyên [7], Đảo Đá Vụn [12] và Đảo Lửa Ashkar [10].",
+      "scale": 7.68,
+      "boundsKm": "46.1×46.1 km",
+      "borderFinePct": 11.77,
+      "borderFineMpp": 16,
+      "borderFineKm": 233.02,
+      "borderCoarsePct": 12.32,
+      "borderCoarseMpp": 64,
+      "totalLandAreaKm2": 972.27,
+      "areaKm2ByRegion": {
+        "1": 40.64,
+        "2": 60.96,
+        "4": 61.99,
+        "5": 56.6,
+        "6": 0.5,
+        "7": 63.89,
+        "8": 45.72,
+        "9": 38.41,
+        "10": 63.02,
+        "11": 51.33,
+        "12": 23.22,
+        "13": 49.37,
+        "14": 19.86,
+        "15": 40.71,
+        "17": 193.84,
+        "18": 63.56,
+        "19": 27.25,
+        "20": 32.34,
+        "21": 34.07,
+        "6b": 4.98
+      },
+      "siteChecks": [
+        {
+          "id": "site_hub",
+          "label": "Hub City",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": 0,
+          "z": 0,
+          "height": 0,
+          "slopeDeg": 0,
+          "ok": true
+        },
+        {
+          "id": "site_world_tree",
+          "label": "Thế Giới Thụ",
+          "expectedRegion": "2",
+          "actualRegion": "2",
+          "x": -7680,
+          "z": -422,
+          "height": 76.2,
+          "slopeDeg": 4.7,
+          "ok": true
+        },
+        {
+          "id": "site_dark_elf_entrance",
+          "label": "Lối xuống Vực Hoàng Hôn",
+          "expectedRegion": "3",
+          "actualRegion": "2",
+          "x": -5530,
+          "z": 1997,
+          "height": 40.4,
+          "slopeDeg": 0.5,
+          "ok": true
+        },
+        {
+          "id": "site_dwarf_gate",
+          "label": "Cổng Thiết Sơn",
+          "expectedRegion": "4",
+          "actualRegion": "4",
+          "x": 7680,
+          "z": -5530,
+          "height": 712.8,
+          "slopeDeg": 11.6,
+          "ok": true
+        },
+        {
+          "id": "site_thunder_pillars",
+          "label": "Trụ Sấm Thiên Trụ",
+          "expectedRegion": "5",
+          "actualRegion": "5",
+          "x": 0,
+          "z": -8102,
+          "height": 724.4,
+          "slopeDeg": 5.4,
+          "ok": true
+        },
+        {
+          "id": "site_coral_towers",
+          "label": "Thành San Hô Lam Ngọc",
+          "expectedRegion": "6",
+          "actualRegion": "6",
+          "x": -14976,
+          "z": -422,
+          "height": -12.9,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "site_siren_rocks",
+          "label": "Đá Ngầm Ca",
+          "expectedRegion": "6b",
+          "actualRegion": "6b",
+          "x": -12595,
+          "z": 15514,
+          "height": -14.5,
+          "slopeDeg": 36.8,
+          "ok": true
+        },
+        {
+          "id": "site_fang_city",
+          "label": "Thủ phủ Nanh Vàng",
+          "expectedRegion": "7",
+          "actualRegion": "7",
+          "x": -7680,
+          "z": 14938,
+          "height": 8.4,
+          "slopeDeg": 0,
+          "ok": true
+        },
+        {
+          "id": "site_goblin_entrance",
+          "label": "Lối xuống Mê Cung Đồng Hoang",
+          "expectedRegion": "16",
+          "actualRegion": "7",
+          "x": -4915,
+          "z": 12979,
+          "height": 8.2,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "site_lizard_temple",
+          "label": "Đền Vảy Xanh",
+          "expectedRegion": "8",
+          "actualRegion": "8",
+          "x": 0,
+          "z": 14938,
+          "height": 5.4,
+          "slopeDeg": 0.7,
+          "ok": true
+        },
+        {
+          "id": "site_harpy_nests",
+          "label": "Tổ Người Chim",
+          "expectedRegion": "9",
+          "actualRegion": "9",
+          "x": -7680,
+          "z": -8102,
+          "height": 531.8,
+          "slopeDeg": 6.8,
+          "ok": true
+        },
+        {
+          "id": "site_ashkar",
+          "label": "Thành Ashkar",
+          "expectedRegion": "10",
+          "actualRegion": "10",
+          "x": 13056,
+          "z": 14938,
+          "height": 450,
+          "slopeDeg": 12.3,
+          "ok": true
+        },
+        {
+          "id": "site_orc_camp",
+          "label": "Doanh trại Huyết Nguyệt",
+          "expectedRegion": "11",
+          "actualRegion": "11",
+          "x": 7680,
+          "z": -422,
+          "height": 15.3,
+          "slopeDeg": 0.4,
+          "ok": true
+        },
+        {
+          "id": "site_ogre_den",
+          "label": "Hang Ogre",
+          "expectedRegion": "12",
+          "actualRegion": "12",
+          "x": 15360,
+          "z": -8102,
+          "height": 501.8,
+          "slopeDeg": 14.8,
+          "ok": true
+        },
+        {
+          "id": "site_troll_bridge",
+          "label": "Cầu Troll",
+          "expectedRegion": "13",
+          "actualRegion": "13",
+          "x": 6144,
+          "z": 15134,
+          "height": 12.3,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "site_oni_shrine",
+          "label": "Đền Hồng Nguyệt",
+          "expectedRegion": "14",
+          "actualRegion": "14",
+          "x": 22771,
+          "z": -1651,
+          "height": 230.2,
+          "slopeDeg": 9.4,
+          "ok": true
+        },
+        {
+          "id": "site_east_port",
+          "label": "Cảng Bờ Đông",
+          "expectedRegion": "15",
+          "actualRegion": "15",
+          "x": 17702,
+          "z": -422,
+          "height": 1.2,
+          "slopeDeg": 0.7,
+          "ok": true
+        },
+        {
+          "id": "site_ice_spires",
+          "label": "Trại Băng Hà",
+          "expectedRegion": "17",
+          "actualRegion": "17",
+          "x": 3840,
+          "z": -15782,
+          "height": 427.1,
+          "slopeDeg": 15,
+          "ok": true
+        },
+        {
+          "id": "site_lake_shrine",
+          "label": "Tháp Hồ Gương Bạc",
+          "expectedRegion": "18",
+          "actualRegion": "18",
+          "x": -7680,
+          "z": 7258,
+          "height": 14.6,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "site_desert_pyramid",
+          "label": "Kim Tự Tháp Cát Đỏ",
+          "expectedRegion": "19",
+          "actualRegion": "19",
+          "x": 1152,
+          "z": 7834,
+          "height": 148,
+          "slopeDeg": 6.3,
+          "ok": true
+        },
+        {
+          "id": "site_treehouse",
+          "label": "Làng Cây Lục Bảo",
+          "expectedRegion": "20",
+          "actualRegion": "20",
+          "x": 7680,
+          "z": 7258,
+          "height": 16.3,
+          "slopeDeg": 0.6,
+          "ok": true
+        },
+        {
+          "id": "site_broken_sword",
+          "label": "Thanh Kiếm Gãy",
+          "expectedRegion": "21",
+          "actualRegion": "21",
+          "x": 15360,
+          "z": 7258,
+          "height": 367,
+          "slopeDeg": 3,
+          "ok": true
+        },
+        {
+          "id": "town_valdor",
+          "label": "Valdor (thủ đô Valdoria)",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": 0,
+          "z": -2918,
+          "height": 19.2,
+          "slopeDeg": 5.1,
+          "ok": true
+        },
+        {
+          "id": "town_lumen",
+          "label": "Thánh thành Lumen",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": -2765,
+          "z": -307,
+          "height": 6.9,
+          "slopeDeg": 0,
+          "ok": true
+        },
+        {
+          "id": "town_mercato",
+          "label": "Mercato (thủ đô Mercato)",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": 461,
+          "z": 2534,
+          "height": 6.8,
+          "slopeDeg": 0.3,
+          "ok": true
+        },
+        {
+          "id": "town_lua_vang",
+          "label": "Làng Lúa Vàng",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": 2534,
+          "z": 1459,
+          "height": 5.8,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "town_elarion",
+          "label": "Elarion (thủ đô Sylvaris)",
+          "expectedRegion": "2",
+          "actualRegion": "2",
+          "x": -9139,
+          "z": -1843,
+          "height": 203.4,
+          "slopeDeg": 5.5,
+          "ok": true
+        },
+        {
+          "id": "town_guong_bac",
+          "label": "Thị trấn Gương Bạc",
+          "expectedRegion": "18",
+          "actualRegion": "18",
+          "x": -6451,
+          "z": 6067,
+          "height": 15,
+          "slopeDeg": 0.2,
+          "ok": true
+        },
+        {
+          "id": "town_oc_dao",
+          "label": "Ốc đảo Nanh Vàng",
+          "expectedRegion": "19",
+          "actualRegion": "19",
+          "x": -1766,
+          "z": 6605,
+          "height": 18.4,
+          "slopeDeg": 0.2,
+          "ok": true
+        },
+        {
+          "id": "town_kiem_gay",
+          "label": "Pháo đài Kiếm Gãy",
+          "expectedRegion": "21",
+          "actualRegion": "21",
+          "x": 16819,
+          "z": 6067,
+          "height": 189.9,
+          "slopeDeg": 15.6,
+          "ok": true
+        },
+        {
+          "id": "town_thao_nguyen",
+          "label": "Làng Thảo Nguyên Đỏ",
+          "expectedRegion": "11",
+          "actualRegion": "11",
+          "x": 8986,
+          "z": 1459,
+          "height": 15.9,
+          "slopeDeg": 0.5,
+          "ok": true
+        },
+        {
+          "id": "town_mo_ogre",
+          "label": "Làng mỏ Đá Vụn",
+          "expectedRegion": "12",
+          "actualRegion": "12",
+          "x": 14054,
+          "z": -6758,
+          "height": 547.5,
+          "slopeDeg": 23.9,
+          "ok": true
+        },
+        {
+          "id": "town_khazdur",
+          "label": "Khazdur Ngoại thành",
+          "expectedRegion": "4",
+          "actualRegion": "4",
+          "x": 8832,
+          "z": -6912,
+          "height": 730.4,
+          "slopeDeg": 11.5,
+          "ok": true
+        },
+        {
+          "id": "town_dam_lay",
+          "label": "Làng Đầm Lầy",
+          "expectedRegion": "8",
+          "actualRegion": "8",
+          "x": -1306,
+          "z": 13670,
+          "height": 5.4,
+          "slopeDeg": 0,
+          "ok": true
+        },
+        {
+          "id": "town_nga_tu",
+          "label": "Thị trấn Ngã Tư",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": -1997,
+          "z": 1997,
+          "height": 6.7,
+          "slopeDeg": 0,
+          "ok": true
+        },
+        {
+          "id": "town_coi_xay",
+          "label": "Làng Cối Xay",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": 1997,
+          "z": -1997,
+          "height": 11.2,
+          "slopeDeg": 0.2,
+          "ok": true
+        },
+        {
+          "id": "town_tinh_linh",
+          "label": "Làng Tán Lá",
+          "expectedRegion": "2",
+          "actualRegion": "2",
+          "x": -6298,
+          "z": -2534,
+          "height": 31.2,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "town_hoi_the",
+          "label": "Đá Hội Thề",
+          "expectedRegion": "5",
+          "actualRegion": "5",
+          "x": 1306,
+          "z": -9062,
+          "height": 746.9,
+          "slopeDeg": 15.6,
+          "ok": true
+        },
+        {
+          "id": "town_tho_san",
+          "label": "Làng Thợ Săn",
+          "expectedRegion": "7",
+          "actualRegion": "7",
+          "x": -9446,
+          "z": 13210,
+          "height": 9,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "town_vach_gio",
+          "label": "Làng Vách Gió",
+          "expectedRegion": "9",
+          "actualRegion": "9",
+          "x": -8986,
+          "z": -7142,
+          "height": 440.1,
+          "slopeDeg": 7.7,
+          "ok": true
+        },
+        {
+          "id": "town_tro_den",
+          "label": "Thị trấn Tro Đen",
+          "expectedRegion": "10",
+          "actualRegion": "10",
+          "x": 14592,
+          "z": 13517,
+          "height": 324.2,
+          "slopeDeg": 9.9,
+          "ok": true
+        },
+        {
+          "id": "town_suong_mu",
+          "label": "Làng Sương Mù",
+          "expectedRegion": "13",
+          "actualRegion": "13",
+          "x": 8602,
+          "z": 13056,
+          "height": 28.1,
+          "slopeDeg": 1.9,
+          "ok": true
+        },
+        {
+          "id": "town_bo_dong",
+          "label": "Thị trấn Bờ Đông",
+          "expectedRegion": "15",
+          "actualRegion": "15",
+          "x": 16742,
+          "z": 1306,
+          "height": 6.9,
+          "slopeDeg": 0.4,
+          "ok": true
+        },
+        {
+          "id": "town_bang_ha",
+          "label": "Làng Băng Hà",
+          "expectedRegion": "17",
+          "actualRegion": "17",
+          "x": 2534,
+          "z": -15437,
+          "height": 336,
+          "slopeDeg": 8.7,
+          "ok": true
+        },
+        {
+          "id": "town_luc_bao",
+          "label": "Làng Lục Bảo",
+          "expectedRegion": "20",
+          "actualRegion": "20",
+          "x": 6374,
+          "z": 6144,
+          "height": 13.6,
+          "slopeDeg": 0.3,
+          "ok": true
+        },
+        {
+          "id": "town_ho_bac",
+          "label": "Làng Hồ Bạc",
+          "expectedRegion": "18",
+          "actualRegion": "18",
+          "x": -9600,
+          "z": 8525,
+          "height": 19.6,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "town_cat_do",
+          "label": "Trạm Cát Đỏ",
+          "expectedRegion": "19",
+          "actualRegion": "19",
+          "x": 1997,
+          "z": 6067,
+          "height": 58.3,
+          "slopeDeg": 3.8,
+          "ok": true
+        },
+        {
+          "id": "town_mo_bien",
+          "label": "Làng Mỏ Biên Giới",
+          "expectedRegion": "21",
+          "actualRegion": "21",
+          "x": 14054,
+          "z": 8141,
+          "height": 151.4,
+          "slopeDeg": 6.7,
+          "ok": true
+        },
+        {
+          "id": "town_chien_ma",
+          "label": "Trại Chiến Mã",
+          "expectedRegion": "11",
+          "actualRegion": "11",
+          "x": 6758,
+          "z": -1997,
+          "height": 18.5,
+          "slopeDeg": 0.2,
+          "ok": true
+        },
+        {
+          "id": "town_oni",
+          "label": "Làng Võ Sĩ Oni",
+          "expectedRegion": "14",
+          "actualRegion": "14",
+          "x": 23232,
+          "z": -1843,
+          "height": 276.1,
+          "slopeDeg": 2.6,
+          "ok": true
+        }
+      ],
+      "siteFailures": [],
+      "landmassCount": 7,
+      "landmasses": [
+        {
+          "id": 118,
+          "hasHub": true,
+          "areaKm2": 362.39,
+          "regions": [
+            "1",
+            "4",
+            "5",
+            "10",
+            "11",
+            "13",
+            "15",
+            "17",
+            "20",
+            "21"
+          ]
+        },
+        {
+          "id": 0,
+          "hasHub": false,
+          "areaKm2": 189.51,
+          "regions": [
+            "5",
+            "17"
+          ]
+        },
+        {
+          "id": 119,
+          "hasHub": false,
+          "areaKm2": 185.08,
+          "regions": [
+            "2",
+            "7",
+            "9",
+            "18",
+            "19"
+          ]
+        },
+        {
+          "id": 256,
+          "hasHub": false,
+          "areaKm2": 133.29,
+          "regions": [
+            "1",
+            "7",
+            "8",
+            "13",
+            "19",
+            "20"
+          ]
+        },
+        {
+          "id": 141,
+          "hasHub": false,
+          "areaKm2": 44.22,
+          "regions": [
+            "4",
+            "12",
+            "15"
+          ]
+        },
+        {
+          "id": 284,
+          "hasHub": false,
+          "areaKm2": 27.42,
+          "regions": [
+            "10"
+          ]
+        },
+        {
+          "id": 34,
+          "hasHub": false,
+          "areaKm2": 4.87,
+          "regions": [
+            "17"
+          ]
+        }
+      ],
+      "intraLandmassSitesWalkablePct": 97.8,
+      "hubMaxDiffM": 0,
+      "s1Layers": {
+        "camY": 19.8,
+        "visiblePeakCount": 2,
+        "layers": [
+          {
+            "distM": 1860,
+            "heightM": 264.9,
+            "elevDeg": 7.51,
+            "rayOffsetDeg": 0
+          },
+          {
+            "distM": 4020,
+            "heightM": 887.1,
+            "elevDeg": 12.18,
+            "rayOffsetDeg": 0
+          }
+        ],
+        "hasTwoDistinctLayers": true
+      },
+      "s2GroundY": 347,
+      "s2ClearanceM": 753,
+      "s2SkyClear": true,
+      "s3PalaceHeight": -97.57,
+      "s3PalaceDepthM": 96.97,
+      "s3CamSeabedY": -97.31,
+      "s3Region": "6",
+      "coralTowersHeight": -12.87,
+      "pierStartH": 0,
+      "pierTipH": -10.5,
+      "region14MaxStep4m": 1.66,
+      "region14MaxSlopeDeg": 24.4,
+      "region6bMaxStep4m": 4.97,
+      "region6bMaxSlopeDeg": 51.7,
+      "minHeight": -117.1,
+      "maxHeight": 1028.9,
+      "regionCentroids": {
+        "1": {
+          "x": 833,
+          "z": 485
+        },
+        "2": {
+          "x": -8647,
+          "z": -823
+        },
+        "4": {
+          "x": 6354,
+          "z": -7873
+        },
+        "5": {
+          "x": -599,
+          "z": -7697
+        },
+        "6": {
+          "x": -12626,
+          "z": -5804
+        },
+        "7": {
+          "x": -8094,
+          "z": 15708
+        },
+        "8": {
+          "x": -62,
+          "z": 15539
+        },
+        "9": {
+          "x": -9651,
+          "z": -7908
+        },
+        "10": {
+          "x": 14792,
+          "z": 13369
+        },
+        "11": {
+          "x": 8363,
+          "z": -532
+        },
+        "12": {
+          "x": 15580,
+          "z": -6795
+        },
+        "13": {
+          "x": 5980,
+          "z": 18155
+        },
+        "14": {
+          "x": 23338,
+          "z": -1454
+        },
+        "15": {
+          "x": 16963,
+          "z": -708
+        },
+        "17": {
+          "x": 3418,
+          "z": -18233
+        },
+        "18": {
+          "x": -9329,
+          "z": 6189
+        },
+        "19": {
+          "x": 1137,
+          "z": 8172
+        },
+        "20": {
+          "x": 8208,
+          "z": 6394
+        },
+        "21": {
+          "x": 16333,
+          "z": 7171
+        },
+        "6b": {
+          "x": -13958,
+          "z": 17866
+        }
+      },
+      "landScaleVsOld": 4.75,
+      "normalizedShareRatioVsOld": {
+        "1": 80.3,
+        "2": 128.6,
+        "4": 123.8,
+        "5": 114.6,
+        "7": 139.4,
+        "8": 114.7,
+        "9": 82.4,
+        "10": 128.1,
+        "11": 105.7,
+        "12": 50.6,
+        "13": 106.3,
+        "14": 97.7,
+        "15": 92.9,
+        "17": 103.9,
+        "18": 153.8,
+        "19": 58,
+        "20": 68.5,
+        "21": 56.6,
+        "6b": 90.4
+      },
+      "areaOutOfRangeRegions": []
+    },
+    {
+      "id": "variantC",
+      "label": "Phương án C — Vạn Đảo Chi Hải (10–12 đảo hữu cơ phân mảnh mạnh)",
+      "description": "Quần đảo phân mảnh mạnh kiểu biển Aegean/Indonesia: gần như mọi vùng đất đều tạo thành các hòn đảo hữu cơ mang hình dáng khác nhau (lưỡi liềm, chữ L, bán đảo chia nhánh) ngăn cách bởi các eo biển uốn lượn và biển mở, bao quanh Đế Quốc Trung Tâm [1]-[5]-[4]-[11]-[15]-[21].",
+      "scale": 7.68,
+      "boundsKm": "46.1×46.1 km",
+      "borderFinePct": 15.68,
+      "borderFineMpp": 16,
+      "borderFineKm": 206.16,
+      "borderCoarsePct": 15.88,
+      "borderCoarseMpp": 64,
+      "totalLandAreaKm2": 819.7,
+      "areaKm2ByRegion": {
+        "1": 43.98,
+        "2": 54.47,
+        "4": 38.74,
+        "5": 27.84,
+        "6": 0.53,
+        "7": 64.94,
+        "8": 48.54,
+        "9": 20.53,
+        "10": 62.34,
+        "11": 43.41,
+        "12": 37.41,
+        "13": 20.61,
+        "14": 15.97,
+        "15": 47.5,
+        "17": 151.49,
+        "18": 44.63,
+        "19": 18.48,
+        "20": 21.91,
+        "21": 50.26,
+        "6b": 6.12
+      },
+      "siteChecks": [
+        {
+          "id": "site_hub",
+          "label": "Hub City",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": 0,
+          "z": 0,
+          "height": 0,
+          "slopeDeg": 0,
+          "ok": true
+        },
+        {
+          "id": "site_world_tree",
+          "label": "Thế Giới Thụ",
+          "expectedRegion": "2",
+          "actualRegion": "2",
+          "x": -7680,
+          "z": -422,
+          "height": 177.7,
+          "slopeDeg": 3.6,
+          "ok": true
+        },
+        {
+          "id": "site_dark_elf_entrance",
+          "label": "Lối xuống Vực Hoàng Hôn",
+          "expectedRegion": "3",
+          "actualRegion": "2",
+          "x": -5530,
+          "z": 1997,
+          "height": 93.1,
+          "slopeDeg": 7.2,
+          "ok": true
+        },
+        {
+          "id": "site_dwarf_gate",
+          "label": "Cổng Thiết Sơn",
+          "expectedRegion": "4",
+          "actualRegion": "4",
+          "x": 7680,
+          "z": -5530,
+          "height": 716.8,
+          "slopeDeg": 25.6,
+          "ok": true
+        },
+        {
+          "id": "site_thunder_pillars",
+          "label": "Trụ Sấm Thiên Trụ",
+          "expectedRegion": "5",
+          "actualRegion": "5",
+          "x": 0,
+          "z": -8102,
+          "height": 768.2,
+          "slopeDeg": 8.1,
+          "ok": true
+        },
+        {
+          "id": "site_coral_towers",
+          "label": "Thành San Hô Lam Ngọc",
+          "expectedRegion": "6",
+          "actualRegion": "6",
+          "x": -14976,
+          "z": -422,
+          "height": -11.7,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "site_siren_rocks",
+          "label": "Đá Ngầm Ca",
+          "expectedRegion": "6b",
+          "actualRegion": "6b",
+          "x": -12595,
+          "z": 15514,
+          "height": -53.3,
+          "slopeDeg": 7.5,
+          "ok": true
+        },
+        {
+          "id": "site_fang_city",
+          "label": "Thủ phủ Nanh Vàng",
+          "expectedRegion": "7",
+          "actualRegion": "7",
+          "x": -7680,
+          "z": 14938,
+          "height": 12.9,
+          "slopeDeg": 5.9,
+          "ok": true
+        },
+        {
+          "id": "site_goblin_entrance",
+          "label": "Lối xuống Mê Cung Đồng Hoang",
+          "expectedRegion": "16",
+          "actualRegion": "7",
+          "x": -4915,
+          "z": 12979,
+          "height": 8.1,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "site_lizard_temple",
+          "label": "Đền Vảy Xanh",
+          "expectedRegion": "8",
+          "actualRegion": "8",
+          "x": 0,
+          "z": 14938,
+          "height": 5.9,
+          "slopeDeg": 0,
+          "ok": true
+        },
+        {
+          "id": "site_harpy_nests",
+          "label": "Tổ Người Chim",
+          "expectedRegion": "9",
+          "actualRegion": "9",
+          "x": -7680,
+          "z": -8102,
+          "height": 577.2,
+          "slopeDeg": 2.1,
+          "ok": true
+        },
+        {
+          "id": "site_ashkar",
+          "label": "Thành Ashkar",
+          "expectedRegion": "10",
+          "actualRegion": "10",
+          "x": 13056,
+          "z": 14938,
+          "height": 439.2,
+          "slopeDeg": 15.8,
+          "ok": true
+        },
+        {
+          "id": "site_orc_camp",
+          "label": "Doanh trại Huyết Nguyệt",
+          "expectedRegion": "11",
+          "actualRegion": "11",
+          "x": 7680,
+          "z": -422,
+          "height": 21.8,
+          "slopeDeg": 0.2,
+          "ok": true
+        },
+        {
+          "id": "site_ogre_den",
+          "label": "Hang Ogre",
+          "expectedRegion": "12",
+          "actualRegion": "12",
+          "x": 15360,
+          "z": -8102,
+          "height": 416.1,
+          "slopeDeg": 13.6,
+          "ok": true
+        },
+        {
+          "id": "site_troll_bridge",
+          "label": "Cầu Troll",
+          "expectedRegion": "13",
+          "actualRegion": "13",
+          "x": 6144,
+          "z": 15134,
+          "height": 11.6,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "site_oni_shrine",
+          "label": "Đền Hồng Nguyệt",
+          "expectedRegion": "14",
+          "actualRegion": "14",
+          "x": 22771,
+          "z": -1651,
+          "height": 223.7,
+          "slopeDeg": 9.8,
+          "ok": true
+        },
+        {
+          "id": "site_east_port",
+          "label": "Cảng Bờ Đông",
+          "expectedRegion": "15",
+          "actualRegion": "15",
+          "x": 17702,
+          "z": -422,
+          "height": 1.5,
+          "slopeDeg": 0.7,
+          "ok": true
+        },
+        {
+          "id": "site_ice_spires",
+          "label": "Trại Băng Hà",
+          "expectedRegion": "17",
+          "actualRegion": "17",
+          "x": 3840,
+          "z": -15782,
+          "height": 451.3,
+          "slopeDeg": 14.2,
+          "ok": true
+        },
+        {
+          "id": "site_lake_shrine",
+          "label": "Tháp Hồ Gương Bạc",
+          "expectedRegion": "18",
+          "actualRegion": "18",
+          "x": -7680,
+          "z": 7258,
+          "height": 8.5,
+          "slopeDeg": 0,
+          "ok": true
+        },
+        {
+          "id": "site_desert_pyramid",
+          "label": "Kim Tự Tháp Cát Đỏ",
+          "expectedRegion": "19",
+          "actualRegion": "19",
+          "x": 1152,
+          "z": 7834,
+          "height": 156.7,
+          "slopeDeg": 6.5,
+          "ok": true
+        },
+        {
+          "id": "site_treehouse",
+          "label": "Làng Cây Lục Bảo",
+          "expectedRegion": "20",
+          "actualRegion": "20",
+          "x": 7680,
+          "z": 7258,
+          "height": 25.1,
+          "slopeDeg": 0.3,
+          "ok": true
+        },
+        {
+          "id": "site_broken_sword",
+          "label": "Thanh Kiếm Gãy",
+          "expectedRegion": "21",
+          "actualRegion": "21",
+          "x": 15360,
+          "z": 7258,
+          "height": 368.9,
+          "slopeDeg": 5.8,
+          "ok": true
+        },
+        {
+          "id": "town_valdor",
+          "label": "Valdor (thủ đô Valdoria)",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": 0,
+          "z": -2918,
+          "height": 6.1,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "town_lumen",
+          "label": "Thánh thành Lumen",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": -2765,
+          "z": -307,
+          "height": 5.2,
+          "slopeDeg": 0,
+          "ok": true
+        },
+        {
+          "id": "town_mercato",
+          "label": "Mercato (thủ đô Mercato)",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": 461,
+          "z": 2534,
+          "height": 4.2,
+          "slopeDeg": 0.3,
+          "ok": true
+        },
+        {
+          "id": "town_lua_vang",
+          "label": "Làng Lúa Vàng",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": 2534,
+          "z": 1459,
+          "height": 9.3,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "town_elarion",
+          "label": "Elarion (thủ đô Sylvaris)",
+          "expectedRegion": "2",
+          "actualRegion": "2",
+          "x": -9139,
+          "z": -1843,
+          "height": 206.9,
+          "slopeDeg": 2.5,
+          "ok": true
+        },
+        {
+          "id": "town_guong_bac",
+          "label": "Thị trấn Gương Bạc",
+          "expectedRegion": "18",
+          "actualRegion": "18",
+          "x": -6451,
+          "z": 6067,
+          "height": 8,
+          "slopeDeg": 0,
+          "ok": true
+        },
+        {
+          "id": "town_oc_dao",
+          "label": "Ốc đảo Nanh Vàng",
+          "expectedRegion": "19",
+          "actualRegion": "18",
+          "x": -1766,
+          "z": 6605,
+          "height": 11.8,
+          "slopeDeg": 0.3,
+          "ok": false,
+          "issue": "region=18 (cần '19')"
+        },
+        {
+          "id": "town_kiem_gay",
+          "label": "Pháo đài Kiếm Gãy",
+          "expectedRegion": "21",
+          "actualRegion": "21",
+          "x": 16819,
+          "z": 6067,
+          "height": 259.6,
+          "slopeDeg": 14.3,
+          "ok": true
+        },
+        {
+          "id": "town_thao_nguyen",
+          "label": "Làng Thảo Nguyên Đỏ",
+          "expectedRegion": "11",
+          "actualRegion": "11",
+          "x": 8986,
+          "z": 1459,
+          "height": 10.4,
+          "slopeDeg": 0,
+          "ok": true
+        },
+        {
+          "id": "town_mo_ogre",
+          "label": "Làng mỏ Đá Vụn",
+          "expectedRegion": "12",
+          "actualRegion": "12",
+          "x": 14054,
+          "z": -6758,
+          "height": 522.5,
+          "slopeDeg": 11.1,
+          "ok": true
+        },
+        {
+          "id": "town_khazdur",
+          "label": "Khazdur Ngoại thành",
+          "expectedRegion": "4",
+          "actualRegion": "4",
+          "x": 8832,
+          "z": -6912,
+          "height": 670.8,
+          "slopeDeg": 11.5,
+          "ok": true
+        },
+        {
+          "id": "town_dam_lay",
+          "label": "Làng Đầm Lầy",
+          "expectedRegion": "8",
+          "actualRegion": "7",
+          "x": -1306,
+          "z": 13670,
+          "height": 6.7,
+          "slopeDeg": 0,
+          "ok": false,
+          "issue": "region=7 (cần '8')"
+        },
+        {
+          "id": "town_nga_tu",
+          "label": "Thị trấn Ngã Tư",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": -1997,
+          "z": 1997,
+          "height": 5.4,
+          "slopeDeg": 0,
+          "ok": true
+        },
+        {
+          "id": "town_coi_xay",
+          "label": "Làng Cối Xay",
+          "expectedRegion": "1",
+          "actualRegion": "1",
+          "x": 1997,
+          "z": -1997,
+          "height": 7.1,
+          "slopeDeg": 0.2,
+          "ok": true
+        },
+        {
+          "id": "town_tinh_linh",
+          "label": "Làng Tán Lá",
+          "expectedRegion": "2",
+          "actualRegion": "2",
+          "x": -6298,
+          "z": -2534,
+          "height": 18.8,
+          "slopeDeg": 0.4,
+          "ok": true
+        },
+        {
+          "id": "town_hoi_the",
+          "label": "Đá Hội Thề",
+          "expectedRegion": "5",
+          "actualRegion": "5",
+          "x": 1306,
+          "z": -9062,
+          "height": 627.5,
+          "slopeDeg": 11.2,
+          "ok": true
+        },
+        {
+          "id": "town_tho_san",
+          "label": "Làng Thợ Săn",
+          "expectedRegion": "7",
+          "actualRegion": "7",
+          "x": -9446,
+          "z": 13210,
+          "height": 7.3,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "town_vach_gio",
+          "label": "Làng Vách Gió",
+          "expectedRegion": "9",
+          "actualRegion": "2",
+          "x": -8986,
+          "z": -7142,
+          "height": 433.4,
+          "slopeDeg": 21.3,
+          "ok": false,
+          "issue": "region=2 (cần '9')"
+        },
+        {
+          "id": "town_tro_den",
+          "label": "Thị trấn Tro Đen",
+          "expectedRegion": "10",
+          "actualRegion": "10",
+          "x": 14592,
+          "z": 13517,
+          "height": 362.7,
+          "slopeDeg": 18.3,
+          "ok": true
+        },
+        {
+          "id": "town_suong_mu",
+          "label": "Làng Sương Mù",
+          "expectedRegion": "13",
+          "actualRegion": "13",
+          "x": 8602,
+          "z": 13056,
+          "height": 21.5,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "town_bo_dong",
+          "label": "Thị trấn Bờ Đông",
+          "expectedRegion": "15",
+          "actualRegion": "15",
+          "x": 16742,
+          "z": 1306,
+          "height": 6.5,
+          "slopeDeg": 0.2,
+          "ok": true
+        },
+        {
+          "id": "town_bang_ha",
+          "label": "Làng Băng Hà",
+          "expectedRegion": "17",
+          "actualRegion": "17",
+          "x": 2534,
+          "z": -15437,
+          "height": 375.2,
+          "slopeDeg": 6.7,
+          "ok": true
+        },
+        {
+          "id": "town_luc_bao",
+          "label": "Làng Lục Bảo",
+          "expectedRegion": "20",
+          "actualRegion": "20",
+          "x": 6374,
+          "z": 6144,
+          "height": 30.1,
+          "slopeDeg": 0.2,
+          "ok": true
+        },
+        {
+          "id": "town_ho_bac",
+          "label": "Làng Hồ Bạc",
+          "expectedRegion": "18",
+          "actualRegion": "18",
+          "x": -9600,
+          "z": 8525,
+          "height": 15.4,
+          "slopeDeg": 0.1,
+          "ok": true
+        },
+        {
+          "id": "town_cat_do",
+          "label": "Trạm Cát Đỏ",
+          "expectedRegion": "19",
+          "actualRegion": "19",
+          "x": 1997,
+          "z": 6067,
+          "height": 52.8,
+          "slopeDeg": 2.4,
+          "ok": true
+        },
+        {
+          "id": "town_mo_bien",
+          "label": "Làng Mỏ Biên Giới",
+          "expectedRegion": "21",
+          "actualRegion": "21",
+          "x": 14054,
+          "z": 8141,
+          "height": 185.6,
+          "slopeDeg": 5.2,
+          "ok": true
+        },
+        {
+          "id": "town_chien_ma",
+          "label": "Trại Chiến Mã",
+          "expectedRegion": "11",
+          "actualRegion": "11",
+          "x": 6758,
+          "z": -1997,
+          "height": 19.2,
+          "slopeDeg": 0.2,
+          "ok": true
+        },
+        {
+          "id": "town_oni",
+          "label": "Làng Võ Sĩ Oni",
+          "expectedRegion": "14",
+          "actualRegion": "14",
+          "x": 23232,
+          "z": -1843,
+          "height": 260.5,
+          "slopeDeg": 2.1,
+          "ok": true
+        }
+      ],
+      "siteFailures": [
+        {
+          "id": "town_oc_dao",
+          "label": "Ốc đảo Nanh Vàng",
+          "expectedRegion": "19",
+          "actualRegion": "18",
+          "x": -1766,
+          "z": 6605,
+          "height": 11.8,
+          "slopeDeg": 0.3,
+          "ok": false,
+          "issue": "region=18 (cần '19')"
+        },
+        {
+          "id": "town_dam_lay",
+          "label": "Làng Đầm Lầy",
+          "expectedRegion": "8",
+          "actualRegion": "7",
+          "x": -1306,
+          "z": 13670,
+          "height": 6.7,
+          "slopeDeg": 0,
+          "ok": false,
+          "issue": "region=7 (cần '8')"
+        },
+        {
+          "id": "town_vach_gio",
+          "label": "Làng Vách Gió",
+          "expectedRegion": "9",
+          "actualRegion": "2",
+          "x": -8986,
+          "z": -7142,
+          "height": 433.4,
+          "slopeDeg": 21.3,
+          "ok": false,
+          "issue": "region=2 (cần '9')"
+        }
+      ],
+      "landmassCount": 12,
+      "landmasses": [
+        {
+          "id": 90,
+          "hasHub": true,
+          "areaKm2": 303.42,
+          "regions": [
+            "1",
+            "2",
+            "4",
+            "5",
+            "11",
+            "12",
+            "15",
+            "18",
+            "21"
+          ]
+        },
+        {
+          "id": 210,
+          "hasHub": false,
+          "areaKm2": 87.7,
+          "regions": [
+            "10",
+            "13",
+            "20",
+            "21"
+          ]
+        },
+        {
+          "id": 0,
+          "hasHub": false,
+          "areaKm2": 63.58,
+          "regions": [
+            "5",
+            "17"
+          ]
+        },
+        {
+          "id": 218,
+          "hasHub": false,
+          "areaKm2": 62.71,
+          "regions": [
+            "7",
+            "8"
+          ]
+        },
+        {
+          "id": 203,
+          "hasHub": false,
+          "areaKm2": 59.96,
+          "regions": [
+            "7",
+            "18"
+          ]
+        },
+        {
+          "id": 1,
+          "hasHub": false,
+          "areaKm2": 52.42,
+          "regions": [
+            "17"
+          ]
+        },
+        {
+          "id": 2,
+          "hasHub": false,
+          "areaKm2": 38.26,
+          "regions": [
+            "17"
+          ]
+        },
+        {
+          "id": 88,
+          "hasHub": false,
+          "areaKm2": 37.54,
+          "regions": [
+            "4",
+            "12"
+          ]
+        },
+        {
+          "id": 211,
+          "hasHub": false,
+          "areaKm2": 28.95,
+          "regions": [
+            "8",
+            "13"
+          ]
+        },
+        {
+          "id": 89,
+          "hasHub": false,
+          "areaKm2": 22.42,
+          "regions": [
+            "9"
+          ]
+        },
+        {
+          "id": 201,
+          "hasHub": false,
+          "areaKm2": 21.02,
+          "regions": [
+            "20",
+            "21"
+          ]
+        },
+        {
+          "id": 202,
+          "hasHub": false,
+          "areaKm2": 19.15,
+          "regions": [
+            "19"
+          ]
+        }
+      ],
+      "intraLandmassSitesWalkablePct": 97.8,
+      "hubMaxDiffM": 0,
+      "s1Layers": {
+        "camY": 21,
+        "visiblePeakCount": 2,
+        "layers": [
+          {
+            "distM": 1725,
+            "heightM": 239.4,
+            "elevDeg": 7.22,
+            "rayOffsetDeg": 0
+          },
+          {
+            "distM": 3660,
+            "heightM": 1031.5,
+            "elevDeg": 15.44,
+            "rayOffsetDeg": 0
+          }
+        ],
+        "hasTwoDistinctLayers": true
+      },
+      "s2GroundY": 315.6,
+      "s2ClearanceM": 784.4,
+      "s2SkyClear": true,
+      "s3PalaceHeight": -95.93,
+      "s3PalaceDepthM": 95.33,
+      "s3CamSeabedY": -96.09,
+      "s3Region": "6",
+      "coralTowersHeight": -11.75,
+      "pierStartH": 1,
+      "pierTipH": -8.9,
+      "region14MaxStep4m": 4.13,
+      "region14MaxSlopeDeg": 50,
+      "region6bMaxStep4m": 8.67,
+      "region6bMaxSlopeDeg": 69.8,
+      "minHeight": -117.1,
+      "maxHeight": 1082.3,
+      "regionCentroids": {
+        "1": {
+          "x": 149,
+          "z": -600
+        },
+        "2": {
+          "x": -7405,
+          "z": 70
+        },
+        "4": {
+          "x": 6637,
+          "z": -7529
+        },
+        "5": {
+          "x": 413,
+          "z": -8263
+        },
+        "6": {
+          "x": -12527,
+          "z": -5062
+        },
+        "7": {
+          "x": -8480,
+          "z": 14574
+        },
+        "8": {
+          "x": -904,
+          "z": 16823
+        },
+        "9": {
+          "x": -8889,
+          "z": -8742
+        },
+        "10": {
+          "x": 14571,
+          "z": 13923
+        },
+        "11": {
+          "x": 6372,
+          "z": -1268
+        },
+        "12": {
+          "x": 14383,
+          "z": -8490
+        },
+        "13": {
+          "x": 6980,
+          "z": 14468
+        },
+        "14": {
+          "x": 23231,
+          "z": -2305
+        },
+        "15": {
+          "x": 14451,
+          "z": 284
+        },
+        "17": {
+          "x": 1470,
+          "z": -16468
+        },
+        "18": {
+          "x": -7932,
+          "z": 7910
+        },
+        "19": {
+          "x": 1367,
+          "z": 7993
+        },
+        "20": {
+          "x": 7891,
+          "z": 6389
+        },
+        "21": {
+          "x": 18357,
+          "z": 5290
+        },
+        "6b": {
+          "x": -15023,
+          "z": 17551
+        }
+      },
+      "landScaleVsOld": 4,
+      "normalizedShareRatioVsOld": {
+        "1": 103,
+        "2": 136.3,
+        "4": 91.8,
+        "5": 66.8,
+        "7": 168.1,
+        "8": 144.5,
+        "9": 52.3,
+        "10": 150.3,
+        "11": 106.1,
+        "12": 96.7,
+        "13": 52.6,
+        "14": 93.2,
+        "15": 128.5,
+        "17": 96.3,
+        "18": 128.1,
+        "19": 46.6,
+        "20": 55,
+        "21": 99,
+        "6b": 131.8
+      },
+      "areaOutOfRangeRegions": [
+        "[19]: 18.48 km² (tỉ trọng 46.6% vs kỳ vọng 39.6 km²)"
+      ]
+    }
+  ]
+}
