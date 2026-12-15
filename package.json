@@ -17,6 +17,7 @@
     "qa:tour": "tsx scripts/qaWorldTour.ts",
     "import:data": "tsx scripts/importGameData.ts",
     "qa:data": "tsx scripts/qaGameData.ts",
+    "qa:leveling": "tsx scripts/qaLeveling.ts",
     "build:roads": "tsx scripts/buildRoads.ts",
     "build:terrain": "tsx scripts/buildTerrain.ts",
     "build:textures": "tsx scripts/buildTextures.ts",

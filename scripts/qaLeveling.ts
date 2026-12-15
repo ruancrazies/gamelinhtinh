@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import { GAME_DATA, MONSTERS } from '../src/shared/gameData.ts';
+import { addExp, damageReduction, expToNext, MAX_LEVEL, monsterExpReward, monsterStatsAtLevel, statsAtLevel, type PlayerProgress } from '../src/shared/leveling.ts';
+
+let passed = 0;
+function test(name: string, fn: () => void): void { fn(); passed++; console.log(`  ok  ${name}`); }
+
+console.log(`Leveling QA (${GAME_DATA.source})`);
+
+test('Player stat and EXP curves match workbook acceptance rows', () => {
+  const expected = [
+    [1, 1000, 100, 24, 10, 100],
+    [10, 3189, 214, 53, 21, 4467],
+    [105, 73717, 2213, 791, 287, 216253],
+    [1000, 4991205, 91928, 46015, 16079, 8912509],
+  ];
+  for (const [level, hp, mp, atk, def, exp] of expected) {
+    const s = statsAtLevel(level);
+    assert.deepEqual([s.maxHp, s.maxMp, s.atk, s.def, expToNext(level)], [hp, mp, atk, def, exp], `Level ${level}`);
+  }
+});
+
+test('Damage reduction follows the workbook formula', () => {
+  assert.ok(Math.abs(damageReduction(10, 1) - 0.02) < 1e-12);
+  assert.ok(Math.abs(damageReduction(16079, 1000) - 0.3965717104) < 1e-9);
+});
+
+test('No player curve produces invalid or negative results from 1 to max level', () => {
+  for (let level = 1; level <= MAX_LEVEL; level++) {
+    const s = statsAtLevel(level);
+    for (const n of [s.maxHp, s.maxMp, s.atk, s.def, s.damageReduction, expToNext(level)]) {
+      assert.ok(Number.isFinite(n) && n >= 0, `Level ${level}: ${n}`);
+    }
+  }
+});
+
+test('Slime rewards apply level growth to tier EXP', () => {
+  const slime = MONSTERS.get('slime');
+  assert.ok(slime, 'slime species exists');
+  assert.equal(monsterStatsAtLevel('slime', 1)?.maxHp, 96);
+  assert.equal(monsterExpReward('slime', 1), 18);
+  assert.equal(monsterExpReward('slime', 3), 21);
+});
+
+test('All supported monster species and level ranges produce valid values', () => {
+  for (const m of GAME_DATA.monsters) {
+    if (m.tier < 1 || m.tier > 8) {
+      assert.equal(monsterStatsAtLevel(m.id, m.levelMin), null, `${m.id} unsupported tier`);
+      continue;
+    }
+    for (const level of [m.levelMin, Math.floor((m.levelMin + m.levelMax) / 2), m.levelMax]) {
+      const stats = monsterStatsAtLevel(m.id, level);
+      assert.ok(stats, `${m.id} at ${level}`);
+      for (const n of [stats.maxHp, stats.attack, stats.def, stats.exp]) assert.ok(Number.isFinite(n) && n >= 1, `${m.id} at ${level}: ${n}`);
+    }
+  }
+});
+
+test('Experience preserves overflow, supports multiple levels, and caps at max', () => {
+  const progress: PlayerProgress = { level: 1, exp: 0, bonusMpFromItems: 0 };
+  const result = addExp(progress, expToNext(1) + expToNext(2) + 5);
+  assert.equal(progress.level, 3);
+  assert.equal(progress.exp, 5);
+  assert.deepEqual(result.levels, [2, 3]);
+  const capped: PlayerProgress = { level: MAX_LEVEL - 1, exp: 0, bonusMpFromItems: 0 };
+  const final = addExp(capped, expToNext(MAX_LEVEL - 1) + 999);
+  assert.equal(capped.level, MAX_LEVEL);
+  assert.equal(capped.exp, 0);
+  assert.equal(final.gainedLevels, 1);
+  assert.equal(addExp(capped, 50).acceptedExp, 0);
+});
+
+console.log(`\n${passed} tests passed.`);

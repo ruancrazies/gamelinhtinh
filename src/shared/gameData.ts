@@ -14,6 +14,19 @@ export interface TierDef {
   hp: number;
   damage: number;
   exp: number;
+  def: number;
+}
+
+export interface StatCurveDef { base: number; linear: number; quadratic: number }
+export interface LevelingConfig {
+  maxLevel: number;
+  hp: StatCurveDef;
+  mp: StatCurveDef;
+  atk: StatCurveDef;
+  def: StatCurveDef;
+  exp: { base: number; exponent: number };
+  monsterGrowth: { hp: number; atk: number; def: number; exp: number };
+  damageReduction: { flat: number; levelFactor: number };
 }
 
 export interface RegionTierRange {
@@ -28,6 +41,8 @@ export interface MonsterDef {
   name: string;
   nameVi: string;
   tier: number;
+  levelMin: number;
+  levelMax: number;
   category: string;
   magicType: string;
   /** Hỏa, Thủy, Lôi, Phong, Thổ or a dị nguyên type; '' = none. */
@@ -109,6 +124,7 @@ export interface GameData {
   source: string;
   importedAt: string;
   tiers: TierDef[];
+  leveling: LevelingConfig;
   regions: RegionTierRange[];
   monsters: MonsterDef[];
   skills: MonsterSkillDef[];

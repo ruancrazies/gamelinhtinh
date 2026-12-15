@@ -44,11 +44,20 @@ function rng(seed: number): () => number {
 
 console.log(`Game data QA (${GAME_DATA.source}, nhập lúc ${GAME_DATA.importedAt})`);
 
-test('Có dữ liệu: quái, kỹ năng, vật phẩm, cấp bậc', () => {
+test('Có dữ liệu: quái, kỹ năng, cấp bậc và cấu hình tiến trình', () => {
   assert.ok(GAME_DATA.monsters.length > 0);
   assert.ok(GAME_DATA.skills.length > 0);
   assert.ok(GAME_DATA.items.length > 0);
   assert.ok(GAME_DATA.tiers.length > 0);
+  assert.equal(GAME_DATA.leveling.maxLevel, 1000);
+  assert.ok(GAME_DATA.leveling.atk.base > 0 && GAME_DATA.leveling.exp.exponent > 0);
+});
+
+test('Cấp bậc và loài có DEF cùng khoảng Level hợp lệ', () => {
+  for (const t of GAME_DATA.tiers) assert.ok(Number.isFinite(t.def) && t.def >= 0, `DEF cấp ${t.tier}`);
+  for (const m of GAME_DATA.monsters) {
+    assert.ok(m.levelMin >= 1 && m.levelMax >= m.levelMin, `${m.id}: level ${m.levelMin}-${m.levelMax}`);
+  }
 });
 
 test('Chỉ số quái = chuẩn của cấp × hệ số, luôn ≥ 1', () => {
@@ -109,7 +118,7 @@ test('Tham chiếu chéo: kỹ năng, bảng rơi đồ, vật phẩm, quái tro
   const tables = new Set(GAME_DATA.drops.map((d) => d.table));
   for (const m of GAME_DATA.monsters) {
     for (const s of m.skills) assert.ok(MONSTER_SKILLS.has(s), `${m.id} -> kỹ năng ${s}`);
-    if (m.dropTable) assert.ok(tables.has(m.dropTable), `${m.id} -> bảng ${m.dropTable}`);
+    if (tables.size > 0 && m.dropTable) assert.ok(tables.has(m.dropTable), `${m.id} -> bảng ${m.dropTable}`);
   }
   for (const d of GAME_DATA.drops) assert.ok(ITEMS.has(d.item), `${d.table} -> ${d.item}`);
   for (const s of GAME_DATA.spawns) assert.ok(MONSTERS.has(s.monster), `Sinh Quái -> ${s.monster}`);

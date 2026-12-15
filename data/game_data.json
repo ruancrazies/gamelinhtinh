@@ -1,78 +1,125 @@
 {
- "source": "du_lieu_game_mau.xlsx",
- "importedAt": "2026-12-06T11:01:28.718Z",
+ "source": "du_lieu_game_gamelinhtinh_hoan_thien.xlsx",
+ "importedAt": "2026-12-15T18:20:43.947Z",
  "tiers": [
   {
    "tier": 1,
    "title": "Sơ cấp",
-   "hp": 90,
-   "damage": 7,
-   "exp": 10
+   "hp": 120,
+   "damage": 10,
+   "def": 5,
+   "exp": 18
   },
   {
    "tier": 2,
    "title": "Trung cấp",
-   "hp": 300,
-   "damage": 15,
-   "exp": 40
+   "hp": 450,
+   "damage": 24,
+   "def": 14,
+   "exp": 85
   },
   {
    "tier": 3,
    "title": "Cao cấp",
-   "hp": 1200,
-   "damage": 35,
-   "exp": 150
+   "hp": 1800,
+   "damage": 55,
+   "def": 32,
+   "exp": 380
   },
   {
    "tier": 4,
    "title": "Thượng cấp",
-   "hp": 6000,
-   "damage": 80,
-   "exp": 600
+   "hp": 7500,
+   "damage": 125,
+   "def": 70,
+   "exp": 1600
   },
   {
    "tier": 5,
    "title": "Tinh thông",
-   "hp": 35000,
-   "damage": 200,
-   "exp": 2500
+   "hp": 32000,
+   "damage": 280,
+   "def": 145,
+   "exp": 6500
   },
   {
    "tier": 6,
    "title": "Đại sư",
-   "hp": 250000,
-   "damage": 500,
-   "exp": 10000
+   "hp": 140000,
+   "damage": 620,
+   "def": 290,
+   "exp": 25000
   },
   {
    "tier": 7,
    "title": "Sử thi",
-   "hp": 2500000,
-   "damage": 1500,
-   "exp": 50000
+   "hp": 650000,
+   "damage": 1400,
+   "def": 580,
+   "exp": 95000
   },
   {
    "tier": 8,
    "title": "Huyền thoại",
-   "hp": 40000000,
-   "damage": 6000,
-   "exp": 250000
+   "hp": 3200000,
+   "damage": 3200,
+   "def": 1150,
+   "exp": 350000
   },
   {
    "tier": 9,
    "title": "Thần thoại",
-   "hp": 1500000000,
-   "damage": 50000,
+   "hp": 18000000,
+   "damage": 7500,
+   "def": 2200,
    "exp": 1500000
   },
   {
    "tier": 10,
    "title": "Siêu việt",
-   "hp": 999000000000,
-   "damage": 1000000,
-   "exp": 10000000
+   "hp": 100000000,
+   "damage": 18000,
+   "def": 4200,
+   "exp": 6000000
   }
  ],
+ "leveling": {
+  "maxLevel": 1000,
+  "hp": {
+   "base": 1000,
+   "linear": 0.2,
+   "quadratic": 0.0048
+  },
+  "mp": {
+   "base": 100,
+   "linear": 12,
+   "quadratic": 0.08
+  },
+  "atk": {
+   "base": 24,
+   "linear": 0.12,
+   "quadratic": 0.0018
+  },
+  "def": {
+   "base": 10,
+   "linear": 0.11,
+   "quadratic": 0.0015
+  },
+  "exp": {
+   "base": 100,
+   "exponent": 1.65
+  },
+  "monsterGrowth": {
+   "hp": 0.06,
+   "atk": 0.05,
+   "def": 0.04,
+   "exp": 0.08
+  },
+  "damageReduction": {
+   "flat": 466,
+   "levelFactor": 24
+  }
+ },
  "regions": [
   {
    "region": "1",
@@ -205,6 +252,12 @@
    "name": "Bán Đảo Kiếm Gãy",
    "minTier": 2,
    "maxTier": 5
+  },
+  {
+   "region": "22",
+   "name": "Thiên Đảo",
+   "minTier": 7,
+   "maxTier": 8
   }
  ],
  "monsters": [
@@ -213,6 +266,8 @@
    "name": "Slime",
    "nameVi": "Chất nhờn",
    "tier": 1,
+   "levelMin": 1,
+   "levelMax": 3,
    "category": "Nguyên tố quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -248,6 +303,8 @@
    "name": "Imp",
    "nameVi": "Tiểu quỷ",
    "tier": 1,
+   "levelMin": 2,
+   "levelMax": 4,
    "category": "Ma quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Hỏa",
@@ -282,6 +339,8 @@
    "name": "Kobold",
    "nameVi": "Kobold",
    "tier": 1,
+   "levelMin": 2,
+   "levelMax": 4,
    "category": "Á nhân hoang dã",
    "magicType": "",
    "element": "",
@@ -314,6 +373,8 @@
    "name": "Skeleton",
    "nameVi": "Bộ xương",
    "tier": 1,
+   "levelMin": 2,
+   "levelMax": 4,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -347,9 +408,11 @@
   },
   {
    "id": "giant_rat",
-   "name": "Giant Rat",
+   "name": "Chuột khổng lồ",
    "nameVi": "Chuột khổng lồ",
    "tier": 1,
+   "levelMin": 1,
+   "levelMax": 3,
    "category": "Thú quái",
    "magicType": "",
    "element": "",
@@ -383,6 +446,8 @@
    "name": "Zombie",
    "nameVi": "Thây ma",
    "tier": 1,
+   "levelMin": 3,
+   "levelMax": 5,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -416,9 +481,11 @@
   },
   {
    "id": "giant_insect",
-   "name": "Giant Insect",
+   "name": "Bọ khổng lồ",
    "nameVi": "Bọ khổng lồ",
    "tier": 1,
+   "levelMin": 2,
+   "levelMax": 4,
    "category": "Trùng quái",
    "magicType": "",
    "element": "",
@@ -453,6 +520,8 @@
    "name": "Minor Spirit",
    "nameVi": "Tiểu linh",
    "tier": 1,
+   "levelMin": 1,
+   "levelMax": 3,
    "category": "Nguyên tố quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Phong",
@@ -486,6 +555,8 @@
    "name": "Mandragora",
    "nameVi": "Mandragora",
    "tier": 1,
+   "levelMin": 1,
+   "levelMax": 3,
    "category": "Thực quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -520,6 +591,8 @@
    "name": "Mimic",
    "nameVi": "Rương bẫy",
    "tier": 1,
+   "levelMin": 3,
+   "levelMax": 5,
    "category": "Ma quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Biến Hình",
@@ -552,6 +625,8 @@
    "name": "Dire Wolf",
    "nameVi": "Sói quỷ",
    "tier": 1,
+   "levelMin": 2,
+   "levelMax": 4,
    "category": "Thú quái",
    "magicType": "",
    "element": "",
@@ -586,6 +661,8 @@
    "name": "Giant Bear",
    "nameVi": "Gấu đá",
    "tier": 1,
+   "levelMin": 3,
+   "levelMax": 5,
    "category": "Thú quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -620,6 +697,8 @@
    "name": "Dire Wolf",
    "nameVi": "Sói quỷ (bầy đêm)",
    "tier": 1,
+   "levelMin": 2,
+   "levelMax": 4,
    "category": "Thú quái",
    "magicType": "",
    "element": "",
@@ -650,9 +729,11 @@
   },
   {
    "id": "giant_boar",
-   "name": "Giant Boar",
+   "name": "Lợn rừng khổng lồ",
    "nameVi": "Lợn rừng khổng lồ",
    "tier": 1,
+   "levelMin": 3,
+   "levelMax": 5,
    "category": "Thú quái",
    "magicType": "",
    "element": "",
@@ -684,6 +765,8 @@
    "name": "Satyr",
    "nameVi": "Thần dê",
    "tier": 1,
+   "levelMin": 2,
+   "levelMax": 4,
    "category": "Á nhân hoang dã",
    "magicType": "Ma pháp nguyên tố",
    "element": "Phong",
@@ -716,6 +799,8 @@
    "name": "Gargoyle",
    "nameVi": "Gargoyle non",
    "tier": 1,
+   "levelMin": 2,
+   "levelMax": 4,
    "category": "Nguyên tố quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -748,9 +833,11 @@
   },
   {
    "id": "giant_spider",
-   "name": "Giant Spider",
+   "name": "Nhện khổng lồ",
    "nameVi": "Nhện khổng lồ",
    "tier": 1,
+   "levelMin": 2,
+   "levelMax": 4,
    "category": "Trùng quái",
    "magicType": "",
    "element": "",
@@ -786,6 +873,8 @@
    "name": "Killer Bee",
    "nameVi": "Ong sát thủ",
    "tier": 1,
+   "levelMin": 1,
+   "levelMax": 3,
    "category": "Trùng quái",
    "magicType": "",
    "element": "",
@@ -819,6 +908,8 @@
    "name": "Ghoul",
    "nameVi": "Quỷ ăn xác",
    "tier": 2,
+   "levelMin": 8,
+   "levelMax": 13,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -855,6 +946,8 @@
    "name": "Lesser Wraith",
    "nameVi": "Oan hồn nhỏ",
    "tier": 2,
+   "levelMin": 6,
+   "levelMax": 11,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -890,6 +983,8 @@
    "name": "Harpy",
    "nameVi": "Harpy hoang dã",
    "tier": 2,
+   "levelMin": 6,
+   "levelMax": 11,
    "category": "Á nhân hoang dã",
    "magicType": "Ma pháp nguyên tố",
    "element": "Phong",
@@ -922,9 +1017,11 @@
   },
   {
    "id": "lesser_ogre",
-   "name": "Lesser Ogre",
+   "name": "Ogre lưu vong",
    "nameVi": "Ogre lưu vong",
    "tier": 2,
+   "levelMin": 8,
+   "levelMax": 13,
    "category": "Á nhân hoang dã",
    "magicType": "",
    "element": "",
@@ -957,6 +1054,8 @@
    "name": "Kappa",
    "nameVi": "Hà đồng",
    "tier": 2,
+   "levelMin": 6,
+   "levelMax": 11,
    "category": "Yêu quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -991,6 +1090,8 @@
    "name": "Lesser Merfolk",
    "nameVi": "Người cá hoang",
    "tier": 2,
+   "levelMin": 6,
+   "levelMax": 11,
    "category": "Á nhân hoang dã",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -1025,6 +1126,8 @@
    "name": "Lesser Kitsune",
    "nameVi": "Hồ ly non",
    "tier": 2,
+   "levelMin": 6,
+   "levelMax": 11,
    "category": "Yêu quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Biến Hình",
@@ -1059,6 +1162,8 @@
    "name": "Lesser Tanuki",
    "nameVi": "Lửng chó tinh",
    "tier": 2,
+   "levelMin": 6,
+   "levelMax": 11,
    "category": "Yêu quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Biến Hình",
@@ -1091,6 +1196,8 @@
    "name": "Cyclops",
    "nameVi": "Cự nhân một mắt",
    "tier": 2,
+   "levelMin": 10,
+   "levelMax": 15,
    "category": "Cự thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -1125,6 +1232,8 @@
    "name": "Orc Chieftain",
    "nameVi": "Thủ lĩnh Orc phản loạn",
    "tier": 2,
+   "levelMin": 10,
+   "levelMax": 15,
    "category": "Á nhân hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Cường Hóa",
@@ -1158,6 +1267,8 @@
    "name": "Yamauba",
    "nameVi": "Sơn bà",
    "tier": 2,
+   "levelMin": 8,
+   "levelMax": 13,
    "category": "Yêu quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Biến Hình",
@@ -1190,6 +1301,8 @@
    "name": "Dire Beast",
    "nameVi": "Ác thú",
    "tier": 2,
+   "levelMin": 8,
+   "levelMax": 13,
    "category": "Thú quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Cường Hóa",
@@ -1221,9 +1334,11 @@
   },
   {
    "id": "dullahan",
-   "name": "Dullahan",
+   "name": "Kỵ sĩ không đầu",
    "nameVi": "Kỵ sĩ không đầu",
    "tier": 2,
+   "levelMin": 8,
+   "levelMax": 13,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -1260,6 +1375,8 @@
    "name": "Greater Imp",
    "nameVi": "Đại tiểu quỷ",
    "tier": 2,
+   "levelMin": 8,
+   "levelMax": 13,
    "category": "Ma quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Hỏa",
@@ -1295,6 +1412,8 @@
    "name": "Lesser Devil",
    "nameVi": "Tiểu ác ma hoang",
    "tier": 2,
+   "levelMin": 8,
+   "levelMax": 13,
    "category": "Ma quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -1331,6 +1450,8 @@
    "name": "Centaur chiến binh",
    "nameVi": "Centaur chiến binh lưu vong",
    "tier": 2,
+   "levelMin": 8,
+   "levelMax": 13,
    "category": "Á nhân hoang dã",
    "magicType": "",
    "element": "",
@@ -1363,6 +1484,8 @@
    "name": "Gargoyle",
    "nameVi": "Gargoyle trưởng thành",
    "tier": 3,
+   "levelMin": 19,
+   "levelMax": 27,
    "category": "Nguyên tố quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -1400,6 +1523,8 @@
    "name": "Chimera",
    "nameVi": "Chimera",
    "tier": 3,
+   "levelMin": 19,
+   "levelMax": 27,
    "category": "Thú quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Hỏa",
@@ -1436,6 +1561,8 @@
    "name": "Manticore",
    "nameVi": "Manticore",
    "tier": 3,
+   "levelMin": 19,
+   "levelMax": 27,
    "category": "Thú quái",
    "magicType": "",
    "element": "",
@@ -1472,6 +1599,8 @@
    "name": "Griffin",
    "nameVi": "Sư thứu",
    "tier": 3,
+   "levelMin": 19,
+   "levelMax": 27,
    "category": "Thú quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Phong",
@@ -1507,6 +1636,8 @@
    "name": "Basilisk",
    "nameVi": "Xà vương",
    "tier": 3,
+   "levelMin": 19,
+   "levelMax": 27,
    "category": "Thú quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Biến Hình",
@@ -1541,6 +1672,8 @@
    "name": "Cockatrice",
    "nameVi": "Gà quỷ",
    "tier": 3,
+   "levelMin": 16,
+   "levelMax": 24,
    "category": "Thú quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Biến Hình",
@@ -1576,6 +1709,8 @@
    "name": "Cerberus",
    "nameVi": "Chó ba đầu",
    "tier": 3,
+   "levelMin": 19,
+   "levelMax": 27,
    "category": "Thú quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Hỏa",
@@ -1611,6 +1746,8 @@
    "name": "Hellhound",
    "nameVi": "Chó địa ngục",
    "tier": 3,
+   "levelMin": 19,
+   "levelMax": 27,
    "category": "Thú quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Hỏa",
@@ -1647,6 +1784,8 @@
    "name": "Giant Squid",
    "nameVi": "Mực khổng lồ",
    "tier": 3,
+   "levelMin": 19,
+   "levelMax": 27,
    "category": "Thủy quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -1681,6 +1820,8 @@
    "name": "Lesser Kraken",
    "nameVi": "Kraken non",
    "tier": 4,
+   "levelMin": 36,
+   "levelMax": 50,
    "category": "Thủy quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -1716,6 +1857,8 @@
    "name": "Lesser Lich",
    "nameVi": "Tiểu vu yêu",
    "tier": 4,
+   "levelMin": 36,
+   "levelMax": 50,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -1754,6 +1897,8 @@
    "name": "Tengu cấp cao",
    "nameVi": "Thiên cẩu cấp cao",
    "tier": 4,
+   "levelMin": 36,
+   "levelMax": 50,
    "category": "Yêu quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Phong",
@@ -1790,6 +1935,8 @@
    "name": "Onryō",
    "nameVi": "Oán linh",
    "tier": 4,
+   "levelMin": 36,
+   "levelMax": 50,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -1826,6 +1973,8 @@
    "name": "Kraken",
    "nameVi": "Kraken",
    "tier": 4,
+   "levelMin": 42,
+   "levelMax": 55,
    "category": "Thủy quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -1861,6 +2010,8 @@
    "name": "Great Sea Serpent",
    "nameVi": "Đại hải xà",
    "tier": 4,
+   "levelMin": 36,
+   "levelMax": 50,
    "category": "Thủy quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -1897,6 +2048,8 @@
    "name": "Giant King",
    "nameVi": "Vua khổng lồ sa đọa",
    "tier": 4,
+   "levelMin": 42,
+   "levelMax": 55,
    "category": "Cự thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Lôi",
@@ -1932,6 +2085,8 @@
    "name": "Mountain Giant",
    "nameVi": "Khổng lồ núi",
    "tier": 4,
+   "levelMin": 42,
+   "levelMax": 55,
    "category": "Cự thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -1968,6 +2123,8 @@
    "name": "Lich",
    "nameVi": "Vu yêu",
    "tier": 4,
+   "levelMin": 36,
+   "levelMax": 50,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -2005,6 +2162,8 @@
    "name": "Death Knight Lord",
    "nameVi": "Lãnh chúa hắc kỵ sĩ",
    "tier": 4,
+   "levelMin": 42,
+   "levelMax": 55,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -2041,6 +2200,8 @@
    "name": "Archdemon",
    "nameVi": "Đại ác ma hoang",
    "tier": 4,
+   "levelMin": 42,
+   "levelMax": 55,
    "category": "Ma quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Hỏa",
@@ -2078,6 +2239,8 @@
    "name": "Đại Tengu",
    "nameVi": "Đại Thiên cẩu",
    "tier": 4,
+   "levelMin": 42,
+   "levelMax": 55,
    "category": "Yêu quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Phong",
@@ -2114,6 +2277,8 @@
    "name": "Ancient Treant",
    "nameVi": "Thụ nhân cổ",
    "tier": 5,
+   "levelMin": 69,
+   "levelMax": 85,
    "category": "Thực quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -2151,6 +2316,8 @@
    "name": "Worldroot Beast",
    "nameVi": "Thú rễ Thế Giới Thụ",
    "tier": 5,
+   "levelMin": 69,
+   "levelMax": 85,
    "category": "Thực quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -2185,6 +2352,8 @@
    "name": "Hydra trưởng thành",
    "nameVi": "Hydra trưởng thành",
    "tier": 5,
+   "levelMin": 69,
+   "levelMax": 85,
    "category": "Long thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -2221,6 +2390,8 @@
    "name": "Roc khổng lồ",
    "nameVi": "Đại bàng Roc",
    "tier": 5,
+   "levelMin": 69,
+   "levelMax": 85,
    "category": "Thú quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Phong",
@@ -2257,6 +2428,8 @@
    "name": "Archdevil",
    "nameVi": "Ác ma công tước lưu vong",
    "tier": 5,
+   "levelMin": 69,
+   "levelMax": 85,
    "category": "Ma quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -2294,6 +2467,8 @@
    "name": "True Vampire",
    "nameVi": "Ma cà rồng chân tổ",
    "tier": 5,
+   "levelMin": 69,
+   "levelMax": 85,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -2331,6 +2506,8 @@
    "name": "Ancient Lich",
    "nameVi": "Vu yêu cổ đại",
    "tier": 5,
+   "levelMin": 69,
+   "levelMax": 85,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -2367,6 +2544,8 @@
    "name": "Cửu Vĩ Hồ",
    "nameVi": "Cửu Vĩ Hồ",
    "tier": 5,
+   "levelMin": 69,
+   "levelMax": 85,
    "category": "Yêu quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Biến Hình",
@@ -2404,6 +2583,8 @@
    "name": "Behemoth",
    "nameVi": "Behemoth",
    "tier": 5,
+   "levelMin": 69,
+   "levelMax": 85,
    "category": "Cự thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -2437,9 +2618,11 @@
   },
   {
    "id": "ancient_phoenix",
-   "name": "Ancient Phoenix",
+   "name": "Phượng hoàng cổ",
    "nameVi": "Phượng hoàng cổ",
    "tier": 5,
+   "levelMin": 69,
+   "levelMax": 85,
    "category": "Thú quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Hỏa",
@@ -2475,6 +2658,8 @@
    "name": "High Elemental",
    "nameVi": "Đại nguyên tố",
    "tier": 5,
+   "levelMin": 69,
+   "levelMax": 85,
    "category": "Nguyên tố quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Lôi",
@@ -2511,6 +2696,8 @@
    "name": "Ancient Spirit",
    "nameVi": "Cổ linh",
    "tier": 5,
+   "levelMin": 62,
+   "levelMax": 79,
    "category": "Nguyên tố quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Trị liệu",
@@ -2546,6 +2733,8 @@
    "name": "Titan",
    "nameVi": "Titan",
    "tier": 6,
+   "levelMin": 104,
+   "levelMax": 125,
    "category": "Cự thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Lôi",
@@ -2582,6 +2771,8 @@
    "name": "Colossus",
    "nameVi": "Cự tượng",
    "tier": 6,
+   "levelMin": 104,
+   "levelMax": 125,
    "category": "Nguyên tố quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -2618,6 +2809,8 @@
    "name": "World Behemoth",
    "nameVi": "Behemoth thế giới",
    "tier": 6,
+   "levelMin": 104,
+   "levelMax": 125,
    "category": "Cự thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -2653,6 +2846,8 @@
    "name": "Calamity Phoenix",
    "nameVi": "Phượng hoàng tai ương",
    "tier": 6,
+   "levelMin": 104,
+   "levelMax": 125,
    "category": "Thú quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Hỏa",
@@ -2688,6 +2883,8 @@
    "name": "Great Leviathan",
    "nameVi": "Đại Leviathan",
    "tier": 6,
+   "levelMin": 104,
+   "levelMax": 125,
    "category": "Thủy quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -2723,6 +2920,8 @@
    "name": "Ten-Tails",
    "nameVi": "Thập Vĩ",
    "tier": 6,
+   "levelMin": 104,
+   "levelMax": 125,
    "category": "Cự thú",
    "magicType": "Ma pháp dị nguyên",
    "element": "Không gian",
@@ -2758,6 +2957,8 @@
    "name": "Jörmungandr",
    "nameVi": "Xà thế giới",
    "tier": 6,
+   "levelMin": 104,
+   "levelMax": 125,
    "category": "Long thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -2794,6 +2995,8 @@
    "name": "Leviathan",
    "nameVi": "Leviathan",
    "tier": 6,
+   "levelMin": 104,
+   "levelMax": 125,
    "category": "Thủy quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -2830,6 +3033,8 @@
    "name": "Níðhöggr",
    "nameVi": "Nidhoggr",
    "tier": 7,
+   "levelMin": 153,
+   "levelMax": 185,
    "category": "Long thú",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -2867,6 +3072,8 @@
    "name": "Apophis",
    "nameVi": "Apophis",
    "tier": 7,
+   "levelMin": 153,
+   "levelMax": 185,
    "category": "Long thú",
    "magicType": "Ma pháp dị nguyên",
    "element": "Không gian",
@@ -2902,6 +3109,8 @@
    "name": "Typhon",
    "nameVi": "Typhon",
    "tier": 7,
+   "levelMin": 153,
+   "levelMax": 185,
    "category": "Cự thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Phong",
@@ -2937,6 +3146,8 @@
    "name": "Fenrir",
    "nameVi": "Fenrir",
    "tier": 7,
+   "levelMin": 153,
+   "levelMax": 185,
    "category": "Thú quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Cường Hóa",
@@ -2974,6 +3185,8 @@
    "name": "Jörmungandr",
    "nameVi": "Jörmungandr",
    "tier": 7,
+   "levelMin": 153,
+   "levelMax": 185,
    "category": "Long thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -3010,6 +3223,8 @@
    "name": "Surtr",
    "nameVi": "Surtr",
    "tier": 7,
+   "levelMin": 153,
+   "levelMax": 185,
    "category": "Cự thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Hỏa",
@@ -3044,6 +3259,8 @@
    "name": "Tiamat",
    "nameVi": "Tiamat",
    "tier": 8,
+   "levelMin": 219,
+   "levelMax": 260,
    "category": "Long thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -3082,6 +3299,8 @@
    "name": "Primordial Chaos",
    "nameVi": "Hỗn mang nguyên thủy",
    "tier": 8,
+   "levelMin": 219,
+   "levelMax": 260,
    "category": "Cự thú",
    "magicType": "Ma pháp dị nguyên",
    "element": "Không gian",
@@ -3113,9 +3332,11 @@
   },
   {
    "id": "pangu",
-   "name": "Pangu",
-   "nameVi": "Bàn Cổ",
+   "name": "Thao Thiết",
+   "nameVi": "Thao Thiết",
    "tier": 8,
+   "levelMin": 219,
+   "levelMax": 260,
    "category": "Cự thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -3150,7 +3371,9 @@
    "id": "hundun",
    "name": "Hundun",
    "nameVi": "Hỗn Độn",
-   "tier": 8,
+   "tier": 9,
+   "levelMin": 219,
+   "levelMax": 260,
    "category": "Cự thú",
    "magicType": "Ma pháp dị nguyên",
    "element": "Không gian",
@@ -4054,1163 +4277,1163 @@
  "items": [
   {
    "id": "loi_ma_cap_1",
-   "name": "Lõi ma cấp 1",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "L?i ma c?p 1",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 50,
    "price": 20,
    "dropsOnDeath": true,
-   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 1."
+   "description": "Tinh th? ma l?c k?t t? trong c? th? qu?i v?t c?p 1."
   },
   {
    "id": "loi_ma_cap_2",
-   "name": "Lõi ma cấp 2",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "L?i ma c?p 2",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 50,
    "price": 60,
    "dropsOnDeath": true,
-   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 2."
+   "description": "Tinh th? ma l?c k?t t? trong c? th? qu?i v?t c?p 2."
   },
   {
    "id": "loi_ma_cap_3",
-   "name": "Lõi ma cấp 3",
-   "type": "Nguyên liệu",
-   "rarity": "Khá",
+   "name": "L?i ma c?p 3",
+   "type": "Nguy?n li?u",
+   "rarity": "Kh?",
    "maxStack": 50,
    "price": 200,
    "dropsOnDeath": true,
-   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 3."
+   "description": "Tinh th? ma l?c k?t t? trong c? th? qu?i v?t c?p 3."
   },
   {
    "id": "loi_ma_cap_4",
-   "name": "Lõi ma cấp 4",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "L?i ma c?p 4",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 50,
    "price": 800,
    "dropsOnDeath": true,
-   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 4."
+   "description": "Tinh th? ma l?c k?t t? trong c? th? qu?i v?t c?p 4."
   },
   {
    "id": "loi_ma_cap_5",
-   "name": "Lõi ma cấp 5",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "L?i ma c?p 5",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 50,
    "price": 3200,
    "dropsOnDeath": true,
-   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 5."
+   "description": "Tinh th? ma l?c k?t t? trong c? th? qu?i v?t c?p 5."
   },
   {
    "id": "loi_ma_cap_6",
-   "name": "Lõi ma cấp 6",
-   "type": "Nguyên liệu",
-   "rarity": "Sử thi",
+   "name": "L?i ma c?p 6",
+   "type": "Nguy?n li?u",
+   "rarity": "S? thi",
    "maxStack": 50,
    "price": 12000,
    "dropsOnDeath": true,
-   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 6."
+   "description": "Tinh th? ma l?c k?t t? trong c? th? qu?i v?t c?p 6."
   },
   {
    "id": "loi_ma_cap_7",
-   "name": "Lõi ma cấp 7",
-   "type": "Nguyên liệu",
-   "rarity": "Sử thi",
+   "name": "L?i ma c?p 7",
+   "type": "Nguy?n li?u",
+   "rarity": "S? thi",
    "maxStack": 50,
    "price": 48000,
    "dropsOnDeath": true,
-   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 7."
+   "description": "Tinh th? ma l?c k?t t? trong c? th? qu?i v?t c?p 7."
   },
   {
    "id": "loi_ma_cap_8",
-   "name": "Lõi ma cấp 8",
-   "type": "Nguyên liệu",
-   "rarity": "Huyền thoại",
+   "name": "L?i ma c?p 8",
+   "type": "Nguy?n li?u",
+   "rarity": "Huy?n tho?i",
    "maxStack": 50,
    "price": 200000,
    "dropsOnDeath": true,
-   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 8."
+   "description": "Tinh th? ma l?c k?t t? trong c? th? qu?i v?t c?p 8."
   },
   {
    "id": "gel_chat_nhon",
-   "name": "Gel chất nhờn",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "Gel ch?t nh?n",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 5,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Chất nhờn."
+   "description": "Nguy?n li?u l?y t? Ch?t nh?n."
   },
   {
    "id": "sung_tieu_quy",
-   "name": "Sừng tiểu quỷ",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "S?ng ti?u qu?",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 5,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Tiểu quỷ."
+   "description": "Nguy?n li?u l?y t? Ti?u qu?."
   },
   {
    "id": "vay_kobold",
-   "name": "Vảy kobold",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "V?y kobold",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 5,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Kobold."
+   "description": "Nguy?n li?u l?y t? Kobold."
   },
   {
    "id": "xuong_muc",
-   "name": "Xương mục",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "X??ng m?c",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 5,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Bộ xương."
+   "description": "Nguy?n li?u l?y t? B? x??ng."
   },
   {
    "id": "duoi_chuot_khong_lo",
-   "name": "Đuôi chuột khổng lồ",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "?u?i chu?t kh?ng l?",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 5,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Chuột khổng lồ."
+   "description": "Nguy?n li?u l?y t? Chu?t kh?ng l?."
   },
   {
    "id": "thit_thoi",
-   "name": "Thịt thối",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "Th?t th?i",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 5,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Thây ma."
+   "description": "Nguy?n li?u l?y t? Th?y ma."
   },
   {
    "id": "vo_giap_bo",
-   "name": "Vỏ giáp bọ",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "V? gi?p b?",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 5,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Bọ khổng lồ."
+   "description": "Nguy?n li?u l?y t? B? kh?ng l?."
   },
   {
    "id": "bui_linh_quang",
-   "name": "Bụi linh quang",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "B?i linh quang",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 5,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Tiểu linh."
+   "description": "Nguy?n li?u l?y t? Ti?u linh."
   },
   {
    "id": "re_mandragora",
-   "name": "Rễ mandragora",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "R? mandragora",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 5,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Mandragora."
+   "description": "Nguy?n li?u l?y t? Mandragora."
   },
   {
    "id": "luoi_ruong_bay",
-   "name": "Lưỡi rương bẫy",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "L??i r??ng b?y",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 5,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Rương bẫy."
+   "description": "Nguy?n li?u l?y t? R??ng b?y."
   },
   {
    "id": "da_soi_quy",
-   "name": "Da sói quỷ",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "Da s?i qu?",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 5,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Sói quỷ."
+   "description": "Nguy?n li?u l?y t? S?i qu?."
   },
   {
    "id": "da_gau_da",
-   "name": "Da gấu đá",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "Da g?u ??",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 5,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Gấu đá."
+   "description": "Nguy?n li?u l?y t? G?u ??."
   },
   {
    "id": "nanh_lon_rung",
-   "name": "Nanh lợn rừng",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "Nanh l?n r?ng",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 5,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Lợn rừng khổng lồ."
+   "description": "Nguy?n li?u l?y t? L?n r?ng kh?ng l?."
   },
   {
    "id": "sao_xuong_than_de",
-   "name": "Sáo xương thần dê",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "S?o x??ng th?n d?",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 5,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Thần dê."
+   "description": "Nguy?n li?u l?y t? Th?n d?."
   },
   {
    "id": "manh_da_gargoyle",
-   "name": "Mảnh đá gargoyle",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "M?nh ?? gargoyle",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 5,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Gargoyle non."
+   "description": "Nguy?n li?u l?y t? Gargoyle non."
   },
   {
    "id": "to_nhen_khong_lo",
-   "name": "Tơ nhện khổng lồ",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "T? nh?n kh?ng l?",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 5,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Nhện khổng lồ."
+   "description": "Nguy?n li?u l?y t? Nh?n kh?ng l?."
   },
   {
    "id": "ngoi_ong_sat_thu",
-   "name": "Ngòi ong sát thủ",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "Ng?i ong s?t th?",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 5,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Ong sát thủ."
+   "description": "Nguy?n li?u l?y t? Ong s?t th?."
   },
   {
    "id": "mong_quy_an_xac",
-   "name": "Móng quỷ ăn xác",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "M?ng qu? ?n x?c",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 15,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Quỷ ăn xác."
+   "description": "Nguy?n li?u l?y t? Qu? ?n x?c."
   },
   {
    "id": "tro_oan_hon",
-   "name": "Tro oan hồn",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "Tro oan h?n",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 15,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Oan hồn nhỏ."
+   "description": "Nguy?n li?u l?y t? Oan h?n nh?."
   },
   {
    "id": "long_harpy",
-   "name": "Lông harpy",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "L?ng harpy",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 15,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Harpy hoang dã."
+   "description": "Nguy?n li?u l?y t? Harpy hoang d?."
   },
   {
    "id": "rang_ogre",
-   "name": "Răng ogre",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "R?ng ogre",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 15,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Ogre lưu vong."
+   "description": "Nguy?n li?u l?y t? Ogre l?u vong."
   },
   {
    "id": "mai_ha_dong",
-   "name": "Mai hà đồng",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "Mai h? ??ng",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 15,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Hà đồng."
+   "description": "Nguy?n li?u l?y t? H? ??ng."
   },
   {
    "id": "vay_nguoi_ca",
-   "name": "Vảy người cá",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "V?y ng??i c?",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 15,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Người cá hoang."
+   "description": "Nguy?n li?u l?y t? Ng??i c? hoang."
   },
   {
    "id": "duoi_ho_ly",
-   "name": "Đuôi hồ ly",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "?u?i h? ly",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 15,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Hồ ly non."
+   "description": "Nguy?n li?u l?y t? H? ly non."
   },
   {
    "id": "la_bien_hinh",
-   "name": "Lá biến hình",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "L? bi?n h?nh",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 15,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Lửng chó tinh."
+   "description": "Nguy?n li?u l?y t? L?ng ch? tinh."
   },
   {
    "id": "mat_cu_nhan",
-   "name": "Mắt cự nhân",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "M?t c? nh?n",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 15,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Cự nhân một mắt."
+   "description": "Nguy?n li?u l?y t? C? nh?n m?t m?t."
   },
   {
    "id": "huy_hieu_toc_truong",
-   "name": "Huy hiệu tộc trưởng",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "Huy hi?u t?c tr??ng",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 15,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Thủ lĩnh Orc phản loạn."
+   "description": "Nguy?n li?u l?y t? Th? l?nh Orc ph?n lo?n."
   },
   {
    "id": "toc_son_ba",
-   "name": "Tóc sơn bà",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "T?c s?n b?",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 15,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Sơn bà."
+   "description": "Nguy?n li?u l?y t? S?n b?."
   },
   {
    "id": "nanh_ac_thu",
-   "name": "Nanh ác thú",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "Nanh ?c th?",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 15,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Ác thú."
+   "description": "Nguy?n li?u l?y t? ?c th?."
   },
   {
    "id": "giap_ky_si_khong_dau",
-   "name": "Giáp kỵ sĩ không đầu",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "Gi?p k? s? kh?ng ??u",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 15,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Kỵ sĩ không đầu."
+   "description": "Nguy?n li?u l?y t? K? s? kh?ng ??u."
   },
   {
    "id": "mau_ac_ma",
-   "name": "Máu ác ma",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "M?u ?c ma",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 15,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Tiểu ác ma hoang."
+   "description": "Nguy?n li?u l?y t? Ti?u ?c ma hoang."
   },
   {
    "id": "cung_go_centaur",
-   "name": "Cung gỗ centaur",
-   "type": "Nguyên liệu",
-   "rarity": "Thường",
+   "name": "Cung g? centaur",
+   "type": "Nguy?n li?u",
+   "rarity": "Th??ng",
    "maxStack": 99,
    "price": 15,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Centaur chiến binh lưu vong."
+   "description": "Nguy?n li?u l?y t? Centaur chi?n binh l?u vong."
   },
   {
    "id": "duoi_ran_chimera",
-   "name": "Đuôi rắn chimera",
-   "type": "Nguyên liệu",
-   "rarity": "Khá",
+   "name": "?u?i r?n chimera",
+   "type": "Nguy?n li?u",
+   "rarity": "Kh?",
    "maxStack": 99,
    "price": 50,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Chimera."
+   "description": "Nguy?n li?u l?y t? Chimera."
   },
   {
    "id": "gai_duoi_manticore",
-   "name": "Gai đuôi manticore",
-   "type": "Nguyên liệu",
-   "rarity": "Khá",
+   "name": "Gai ?u?i manticore",
+   "type": "Nguy?n li?u",
+   "rarity": "Kh?",
    "maxStack": 99,
    "price": 50,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Manticore."
+   "description": "Nguy?n li?u l?y t? Manticore."
   },
   {
    "id": "long_su_thuu",
-   "name": "Lông sư thứu",
-   "type": "Nguyên liệu",
-   "rarity": "Khá",
+   "name": "L?ng s? th?u",
+   "type": "Nguy?n li?u",
+   "rarity": "Kh?",
    "maxStack": 99,
    "price": 50,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Sư thứu."
+   "description": "Nguy?n li?u l?y t? S? th?u."
   },
   {
    "id": "vay_xa_vuong",
-   "name": "Vảy xà vương",
-   "type": "Nguyên liệu",
-   "rarity": "Khá",
+   "name": "V?y x? v??ng",
+   "type": "Nguy?n li?u",
+   "rarity": "Kh?",
    "maxStack": 99,
    "price": 50,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Xà vương."
+   "description": "Nguy?n li?u l?y t? X? v??ng."
   },
   {
    "id": "long_ga_quy",
-   "name": "Lông gà quỷ",
-   "type": "Nguyên liệu",
-   "rarity": "Khá",
+   "name": "L?ng g? qu?",
+   "type": "Nguy?n li?u",
+   "rarity": "Kh?",
    "maxStack": 99,
    "price": 50,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Gà quỷ."
+   "description": "Nguy?n li?u l?y t? G? qu?."
   },
   {
    "id": "dau_cho_ba_dau",
-   "name": "Đầu chó ba đầu",
-   "type": "Nguyên liệu",
-   "rarity": "Khá",
+   "name": "??u ch? ba ??u",
+   "type": "Nguy?n li?u",
+   "rarity": "Kh?",
    "maxStack": 99,
    "price": 50,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Chó ba đầu."
+   "description": "Nguy?n li?u l?y t? Ch? ba ??u."
   },
   {
    "id": "long_cho_dia_nguc",
-   "name": "Lông chó địa ngục",
-   "type": "Nguyên liệu",
-   "rarity": "Khá",
+   "name": "L?ng ch? ??a ng?c",
+   "type": "Nguy?n li?u",
+   "rarity": "Kh?",
    "maxStack": 99,
    "price": 50,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Chó địa ngục."
+   "description": "Nguy?n li?u l?y t? Ch? ??a ng?c."
   },
   {
    "id": "xuc_tu_muc",
-   "name": "Xúc tu mực",
-   "type": "Nguyên liệu",
-   "rarity": "Khá",
+   "name": "X?c tu m?c",
+   "type": "Nguy?n li?u",
+   "rarity": "Kh?",
    "maxStack": 99,
    "price": 50,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Mực khổng lồ."
+   "description": "Nguy?n li?u l?y t? M?c kh?ng l?."
   },
   {
    "id": "xuc_tu_kraken",
-   "name": "Xúc tu kraken",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "X?c tu kraken",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 200,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Kraken non."
+   "description": "Nguy?n li?u l?y t? Kraken non."
   },
   {
    "id": "hop_hon_vo",
-   "name": "Hộp hồn vỡ",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "H?p h?n v?",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 200,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Tiểu vu yêu."
+   "description": "Nguy?n li?u l?y t? Ti?u vu y?u."
   },
   {
    "id": "quat_long_thien_cau",
-   "name": "Quạt lông thiên cẩu",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "Qu?t l?ng thi?n c?u",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 200,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Thiên cẩu cấp cao."
+   "description": "Nguy?n li?u l?y t? Thi?n c?u c?p cao."
   },
   {
    "id": "toc_oan_linh",
-   "name": "Tóc oán linh",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "T?c o?n linh",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 200,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Oán linh."
+   "description": "Nguy?n li?u l?y t? O?n linh."
   },
   {
    "id": "vay_hai_xa",
-   "name": "Vảy hải xà",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "V?y h?i x?",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 200,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Đại hải xà."
+   "description": "Nguy?n li?u l?y t? ??i h?i x?."
   },
   {
    "id": "vuong_mien_da",
-   "name": "Vương miện đá",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "V??ng mi?n ??",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 200,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Vua khổng lồ sa đọa."
+   "description": "Nguy?n li?u l?y t? Vua kh?ng l? sa ??a."
   },
   {
    "id": "da_tim_nui",
-   "name": "Đá tim núi",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "?? tim n?i",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 200,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Khổng lồ núi."
+   "description": "Nguy?n li?u l?y t? Kh?ng l? n?i."
   },
   {
    "id": "hop_hon",
-   "name": "Hộp hồn",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "H?p h?n",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 200,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Vu yêu."
+   "description": "Nguy?n li?u l?y t? Vu y?u."
   },
   {
    "id": "giap_hac_ky_si",
-   "name": "Giáp hắc kỵ sĩ",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "Gi?p h?c k? s?",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 200,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Lãnh chúa hắc kỵ sĩ."
+   "description": "Nguy?n li?u l?y t? L?nh ch?a h?c k? s?."
   },
   {
    "id": "sung_dai_ac_ma",
-   "name": "Sừng đại ác ma",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "S?ng ??i ?c ma",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 200,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Đại ác ma hoang."
+   "description": "Nguy?n li?u l?y t? ??i ?c ma hoang."
   },
   {
    "id": "loi_go_co_thu",
-   "name": "Lõi gỗ cổ thụ",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "L?i g? c? th?",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 800,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Thụ nhân cổ."
+   "description": "Nguy?n li?u l?y t? Th? nh?n c?."
   },
   {
    "id": "tinh_hoa_ancient_treant",
-   "name": "Tinh hoa Thụ nhân cổ",
-   "type": "Đặc biệt",
-   "rarity": "Sử thi",
+   "name": "Tinh hoa Th? nh?n c?",
+   "type": "??c bi?t",
+   "rarity": "S? thi",
    "maxStack": 1,
    "price": 8000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Thụ nhân cổ. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a Th? nh?n c?. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "re_the_gioi_thu",
-   "name": "Rễ Thế Giới Thụ",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "R? Th? Gi?i Th?",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 800,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Thú rễ Thế Giới Thụ."
+   "description": "Nguy?n li?u l?y t? Th? r? Th? Gi?i Th?."
   },
   {
    "id": "tinh_hoa_worldroot_beast",
-   "name": "Tinh hoa Thú rễ Thế Giới Thụ",
-   "type": "Đặc biệt",
-   "rarity": "Sử thi",
+   "name": "Tinh hoa Th? r? Th? Gi?i Th?",
+   "type": "??c bi?t",
+   "rarity": "S? thi",
    "maxStack": 1,
    "price": 8000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Thú rễ Thế Giới Thụ. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a Th? r? Th? Gi?i Th?. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "vay_hydra",
-   "name": "Vảy hydra",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "V?y hydra",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 800,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Hydra trưởng thành."
+   "description": "Nguy?n li?u l?y t? Hydra tr??ng th?nh."
   },
   {
    "id": "tinh_hoa_hydra_truong_thanh",
-   "name": "Tinh hoa Hydra trưởng thành",
-   "type": "Đặc biệt",
-   "rarity": "Sử thi",
+   "name": "Tinh hoa Hydra tr??ng th?nh",
+   "type": "??c bi?t",
+   "rarity": "S? thi",
    "maxStack": 1,
    "price": 8000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Hydra trưởng thành. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a Hydra tr??ng th?nh. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "long_roc",
-   "name": "Lông roc",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "L?ng roc",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 800,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Đại bàng Roc."
+   "description": "Nguy?n li?u l?y t? ??i b?ng Roc."
   },
   {
    "id": "tinh_hoa_roc_khong_lo",
-   "name": "Tinh hoa Đại bàng Roc",
-   "type": "Đặc biệt",
-   "rarity": "Sử thi",
+   "name": "Tinh hoa ??i b?ng Roc",
+   "type": "??c bi?t",
+   "rarity": "S? thi",
    "maxStack": 1,
    "price": 8000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Đại bàng Roc. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a ??i b?ng Roc. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "an_khe_uoc",
-   "name": "Ấn khế ước",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "?n kh? ??c",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 800,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Ác ma công tước lưu vong."
+   "description": "Nguy?n li?u l?y t? ?c ma c?ng t??c l?u vong."
   },
   {
    "id": "tinh_hoa_archdevil",
-   "name": "Tinh hoa Ác ma công tước lưu vong",
-   "type": "Đặc biệt",
-   "rarity": "Sử thi",
+   "name": "Tinh hoa ?c ma c?ng t??c l?u vong",
+   "type": "??c bi?t",
+   "rarity": "S? thi",
    "maxStack": 1,
    "price": 8000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Ác ma công tước lưu vong. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a ?c ma c?ng t??c l?u vong. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "nanh_ma_ca_rong",
-   "name": "Nanh ma cà rồng",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "Nanh ma c? r?ng",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 800,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Ma cà rồng chân tổ."
+   "description": "Nguy?n li?u l?y t? Ma c? r?ng ch?n t?."
   },
   {
    "id": "tinh_hoa_true_vampire",
-   "name": "Tinh hoa Ma cà rồng chân tổ",
-   "type": "Đặc biệt",
-   "rarity": "Sử thi",
+   "name": "Tinh hoa Ma c? r?ng ch?n t?",
+   "type": "??c bi?t",
+   "rarity": "S? thi",
    "maxStack": 1,
    "price": 8000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Ma cà rồng chân tổ. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a Ma c? r?ng ch?n t?. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "hop_hon_co",
-   "name": "Hộp hồn cổ",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "H?p h?n c?",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 800,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Vu yêu cổ đại."
+   "description": "Nguy?n li?u l?y t? Vu y?u c? ??i."
   },
   {
    "id": "tinh_hoa_ancient_lich",
-   "name": "Tinh hoa Vu yêu cổ đại",
-   "type": "Đặc biệt",
-   "rarity": "Sử thi",
+   "name": "Tinh hoa Vu y?u c? ??i",
+   "type": "??c bi?t",
+   "rarity": "S? thi",
    "maxStack": 1,
    "price": 8000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Vu yêu cổ đại. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a Vu y?u c? ??i. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "duoi_cuu_vi",
-   "name": "Đuôi cửu vĩ",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "?u?i c?u v?",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 800,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Cửu Vĩ Hồ."
+   "description": "Nguy?n li?u l?y t? C?u V? H?."
   },
   {
    "id": "tinh_hoa_cuu_vi_ho",
-   "name": "Tinh hoa Cửu Vĩ Hồ",
-   "type": "Đặc biệt",
-   "rarity": "Sử thi",
+   "name": "Tinh hoa C?u V? H?",
+   "type": "??c bi?t",
+   "rarity": "S? thi",
    "maxStack": 1,
    "price": 8000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Cửu Vĩ Hồ. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a C?u V? H?. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "sung_behemoth",
-   "name": "Sừng behemoth",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "S?ng behemoth",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 800,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Behemoth."
+   "description": "Nguy?n li?u l?y t? Behemoth."
   },
   {
    "id": "tinh_hoa_behemoth",
    "name": "Tinh hoa Behemoth",
-   "type": "Đặc biệt",
-   "rarity": "Sử thi",
+   "type": "??c bi?t",
+   "rarity": "S? thi",
    "maxStack": 1,
    "price": 8000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Behemoth. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a Behemoth. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "long_phuong_hoang",
-   "name": "Lông phượng hoàng",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "L?ng ph??ng ho?ng",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 800,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Phượng hoàng cổ."
+   "description": "Nguy?n li?u l?y t? Ph??ng ho?ng c?."
   },
   {
    "id": "tinh_hoa_ancient_phoenix",
-   "name": "Tinh hoa Phượng hoàng cổ",
-   "type": "Đặc biệt",
-   "rarity": "Sử thi",
+   "name": "Tinh hoa Ph??ng ho?ng c?",
+   "type": "??c bi?t",
+   "rarity": "S? thi",
    "maxStack": 1,
    "price": 8000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Phượng hoàng cổ. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a Ph??ng ho?ng c?. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "tinh_the_nguyen_to",
-   "name": "Tinh thể nguyên tố",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "Tinh th? nguy?n t?",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 800,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Đại nguyên tố."
+   "description": "Nguy?n li?u l?y t? ??i nguy?n t?."
   },
   {
    "id": "tinh_hoa_high_elemental",
-   "name": "Tinh hoa Đại nguyên tố",
-   "type": "Đặc biệt",
-   "rarity": "Sử thi",
+   "name": "Tinh hoa ??i nguy?n t?",
+   "type": "??c bi?t",
+   "rarity": "S? thi",
    "maxStack": 1,
    "price": 8000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Đại nguyên tố. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a ??i nguy?n t?. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "bui_co_linh",
-   "name": "Bụi cổ linh",
-   "type": "Nguyên liệu",
-   "rarity": "Hiếm",
+   "name": "B?i c? linh",
+   "type": "Nguy?n li?u",
+   "rarity": "Hi?m",
    "maxStack": 99,
    "price": 800,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Cổ linh."
+   "description": "Nguy?n li?u l?y t? C? linh."
   },
   {
    "id": "tinh_hoa_ancient_spirit",
-   "name": "Tinh hoa Cổ linh",
-   "type": "Đặc biệt",
-   "rarity": "Sử thi",
+   "name": "Tinh hoa C? linh",
+   "type": "??c bi?t",
+   "rarity": "S? thi",
    "maxStack": 1,
    "price": 8000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Cổ linh. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a C? linh. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "tim_titan",
    "name": "Tim titan",
-   "type": "Nguyên liệu",
-   "rarity": "Sử thi",
+   "type": "Nguy?n li?u",
+   "rarity": "S? thi",
    "maxStack": 99,
    "price": 3000,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Titan."
+   "description": "Nguy?n li?u l?y t? Titan."
   },
   {
    "id": "tinh_hoa_titan",
    "name": "Tinh hoa Titan",
-   "type": "Đặc biệt",
-   "rarity": "Sử thi",
+   "type": "??c bi?t",
+   "rarity": "S? thi",
    "maxStack": 1,
    "price": 30000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Titan. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a Titan. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "loi_cu_tuong",
-   "name": "Lõi cự tượng",
-   "type": "Nguyên liệu",
-   "rarity": "Sử thi",
+   "name": "L?i c? t??ng",
+   "type": "Nguy?n li?u",
+   "rarity": "S? thi",
    "maxStack": 99,
    "price": 3000,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Cự tượng."
+   "description": "Nguy?n li?u l?y t? C? t??ng."
   },
   {
    "id": "tinh_hoa_colossus",
-   "name": "Tinh hoa Cự tượng",
-   "type": "Đặc biệt",
-   "rarity": "Sử thi",
+   "name": "Tinh hoa C? t??ng",
+   "type": "??c bi?t",
+   "rarity": "S? thi",
    "maxStack": 1,
    "price": 30000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Cự tượng. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a C? t??ng. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "sung_behemoth_co",
-   "name": "Sừng behemoth cổ",
-   "type": "Nguyên liệu",
-   "rarity": "Sử thi",
+   "name": "S?ng behemoth c?",
+   "type": "Nguy?n li?u",
+   "rarity": "S? thi",
    "maxStack": 99,
    "price": 3000,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Behemoth thế giới."
+   "description": "Nguy?n li?u l?y t? Behemoth th? gi?i."
   },
   {
    "id": "tinh_hoa_world_behemoth",
-   "name": "Tinh hoa Behemoth thế giới",
-   "type": "Đặc biệt",
-   "rarity": "Sử thi",
+   "name": "Tinh hoa Behemoth th? gi?i",
+   "type": "??c bi?t",
+   "rarity": "S? thi",
    "maxStack": 1,
    "price": 30000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Behemoth thế giới. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a Behemoth th? gi?i. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "long_phuong_tai_uong",
-   "name": "Lông phượng tai ương",
-   "type": "Nguyên liệu",
-   "rarity": "Sử thi",
+   "name": "L?ng ph??ng tai ??ng",
+   "type": "Nguy?n li?u",
+   "rarity": "S? thi",
    "maxStack": 99,
    "price": 3000,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Phượng hoàng tai ương."
+   "description": "Nguy?n li?u l?y t? Ph??ng ho?ng tai ??ng."
   },
   {
    "id": "tinh_hoa_calamity_phoenix",
-   "name": "Tinh hoa Phượng hoàng tai ương",
-   "type": "Đặc biệt",
-   "rarity": "Sử thi",
+   "name": "Tinh hoa Ph??ng ho?ng tai ??ng",
+   "type": "??c bi?t",
+   "rarity": "S? thi",
    "maxStack": 1,
    "price": 30000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Phượng hoàng tai ương. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a Ph??ng ho?ng tai ??ng. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "vay_leviathan",
-   "name": "Vảy leviathan",
-   "type": "Nguyên liệu",
-   "rarity": "Sử thi",
+   "name": "V?y leviathan",
+   "type": "Nguy?n li?u",
+   "rarity": "S? thi",
    "maxStack": 99,
    "price": 3000,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Đại Leviathan."
+   "description": "Nguy?n li?u l?y t? ??i Leviathan."
   },
   {
    "id": "tinh_hoa_great_leviathan",
-   "name": "Tinh hoa Đại Leviathan",
-   "type": "Đặc biệt",
-   "rarity": "Sử thi",
+   "name": "Tinh hoa ??i Leviathan",
+   "type": "??c bi?t",
+   "rarity": "S? thi",
    "maxStack": 1,
    "price": 30000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Đại Leviathan. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a ??i Leviathan. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "duoi_thap_vi",
-   "name": "Đuôi thập vĩ",
-   "type": "Nguyên liệu",
-   "rarity": "Sử thi",
+   "name": "?u?i th?p v?",
+   "type": "Nguy?n li?u",
+   "rarity": "S? thi",
    "maxStack": 99,
    "price": 3000,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Thập Vĩ."
+   "description": "Nguy?n li?u l?y t? Th?p V?."
   },
   {
    "id": "tinh_hoa_ten_tails",
-   "name": "Tinh hoa Thập Vĩ",
-   "type": "Đặc biệt",
-   "rarity": "Sử thi",
+   "name": "Tinh hoa Th?p V?",
+   "type": "??c bi?t",
+   "rarity": "S? thi",
    "maxStack": 1,
    "price": 30000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Thập Vĩ. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a Th?p V?. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "vay_xa_the_gioi",
-   "name": "Vảy xà thế giới",
-   "type": "Nguyên liệu",
-   "rarity": "Sử thi",
+   "name": "V?y x? th? gi?i",
+   "type": "Nguy?n li?u",
+   "rarity": "S? thi",
    "maxStack": 99,
    "price": 3000,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Xà thế giới."
+   "description": "Nguy?n li?u l?y t? X? th? gi?i."
   },
   {
    "id": "tinh_hoa_jormungandr",
-   "name": "Tinh hoa Xà thế giới",
-   "type": "Đặc biệt",
-   "rarity": "Sử thi",
+   "name": "Tinh hoa X? th? gi?i",
+   "type": "??c bi?t",
+   "rarity": "S? thi",
    "maxStack": 1,
    "price": 30000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Xà thế giới. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a X? th? gi?i. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "tinh_hoa_leviathan",
    "name": "Tinh hoa Leviathan",
-   "type": "Đặc biệt",
-   "rarity": "Sử thi",
+   "type": "??c bi?t",
+   "rarity": "S? thi",
    "maxStack": 1,
    "price": 30000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Leviathan. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a Leviathan. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "vay_nidhoggr",
-   "name": "Vảy Nidhoggr",
-   "type": "Nguyên liệu",
-   "rarity": "Sử thi",
+   "name": "V?y Nidhoggr",
+   "type": "Nguy?n li?u",
+   "rarity": "S? thi",
    "maxStack": 99,
    "price": 12000,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Nidhoggr."
+   "description": "Nguy?n li?u l?y t? Nidhoggr."
   },
   {
    "id": "tinh_hoa_nidhoggr",
    "name": "Tinh hoa Nidhoggr",
-   "type": "Đặc biệt",
-   "rarity": "Huyền thoại",
+   "type": "??c bi?t",
+   "rarity": "Huy?n tho?i",
    "maxStack": 1,
    "price": 120000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Nidhoggr. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a Nidhoggr. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "vay_apophis",
-   "name": "Vảy Apophis",
-   "type": "Nguyên liệu",
-   "rarity": "Sử thi",
+   "name": "V?y Apophis",
+   "type": "Nguy?n li?u",
+   "rarity": "S? thi",
    "maxStack": 99,
    "price": 12000,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Apophis."
+   "description": "Nguy?n li?u l?y t? Apophis."
   },
   {
    "id": "tinh_hoa_apophis",
    "name": "Tinh hoa Apophis",
-   "type": "Đặc biệt",
-   "rarity": "Huyền thoại",
+   "type": "??c bi?t",
+   "rarity": "Huy?n tho?i",
    "maxStack": 1,
    "price": 120000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Apophis. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a Apophis. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "mat_bao_typhon",
-   "name": "Mắt bão typhon",
-   "type": "Nguyên liệu",
-   "rarity": "Sử thi",
+   "name": "M?t b?o typhon",
+   "type": "Nguy?n li?u",
+   "rarity": "S? thi",
    "maxStack": 99,
    "price": 12000,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Typhon."
+   "description": "Nguy?n li?u l?y t? Typhon."
   },
   {
    "id": "tinh_hoa_typhon",
    "name": "Tinh hoa Typhon",
-   "type": "Đặc biệt",
-   "rarity": "Huyền thoại",
+   "type": "??c bi?t",
+   "rarity": "Huy?n tho?i",
    "maxStack": 1,
    "price": 120000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Typhon. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a Typhon. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "nanh_fenrir",
    "name": "Nanh Fenrir",
-   "type": "Nguyên liệu",
-   "rarity": "Sử thi",
+   "type": "Nguy?n li?u",
+   "rarity": "S? thi",
    "maxStack": 99,
    "price": 12000,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Fenrir."
+   "description": "Nguy?n li?u l?y t? Fenrir."
   },
   {
    "id": "tinh_hoa_fenrir",
    "name": "Tinh hoa Fenrir",
-   "type": "Đặc biệt",
-   "rarity": "Huyền thoại",
+   "type": "??c bi?t",
+   "rarity": "Huy?n tho?i",
    "maxStack": 1,
    "price": 120000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Fenrir. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a Fenrir. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "tinh_hoa_jormungandr_2",
-   "name": "Tinh hoa Jörmungandr",
-   "type": "Đặc biệt",
-   "rarity": "Huyền thoại",
+   "name": "Tinh hoa J?rmungandr",
+   "type": "??c bi?t",
+   "rarity": "Huy?n tho?i",
    "maxStack": 1,
    "price": 120000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Jörmungandr. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a J?rmungandr. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "manh_kiem_lua",
-   "name": "Mảnh kiếm lửa",
-   "type": "Nguyên liệu",
-   "rarity": "Sử thi",
+   "name": "M?nh ki?m l?a",
+   "type": "Nguy?n li?u",
+   "rarity": "S? thi",
    "maxStack": 99,
    "price": 12000,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Surtr."
+   "description": "Nguy?n li?u l?y t? Surtr."
   },
   {
    "id": "tinh_hoa_surtr",
    "name": "Tinh hoa Surtr",
-   "type": "Đặc biệt",
-   "rarity": "Huyền thoại",
+   "type": "??c bi?t",
+   "rarity": "Huy?n tho?i",
    "maxStack": 1,
    "price": 120000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Surtr. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a Surtr. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "vay_tiamat",
-   "name": "Vảy Tiamat",
-   "type": "Nguyên liệu",
-   "rarity": "Huyền thoại",
+   "name": "V?y Tiamat",
+   "type": "Nguy?n li?u",
+   "rarity": "Huy?n tho?i",
    "maxStack": 99,
    "price": 50000,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Tiamat."
+   "description": "Nguy?n li?u l?y t? Tiamat."
   },
   {
    "id": "tinh_hoa_tiamat",
    "name": "Tinh hoa Tiamat",
-   "type": "Đặc biệt",
-   "rarity": "Huyền thoại",
+   "type": "??c bi?t",
+   "rarity": "Huy?n tho?i",
    "maxStack": 1,
    "price": 500000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Tiamat. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a Tiamat. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "manh_hon_mang",
-   "name": "Mảnh hỗn mang",
-   "type": "Nguyên liệu",
-   "rarity": "Huyền thoại",
+   "name": "M?nh h?n mang",
+   "type": "Nguy?n li?u",
+   "rarity": "Huy?n tho?i",
    "maxStack": 99,
    "price": 50000,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Hỗn mang nguyên thủy."
+   "description": "Nguy?n li?u l?y t? H?n mang nguy?n th?y."
   },
   {
    "id": "tinh_hoa_primordial_chaos",
-   "name": "Tinh hoa Hỗn mang nguyên thủy",
-   "type": "Đặc biệt",
-   "rarity": "Huyền thoại",
+   "name": "Tinh hoa H?n mang nguy?n th?y",
+   "type": "??c bi?t",
+   "rarity": "Huy?n tho?i",
    "maxStack": 1,
    "price": 500000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Hỗn mang nguyên thủy. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a H?n mang nguy?n th?y. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "riu_da_ban_co",
-   "name": "Rìu đá Bàn Cổ",
-   "type": "Nguyên liệu",
-   "rarity": "Huyền thoại",
+   "name": "R?u ?? B?n C?",
+   "type": "Nguy?n li?u",
+   "rarity": "Huy?n tho?i",
    "maxStack": 99,
    "price": 50000,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Bàn Cổ."
+   "description": "Nguy?n li?u l?y t? B?n C?."
   },
   {
    "id": "tinh_hoa_pangu",
-   "name": "Tinh hoa Bàn Cổ",
-   "type": "Đặc biệt",
-   "rarity": "Huyền thoại",
+   "name": "Tinh hoa B?n C?",
+   "type": "??c bi?t",
+   "rarity": "Huy?n tho?i",
    "maxStack": 1,
    "price": 500000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Bàn Cổ. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a B?n C?. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   },
   {
    "id": "manh_hon_don",
-   "name": "Mảnh hỗn độn",
-   "type": "Nguyên liệu",
-   "rarity": "Huyền thoại",
+   "name": "M?nh h?n ??n",
+   "type": "Nguy?n li?u",
+   "rarity": "Huy?n tho?i",
    "maxStack": 99,
    "price": 50000,
    "dropsOnDeath": true,
-   "description": "Nguyên liệu lấy từ Hỗn Độn."
+   "description": "Nguy?n li?u l?y t? H?n ??n."
   },
   {
    "id": "tinh_hoa_hundun",
-   "name": "Tinh hoa Hỗn Độn",
-   "type": "Đặc biệt",
-   "rarity": "Huyền thoại",
+   "name": "Tinh hoa H?n ??n",
+   "type": "??c bi?t",
+   "rarity": "Huy?n tho?i",
    "maxStack": 1,
    "price": 500000,
    "dropsOnDeath": false,
-   "description": "Phần ma lực tinh túy nhất của Hỗn Độn. Không rơi khi chết (GDD Ch.1: một số món đặc biệt không thể rơi)."
+   "description": "Ph?n ma l?c tinh t?y nh?t c?a H?n ??n. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
   }
  ],
  "drops": [
@@ -6116,7 +6339,7 @@
    "rate": 0.03,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_worldroot_beast",
@@ -6140,7 +6363,7 @@
    "rate": 0.03,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_hydra_truong_thanh",
@@ -6164,7 +6387,7 @@
    "rate": 0.03,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_roc_khong_lo",
@@ -6188,7 +6411,7 @@
    "rate": 0.03,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_archdevil",
@@ -6212,7 +6435,7 @@
    "rate": 0.03,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_true_vampire",
@@ -6236,7 +6459,7 @@
    "rate": 0.03,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_ancient_lich",
@@ -6260,7 +6483,7 @@
    "rate": 0.03,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_cuu_vi_ho",
@@ -6284,7 +6507,7 @@
    "rate": 0.03,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_behemoth",
@@ -6308,7 +6531,7 @@
    "rate": 0.03,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_ancient_phoenix",
@@ -6332,7 +6555,7 @@
    "rate": 0.03,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_high_elemental",
@@ -6356,7 +6579,7 @@
    "rate": 0.03,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_ancient_spirit",
@@ -6380,7 +6603,7 @@
    "rate": 0.03,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_titan",
@@ -6404,7 +6627,7 @@
    "rate": 0.08,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_colossus",
@@ -6428,7 +6651,7 @@
    "rate": 0.08,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_world_behemoth",
@@ -6452,7 +6675,7 @@
    "rate": 0.08,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_calamity_phoenix",
@@ -6476,7 +6699,7 @@
    "rate": 0.08,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_great_leviathan",
@@ -6500,7 +6723,7 @@
    "rate": 0.08,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_ten_tails",
@@ -6524,7 +6747,7 @@
    "rate": 0.08,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_jormungandr",
@@ -6548,7 +6771,7 @@
    "rate": 0.08,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_leviathan",
@@ -6572,7 +6795,7 @@
    "rate": 0.08,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_nidhoggr",
@@ -6596,7 +6819,7 @@
    "rate": 0.15,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_apophis",
@@ -6620,7 +6843,7 @@
    "rate": 0.15,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_typhon",
@@ -6644,7 +6867,7 @@
    "rate": 0.15,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_fenrir",
@@ -6668,7 +6891,7 @@
    "rate": 0.15,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_jormungandr_2",
@@ -6692,7 +6915,7 @@
    "rate": 0.15,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_surtr",
@@ -6716,7 +6939,7 @@
    "rate": 0.15,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_tiamat",
@@ -6740,7 +6963,7 @@
    "rate": 0.25,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_primordial_chaos",
@@ -6764,7 +6987,7 @@
    "rate": 0.25,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_pangu",
@@ -6788,7 +7011,7 @@
    "rate": 0.25,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   },
   {
    "table": "drop_hundun",
@@ -6812,7 +7035,7 @@
    "rate": 0.25,
    "min": 1,
    "max": 1,
-   "condition": "Chỉ người gây sát thương nhiều nhất"
+   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
   }
  ],
  "spawns": [

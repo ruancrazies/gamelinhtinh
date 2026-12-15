@@ -1,0 +1,96 @@
+/** Level progression and level-scaled monster values. Pure TypeScript for client/server reuse. */
+import { GAME_DATA, MONSTERS, TIERS, type LevelingConfig } from './gameData.ts';
+
+export interface PlayerProgress {
+  level: number;
+  /** Experience accumulated toward the next level. */
+  exp: number;
+  bonusMpFromItems: number;
+}
+
+export interface PlayerLevelStats { maxHp: number; maxMp: number; atk: number; def: number; damageReduction: number }
+export interface MonsterLevelStats { level: number; maxHp: number; attack: number; def: number; exp: number }
+export interface LevelUpResult { gainedLevels: number; levels: number[]; acceptedExp: number }
+
+export const LEVELING: LevelingConfig = GAME_DATA.leveling;
+export const MAX_LEVEL = LEVELING.maxLevel;
+
+const boundedLevel = (level: number): number => Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number.isFinite(level) ? level : 1)));
+const curve = (c: { base: number; linear: number; quadratic: number }, level: number): number => {
+  const n = level - 1;
+  return Math.max(1, Math.round(c.base * (1 + c.linear * n + c.quadratic * n * n)));
+};
+const additiveCurve = (c: { base: number; linear: number; quadratic: number }, level: number): number => {
+  const n = level - 1;
+  return Math.max(1, Math.round(c.base + c.linear * n + c.quadratic * n * n));
+};
+
+export function expToNext(level: number): number {
+  const l = boundedLevel(level);
+  return Math.max(1, Math.round(LEVELING.exp.base * l ** LEVELING.exp.exponent));
+}
+
+export function damageReduction(def: number, level: number): number {
+  const safeDef = Math.max(0, Number.isFinite(def) ? def : 0);
+  const safeLevel = boundedLevel(level);
+  const { flat, levelFactor } = LEVELING.damageReduction;
+  return safeDef / (safeDef + flat + levelFactor * safeLevel);
+}
+
+export function statsAtLevel(level: number, bonusMpFromItems = 0): PlayerLevelStats {
+  const l = boundedLevel(level);
+  return {
+    maxHp: curve(LEVELING.hp, l),
+    maxMp: Math.max(1, additiveCurve(LEVELING.mp, l) + Math.round(Math.max(0, bonusMpFromItems))),
+    atk: curve(LEVELING.atk, l),
+    def: curve(LEVELING.def, l),
+    damageReduction: damageReduction(curve(LEVELING.def, l), l),
+  };
+}
+
+/** Adds XP in place, preserving overflow and stopping cleanly at the configured cap. */
+export function addExp(state: PlayerProgress, amount: number): LevelUpResult {
+  const levels: number[] = [];
+  state.level = boundedLevel(state.level);
+  state.exp = Math.max(0, Number.isFinite(state.exp) ? state.exp : 0);
+  state.bonusMpFromItems = Math.max(0, Number.isFinite(state.bonusMpFromItems) ? state.bonusMpFromItems : 0);
+  const acceptedExp = Math.max(0, Math.floor(Number.isFinite(amount) ? amount : 0));
+  if (state.level >= MAX_LEVEL || acceptedExp <= 0) {
+    if (state.level >= MAX_LEVEL) state.exp = 0;
+    return { gainedLevels: 0, levels, acceptedExp: 0 };
+  }
+  state.exp += acceptedExp;
+  while (state.level < MAX_LEVEL) {
+    const needed = expToNext(state.level);
+    if (state.exp < needed) break;
+    state.exp -= needed;
+    state.level++;
+    levels.push(state.level);
+  }
+  if (state.level >= MAX_LEVEL) state.exp = 0;
+  return { gainedLevels: levels.length, levels, acceptedExp };
+}
+
+function getMonsterAtLevel(speciesId: string, level: number): MonsterLevelStats | null {
+  const species = MONSTERS.get(speciesId);
+  if (!species || species.tier < 1 || species.tier > 8) return null;
+  const tier = TIERS.get(species.tier);
+  if (!tier || tier.hp <= 0 || tier.damage <= 0 || tier.def <= 0 || tier.exp <= 0) return null;
+  const safeLevel = Math.max(species.levelMin, Math.min(species.levelMax, Math.floor(Number.isFinite(level) ? level : species.levelMin)));
+  const delta = safeLevel - species.levelMin;
+  return {
+    level: safeLevel,
+    maxHp: Math.max(1, Math.round(tier.hp * species.hpMult * (1 + LEVELING.monsterGrowth.hp * delta))),
+    attack: Math.max(1, Math.round(tier.damage * species.damageMult * (1 + LEVELING.monsterGrowth.atk * delta))),
+    def: Math.max(1, Math.round(tier.def * (1 + LEVELING.monsterGrowth.def * delta))),
+    exp: Math.max(1, Math.round(tier.exp * (1 + LEVELING.monsterGrowth.exp * delta))),
+  };
+}
+
+export function monsterStatsAtLevel(speciesId: string, level: number): MonsterLevelStats | null {
+  return getMonsterAtLevel(speciesId, level);
+}
+
+export function monsterExpReward(speciesId: string, level: number): number {
+  return getMonsterAtLevel(speciesId, level)?.exp ?? 0;
+}

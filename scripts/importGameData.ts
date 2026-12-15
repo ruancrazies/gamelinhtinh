@@ -25,7 +25,7 @@ import type {
   TierDef,
 } from '../src/shared/gameData.ts';
 
-const SRC = process.argv[2] ?? 'data/du_lieu_game_mau.xlsx';
+const SRC = process.argv[2] ?? 'docs/du_lieu_game_gamelinhtinh_hoan_thien.xlsx';
 const OUT = 'data/game_data.json';
 
 // ------------------------------------------------------------------------------------------ zip + xml
@@ -167,13 +167,57 @@ const list = (s: string): string[] => s.split(/[,;]/).map((x) => x.trim()).filte
 // ------------------------------------------------------------------------------------------ build
 const book = readWorkbook(SRC);
 
-const tiers: TierDef[] = rows(book, 'Cấp Bậc', ['Cấp bậc', 'Máu chuẩn', 'Sát thương chuẩn', 'EXP chuẩn']).map((r) => {
+function cell(sheet: string, address: string): Cell {
+  const grid = book.get(sheet);
+  const row = Number(address.replace(/[A-Z]+/g, ''));
+  return grid?.get(row)?.get(colIndex(address)) ?? null;
+}
+function cellNumber(sheet: string, address: string): number {
+  const value = cell(sheet, address);
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string') {
+    const parsed = Number(value.trim().replace(',', '.'));
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  throw new Error(`Thiếu tham số số tại sheet "${sheet}" ô ${address}.`);
+}
+function percentAt(sheet: string, address: string): number {
+  const value = cell(sheet, address);
+  const match = typeof value === 'string' ? /([+-]?\d+(?:[.,]\d+)?)\s*%/.exec(value) : null;
+  if (!match) throw new Error(`Không đọc được phần trăm tại sheet "${sheet}" ô ${address}.`);
+  return Number(match[1].replace(',', '.')) / 100;
+}
+const curve = (row: number) => ({
+  base: cellNumber('Đường Cong Chỉ Số', `B${row}`),
+  linear: cellNumber('Đường Cong Chỉ Số', `C${row}`),
+  quadratic: cellNumber('Đường Cong Chỉ Số', `D${row}`),
+});
+const levelCells = book.get('Đường Cong Chỉ Số');
+if (!levelCells) throw new Error('Workbook thiếu sheet "Đường Cong Chỉ Số".');
+const maxLevel = Math.max(...[...levelCells.values()].map((r) => r.get(1)).filter((v): v is number => typeof v === 'number'));
+const reductionFormula = String(cell('Đường Cong Chỉ Số', 'E9') ?? '');
+const reductionMatch = /DEF\s*\/\s*\(\s*DEF\s*\+\s*(\d+(?:\.\d+)?)\s*\+\s*(\d+(?:\.\d+)?)\s*\*\s*L/i.exec(reductionFormula);
+if (!reductionMatch) throw new Error('Không đọc được công thức giảm sát thương từ ô E9.');
+const leveling: GameData['leveling'] = {
+  maxLevel,
+  hp: curve(6), mp: curve(7), atk: curve(8), def: curve(9),
+  exp: { base: cellNumber('Đường Cong Chỉ Số', 'B10'), exponent: cellNumber('Đường Cong Chỉ Số', 'C10') },
+  monsterGrowth: {
+    hp: percentAt('Đường Cong Chỉ Số', 'H5'), atk: percentAt('Đường Cong Chỉ Số', 'H6'),
+    def: percentAt('Đường Cong Chỉ Số', 'H7'), exp: percentAt('Đường Cong Chỉ Số', 'H8'),
+  },
+  damageReduction: { flat: Number(reductionMatch[1]), levelFactor: Number(reductionMatch[2]) },
+};
+if (!Number.isFinite(maxLevel) || maxLevel < 1) throw new Error('Không xác định được level tối đa từ bảng mốc.');
+
+const tiers: TierDef[] = rows(book, 'Cấp Bậc', ['Cấp bậc', 'Máu chuẩn', 'Sát thương chuẩn', 'DEF chuẩn', 'EXP chuẩn']).map((r) => {
   const where = `Cấp Bậc dòng ${r.__row}`;
   return {
     tier: num(r, 'Cấp bậc', 0, where),
     title: str(r, 'Danh hiệu'),
     hp: num(r, 'Máu chuẩn', 0, where),
     damage: num(r, 'Sát thương chuẩn', 0, where),
+    def: num(r, 'DEF chuẩn', 0, where),
     exp: num(r, 'EXP chuẩn', 0, where),
   };
 });
@@ -195,11 +239,13 @@ for (const r of rows(book, 'Quái Vật', ['ID', 'Tên', 'Cấp Bậc', 'Hệ s�
     if (!id && str(r, 'Tên')) warn(`${where}: thiếu ID, bỏ qua`);
     continue;
   }
-  monsters.push({
+  const monster: MonsterDef = {
     id,
     name: str(r, 'Tên'),
     nameVi: str(r, 'Tên tiếng Việt') || str(r, 'Tên'),
     tier: num(r, 'Cấp Bậc', 1, where),
+    levelMin: num(r, 'Level thấp nhất', 1, where),
+    levelMax: num(r, 'Level cao nhất', 1, where),
     category: str(r, 'Chủng Loại'),
     magicType: str(r, 'Loại ma pháp'),
     element: str(r, 'Hệ'),
@@ -218,7 +264,9 @@ for (const r of rows(book, 'Quái Vật', ['ID', 'Tên', 'Cấp Bậc', 'Hệ s�
     dropTable: str(r, 'Bảng rơi đồ (ID)'),
     respawnSeconds: num(r, 'Hồi sinh (giây)', 120, where),
     description: str(r, 'Mô tả'),
-  });
+  };
+  if (monster.levelMin < 1 || monster.levelMax < monster.levelMin) warn(`${where}: khoảng level không hợp lệ`);
+  monsters.push(monster);
 }
 
 const skills: MonsterSkillDef[] = [];
@@ -273,6 +321,17 @@ for (const r of rows(book, 'Bảng Rơi Đồ', ['ID bảng', 'ID vật phẩm',
   drops.push({ table, item: str(r, 'ID vật phẩm'), rate, min, max: Math.max(min, num(r, 'Số lượng tối đa', min, where)), condition: str(r, 'Điều kiện') });
 }
 
+// Some workbook versions intentionally leave item/drop tabs blank. Preserve the last imported
+// definitions until those tabs contain real rows so inventory and monster loot keep working.
+let previousData: Partial<GameData> = {};
+try {
+  previousData = JSON.parse(readFileSync(OUT, 'utf8')) as Partial<GameData>;
+} catch {
+  // First import: there is no previous generated dataset to retain.
+}
+const resolvedItems = items.length > 0 ? items : previousData.items ?? [];
+const resolvedDrops = drops.length > 0 ? drops : previousData.drops ?? [];
+
 const spawns: SpawnEntry[] = [];
 for (const r of rows(book, 'Sinh Quái', ['Vùng', 'ID quái'])) {
   const monster = str(r, 'ID quái');
@@ -294,8 +353,8 @@ for (const r of rows(book, 'Sinh Quái', ['Vùng', 'ID quái'])) {
 // ------------------------------------------------------------------------------------------ cross-checks
 const monsterIds = new Set(monsters.map((m) => m.id));
 const skillIds = new Set(skills.map((s) => s.id));
-const itemIds = new Set(items.map((i) => i.id));
-const tableIds = new Set(drops.map((d) => d.table));
+const itemIds = new Set(resolvedItems.map((i) => i.id));
+const tableIds = new Set(resolvedDrops.map((d) => d.table));
 const tierIds = new Set(tiers.map((t) => t.tier));
 const regionIds = new Set(regions.map((r) => r.region));
 const seen = new Set<string>();
@@ -306,7 +365,7 @@ for (const m of monsters) {
   for (const s of m.skills) if (!skillIds.has(s)) warn(`Quái "${m.id}": kỹ năng "${s}" không có trong Kỹ Năng Quái`);
   if (m.dropTable && !tableIds.has(m.dropTable)) warn(`Quái "${m.id}": bảng rơi đồ "${m.dropTable}" không có`);
 }
-for (const d of drops) if (!itemIds.has(d.item)) warn(`Bảng "${d.table}": vật phẩm "${d.item}" không có trong Vật Phẩm`);
+for (const d of resolvedDrops) if (!itemIds.has(d.item)) warn(`Bảng "${d.table}": vật phẩm "${d.item}" không có trong Vật Phẩm`);
 for (const s of spawns) {
   if (!monsterIds.has(s.monster)) warn(`Sinh Quái: quái "${s.monster}" không có trong Quái Vật`);
   if (!regionIds.has(s.region)) warn(`Sinh Quái: vùng "${s.region}" không có trong Vùng Đất`);
@@ -316,17 +375,18 @@ const data: GameData = {
   source: path.basename(SRC),
   importedAt: new Date().toISOString(),
   tiers,
+  leveling,
   regions,
   monsters,
   skills,
-  items,
-  drops,
+  items: resolvedItems,
+  drops: resolvedDrops,
   spawns,
 };
 writeFileSync(OUT, JSON.stringify(data, null, 1) + '\n');
 console.log(
-  `Đã nhập ${SRC} -> ${OUT}: ${monsters.length} quái, ${skills.length} kỹ năng, ${items.length} vật phẩm, ` +
-    `${drops.length} dòng rơi đồ, ${spawns.length} dòng sinh quái, ${tiers.length} cấp bậc.`,
+  `Đã nhập ${SRC} -> ${OUT}: ${monsters.length} quái, ${skills.length} kỹ năng, ${resolvedItems.length} vật phẩm, ` +
+  `${resolvedDrops.length} dòng rơi đồ, ${spawns.length} dòng sinh quái, ${tiers.length} cấp bậc.`,
 );
 if (warnings.length) {
   console.log(`\n${warnings.length} cảnh báo (game vẫn chạy, dòng lỗi bị bỏ qua hoặc dùng giá trị mặc định):`);
