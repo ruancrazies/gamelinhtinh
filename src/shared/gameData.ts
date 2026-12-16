@@ -15,6 +15,10 @@ export interface TierDef {
   damage: number;
   exp: number;
   def: number;
+  levelMin: number;
+  levelMax: number;
+  playerLevelMin: number;
+  playerLevelMax: number;
 }
 
 export interface StatCurveDef { base: number; linear: number; quadratic: number }

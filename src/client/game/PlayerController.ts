@@ -10,6 +10,7 @@ import { getWaterSurfaceHeight, isDeepWater } from '@shared/worldWater';
 import { getWalkableSurfaceHeight } from '@shared/terrainMath';
 import { applyDamage, BASIC_COMBO, computeDamage, findHits, PLAYER_COMBAT, type AttackDef, type HitReaction } from '@shared/combat';
 import { DEFAULT_LOADOUT, SpellCaster } from '@shared/spells';
+import { damageReduction, scaleWeaponDamage, statsAtLevel, type PlayerProgress } from '@shared/leveling';
 import { Humanoid } from './Humanoid';
 import { SpellSystem, type CastContext } from './SpellSystem';
 import type { NpcTarget } from './NpcManager';
@@ -37,7 +38,8 @@ export class PlayerController implements NpcTarget {
   readonly avatar: Humanoid;
   readonly position = new THREE.Vector3();
   readonly stats: PlayerStats = { kills: 0, totalDamage: 0, hits: 0 };
-  readonly vitals: { hp: number; maxHp: number } = { hp: PLAYER_COMBAT.maxHp, maxHp: PLAYER_COMBAT.maxHp };
+  readonly progress: PlayerProgress = { level: 1, exp: 0, bonusMpFromItems: 0 };
+  readonly vitals: { hp: number; maxHp: number } = { hp: 0, maxHp: 0 };
   stamina: number = PLAYER_COMBAT.maxStamina;
   readonly radius = RADIUS;
   /** Where the player returns after dying (Respawn Shrine). */
@@ -76,7 +78,7 @@ export class PlayerController implements NpcTarget {
   private readonly swordPivot = new THREE.Group();
 
   // spells (GDD Ch.4: ô chiêu Q E R T F)
-  readonly caster = new SpellCaster(DEFAULT_LOADOUT);
+  readonly caster: SpellCaster;
   readonly spells: SpellSystem;
   private castAnim = 0;
   private castPosed = false;
@@ -87,12 +89,19 @@ export class PlayerController implements NpcTarget {
     private readonly npcs: CombatWorld,
     private readonly fx: CombatFx,
   ) {
+    const initialStats = this.levelStats;
+    this.vitals.hp = this.vitals.maxHp = initialStats.maxHp;
+    this.caster = new SpellCaster(DEFAULT_LOADOUT, initialStats.maxMp);
+    this.spells = new SpellSystem(npcs, colliders, fx, this.stats, () => this.levelStats.atk);
     this.avatar = new Humanoid(HEIGHT, { skin: 0xe6bd98, shirt: 0xe9a93b, pants: 0x2b3350, hair: 0x2a1c14 });
     this.avatar.armL.visible = false; // avatar faces +Z, so its right hand is at -X: replaced by the sword arm below
     this.buildSword();
     this.avatar.body.add(this.swordPivot);
     this.avatar.group.visible = false;
-    this.spells = new SpellSystem(npcs, colliders, fx, this.stats);
+  }
+
+  get levelStats() {
+    return statsAtLevel(this.progress.level, this.progress.bonusMpFromItems);
   }
 
   private buildSword(): void {
@@ -143,7 +152,8 @@ export class PlayerController implements NpcTarget {
   /** Called by NPCs. Returns false when the hit was avoided (dodge i-frames / already dead). */
   receiveHit(damage: number, dirX: number, dirZ: number, knockback = 4, reaction: HitReaction = 'flinch'): boolean {
     if (this.dead || this.invuln > 0 || !this.visible) return false;
-    const r = applyDamage(this.vitals, damage);
+    const reducedDamage = Math.max(0.01, damage * (1 - damageReduction(this.levelStats.def, this.progress.level)));
+    const r = applyDamage(this.vitals, reducedDamage);
     this.sinceHit = 0;
     this.flash = 1;
     // GDD Ch.4 hit reactions: khựng (short), choáng (longer), ngã (longest).
@@ -160,7 +170,8 @@ export class PlayerController implements NpcTarget {
   /** Damage over time (burn, poison, bleed): no stagger, does not interrupt casting. */
   receiveDot(damage: number, label: string): void {
     if (this.dead || !this.visible) return;
-    const r = applyDamage(this.vitals, damage);
+    const reducedDamage = Math.max(0.01, damage * (1 - damageReduction(this.levelStats.def, this.progress.level)));
+    const r = applyDamage(this.vitals, reducedDamage);
     this.sinceHit = 0;
     this.flash = Math.max(this.flash, 0.4);
     this.fx.spawnText(`-${r.damage} ${label}`, new THREE.Vector3(this.position.x, this.position.y + HEIGHT + 0.3, this.position.z), 'normal');
@@ -362,7 +373,7 @@ export class PlayerController implements NpcTarget {
       const dz = npc.z - origin.z;
       const d = Math.hypot(dx, dz) || 1;
       const dmg = computeDamage({
-        base: PLAYER_ATTACK * atk.damageMult,
+        base: scaleWeaponDamage(PLAYER_ATTACK, this.progress.level) * atk.damageMult,
         reduction: npc.reduction,
         elementMult: this.npcs.elementMult(npc, ''),
       });

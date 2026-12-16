@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
-import { GAME_DATA, MONSTERS } from '../src/shared/gameData.ts';
-import { addExp, damageReduction, expToNext, MAX_LEVEL, monsterExpReward, monsterStatsAtLevel, statsAtLevel, type PlayerProgress } from '../src/shared/leveling.ts';
+import { elementMultiplier, GAME_DATA, MONSTERS } from '../src/shared/gameData.ts';
+import { BASIC_COMBO, computeDamage } from '../src/shared/combat.ts';
+import { addExp, damageReduction, expToNext, MAX_LEVEL, monsterExpReward, monsterStatsAtLevel, scaleWeaponDamage, statsAtLevel, type PlayerProgress } from '../src/shared/leveling.ts';
+import { SPELL_BOOK, SPELL_POWER, spellDamage, spellDamageAtAttack } from '../src/shared/spells.ts';
 
 let passed = 0;
 function test(name: string, fn: () => void): void { fn(); passed++; console.log(`  ok  ${name}`); }
@@ -23,6 +25,16 @@ test('Player stat and EXP curves match workbook acceptance rows', () => {
 test('Damage reduction follows the workbook formula', () => {
   assert.ok(Math.abs(damageReduction(10, 1) - 0.02) < 1e-12);
   assert.ok(Math.abs(damageReduction(16079, 1000) - 0.3965717104) < 1e-9);
+});
+
+test('Level 1 preserves weapon and spell baselines; both scale with ATK', () => {
+  const baseWeapon = 26;
+  assert.equal(scaleWeaponDamage(baseWeapon, 1), baseWeapon);
+  assert.equal(SPELL_POWER, GAME_DATA.leveling.atk.base);
+  const fireball = SPELL_BOOK.hoa_cau;
+  assert.equal(spellDamageAtAttack(fireball, statsAtLevel(1).atk, 0), spellDamage(fireball, 0));
+  assert.ok(scaleWeaponDamage(baseWeapon, 10) > baseWeapon);
+  assert.ok(spellDamageAtAttack(fireball, statsAtLevel(10).atk, 0) > spellDamage(fireball, 0));
 });
 
 test('No player curve produces invalid or negative results from 1 to max level', () => {
@@ -51,7 +63,7 @@ test('All supported monster species and level ranges produce valid values', () =
     for (const level of [m.levelMin, Math.floor((m.levelMin + m.levelMax) / 2), m.levelMax]) {
       const stats = monsterStatsAtLevel(m.id, level);
       assert.ok(stats, `${m.id} at ${level}`);
-      for (const n of [stats.maxHp, stats.attack, stats.def, stats.exp]) assert.ok(Number.isFinite(n) && n >= 1, `${m.id} at ${level}: ${n}`);
+      for (const n of [stats.maxHp, stats.atk, stats.def, stats.exp]) assert.ok(Number.isFinite(n) && n >= 1, `${m.id} at ${level}: ${n}`);
     }
   }
 });
@@ -69,5 +81,41 @@ test('Experience preserves overflow, supports multiple levels, and caps at max',
   assert.equal(final.gainedLevels, 1);
   assert.equal(addExp(capped, 50).acceptedExp, 0);
 });
+
+console.log('\nReference TTK: representative species per tier; monster level is clamped to the species range around player level.');
+console.log('Level | Tier | Monster | Monster HP | Sword hits | Fireball casts | Monster hits to down player');
+const referenceSpecies = new Map([[1, 'slime'], [2, 'ghoul'], [3, 'cockatrice'], [4, 'onryo']]);
+for (const level of [1, 10, 30, 55]) {
+  const tier = GAME_DATA.tiers.find((t) => level >= t.playerLevelMin && level <= t.playerLevelMax);
+  assert.ok(tier, `no recommended tier for player level ${level}`);
+  const speciesId = referenceSpecies.get(tier.tier);
+  assert.ok(speciesId, `no reference species for tier ${tier.tier}`);
+  const species = MONSTERS.get(speciesId);
+  assert.ok(species, `missing reference species ${speciesId}`);
+  const monsterLevel = Math.max(species.levelMin, Math.min(species.levelMax, level));
+  const monster = monsterStatsAtLevel(speciesId, monsterLevel);
+  assert.ok(monster, `invalid reference species stats for ${speciesId}`);
+  const player = statsAtLevel(level);
+  const swordDamage = BASIC_COMBO.map((attack) => computeDamage({
+    base: scaleWeaponDamage(26, level) * attack.damageMult,
+    reduction: species.reduction,
+    elementMult: elementMultiplier(species, ''),
+  }));
+  let remaining = monster.maxHp;
+  let swordHits = 0;
+  while (remaining > 0) {
+    for (const damage of swordDamage) {
+      remaining -= damage;
+      swordHits++;
+      if (remaining <= 0) break;
+    }
+  }
+  const fireball = SPELL_BOOK.hoa_cau;
+  const fireballDamage = spellDamageAtAttack(fireball, player.atk, species.reduction, elementMultiplier(species, fireball.element));
+  const fireballCasts = Math.ceil(monster.maxHp / fireballDamage);
+  const takenPerHit = monster.atk * (1 - player.damageReduction);
+  const monsterHits = Math.ceil(player.maxHp / takenPerHit);
+  console.log(`${level} | ${tier.tier} | ${species.nameVi} Lv.${monsterLevel} | ${monster.maxHp} | ${swordHits} | ${fireballCasts} | ${monsterHits}`);
+}
 
 console.log(`\n${passed} tests passed.`);

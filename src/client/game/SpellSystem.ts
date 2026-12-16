@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import type { ColliderGrid } from '@shared/collision';
 import { computeDamage, findHits, type CombatTarget } from '@shared/combat';
 import {
-  spellDamage,
+  spellDamageAtAttack,
+  SPELL_POWER,
   stepProjectile,
   targetsInRadius,
   type CastEvent,
@@ -104,6 +105,7 @@ export class SpellSystem {
     private readonly colliders: ColliderGrid,
     private readonly fx: CombatFx,
     private readonly stats: PlayerStats,
+    private readonly attackPower: () => number = () => SPELL_POWER,
   ) {
     for (let i = 0; i < POOL_SIZE; i++) {
       const mat = new THREE.MeshBasicMaterial({
@@ -209,7 +211,7 @@ export class SpellSystem {
   // -------------------------------------------------------------------------------------------
 
   private damageNpc(npc: Combatant, spell: SpellDef, mult: number, dirX: number, dirZ: number, knockMult: number): void {
-    const dmg = spellDamage(spell, npc.reduction, mult * this.npcs.elementMult(npc, spell.element));
+    const dmg = spellDamageAtAttack(spell, this.attackPower(), npc.reduction, mult * this.npcs.elementMult(npc, spell.element));
     const { result } = this.npcs.applyHit(npc, dmg, spell.reaction, dirX, dirZ, spell.knockback * knockMult, this.now);
     this.stats.hits++;
     this.stats.totalDamage += result.damage;
@@ -462,7 +464,7 @@ export class SpellSystem {
       const dx = npc.x - ctx.x;
       const dz = npc.z - ctx.z;
       const d = Math.hypot(dx, dz) || 1;
-      const dmg = spellDamage(spell, npc.reduction, this.npcs.elementMult(npc, spell.element));
+      const dmg = spellDamageAtAttack(spell, this.attackPower(), npc.reduction, this.npcs.elementMult(npc, spell.element));
       const res = pulse
         ? this.npcs.applyHit(npc, dmg, spell.reaction, dx / d, dz / d, spell.knockback, this.now).result
         : this.npcs.applyDot(npc, dmg, this.now);

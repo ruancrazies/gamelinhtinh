@@ -13,6 +13,7 @@
 import type { CombatTarget, HitReaction } from './combat.ts';
 import { computeDamage } from './combat.ts';
 import type { ElementType } from './types.ts';
+import { GAME_DATA } from './gameData.ts';
 
 export type SpellForm = 'orb' | 'bolt' | 'stream' | 'utility';
 export type SpellActivation = 'instant' | 'hold';
@@ -82,7 +83,7 @@ export interface SpellDef {
 }
 
 /** Base spell damage before multipliers (stat-derived in the real game). (tạm) */
-export const SPELL_POWER = 24;
+export const SPELL_POWER = GAME_DATA.leveling.atk.base;
 
 /** Mana pool tuning (GDD Ch.1: ma năng hồi theo bối cảnh; ngoài thế giới thì hồi theo thời gian). (tạm) */
 export const MANA = {
@@ -189,8 +190,12 @@ export const SPELL_KEYS: readonly string[] = ['KeyQ', 'KeyE', 'KeyR', 'KeyT', 'K
 
 /** Damage of a single hit/tick of `spell` after the target's reduction. */
 export function spellDamage(spell: SpellDef, reduction: number, mult = 1): number {
+  return spellDamageAtAttack(spell, SPELL_POWER, reduction, mult);
+}
+
+export function spellDamageAtAttack(spell: SpellDef, attack: number, reduction: number, mult = 1): number {
   const tickScale = spell.stream ? spell.stream.tickInterval : 1;
-  return computeDamage({ base: SPELL_POWER * spell.damageMult * tickScale * mult, reduction });
+  return computeDamage({ base: attack * spell.damageMult * spell.tier * tickScale * mult, reduction });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -207,8 +212,8 @@ export type CastEvent =
   | { type: 'fail'; slot: number; spell: SpellDef | null; reason: CastFailReason };
 
 export class SpellCaster {
-  readonly maxMana: number = MANA.max;
-  mana: number = MANA.max;
+  maxMana: number;
+  mana: number;
   readonly slots: (SpellDef | null)[];
 
   private readonly cooldowns: number[];
@@ -217,7 +222,9 @@ export class SpellCaster {
   private tickAcc = 0;
   private events: CastEvent[] = [];
 
-  constructor(loadout: readonly (string | null)[] = DEFAULT_LOADOUT) {
+  constructor(loadout: readonly (string | null)[] = DEFAULT_LOADOUT, maxMana: number = MANA.max) {
+    this.maxMana = Math.max(1, maxMana);
+    this.mana = this.maxMana;
     this.slots = loadout.map((id) => (id ? SPELL_BOOK[id] ?? null : null));
     this.cooldowns = this.slots.map(() => 0);
   }
@@ -287,6 +294,11 @@ export class SpellCaster {
     this.mana = this.maxMana;
     this.manaDelay = 0;
     this.cooldowns.fill(0);
+  }
+
+  setMaxMana(maxMana: number, refill = false): void {
+    this.maxMana = Math.max(1, Number.isFinite(maxMana) ? maxMana : MANA.max);
+    this.mana = refill ? this.maxMana : Math.min(this.maxMana, this.mana);
   }
 
   private endHold(reason: 'released' | 'no_mana' | 'interrupted'): void {

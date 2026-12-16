@@ -187,6 +187,15 @@ function percentAt(sheet: string, address: string): number {
   if (!match) throw new Error(`Không đọc được phần trăm tại sheet "${sheet}" ô ${address}.`);
   return Number(match[1].replace(',', '.')) / 100;
 }
+function levelRange(r: Record<string, Cell>, key: string, where: string): [number, number] {
+  const value = str(r, key);
+  const match = /^(\d+)\s*[–—-]\s*(\d+)$/.exec(value);
+  if (!match) {
+    warn(`${where}: khoảng Level "${key}" không hợp lệ: "${value}"`);
+    return [0, 0];
+  }
+  return [Number(match[1]), Number(match[2])];
+}
 const curve = (row: number) => ({
   base: cellNumber('Đường Cong Chỉ Số', `B${row}`),
   linear: cellNumber('Đường Cong Chỉ Số', `C${row}`),
@@ -210,8 +219,10 @@ const leveling: GameData['leveling'] = {
 };
 if (!Number.isFinite(maxLevel) || maxLevel < 1) throw new Error('Không xác định được level tối đa từ bảng mốc.');
 
-const tiers: TierDef[] = rows(book, 'Cấp Bậc', ['Cấp bậc', 'Máu chuẩn', 'Sát thương chuẩn', 'DEF chuẩn', 'EXP chuẩn']).map((r) => {
+const tiers: TierDef[] = rows(book, 'Cấp Bậc', ['Cấp bậc', 'Máu chuẩn', 'Sát thương chuẩn', 'DEF chuẩn', 'EXP chuẩn', 'Cấp người chơi phù hợp', 'Khoảng Level quái']).map((r) => {
   const where = `Cấp Bậc dòng ${r.__row}`;
+  const [levelMin, levelMax] = levelRange(r, 'Khoảng Level quái', where);
+  const [playerLevelMin, playerLevelMax] = levelRange(r, 'Cấp người chơi phù hợp', where);
   return {
     tier: num(r, 'Cấp bậc', 0, where),
     title: str(r, 'Danh hiệu'),
@@ -219,6 +230,7 @@ const tiers: TierDef[] = rows(book, 'Cấp Bậc', ['Cấp bậc', 'Máu chuẩn
     damage: num(r, 'Sát thương chuẩn', 0, where),
     def: num(r, 'DEF chuẩn', 0, where),
     exp: num(r, 'EXP chuẩn', 0, where),
+    levelMin, levelMax, playerLevelMin, playerLevelMax,
   };
 });
 for (const t of tiers) if (!t.hp || !t.damage) warn(`Cấp ${t.tier} chưa có máu hoặc sát thương chuẩn`);
@@ -231,7 +243,7 @@ const regions: RegionTierRange[] = rows(book, 'Vùng Đất', ['Mã vùng', 'C�
 }));
 
 const monsters: MonsterDef[] = [];
-for (const r of rows(book, 'Quái Vật', ['ID', 'Tên', 'Cấp Bậc', 'Hệ số Máu', 'Hệ số Sát thương'])) {
+for (const r of rows(book, 'Quái Vật', ['ID', 'Tên', 'Cấp Bậc', 'Hệ số Máu', 'Hệ số Sát thương', 'Level thấp nhất', 'Level cao nhất'])) {
   const id = str(r, 'ID');
   const where = `Quái Vật dòng ${r.__row} (${id || str(r, 'Tên')})`;
   if (!id || id.startsWith('vd_')) {
@@ -244,8 +256,8 @@ for (const r of rows(book, 'Quái Vật', ['ID', 'Tên', 'Cấp Bậc', 'Hệ s�
     name: str(r, 'Tên'),
     nameVi: str(r, 'Tên tiếng Việt') || str(r, 'Tên'),
     tier: num(r, 'Cấp Bậc', 1, where),
-    levelMin: num(r, 'Level thấp nhất', 1, where),
-    levelMax: num(r, 'Level cao nhất', 1, where),
+    levelMin: num(r, 'Level thấp nhất', 0, where),
+    levelMax: num(r, 'Level cao nhất', 0, where),
     category: str(r, 'Chủng Loại'),
     magicType: str(r, 'Loại ma pháp'),
     element: str(r, 'Hệ'),

@@ -9,11 +9,13 @@ export interface PlayerProgress {
 }
 
 export interface PlayerLevelStats { maxHp: number; maxMp: number; atk: number; def: number; damageReduction: number }
-export interface MonsterLevelStats { level: number; maxHp: number; attack: number; def: number; exp: number }
+export interface MonsterLevelStats { level: number; maxHp: number; atk: number; def: number; exp: number; title: string }
 export interface LevelUpResult { gainedLevels: number; levels: number[]; acceptedExp: number }
 
 export const LEVELING: LevelingConfig = GAME_DATA.leveling;
 export const MAX_LEVEL = LEVELING.maxLevel;
+/** Optional tuning hook for testing monster DEF mitigation. */
+export const applyDefToMonsters = false;
 
 const boundedLevel = (level: number): number => Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number.isFinite(level) ? level : 1)));
 const curve = (c: { base: number; linear: number; quadratic: number }, level: number): number => {
@@ -48,6 +50,11 @@ export function statsAtLevel(level: number, bonusMpFromItems = 0): PlayerLevelSt
   };
 }
 
+/** Keeps a weapon's current Lv1 tuning while scaling its damage with player ATK. */
+export function scaleWeaponDamage(baseDamage: number, level: number): number {
+  return baseDamage * (statsAtLevel(level).atk / LEVELING.atk.base);
+}
+
 /** Adds XP in place, preserving overflow and stopping cleanly at the configured cap. */
 export function addExp(state: PlayerProgress, amount: number): LevelUpResult {
   const levels: number[] = [];
@@ -74,6 +81,7 @@ export function addExp(state: PlayerProgress, amount: number): LevelUpResult {
 function getMonsterAtLevel(speciesId: string, level: number): MonsterLevelStats | null {
   const species = MONSTERS.get(speciesId);
   if (!species || species.tier < 1 || species.tier > 8) return null;
+  if (species.levelMin < 1 || species.levelMax < species.levelMin || species.levelMax > MAX_LEVEL) return null;
   const tier = TIERS.get(species.tier);
   if (!tier || tier.hp <= 0 || tier.damage <= 0 || tier.def <= 0 || tier.exp <= 0) return null;
   const safeLevel = Math.max(species.levelMin, Math.min(species.levelMax, Math.floor(Number.isFinite(level) ? level : species.levelMin)));
@@ -81,9 +89,10 @@ function getMonsterAtLevel(speciesId: string, level: number): MonsterLevelStats 
   return {
     level: safeLevel,
     maxHp: Math.max(1, Math.round(tier.hp * species.hpMult * (1 + LEVELING.monsterGrowth.hp * delta))),
-    attack: Math.max(1, Math.round(tier.damage * species.damageMult * (1 + LEVELING.monsterGrowth.atk * delta))),
+    atk: Math.max(1, Math.round(tier.damage * species.damageMult * (1 + LEVELING.monsterGrowth.atk * delta))),
     def: Math.max(1, Math.round(tier.def * (1 + LEVELING.monsterGrowth.def * delta))),
     exp: Math.max(1, Math.round(tier.exp * (1 + LEVELING.monsterGrowth.exp * delta))),
+    title: tier.title,
   };
 }
 

@@ -14,7 +14,6 @@ import {
   elementMultiplier,
   MONSTERS,
   MONSTER_SKILLS,
-  monsterStats,
   parseBuff,
   parseHealFraction,
   parseSkillArea,
@@ -25,9 +24,9 @@ import {
   type LootRoll,
   type MonsterDef,
   type MonsterSkillDef,
-  type MonsterStats,
   type SkillShape,
 } from '@shared/gameData';
+import { applyDefToMonsters, damageReduction, monsterStatsAtLevel, type MonsterLevelStats } from '@shared/leveling';
 import { getWalkableSurfaceHeight } from '@shared/terrainMath';
 import { getHubMask, getRegionAt } from '@shared/worldTerrain';
 import { getWalkableWaterDepth, getWaterSurfaceHeight, MAX_WADE_DEPTH } from '@shared/worldWater';
@@ -88,7 +87,8 @@ let nextId = 0;
 export class Monster implements Combatant {
   readonly id: string;
   readonly body: MonsterBody;
-  readonly stats: MonsterStats;
+  readonly level: number;
+  readonly stats: MonsterLevelStats;
   readonly radius: number;
   readonly vitals: { hp: number; maxHp: number };
   x = 0;
@@ -131,11 +131,13 @@ export class Monster implements Combatant {
     readonly packId: number,
     readonly summoned: boolean,
     readonly split: boolean,
+    stats: MonsterLevelStats,
   ) {
     this.id = `mon_${nextId++}`;
     const scale = split ? 0.6 : 1;
     this.body = new MonsterBody(def, scale);
-    this.stats = monsterStats(def);
+    this.stats = stats;
+    this.level = stats.level;
     const hp = Math.max(1, Math.round(this.stats.maxHp * (split ? 0.5 : 1)));
     this.vitals = { hp, maxHp: hp };
     this.radius = Math.min(12, Math.max(0.3, this.body.height * (this.body.plan === 'humanoid' ? 0.22 : 0.4)));
@@ -146,7 +148,7 @@ export class Monster implements Combatant {
       "font:600 11px 'Segoe UI',system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;";
     const label = document.createElement('div');
     const tierColor = def.tier >= BOSS_TIER ? '#ff6a4a' : def.tier >= 4 ? '#ffb347' : def.tier >= 2 ? '#ffe28a' : '#e8e8e8';
-    label.innerHTML = `${def.nameVi}${split ? ' (nhỏ)' : ''} · <span style="color:${tierColor}">Cấp ${def.tier}${this.stats.title ? ' ' + this.stats.title : ''}</span>`;
+    label.innerHTML = `${def.nameVi}${split ? ' (nhỏ)' : ''} · <span style="color:${tierColor}">Lv.${this.level} · Bậc ${def.tier}${this.stats.title ? ' ' + this.stats.title : ''}</span>`;
     const wrap = document.createElement('div');
     wrap.style.cssText = 'width:64px;height:6px;background:rgba(0,0,0,0.65);border:1px solid rgba(0,0,0,0.85);border-radius:3px;overflow:hidden;';
     this.barFill = document.createElement('div');
@@ -164,7 +166,9 @@ export class Monster implements Combatant {
   }
 
   get reduction(): number {
-    return Math.min(0.9, Math.max(0, this.def.reduction));
+    const speciesReduction = Math.min(0.9, Math.max(0, this.def.reduction));
+    const armorReduction = applyDefToMonsters ? damageReduction(this.stats.def, this.level) : 0;
+    return 1 - (1 - speciesReduction) * (1 - armorReduction);
   }
 
   get isBoss(): boolean {
@@ -210,6 +214,7 @@ export class MonsterManager implements CombatantSource {
   private readonly layer: HTMLDivElement;
   private readonly projectiles: Projectile[] = [];
   private readonly dots = new Map<string, PlayerDot>();
+  private readonly warnedLevelData = new Set<string>();
   private readonly tmp = new THREE.Vector3();
   private spawnTimer = 0;
   private packCounter = 0;
@@ -328,7 +333,7 @@ export class MonsterManager implements CombatantSource {
     const splits = !m.split && !m.summoned && m.def.skills.some((id) => MONSTER_SKILLS.get(id)?.kind === 'Triệu hồi' && /khi chết/i.test(MONSTER_SKILLS.get(id)!.effect));
     if (splits) {
       for (let i = 0; i < 2; i++) {
-        const c = this.spawnOne(m.def, m.x + (i ? 0.8 : -0.8), m.z, m.packId, false, true);
+        const c = this.spawnOne(m.def, m.x + (i ? 0.8 : -0.8), m.z, m.packId, false, true, m.level);
         if (c) this.provoke(c);
       }
     }
@@ -342,8 +347,20 @@ export class MonsterManager implements CombatantSource {
     m.stateDuration = duration;
   }
 
-  private spawnOne(def: MonsterDef, x: number, z: number, packId: number, summoned: boolean, split = false): Monster | null {
-    const m = new Monster(def, packId, summoned, split);
+  private warnInvalidLevelData(def: MonsterDef): void {
+    if (this.warnedLevelData.has(def.id)) return;
+    this.warnedLevelData.add(def.id);
+    console.warn(`[MonsterManager] Skipping ${def.id}: unsupported tier or missing/invalid level stats.`);
+  }
+
+  private spawnOne(def: MonsterDef, x: number, z: number, packId: number, summoned: boolean, split = false, level?: number): Monster | null {
+    const spawnLevel = level ?? (def.levelMax >= def.levelMin ? def.levelMin + Math.floor(this.rand() * (def.levelMax - def.levelMin + 1)) : def.levelMin);
+    const stats = monsterStatsAtLevel(def.id, spawnLevel);
+    if (!stats) {
+      this.warnInvalidLevelData(def);
+      return null;
+    }
+    const m = new Monster(def, packId, summoned, split, stats);
     m.x = m.homeX = x;
     m.z = m.homeZ = z;
     m.yaw = this.rand() * Math.PI * 2;
@@ -390,6 +407,10 @@ export class MonsterManager implements CombatantSource {
     if (alive.length >= MAX_ALIVE) return;
     const table = spawnTable(region, night).filter((s) => {
       const def = MONSTERS.get(s.monster)!;
+      if (def.tier > 8 || !monsterStatsAtLevel(def.id, def.levelMin)) {
+        this.warnInvalidLevelData(def);
+        return false;
+      }
       if (def.tier < BOSS_TIER) return true;
       // Region boss: one at a time, and only one boss of any kind around the player.
       return !this.monsters.some((m) => m.alive && m.isBoss);
@@ -672,7 +693,7 @@ export class MonsterManager implements CombatantSource {
   }
 
   private damageOf(m: Monster, s: MonsterSkillDef): number {
-    return computeDamage({ base: m.stats.damage * Math.max(0, s.damageMult), bonuses: [m.buffDamage] });
+    return computeDamage({ base: m.stats.atk * Math.max(0, s.damageMult), bonuses: [m.buffDamage] });
   }
 
   private hitPlayer(m: Monster, s: MonsterSkillDef, target: MonsterTarget, damage: number, fromX: number, fromZ: number): void {
@@ -687,7 +708,7 @@ export class MonsterManager implements CombatantSource {
     if (!landed) return;
     const dot = dotOf(s.effect);
     if (dot && s.effectSeconds > 0) {
-      const perTick = Math.max(1, Math.round(Math.max(damage, m.stats.damage) * dot.perSecond * 0.5));
+      const perTick = Math.max(1, Math.round(Math.max(damage, m.stats.atk) * dot.perSecond * 0.5));
       const cur = this.dots.get(dot.name);
       this.dots.set(dot.name, { label: dot.name, perTick: Math.max(perTick, cur?.perTick ?? 0), left: Math.max(s.effectSeconds, cur?.left ?? 0), acc: cur?.acc ?? 0 });
     } else if (s.effect && !dot) {

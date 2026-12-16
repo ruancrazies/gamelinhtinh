@@ -1,6 +1,6 @@
 {
  "source": "du_lieu_game_gamelinhtinh_hoan_thien.xlsx",
- "importedAt": "2026-12-15T18:20:43.947Z",
+ "importedAt": "2026-12-15T18:35:30.919Z",
  "tiers": [
   {
    "tier": 1,
@@ -8,7 +8,11 @@
    "hp": 120,
    "damage": 10,
    "def": 5,
-   "exp": 18
+   "exp": 18,
+   "levelMin": 1,
+   "levelMax": 5,
+   "playerLevelMin": 1,
+   "playerLevelMax": 5
   },
   {
    "tier": 2,
@@ -16,7 +20,11 @@
    "hp": 450,
    "damage": 24,
    "def": 14,
-   "exp": 85
+   "exp": 85,
+   "levelMin": 6,
+   "levelMax": 15,
+   "playerLevelMin": 6,
+   "playerLevelMax": 15
   },
   {
    "tier": 3,
@@ -24,7 +32,11 @@
    "hp": 1800,
    "damage": 55,
    "def": 32,
-   "exp": 380
+   "exp": 380,
+   "levelMin": 16,
+   "levelMax": 30,
+   "playerLevelMin": 16,
+   "playerLevelMax": 30
   },
   {
    "tier": 4,
@@ -32,7 +44,11 @@
    "hp": 7500,
    "damage": 125,
    "def": 70,
-   "exp": 1600
+   "exp": 1600,
+   "levelMin": 31,
+   "levelMax": 55,
+   "playerLevelMin": 31,
+   "playerLevelMax": 55
   },
   {
    "tier": 5,
@@ -40,7 +56,11 @@
    "hp": 32000,
    "damage": 280,
    "def": 145,
-   "exp": 6500
+   "exp": 6500,
+   "levelMin": 56,
+   "levelMax": 85,
+   "playerLevelMin": 56,
+   "playerLevelMax": 85
   },
   {
    "tier": 6,
@@ -48,7 +68,11 @@
    "hp": 140000,
    "damage": 620,
    "def": 290,
-   "exp": 25000
+   "exp": 25000,
+   "levelMin": 86,
+   "levelMax": 125,
+   "playerLevelMin": 86,
+   "playerLevelMax": 125
   },
   {
    "tier": 7,
@@ -56,7 +80,11 @@
    "hp": 650000,
    "damage": 1400,
    "def": 580,
-   "exp": 95000
+   "exp": 95000,
+   "levelMin": 126,
+   "levelMax": 185,
+   "playerLevelMin": 126,
+   "playerLevelMax": 185
   },
   {
    "tier": 8,
@@ -64,7 +92,11 @@
    "hp": 3200000,
    "damage": 3200,
    "def": 1150,
-   "exp": 350000
+   "exp": 350000,
+   "levelMin": 186,
+   "levelMax": 260,
+   "playerLevelMin": 186,
+   "playerLevelMax": 260
   },
   {
    "tier": 9,
@@ -72,7 +104,11 @@
    "hp": 18000000,
    "damage": 7500,
    "def": 2200,
-   "exp": 1500000
+   "exp": 1500000,
+   "levelMin": 261,
+   "levelMax": 380,
+   "playerLevelMin": 261,
+   "playerLevelMax": 380
   },
   {
    "tier": 10,
@@ -80,7 +116,11 @@
    "hp": 100000000,
    "damage": 18000,
    "def": 4200,
-   "exp": 6000000
+   "exp": 6000000,
+   "levelMin": 381,
+   "levelMax": 500,
+   "playerLevelMin": 381,
+   "playerLevelMax": 500
   }
  ],
  "leveling": {

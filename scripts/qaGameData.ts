@@ -54,7 +54,11 @@ test('Có dữ liệu: quái, kỹ năng, cấp bậc và cấu hình tiến tr�
 });
 
 test('Cấp bậc và loài có DEF cùng khoảng Level hợp lệ', () => {
-  for (const t of GAME_DATA.tiers) assert.ok(Number.isFinite(t.def) && t.def >= 0, `DEF cấp ${t.tier}`);
+  for (const t of GAME_DATA.tiers) {
+    assert.ok(Number.isFinite(t.def) && t.def >= 0, `DEF cấp ${t.tier}`);
+    assert.ok(t.levelMin >= 1 && t.levelMax >= t.levelMin, `level range tier ${t.tier}`);
+    assert.ok(t.playerLevelMin >= 1 && t.playerLevelMax >= t.playerLevelMin, `player tier range ${t.tier}`);
+  }
   for (const m of GAME_DATA.monsters) {
     assert.ok(m.levelMin >= 1 && m.levelMax >= m.levelMin, `${m.id}: level ${m.levelMin}-${m.levelMax}`);
   }
