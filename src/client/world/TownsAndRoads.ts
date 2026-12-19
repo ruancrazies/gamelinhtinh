@@ -56,6 +56,10 @@ export class TownsAndRoads {
   private readonly builtCrossingIds = new Set<string>();
   /** Up to 5 reusable warm PointLights positioned at the closest lit windows & street lamps across ALL visible towns. */
   private readonly spillLights: THREE.PointLight[] = [];
+  /** Size of the spill light pool: at most this many of them are visible at once. */
+  public get spillLightCount(): number {
+    return this.spillLights.length;
+  }
 
   constructor(
     private readonly seed: number,

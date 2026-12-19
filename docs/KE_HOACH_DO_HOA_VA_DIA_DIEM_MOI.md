@@ -5,6 +5,31 @@ Phạm vi: nâng đồ họa web lên mức photorealistic, tạo địa hình �
 
 > Tài liệu kế hoạch gốc đã được cập nhật theo các quyết định đã duyệt từ Giai đoạn 0, 1A và 1B (`WORLD_SCALE = 7.68`, quần đảo `46.08 × 46.08 km` gồm 7 khối đất liền `~972 km²`, dữ liệu địa hình Option C `8 m` tiles / `32 m` macro, và đo hiệu năng thực tế trong [`docs/PERF_BASELINE.md`](PERF_BASELINE.md)).
 
+## Trạng thái (cập nhật 2026-12-17)
+
+**Đã xong Giai đoạn 0 → 6. Giai đoạn tiếp theo: Giai đoạn 7 (Nghịch Thiên thành).** Bảng chi tiết theo pha: [`docs/REBUILD_BLUEPRINT.md`](REBUILD_BLUEPRINT.md), mục 8.
+
+| Giai đoạn | Trạng thái | Tài liệu / bằng chứng |
+| --- | --- | --- |
+| 0 — Nền tảng & chuẩn mực | Xong | [`SCORECARD.md`](SCORECARD.md), [`PERF_BASELINE.md`](PERF_BASELINE.md), `docs/baseline/` |
+| 1 — Hình dạng thế giới (1A, 1B, 1C) | Xong (mốc `phase1c-complete`) | [`WORLD_MAP.md`](WORLD_MAP.md), `docs/phase1b_shots/`, `docs/phase1c_shots/`, `docs/phase1c_verify/` |
+| 2 — Ánh sáng, bầu trời, khí quyển, hậu kỳ, chân trời xa | Xong (mốc `phase2b-complete`) | `docs/phase2a_shots/`, `docs/phase2b_shots/`, điểm S1 ở [`SCORECARD.md`](SCORECARD.md) mục 4 |
+| 3 — Mặt đất PBR | Xong | [`REGION_MATERIALS.md`](REGION_MATERIALS.md), `docs/phase3a_shots/` → `phase3c_shots/` |
+| 4 — Thực vật, đá, clutter | Xong (4A Stage 1–4) | [`PHASE4A_STAGE2.md`](PHASE4A_STAGE2.md), [`PHASE4A_STAGE3.md`](PHASE4A_STAGE3.md), [`PHASE4A_STAGE4.md`](PHASE4A_STAGE4.md); tồn đọng chuyển sang [`PHASE4B_NOTES.md`](PHASE4B_NOTES.md) |
+| 5 — Nước mặt | Xong | [`PHASE5_WATER.md`](PHASE5_WATER.md), `docs/phase5_shots/` |
+| 6 — Hạ tầng "địa điểm mesh" | Xong | [`PHASE6_MESH_LANDMARKS.md`](PHASE6_MESH_LANDMARKS.md), `scripts/qaMultiLayer.ts` trong `qa:world` |
+| **7 — Nghịch Thiên thành** | **Tiếp theo** | — |
+| 8 — Cung điện đáy biển | Chưa làm | — |
+| 9 — Tối ưu, tier, QA tổng | Chưa làm | — |
+| 10 — Xuất sang UE5/Unity | Chưa làm | — |
+
+**Việc còn treo trước khi sang Giai đoạn 7–8:**
+- Chấm lại [`SCORECARD.md`](SCORECARD.md) cho S1: tiêu chí 4 (mặt đất) và 5 (cây bụi) vẫn ghi "chưa đổi" từ sau Pha 2B, chưa chấm lại sau Giai đoạn 3–4.
+- Chốt luật bơi và cách lên đảo bay (mục 7) trước khi bắt đầu Giai đoạn 7 và 8.
+- Các tag `phase1c-complete`, `phase2b-complete` chưa có trong repo này: cần đẩy lên nếu muốn dùng làm mốc.
+
+> Mục 1 bên dưới mô tả hiện trạng **trước** Giai đoạn 2, giữ lại làm mốc so sánh.
+
 ---
 
 ## 1. Trả lời nhanh: đồ họa hiện tại đã "chuẩn" chưa?
@@ -81,7 +106,7 @@ Mỗi shot mẫu được chấm 0–5 cho từng tiêu chí, so cạnh ảnh th
 
 Kích thước ước lượng: **S** nhỏ, **M** vừa, **L** lớn, **XL** rất lớn. Thứ tự: 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 (Giai đoạn 2 và 3 có thể song song nếu có hai người).
 
-### Giai đoạn 0 — Nền tảng & chuẩn mực (S)
+### Giai đoạn 0 — Nền tảng & chuẩn mực (S) — ✅ Hoàn thành
 
 **Việc cần làm**
 - Chốt bảng ảnh tham chiếu (ảnh hiện có + 1 ảnh cho mỗi shot S2, S3).
@@ -92,14 +117,14 @@ Kích thước ước lượng: **S** nhỏ, **M** vừa, **L** lớn, **XL** r�
 
 **Nghiệm thu:** có ảnh baseline S1–S3, có bảng đo ban đầu, có file chấm điểm.
 
-### Giai đoạn 1 — Hình dạng thế giới (L, chia 1A → 1B → 1C)
+### Giai đoạn 1 — Hình dạng thế giới (L, chia 1A → 1B → 1C) — ✅ Hoàn thành
 
 Giải quyết vấn đề địa hình vuông vắn cũ và nâng cấp Aurelia lên **quần đảo `46.08 × 46.08 km` (`WORLD_SCALE = 7.68`, `~972 km²` đất liền trên 7 khối tách biệt bởi biển)** với định dạng dữ liệu **Option C (`144` tile `8 m` + `macro` `32 m`)**:
 
 - **Pha 1A (hoàn thành):** Pipeline dữ liệu Option C (`scripts/buildTerrain.ts`, `worldTerrainData.ts`), nạp buffer thuần TS vào `src/shared` (cấm fallback âm thầm sang macro cho gameplay), giữ Hub `0.0000 m` và `applySites` analytic, đo biên giới `±5°` và diện tích vùng trong `qa:worldmap`.
 - **Pha 1B (hoàn thành — Phương án B đã chốt):** Chuyển sang `WORLD_SCALE = 7.68`, 7 khối lục địa/đảo (`L1`–`L7`, xem chi tiết từng vùng trên từng khối trong [`docs/WORLD_MAP.md`](WORLD_MAP.md)), biên giới Voronoi đa tầng trộn `500–800 m` world space mỗi bên (`11.7%` biên song song trục `±5°`), dãy núi spline liên tục, bờ biển fractal (giữ bán đảo `[21]` & vịnh `[15]`), giữ 2 lớp núi trong `2.7 km` tại `S1`, trời trống cố định `y = 1100 m` cho Nghịch Thiên thành tại `(2040, -6000)` (`S2`), và rãnh biển `~97 m` tại `(-16100, -180)` cho Cung điện đáy biển (`S3`).
   - *Lỗi hình ảnh phát hiện từ ảnh baseline `S1.png` cũ:* Các vệt thẳng đứng mảnh lơ lửng trên đỉnh núi bên trái là **`site_thunder_pillars`** (vùng `[5]`, cách camera `4,000 m`) vẫn được `RegionLandmarks` dựng lên không có culling khi `TerrainBuilder` đã cắt bỏ địa hình ngoài `VISIBLE = 2,700 m`. Lỗi này được xử lý bằng địa hình chân trời xa (Giai đoạn 2) và culling/impostor landmark (Giai đoạn 6).
-- **Pha 1C (đang triển khai):**
+- **Pha 1C (hoàn thành — mốc `phase1c-complete`):**
   1. Xói mòn thủy lực và nhiệt (offline, xác định từ seed, không đường ghép giữa tile `8 m`).
   2. Sông và hồ sinh từ dòng chảy: định nghĩa sông dạng spline và khắc analytic (để kênh hẹp không bị vỡ trên lưới `8 m`), tuyệt đối không chảy ngược dốc, khớp sông Hub và sông `[13]`; tạo cầu/ngầm nơi đường cắt sông.
   3. Hình dáng đặc trưng từng vùng: núi lửa `[10]`, cồn cát `[19]`, bậc thang `[9]`/`[12]`, hồ sụt `[18]`, đầm lầy `[8]`, quần đảo `[14]` và các vùng còn lại theo GDD; sinh bản đồ độ ẩm từ dòng chảy.
@@ -110,7 +135,7 @@ Giải quyết vấn đề địa hình vuông vắn cũ và nâng cấp Aurelia
 - `qa:worldmap`: dưới `15%` đoạn biên giới song song trục X/Z (`±5°`); không vùng nào mất hoặc biến dạng bất hợp lý.
 - Ảnh bản đồ (M) và close-up hill-shade cho thấy bờ biển, núi, sông, xói mòn và địa hình đặc trưng từng vùng rõ nét.
 
-### Giai đoạn 2 — Ánh sáng, bầu trời, khí quyển, hậu kỳ & chân trời xa (M)
+### Giai đoạn 2 — Ánh sáng, bầu trời, khí quyển, hậu kỳ & chân trời xa (M) — ✅ Hoàn thành (`phase2b-complete`)
 
 Đây là bước đem lại thay đổi thị giác lớn nhất, và là nền để chấm S1.
 
@@ -128,7 +153,7 @@ Giải quyết vấn đề địa hình vuông vắn cũ và nâng cấp Aurelia
 
 **Nghiệm thu:** shot S1 đạt tiêu chí 1, 2, 3, 6, 7 ở mức ≥ 4, chân trời xa nối liền mượt ngoài `2.7 km`, các shot khác không tụt FPS quá ngân sách.
 
-### Giai đoạn 3 — Mặt đất PBR (L)
+### Giai đoạn 3 — Mặt đất PBR (L) — ✅ Hoàn thành
 
 **Việc cần làm**
 - Thay vật liệu terrain bằng shader splat: vertex color hiện tại đổi thành trọng số vật liệu. Mỗi vùng 3–4 vật liệu (cỏ, đất, đá, cát, sỏi, tuyết, bùn...), pha theo độ dốc, độ cao, độ ẩm.
@@ -141,7 +166,7 @@ Giải quyết vấn đề địa hình vuông vắn cũ và nâng cấp Aurelia
 
 **Nghiệm thu:** S1 đạt tiêu chí 4 ≥ 4; không thấy lặp texture ở góc nhìn bình thường; VRAM trong ngân sách.
 
-### Giai đoạn 4 — Thực vật, đá, clutter (L)
+### Giai đoạn 4 — Thực vật, đá, clutter (L) — ✅ Hoàn thành
 
 **Việc cần làm**
 - Thay 16 kiểu low-poly trong `WorldScatter.ts` bằng glTF có LOD: 3D gần, đơn giản ở tầm trung, impostor/billboard ở xa. Nén meshopt/Draco.
@@ -151,7 +176,7 @@ Giải quyết vấn đề địa hình vuông vắn cũ và nâng cấp Aurelia
 
 **Nghiệm thu:** S1 đạt tiêu chí 5 ≥ 4; draw call mỗi chunk không tăng so với hiện tại quá 2×.
 
-### Giai đoạn 5 — Nước mặt (M)
+### Giai đoạn 5 — Nước mặt (M) — ✅ Hoàn thành (xem `PHASE5_WATER.md`)
 
 **Việc cần làm**
 - Nước PBR: Fresnel, hấp thụ theo độ sâu (đọc depth texture), khúc xạ, phản chiếu (planar hoặc SSR đơn giản), bọt bờ, hướng chảy cho sông.
@@ -159,7 +184,7 @@ Giải quyết vấn đề địa hình vuông vắn cũ và nâng cấp Aurelia
 
 **Nghiệm thu:** nhìn từ bờ thấy đáy nông và màu chuyển theo độ sâu; không lộ đường ghép giữa các chunk.
 
-### Giai đoạn 6 — Hạ tầng "địa điểm mesh" (L, bắt buộc trước 7 và 8)
+### Giai đoạn 6 — Hạ tầng "địa điểm mesh" (L, bắt buộc trước 7 và 8) — ✅ Hoàn thành (xem `PHASE6_MESH_LANDMARKS.md`)
 
 Heightfield chỉ cho mặt đất 2.5D, nên hai địa điểm mới cần hệ riêng.
 
@@ -172,7 +197,7 @@ Heightfield chỉ cho mặt đất 2.5D, nên hai địa điểm mới cần h�
 
 **Nghiệm thu:** đặt một mesh thử trôi lơ lửng; đi lên được và đứng yên trên nó; server (headless) tính đúng chiều cao theo tầng; `qa:world` có thêm ca kiểm thử đa tầng.
 
-### Giai đoạn 7 — Nghịch Thiên thành (XL)
+### Giai đoạn 7 — Nghịch Thiên thành (XL) — ⏭️ Tiếp theo
 
 **Khái niệm (đề xuất, cần xác nhận với lore)**
 - Hòn đảo lơ lửng với tòa thành đồ sộ, bề rộng khoảng 300–500 m, treo ở độ cao 600–900 m so với mặt đất. Gợi ý đặt phía trên vùng núi [5]/[4] hoặc giữa lục địa để nhìn thấy từ xa.

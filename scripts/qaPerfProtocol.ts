@@ -17,7 +17,7 @@
  */
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 
 const require = createRequire(resolve('package.json'));
@@ -154,6 +154,15 @@ const WATER_SPOTS: readonly Spot[] = [
   { id: 'hub', label: 'Hub City, sông', mode: 'point', x: 185, z: 30, tx: 90, tz: -10, to: 3, tod: 'noon', medLimitMs: 14.0, highLimitMs: 33.3 },
 ];
 
+/**
+ * `--landmark`: Phase 6 test platform (`?ml=test`) seen at 90 m (LOD0 + shadows) and from 2 km (imposter).
+ * Add `--no-ml` for the same views without the landmark (A/B). Report: docs/phase6_shots.
+ */
+const LANDMARK_SPOTS: readonly Spot[] = [
+  { id: 'ml_near', label: 'Bệ thử 90 m (LOD0)', mode: 'point', x: 777, z: -209, tx: 857, tz: -249, to: 8, tod: 'noon', medLimitMs: 14.0, highLimitMs: 33.3 },
+  { id: 'ml_far', label: 'Bệ thử 2 km (imposter)', mode: 'point', x: -943, z: 621, tx: 857, tz: -249, to: 8, tod: 'noon', medLimitMs: 14.0, highLimitMs: 33.3 },
+];
+
 const WARMUP_FRAMES = 60;
 const INTER_REPEAT_WARMUP_FRAMES = 25;
 const COOLDOWN_BETWEEN_SPOTS_MS = 12000;
@@ -212,15 +221,18 @@ async function main() {
   const distArg = process.argv.find((a) => a.startsWith('--dist='))?.slice(7);
   if ((only || distArg) && !outArg) throw new Error('--regions / --dist need --out=dir');
   const water = process.argv.includes('--water');
-  const allSpots = water ? WATER_SPOTS : stage4 ? STAGE4_SPOTS : stage3 ? STAGE3_SPOTS : stage2 ? STAGE2_SPOTS : PROTOCOL_SPOTS;
-  const outDir = resolve(outArg ?? (water ? 'docs/phase5_shots' : `docs/phase4a_stage${stage4 ? 4 : stage3 ? 3 : stage2 ? 2 : 1}_shots`));
+  const landmark = process.argv.includes('--landmark');
+  const mlParam = landmark && !process.argv.includes('--no-ml') ? '&ml=test' : '';
+  const allSpots = landmark ? LANDMARK_SPOTS : water ? WATER_SPOTS : stage4 ? STAGE4_SPOTS : stage3 ? STAGE3_SPOTS : stage2 ? STAGE2_SPOTS : PROTOCOL_SPOTS;
+  const outDir = resolve(outArg ?? (landmark ? `docs/phase6_shots/${mlParam ? 'with_ml' : 'no_ml'}` : water ? 'docs/phase5_shots' : `docs/phase4a_stage${stage4 ? 4 : stage3 ? 3 : stage2 ? 2 : 1}_shots`));
   mkdirSync(outDir, { recursive: true });
   const spots = only ? allSpots.filter((s) => only.includes(s.id)) : allSpots;
   const otherGpuLoad = readGpuUtilization();
   if (otherGpuLoad !== null && otherGpuLoad > 12) console.warn(`[WARN] GPU already ${otherGpuLoad}% busy with other programs: absolute results will be too slow.`);
 
   const port = 5197;
-  const viteBin = resolve('node_modules/vite/bin/vite.js');
+  // Resolved like a module import, so it also works from a git worktree without its own node_modules
+  const viteBin = join(dirname(require.resolve('vite/package.json')), 'bin', 'vite.js');
   const proc: ChildProcess = spawn(
     process.execPath,
     [viteBin, 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort', ...(distArg ? ['--outDir', resolve(distArg)] : [])],
@@ -253,7 +265,7 @@ async function main() {
       if (msg.type() === 'error' || /context/i.test(msg.text())) console.error('[CONSOLE ERROR]', msg.text());
     });
 
-    await page.goto(`${baseUrl}/?shot=S1&tier=medium&freeze=1&hud=0`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.goto(`${baseUrl}/?shot=S1&tier=medium&freeze=1&hud=0${mlParam}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForFunction(() => Boolean((window as unknown as { __HUB_CITY__?: { isReady(): boolean } }).__HUB_CITY__?.isReady()), undefined, { timeout: 60000 });
 
     const gpuInfo = await page.evaluate(() => (window as unknown as { __HUB_CITY__: { getGpuInfo(): { renderer: string; isSoftwareRenderer: boolean } } }).__HUB_CITY__.getGpuInfo());

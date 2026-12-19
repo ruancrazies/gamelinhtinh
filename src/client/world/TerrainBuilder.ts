@@ -311,6 +311,22 @@ export function buildTerrainChunkGeometry(
   coarserMask = 0,
   coarseStride = 1,
 ): THREE.BufferGeometry {
+  const job = terrainChunkGeometryJob(cx, cz, step, seed, coarserMask, coarseStride);
+  for (;;) {
+    const r = job.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** Same as `buildTerrainChunkGeometry`, but yields after every grid row so the caller can spread one chunk over several frames. */
+export function* terrainChunkGeometryJob(
+  cx: number,
+  cz: number,
+  step: number,
+  seed: number,
+  coarserMask = 0,
+  coarseStride = 1,
+): Generator<void, THREE.BufferGeometry, void> {
   const x0 = cx * CHUNK_SIZE;
   const z0 = cz * CHUNK_SIZE;
   const cells = Math.round(CHUNK_SIZE / step);
@@ -323,6 +339,7 @@ export function buildTerrainChunkGeometry(
   for (let r = 0; r < m; r++) {
     const z = z0 + (r - 1) * step;
     for (let c = 0; c < m; c++) hs[r * m + c] = heightFn(x0 + (c - 1) * step, z, seed);
+    if ((r & 3) === 3) yield;
   }
 
   // deep enough to cover any height mismatch with a neighbouring chunk of the next coarser LOD
@@ -394,6 +411,7 @@ export function buildTerrainChunkGeometry(
       const pbr = computeTerrainPbrMetaAndRegion(v.x, v.z, v.y, blend, hubM, coastW, seed, step <= 15);
       writeVertex(r * n + c, v.x, v.y, v.z, v.nx, v.ny, v.nz, col, pbr.meta, pbr.region);
     }
+    yield;
   }
 
   // Exact T-junction stitching along edges bordering a coarser LOD chunk (zero 1 px sky dots, zero poke-out!)
@@ -508,6 +526,26 @@ const LOD_MID = 1300;
 const VISIBLE = 2700;
 const HYST = 50;
 
+/** A chunk that needs (re)building, with the LOD and stitch mask it should get. */
+interface ChunkWork {
+  key: string;
+  cx: number;
+  cz: number;
+  d: number;
+  lod: number;
+  mask: number;
+}
+
+/** A chunk geometry being built across frames. */
+interface ChunkJob {
+  key: string;
+  cx: number;
+  cz: number;
+  lod: number;
+  mask: number;
+  job: Generator<void, THREE.BufferGeometry, void>;
+}
+
 interface ChunkRecord {
   cx: number;
   cz: number;
@@ -521,6 +559,8 @@ interface ChunkRecord {
 export class TerrainBuilder {
   public readonly group = new THREE.Group();
   private readonly chunks = new Map<string, ChunkRecord>();
+  /** Chunk geometry in progress; finished on a later `update` if the frame budget ran out. */
+  private active: ChunkJob | null = null;
   public readonly terrainMat: THREE.MeshStandardMaterial;
 
   constructor(
@@ -602,27 +642,86 @@ export class TerrainBuilder {
     }
 
     // 2) collect work, nearest first
-    const work: { rec: ChunkRecord | null; cx: number; cz: number; d: number }[] = [];
+    const work: ChunkWork[] = [];
     for (let cz = minCz; cz <= maxCz; cz++) {
       for (let cx = minCx; cx <= maxCx; cx++) {
         const d = this.distance(cx, cz, focus);
         if (d > radius) continue;
-        const rec = this.chunks.get(`${cx},${cz}`) ?? null;
-        const lod = this.lodFor(d, rec ? rec.lod : 2);
+        const key = `${cx},${cz}`;
+        const rec = this.chunks.get(key);
+        const lod = this.lodFor(d, rec && rec.lod >= 0 ? rec.lod : 2);
         const mask = this.coarserMaskFor(cx, cz, lod, focus);
         if (!rec || rec.lod !== lod || rec.coarserMask !== mask) {
-          work.push({ rec, cx, cz, d });
+          work.push({ key, cx, cz, d, lod, mask });
         }
       }
     }
     work.sort((a, b) => a.d - b.d);
 
-    let built = 0;
-    for (const w of work) {
-      if (built > 0 && performance.now() - t0 > budgetMs) break;
-      this.build(w.cx, w.cz, w.d, focus);
-      built++;
+    // 3) the chunk being built must still want exactly that LOD / stitch mask, else drop it
+    const active = this.active;
+    if (active && !work.some((w) => w.key === active.key && w.lod === active.lod && w.mask === active.mask)) {
+      this.active = null;
     }
+
+    // 4) build row by row inside the budget: one chunk may span several frames, the old mesh stays until it is done
+    let next = 0;
+    const finished = new Set<string>();
+    for (;;) {
+      if (!this.active) {
+        while (next < work.length && finished.has(work[next].key)) next++;
+        if (next >= work.length) return;
+        this.active = this.startJob(work[next++]);
+      }
+      const job = this.active;
+      for (;;) {
+        const r = job.job.next();
+        if (r.done) {
+          this.finishJob(job, r.value);
+          this.active = null;
+          finished.add(job.key);
+          break;
+        }
+        if (performance.now() - t0 > budgetMs) return;
+      }
+      if (performance.now() - t0 > budgetMs) return;
+    }
+  }
+
+  private startJob(w: ChunkWork): ChunkJob {
+    const step = this.stepFor(w.cx, w.cz, w.lod);
+    const nextStep = this.stepFor(w.cx, w.cz, Math.min(2, w.lod + 1));
+    const coarseStride = w.mask !== 0 ? Math.max(1, Math.round(nextStep / step)) : 1;
+    return {
+      key: w.key,
+      cx: w.cx,
+      cz: w.cz,
+      lod: w.lod,
+      mask: w.mask,
+      job: terrainChunkGeometryJob(w.cx, w.cz, step, this.seed, w.mask, coarseStride),
+    };
+  }
+
+  private finishJob(j: ChunkJob, geo: THREE.BufferGeometry): void {
+    let rec = this.chunks.get(j.key);
+    if (!rec) {
+      rec = { cx: j.cx, cz: j.cz, lod: -1, coarserMask: 0, builtFromTile: false, terrain: null, water: null };
+      this.chunks.set(j.key, rec);
+    }
+    this.removeMesh(rec.terrain);
+    this.removeMesh(rec.water);
+    const mesh = new THREE.Mesh(geo, this.terrainMat);
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
+    this.group.add(mesh);
+    rec.terrain = mesh;
+    rec.water = this.water.createChunkWater(j.cx, j.cz, geo.userData.heights, this.seed);
+    if (rec.water) this.group.add(rec.water);
+    rec.lod = j.lod;
+    rec.coarserMask = j.mask;
+    const mx = j.cx * CHUNK_SIZE + CHUNK_SIZE * 0.5;
+    const mz = j.cz * CHUNK_SIZE + CHUNK_SIZE * 0.5;
+    rec.builtFromTile = !terrainData.isActive || terrainData.hasTileAtWorld(mx, mz);
   }
 
   private coarserMaskFor(cx: number, cz: number, myLod: number, focus: THREE.Vector3): number {
@@ -644,38 +743,6 @@ export class TerrainBuilder {
     const mx = cx * CHUNK_SIZE + CHUNK_SIZE / 2;
     const mz = cz * CHUNK_SIZE + CHUNK_SIZE / 2;
     return Math.hypot(mx - focus.x, mz - focus.z);
-  }
-
-  private build(cx: number, cz: number, d: number, focus: THREE.Vector3): void {
-    const key = `${cx},${cz}`;
-    let rec = this.chunks.get(key);
-    if (!rec) {
-      rec = { cx, cz, lod: -1, coarserMask: 0, builtFromTile: false, terrain: null, water: null };
-      this.chunks.set(key, rec);
-    }
-    const lod = this.lodFor(d, rec.lod < 0 ? 2 : rec.lod);
-    const coarserMask = this.coarserMaskFor(cx, cz, lod, focus);
-
-    if (rec.lod !== lod || rec.coarserMask !== coarserMask) {
-      const step = this.stepFor(cx, cz, lod);
-      const nextStep = this.stepFor(cx, cz, Math.min(2, lod + 1));
-      const coarseStride = coarserMask !== 0 ? Math.max(1, Math.round(nextStep / step)) : 1;
-      this.removeMesh(rec.terrain);
-      this.removeMesh(rec.water);
-      const geo = buildTerrainChunkGeometry(cx, cz, step, this.seed, coarserMask, coarseStride);
-      const mesh = new THREE.Mesh(geo, this.terrainMat);
-      mesh.castShadow = false;
-      mesh.receiveShadow = true;
-      this.group.add(mesh);
-      rec.terrain = mesh;
-      rec.water = this.water.createChunkWater(cx, cz, geo.userData.heights, this.seed);
-      if (rec.water) this.group.add(rec.water);
-      rec.lod = lod;
-      rec.coarserMask = coarserMask;
-      const mx = cx * CHUNK_SIZE + CHUNK_SIZE * 0.5;
-      const mz = cz * CHUNK_SIZE + CHUNK_SIZE * 0.5;
-      rec.builtFromTile = !terrainData.isActive || terrainData.hasTileAtWorld(mx, mz);
-    }
   }
 
   private removeMesh(mesh: THREE.Mesh | null): void {

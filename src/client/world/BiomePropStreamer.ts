@@ -49,6 +49,8 @@ export interface PropInstanceRec {
   tint?: THREE.Color;
   /** Trees of open country stay visible further than closed forests. */
   reach?: 'open' | 'wooded';
+  /** Instance matrix, filled on first use: records never move, so pool refills only copy it. */
+  mat?: Float32Array;
 }
 
 interface ChunkPropCache {
@@ -377,6 +379,36 @@ const WOOD_GRASS_TINTS = [
 const NEUTRAL_WHITE = new THREE.Color(0xffffff);
 
 /** Re-uploads only the first `count` instances of a pooled attribute. */
+/** Records may sit a little outside their chunk (wide formations, jitter): keep this margin when pruning by chunk. */
+const CHUNK_PRUNE_MARGIN = 60;
+/** Lower bound of the distance from the camera to any record of chunk `c`. */
+function chunkNearDist(c: { cx: number; cz: number }, camX: number, camZ: number): number {
+  const x0 = c.cx * CHUNK_SIZE;
+  const z0 = c.cz * CHUNK_SIZE;
+  const ex = Math.max(0, x0 - camX, camX - x0 - CHUNK_SIZE);
+  const ez = Math.max(0, z0 - camZ, camZ - z0 - CHUNK_SIZE);
+  return Math.max(0, Math.hypot(ex, ez) - CHUNK_PRUNE_MARGIN);
+}
+
+/** Returns `buf` if it holds `need` floats, else a larger copy of it (doubling, so a refill reallocates rarely). */
+function growScratch(buf: Float32Array | undefined, need: number): Float32Array {
+  if (buf && buf.length >= need) return buf;
+  const next = new Float32Array(Math.max(need, (buf?.length ?? 0) * 2, 1024));
+  if (buf) next.set(buf);
+  return next;
+}
+
+const recDummy = new THREE.Object3D();
+/** Same transform the pools always used (position, XYZ Euler tilt/yaw, per-axis scale), computed once per record. */
+function recMatrix(r: PropInstanceRec): Float32Array {
+  recDummy.position.set(r.x, r.y, r.z);
+  recDummy.rotation.set(r.tiltX, r.rotY, r.tiltZ);
+  recDummy.scale.set(r.scaleX ?? r.scale, r.scaleY ?? r.scale, r.scaleZ ?? r.scale);
+  recDummy.updateMatrix();
+  r.mat = new Float32Array(recDummy.matrix.elements);
+  return r.mat;
+}
+
 function uploadUsed(attr: THREE.InstancedBufferAttribute, count: number): void {
   attr.clearUpdateRanges();
   attr.addUpdateRange(0, count * attr.itemSize);
@@ -397,6 +429,9 @@ function makePool(
   m.castShadow = castShadow;
   m.receiveShadow = receiveShadow;
   m.frustumCulled = false;
+  // Allocate the (white) per-instance colour now: `setColorAt` would add it on the first tinted refill,
+  // which changes the shader program right when the props come into view
+  m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(maxCount * 3).fill(1), 3);
   const customDepth = (mat as unknown as { userData?: { customDepthMaterial?: THREE.Material } }).userData?.customDepthMaterial;
   if (castShadow && customDepth) {
     m.customDepthMaterial = customDepth;
@@ -460,6 +495,8 @@ export class BiomePropStreamer {
   private readonly taroFarPool: THREE.InstancedMesh;
 
   private readonly allPools: THREE.InstancedMesh[] = [];
+  /** Instances written per pool during a refill, indexed by `pool.userData.poolIdx`. */
+  private poolCounts = new Int32Array(0);
 
   private static readonly MAX_FAR_IMPOSTERS = 14000;
 
@@ -469,6 +506,7 @@ export class BiomePropStreamer {
     this.group.name = 'BiomePropStreamer_Stage1';
 
     const add = (m: THREE.InstancedMesh) => {
+      m.userData.poolIdx = this.allPools.length;
       this.allPools.push(m);
       this.group.add(m);
       return m;
@@ -640,6 +678,7 @@ export class BiomePropStreamer {
     this.diving = cameraPos.y < SEA_LEVEL - 1.5;
     this.streamChunks(cameraPos, Infinity);
     this.refill(cameraPos);
+    this.runRefill(Infinity);
   }
 
   /** Per-frame: streams missing chunks inside a small time budget, refills the GPU pools after 12 m or when chunks arrived. */
@@ -654,9 +693,34 @@ export class BiomePropStreamer {
       if (wasPending && !this.pending) this.dirty = true;
     }
     if (moved >= 12 || this.dirty) this.refill(cameraPos);
+    if (this.refillJob) this.runRefill(BiomePropStreamer.REFILL_BUDGET_MS);
   }
 
   private static readonly STREAM_BUDGET_MS = 3;
+  /** A pool refill walks ~30k records in a forest (~13 ms on a laptop i5): it is spread over frames in slices this long. */
+  private static readonly REFILL_BUDGET_MS = 2;
+  /** Refill in progress; the pools keep showing the previous one until it commits. */
+  private refillJob: Generator<void, void, void> | null = null;
+  /** Refill output per pool (indexed by `pool.userData.poolIdx`), copied into the pools in one go when complete. */
+  private scratchMat: Float32Array[] = [];
+  private scratchCol: Float32Array[] = [];
+  /** Per imposter set: the `aImp` attribute. */
+  private scratchImpAttr: Float32Array[] = [];
+
+  /** QA: commit a refill that is still being spread over frames. */
+  public flushRefill(): void {
+    this.runRefill(Infinity);
+  }
+
+  private runRefill(budgetMs: number): void {
+    const job = this.refillJob;
+    if (!job) return;
+    const t0 = performance.now();
+    while (!job.next().done) {
+      if (performance.now() - t0 > budgetMs) return;
+    }
+    this.refillJob = null;
+  }
   private pending = false;
   /** Camera under water: only the coral seas are streamed and drawn. */
   private diving = false;
@@ -733,11 +797,12 @@ export class BiomePropStreamer {
       else if (rec.spawnsBuilt && this.inRange(rec, cameraPos, b)) active.push(rec);
     }
     if (active.length === 0) {
+      this.refillJob = null;
       this.clearAllCounts();
       return;
     }
     active.sort((p, q) => p.cz - q.cz || p.cx - q.cx); // stable instance order regardless of build order
-    this.fillInstancePools(active, cameraPos.x, cameraPos.z, b);
+    this.refillJob = this.fillInstancePools(active, cameraPos.x, cameraPos.z, b);
   }
 
   private clearAllCounts(): void {
@@ -1333,52 +1398,48 @@ export class BiomePropStreamer {
     if (c.slope < 18 && canopy > 0.18) scatter(rec.mushrooms, 480, 1, 0.16, 3.0, [0.85, 1.60]);
   }
 
-  private fillInstancePools(
+  /** Writes the pools' next contents into scratch buffers, yielding between chunks, then commits them all at once. */
+  private *fillInstancePools(
     chunks: ChunkPropCache[],
     camX: number,
     camZ: number,
     b: TierBudgets,
-  ): void {
-    const dummy = new THREE.Object3D();
-    const counts = new Map<THREE.InstancedMesh, number>();
-    for (const p of this.allPools) counts.set(p, 0);
+  ): Generator<void, void, void> {
+    if (this.poolCounts.length !== this.allPools.length) this.poolCounts = new Int32Array(this.allPools.length);
+    const counts = this.poolCounts;
+    counts.fill(0);
 
-    const push = (pool: THREE.InstancedMesh, r: PropInstanceRec, tint: THREE.Color | null, scaleMul = 1.0) => {
-      const idx = counts.get(pool)!;
+    const push = (pool: THREE.InstancedMesh, r: PropInstanceRec, tint: THREE.Color | null) => {
+      const pi = pool.userData.poolIdx as number;
+      const idx = counts[pi];
       if (idx >= pool.instanceMatrix.count) return;
-      dummy.position.set(r.x, r.y, r.z);
-      dummy.rotation.set(r.tiltX, r.rotY, r.tiltZ);
-      const sx = (r.scaleX ?? r.scale) * scaleMul;
-      const sy = (r.scaleY ?? r.scale) * scaleMul;
-      const sz = (r.scaleZ ?? r.scale) * scaleMul;
-      dummy.scale.set(sx, sy, sz);
-      dummy.updateMatrix();
-      pool.setMatrixAt(idx, dummy.matrix);
-      if (tint) pool.setColorAt(idx, tint);
-      counts.set(pool, idx + 1);
+      const mat = (this.scratchMat[pi] = growScratch(this.scratchMat[pi], (idx + 1) * 16));
+      mat.set(r.mat ?? recMatrix(r), idx * 16);
+      const col = (this.scratchCol[pi] = growScratch(this.scratchCol[pi], (idx + 1) * 3));
+      (tint ?? NEUTRAL_WHITE).toArray(col, idx * 3);
+      counts[pi] = idx + 1;
     };
 
-    for (const imp of this.assets.treeImposters) imp.camXZ.value.set(camX, camZ);
-
     // Thousands per rebuild: write yaw + uniform scale straight into the buffers instead of going through Object3D
-    const impOut = this.imposterPools.map(({ pool, attr }) => ({
-      mat: pool.instanceMatrix.array, col: pool.instanceColor!.array, attr: attr.array, n: 0,
-    }));
+    const impOut = this.imposterPools.map(({ pool }) => ({ pi: pool.userData.poolIdx as number, n: 0 }));
     const pushImposter = (sp: TreeSpecies, r: PropInstanceRec, tint: THREE.Color, shadowOnly: boolean) => {
-      const o = impOut[TREE_SPECIES_INFO[sp].set - 1];
+      const set = TREE_SPECIES_INFO[sp].set - 1;
+      const o = impOut[set];
       if (o.n >= BiomePropStreamer.MAX_FAR_IMPOSTERS) return;
       const c = Math.cos(r.rotY) * r.scale;
       const sn = Math.sin(r.rotY) * r.scale;
       const m = o.n * 16;
-      const a = o.mat;
+      const a = (this.scratchMat[o.pi] = growScratch(this.scratchMat[o.pi], m + 16));
+      const col = (this.scratchCol[o.pi] = growScratch(this.scratchCol[o.pi], (o.n + 1) * 3));
+      const attr = (this.scratchImpAttr[set] = growScratch(this.scratchImpAttr[set], (o.n + 1) * 3));
       a[m] = c; a[m + 1] = 0; a[m + 2] = -sn; a[m + 3] = 0;
       a[m + 4] = 0; a[m + 5] = r.scale; a[m + 6] = 0; a[m + 7] = 0;
       a[m + 8] = sn; a[m + 9] = 0; a[m + 10] = c; a[m + 11] = 0;
       a[m + 12] = r.x; a[m + 13] = r.y; a[m + 14] = r.z; a[m + 15] = 1;
-      tint.toArray(o.col, o.n * 3);
-      o.attr[o.n * 3] = this.imposterIndex[sp];
-      o.attr[o.n * 3 + 1] = shadowOnly ? 1 : 0;
-      o.attr[o.n * 3 + 2] = treeReach(r, b) / b.treeFarDist;
+      tint.toArray(col, o.n * 3);
+      attr[o.n * 3] = this.imposterIndex[sp];
+      attr[o.n * 3 + 1] = shadowOnly ? 1 : 0;
+      attr[o.n * 3 + 2] = treeReach(r, b) / b.treeFarDist;
       o.n++;
     };
 
@@ -1408,46 +1469,48 @@ export class BiomePropStreamer {
     const trees: Array<{ sp: TreeSpecies; r: PropInstanceRec; d: number }> = [];
     for (let ci = 0; ci < chunks.length; ci++) {
       const c = chunks[ci];
+      // Nothing in this chunk is closer than `near`: skip whole lists whose reach ends before it
+      const chunkNear = chunkNearDist(c, camX, camZ);
 
       if (c.hasR11) {
-        for (const r of c.rockFormations) {
+        if (chunkNear <= b.rockFarDist) for (const r of c.rockFormations) {
           const d = Math.hypot(r.x - camX, r.z - camZ);
           if (d > b.rockFarDist) continue;
           const lod: PropLod = d < b.rockNearDist ? 'near' : d < b.rockMidDist ? 'mid' : 'far';
           push(this.rockPools[r.variant % 6][lod], r, null);
         }
-        for (const r of c.boulders) {
+        if (chunkNear <= b.boulderFarDist) for (const r of c.boulders) {
           const d = Math.hypot(r.x - camX, r.z - camZ);
           if (d > b.boulderFarDist) continue;
           const pool = d < b.boulderNearDist ? this.boulderPools[r.variant % 2].near : this.boulderPools[r.variant % 2].far;
           push(pool, r, null);
         }
-        for (const r of c.steppeShrubs) {
+        if (chunkNear <= b.scrubDist) for (const r of c.steppeShrubs) {
           if (r.prio > b.understoryKeepFrac) continue;
           const d = Math.hypot(r.x - camX, r.z - camZ);
           if (d > b.scrubDist) continue;
           const pool = d < 46 ? this.scrubNearPool : this.scrubFarPool;
           push(pool, r, STEPPE_SCRUB_TINTS[r.tintIdx % STEPPE_SCRUB_TINTS.length]);
         }
-        for (const r of c.steppeGrassShort) {
+        if (chunkNear <= b.grassDist) for (const r of c.steppeGrassShort) {
           if (r.prio > b.understoryKeepFrac) continue;
           const d = Math.hypot(r.x - camX, r.z - camZ);
           if (d > b.grassDist) continue;
           push(this.steppeGrassShortPool, r, STEPPE_GRASS_TINTS[r.tintIdx % STEPPE_GRASS_TINTS.length]);
         }
-        for (const r of c.steppeGrassMid) {
+        if (chunkNear <= b.grassDist) for (const r of c.steppeGrassMid) {
           if (r.prio > b.understoryKeepFrac) continue;
           const d = Math.hypot(r.x - camX, r.z - camZ);
           if (d > b.grassDist) continue;
           push(this.steppeGrassMidPool, r, STEPPE_GRASS_TINTS[r.tintIdx % STEPPE_GRASS_TINTS.length]);
         }
-        for (const r of c.steppeGrassTall) {
+        if (chunkNear <= b.grassDist) for (const r of c.steppeGrassTall) {
           if (r.prio > b.understoryKeepFrac) continue;
           const d = Math.hypot(r.x - camX, r.z - camZ);
           if (d > b.grassDist) continue;
           push(this.steppeGrassTallPool, r, STEPPE_GRASS_TINTS[r.tintIdx % STEPPE_GRASS_TINTS.length]);
         }
-        for (const r of c.deadBranches) {
+        if (chunkNear <= 88) for (const r of c.deadBranches) {
           if (r.prio > b.understoryKeepFrac) continue;
           const d = Math.hypot(r.x - camX, r.z - camZ);
           if (d > 88) continue;
@@ -1467,15 +1530,15 @@ export class BiomePropStreamer {
           for (const r of c.stones[kind].formations) this.pushFormation(push, pools.formations[r.variant], r, camX, camZ, b);
         }
         for (const r of c.iceSpires) this.pushFormation(push, this.icePools[r.variant], r, camX, camZ, b);
-        for (const r of c.openGrass) {
+        if (chunkNear <= b.grassDist) for (const r of c.openGrass) {
           if (r.prio > b.understoryKeepFrac) continue;
           if (Math.hypot(r.x - camX, r.z - camZ) <= b.grassDist) push(this.openGrassPool, r, r.tint!);
         }
-        for (const r of c.openTurf) {
+        if (chunkNear <= b.grassDist) for (const r of c.openTurf) {
           if (r.prio > b.understoryKeepFrac) continue;
           if (Math.hypot(r.x - camX, r.z - camZ) <= b.grassDist) push(this.openTurfPool, r, r.tint!);
         }
-        for (const r of c.openScrub) {
+        if (chunkNear <= b.scrubDist) for (const r of c.openScrub) {
           if (r.prio > b.understoryKeepFrac) continue;
           const d = Math.hypot(r.x - camX, r.z - camZ);
           if (d <= b.scrubDist) push(d < 46 ? this.scrubNearPool : this.scrubFarPool, r, r.tint!);
@@ -1483,21 +1546,21 @@ export class BiomePropStreamer {
       }
 
       if (c.hasOpen) {
-        for (const r of c.leafShrubs) {
+        if (chunkNear <= b.leafShrubDist) for (const r of c.leafShrubs) {
           const d = Math.hypot(r.x - camX, r.z - camZ);
           if (d <= b.leafShrubDist) push(d < 40 ? this.leafShrubPools.near : this.leafShrubPools.far, r, r.tint!);
         }
-        for (const r of c.cacti) {
+        if (chunkNear <= b.boulderFarDist * 2) for (const r of c.cacti) {
           const d = Math.hypot(r.x - camX, r.z - camZ);
           if (d <= b.boulderFarDist * 2) push(d < 60 ? this.cactusPools[r.variant].near : this.cactusPools[r.variant].far, r, r.tint!);
         }
       }
       if (c.hasReef) {
-        for (const r of c.corals) {
+        if (chunkNear <= 190) for (const r of c.corals) {
           const d = Math.hypot(r.x - camX, r.z - camZ);
           if (d <= 190) push(d < 34 ? this.coralPools[r.variant].near : this.coralPools[r.variant].far, r, r.tint!);
         }
-        for (const [recs, pool] of [[c.seaFans, this.seaFanPool], [c.seaGrass, this.seaGrassPool]] as const) {
+        if (chunkNear <= 100) for (const [recs, pool] of [[c.seaFans, this.seaFanPool], [c.seaGrass, this.seaGrassPool]] as const) {
           for (const r of recs) {
             if (r.prio <= b.understoryKeepFrac && Math.hypot(r.x - camX, r.z - camZ) <= 100) push(pool, r, r.tint!);
           }
@@ -1511,7 +1574,7 @@ export class BiomePropStreamer {
             if (d <= treeReach(r, b)) trees.push({ sp, r, d });
           }
         }
-        for (const r of c.mossBoulders) {
+        if (chunkNear <= b.boulderFarDist) for (const r of c.mossBoulders) {
           const d = Math.hypot(r.x - camX, r.z - camZ);
           if (d > b.boulderFarDist) continue;
           const pools = this.mossBoulderPools[r.variant % 2];
@@ -1522,6 +1585,7 @@ export class BiomePropStreamer {
           [c.taros, this.taroNearPool, this.taroFarPool, b.reedDist],
           [c.sedges, this.sedgePool, this.sedgePool, b.grassDist],
         ] as const) {
+          if (chunkNear > reach) continue;
           for (const r of recs) {
             if (r.prio > b.understoryKeepFrac) continue;
             const d = Math.hypot(r.x - camX, r.z - camZ);
@@ -1530,54 +1594,71 @@ export class BiomePropStreamer {
           }
         }
 
-        for (const r of c.ferns) {
+        if (chunkNear <= b.fernDist) for (const r of c.ferns) {
           if (r.prio > b.understoryKeepFrac) continue;
           const d = Math.hypot(r.x - camX, r.z - camZ);
           if (d > b.fernDist) continue;
           const pool = d < 36 ? this.fernNearPool : this.fernFarPool;
           push(pool, r, FERN_TINTS[r.tintIdx % FERN_TINTS.length]);
         }
-        for (const r of c.woodlandGrass) {
+        if (chunkNear <= b.grassDist) for (const r of c.woodlandGrass) {
           if (r.prio > b.understoryKeepFrac) continue;
           const d = Math.hypot(r.x - camX, r.z - camZ);
           if (d > b.grassDist) continue;
           push(this.woodGrassPool, r, WOOD_GRASS_TINTS[r.tintIdx % WOOD_GRASS_TINTS.length]);
         }
-        for (const r of c.fallenLogs) {
+        if (chunkNear <= 125) for (const r of c.fallenLogs) {
           if (r.prio > b.understoryKeepFrac) continue;
           const d = Math.hypot(r.x - camX, r.z - camZ);
           if (d > 125) continue;
           push(this.fallenLogPool, r, NEUTRAL_WHITE);
         }
-        for (const r of c.mushrooms) {
+        if (chunkNear <= 58) for (const r of c.mushrooms) {
           if (r.prio > b.understoryKeepFrac) continue;
           const d = Math.hypot(r.x - camX, r.z - camZ);
           if (d > 58) continue;
           push(this.mushroomPool, r, null);
         }
-        for (const r of c.leafDecals) {
+        if (chunkNear <= b.decalDist) for (const r of c.leafDecals) {
           if (r.prio > b.understoryKeepFrac) continue;
           const d = Math.hypot(r.x - camX, r.z - camZ);
           if (d > b.decalDist) continue;
           push(this.leafDecalPool, r, null);
         }
       }
+      yield;
     }
 
     // Nearest first: alpha-tested crowns then reject most of the overdraw behind them in the depth test
     trees.sort((a, b2) => a.d - b2.d);
-    for (const t of trees) pushTree(t.sp, t.r, t.d);
-    this.imposterPools.forEach(({ pool }, i) => counts.set(pool, impOut[i].n));
+    yield;
+    for (let i = 0; i < trees.length; i++) {
+      const t = trees[i];
+      pushTree(t.sp, t.r, t.d);
+      if ((i & 1023) === 1023) yield;
+    }
+    for (const o of impOut) counts[o.pi] = o.n;
 
+    // Commit: copy every pool's scratch into its GPU buffers in one frame, so no pool ever shows half a refill
+    for (const imp of this.assets.treeImposters) imp.camXZ.value.set(camX, camZ);
     for (const pool of this.allPools) {
-      const cnt = counts.get(pool)!;
+      const pi = pool.userData.poolIdx as number;
+      const cnt = counts[pi];
       pool.count = cnt;
       if (cnt > 0) {
+        (pool.instanceMatrix.array as Float32Array).set(this.scratchMat[pi].subarray(0, cnt * 16));
         uploadUsed(pool.instanceMatrix, cnt);
-        if (pool.instanceColor) uploadUsed(pool.instanceColor, cnt);
+        if (pool.instanceColor) {
+          (pool.instanceColor.array as Float32Array).set(this.scratchCol[pi].subarray(0, cnt * 3));
+          uploadUsed(pool.instanceColor, cnt);
+        }
       }
     }
-    for (const { pool, attr } of this.imposterPools) if (pool.count > 0) uploadUsed(attr, pool.count);
+    this.imposterPools.forEach(({ pool, attr }, i) => {
+      if (pool.count === 0) return;
+      (attr.array as Float32Array).set(this.scratchImpAttr[i].subarray(0, pool.count * 3));
+      uploadUsed(attr, pool.count);
+    });
   }
 
   /** LOD by apparent size: highland formations range from 20 m crags to 60 m pillars. */

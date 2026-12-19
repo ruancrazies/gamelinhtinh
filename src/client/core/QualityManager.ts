@@ -130,7 +130,7 @@ export class QualityManager {
   private _tier: QualityTier;
   private readonly listeners = new Set<QualityListener>();
 
-  constructor(initialTier: QualityTier = 'high') {
+  constructor(initialTier: QualityTier = 'medium') {
     this._tier = initialTier;
   }
 

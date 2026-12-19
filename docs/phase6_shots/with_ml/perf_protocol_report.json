@@ -1,0 +1,227 @@
+{
+  "gpu": {
+    "vendor": "Google Inc. (NVIDIA)",
+    "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+    "isSoftwareRenderer": false,
+    "maxTextureSize": 16384,
+    "drawingBufferWidth": 1920,
+    "drawingBufferHeight": 1080,
+    "devicePixelRatio": 1,
+    "viewportWidth": 1920,
+    "viewportHeight": 1080
+  },
+  "otherGpuLoadPct": 1,
+  "protocol": {
+    "warmupFrames": 60,
+    "cooldownBetweenSpotsMs": 12000,
+    "cooldownBetweenRepeatsMs": 3000,
+    "repeats": 3,
+    "framesPerRepeat": 10,
+    "order": [
+      "ml_near",
+      "ml_far"
+    ]
+  },
+  "results": [
+    {
+      "region": "ml_near",
+      "label": "Bệ thử 90 m (LOD0)",
+      "tier": "medium",
+      "gpuTelemetry": "P0, 62.30, 1455 MHz",
+      "repeatMeansMs": [
+        11.14,
+        11.15,
+        11.08
+      ],
+      "medianMs": 11.14,
+      "minMs": 11.08,
+      "maxMs": 11.15,
+      "spreadMs": 0.07,
+      "fpsMedian": 89.8,
+      "limitMs": 14,
+      "pass": true,
+      "calls": 409,
+      "tris": 253086,
+      "vramMB": 367.45,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3273.5,
+        "imposterMB": 117.1,
+        "cachedChunks": 169,
+        "activeInstances": 5362,
+        "activePools": 21
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 7.317,
+          "sceneCopy": 0.298,
+          "gtao": 0.907,
+          "dof": 0,
+          "bloom": 0.922,
+          "output": 0.299,
+          "smaa": 1.264,
+          "film": 0.388,
+          "totalPassesMs": 11.395
+        },
+        "sceneCopyPlainMs": 0.301,
+        "sanitizerDeltaMs": -0.003,
+        "shadowsDeltaMs": 0.32,
+        "terrainDeltaMs": 3.862,
+        "scatterDeltaMs": 0.896
+      }
+    },
+    {
+      "region": "ml_near",
+      "label": "Bệ thử 90 m (LOD0)",
+      "tier": "high",
+      "gpuTelemetry": "P0, 64.30, 1440 MHz",
+      "repeatMeansMs": [
+        15.67,
+        15.52,
+        15.65
+      ],
+      "medianMs": 15.65,
+      "minMs": 15.52,
+      "maxMs": 15.67,
+      "spreadMs": 0.15,
+      "fpsMedian": 63.9,
+      "limitMs": 33.3,
+      "pass": true,
+      "calls": 435,
+      "tris": 539872,
+      "vramMB": 452.31,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3273.5,
+        "imposterMB": 117.1,
+        "cachedChunks": 288,
+        "activeInstances": 12562,
+        "activePools": 23
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 10.473,
+          "sceneCopy": 0.302,
+          "gtao": 1.338,
+          "dof": 0.515,
+          "bloom": 0.915,
+          "output": 0.283,
+          "smaa": 1.366,
+          "film": 0.385,
+          "totalPassesMs": 15.577
+        },
+        "sceneCopyPlainMs": 0.311,
+        "sanitizerDeltaMs": -0.009,
+        "shadowsDeltaMs": 0.269,
+        "terrainDeltaMs": 5.926,
+        "scatterDeltaMs": 2.307
+      }
+    },
+    {
+      "region": "ml_far",
+      "label": "Bệ thử 2 km (imposter)",
+      "tier": "medium",
+      "gpuTelemetry": "P0, 64.60, 1425 MHz",
+      "repeatMeansMs": [
+        12.69,
+        12.65,
+        12.55
+      ],
+      "medianMs": 12.65,
+      "minMs": 12.55,
+      "maxMs": 12.69,
+      "spreadMs": 0.14,
+      "fpsMedian": 79.1,
+      "limitMs": 14,
+      "pass": true,
+      "calls": 462,
+      "tris": 699510,
+      "vramMB": 371.54,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3273.5,
+        "imposterMB": 117.1,
+        "cachedChunks": 238,
+        "activeInstances": 3805,
+        "activePools": 6
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 9.123,
+          "sceneCopy": 0.259,
+          "gtao": 0.771,
+          "dof": 0,
+          "bloom": 0.821,
+          "output": 0.223,
+          "smaa": 1.085,
+          "film": 0.36,
+          "totalPassesMs": 12.642
+        },
+        "sceneCopyPlainMs": 0.26,
+        "sanitizerDeltaMs": -0.001,
+        "shadowsDeltaMs": 0.248,
+        "terrainDeltaMs": 5.296,
+        "scatterDeltaMs": 0.347
+      }
+    },
+    {
+      "region": "ml_far",
+      "label": "Bệ thử 2 km (imposter)",
+      "tier": "high",
+      "gpuTelemetry": "P0, 64.70, 1440 MHz",
+      "repeatMeansMs": [
+        17.05,
+        17.04,
+        17
+      ],
+      "medianMs": 17.04,
+      "minMs": 17,
+      "maxMs": 17.05,
+      "spreadMs": 0.05,
+      "fpsMedian": 58.7,
+      "limitMs": 33.3,
+      "pass": true,
+      "calls": 514,
+      "tris": 926282,
+      "vramMB": 456.41,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 3273.5,
+        "imposterMB": 117.1,
+        "cachedChunks": 303,
+        "activeInstances": 7435,
+        "activePools": 15
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 12.574,
+          "sceneCopy": 0.26,
+          "gtao": 1.164,
+          "dof": 0.451,
+          "bloom": 0.832,
+          "output": 0.231,
+          "smaa": 1.851,
+          "film": 0.363,
+          "totalPassesMs": 17.726
+        },
+        "sceneCopyPlainMs": 0.263,
+        "sanitizerDeltaMs": -0.003,
+        "shadowsDeltaMs": 0.874,
+        "terrainDeltaMs": 7.709,
+        "scatterDeltaMs": 0.423
+      }
+    }
+  ],
+  "r2Check": null,
+  "s1Check": null
+}

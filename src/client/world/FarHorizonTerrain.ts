@@ -92,7 +92,10 @@ export class FarHorizonTerrain {
     return terrainData.sampleMacroHeight(x, z);
   }
 
-  private rebuild(centerX: number, centerZ: number): void {
+  /** Rebuild in progress (yields after every ring); the previous annulus stays on screen until it is done. */
+  private job: Generator<void, void, void> | null = null;
+
+  private *rebuild(centerX: number, centerZ: number): Generator<void, void, void> {
     const rings = this.rings;
     const segs = this.angularSegments;
     const ringCount = rings + 1;
@@ -197,6 +200,7 @@ export class FarHorizonTerrain {
         pbrRegion[vi * 4 + 3] = reg[3];
         vi++;
       }
+      yield;
     }
 
     const rowStride = segs + 1;
@@ -243,7 +247,8 @@ export class FarHorizonTerrain {
     this.group.add(this.sea);
   }
 
-  public update(cameraPos: THREE.Vector3): void {
+  /** `budgetMs`: time the rebuild may take in this call (the game loop spreads it over frames; jumps and QA build at once). */
+  public update(cameraPos: THREE.Vector3, budgetMs = Infinity): void {
     // Hide above-water far terrain when camera is deep underwater (e.g. S3)
     const underwater = cameraPos.y < SEA_LEVEL - 2.0;
     this.group.visible = !underwater;
@@ -254,8 +259,15 @@ export class FarHorizonTerrain {
     if (snapX !== this.lastSnapX || snapZ !== this.lastSnapZ) {
       this.lastSnapX = snapX;
       this.lastSnapZ = snapZ;
-      this.rebuild(snapX, snapZ);
+      this.job = this.rebuild(snapX, snapZ);
     }
+    const job = this.job;
+    if (!job) return;
+    const t0 = performance.now();
+    while (!job.next().done) {
+      if (performance.now() - t0 > budgetMs) return;
+    }
+    this.job = null;
   }
 
   public dispose(): void {

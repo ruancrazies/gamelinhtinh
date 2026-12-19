@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "landmarks": [
+    {
+      "id": "phase6_test_platform",
+      "boundsMin": [
+        -21.437515258789062,
+        -1.2000000476837158,
+        -17.6280574798584
+      ],
+      "boundsMax": [
+        33.57245635986328,
+        11.63868236541748,
+        19.17028045654297
+      ],
+      "minSurfaceGap": 0.9,
+      "lods": [
+        {
+          "file": "phase6_test_platform.lod0.glb",
+          "triangles": 6576,
+          "bytes": 99048
+        },
+        {
+          "file": "phase6_test_platform.lod1.glb",
+          "triangles": 1938,
+          "bytes": 33504
+        },
+        {
+          "file": "phase6_test_platform.lod2.glb",
+          "triangles": 530,
+          "bytes": 11852
+        }
+      ],
+      "walkFile": "phase6_test_platform.walk.bin",
+      "layers": [
+        {
+          "name": "main",
+          "originX": -16,
+          "originZ": -10.5,
+          "cell": 0.5,
+          "cols": 101,
+          "rows": 42,
+          "yMin": -1.1677404194466536,
+          "yStep": 0.0005,
+          "byteOffset": 0
+        }
+      ],
+      "colliders": [
+        {
+          "kind": "cylinder",
+          "name": "pillar_0",
+          "x": -8,
+          "y": 9.488740765351782,
+          "z": -5,
+          "radius": 0.7150000000000001,
+          "halfH": 1.6
+        },
+        {
+          "kind": "cylinder",
+          "name": "pillar_1",
+          "x": -8,
+          "y": 9.48392197407532,
+          "z": 5,
+          "radius": 0.7150000000000001,
+          "halfH": 1.6
+        },
+        {
+          "kind": "cylinder",
+          "name": "pillar_2",
+          "x": 7,
+          "y": 9.506465739027497,
+          "z": -5.5,
+          "radius": 0.7150000000000001,
+          "halfH": 1.6
+        },
+        {
+          "kind": "cylinder",
+          "name": "pillar_3",
+          "x": 7,
+          "y": 9.49898998743963,
+          "z": 5.5,
+          "radius": 0.7150000000000001,
+          "halfH": 1.6
+        }
+      ],
+      "license": "CC0 1.0 Universal"
+    }
+  ]
+}

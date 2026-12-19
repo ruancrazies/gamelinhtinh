@@ -150,6 +150,14 @@ export class RenderPipeline {
   private isPlayMode = false;
   private overrides: EffectOverrides = {};
 
+  /** Runs at the start of every `render()`, e.g. to settle the light count before shader programs are picked. */
+  public beforeRender: (() => void) | null = null;
+
+  /** Where the main scene is drawn (null = the canvas), so shader programs can be compiled for it ahead of time. */
+  public get sceneTarget(): THREE.WebGLRenderTarget | null {
+    return this.sceneRt;
+  }
+
   constructor(
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
@@ -549,6 +557,7 @@ export class RenderPipeline {
   }
 
   public render(): void {
+    this.beforeRender?.();
     const prevAutoReset = this.renderer.info.autoReset;
     if (prevAutoReset) {
       this.renderer.info.autoReset = false;

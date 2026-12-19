@@ -49,6 +49,10 @@ export class VegetationAndProps {
   private readonly lampGlowMats: THREE.MeshStandardMaterial[] = [];
   private readonly lampPositions: Array<{ x: number; y: number; z: number }> = [];
   private readonly lampSpillLights: THREE.PointLight[] = [];
+  /** Size of the spill light pool: at most this many of them are visible at once. */
+  public get spillLightCount(): number {
+    return this.lampSpillLights.length;
+  }
   private readonly smokePuffs: Array<{ mesh: THREE.Mesh; baseX: number; baseY: number; baseZ: number; phase: number }> = [];
   /** Small sub-metre props whose shadows only matter in near cascades (< 150 m). */
   private readonly nearShadowCasters: THREE.Object3D[] = [];
