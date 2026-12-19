@@ -25,6 +25,8 @@ import {
   ISLAND_ALTITUDE_MAX,
   ISLAND_ALTITUDE_MIN,
   ISLAND_BOUNDARY_MARGIN,
+  ISLAND_MAX_VERTICAL_ACCEL,
+  ISLAND_MAX_VERTICAL_SPEED,
   ISLAND_SPEED_MAX,
   ISLAND_SPEED_MIN,
   islandPose,
@@ -419,8 +421,8 @@ console.log('13. Phase 7A: world clock & islandPose determinism');
   check(bitMismatch === 0 && diffSeeds, 'bit-exact trajectory determinism', `${sampleCount} samples across 24 h: ${bitMismatch} bit mismatches; different seed gives distinct path`);
 }
 
-// 14. 24-hour trajectory bounds, altitude band, speed & C² smoothness ----------------------------------------
-console.log('14. Phase 7A: 24-hour trajectory bounds, altitude & smoothness');
+// 14. 24-hour trajectory bounds, altitude band, speed, |vy|, |ay| & C² smoothness ----------------------------
+console.log('14. Phase 7A: 24-hour trajectory bounds, altitude, |vy|/|ay| & smoothness');
 {
   const HOURS_24 = 86400;
   let minMargin = Infinity;
@@ -432,10 +434,15 @@ console.log('14. Phase 7A: 24-hour trajectory bounds, altitude & smoothness');
   let minSpeed = Infinity;
   let maxSpeed = -Infinity;
   let maxRotRate = 0;
-  let maxSpeedJump = 0;
   let maxAccelJump = 0;
-  let peakSlopeTime = 0;
-  let peakVerticalSpeed = 0;
+  let peakClimbTime = 0;
+  let peakClimbVy = -Infinity;
+  let peakDescendTime = 0;
+  let peakDescendVy = Infinity;
+  let peakAyTime = 0;
+  let peakAyVal = 0;
+  const absVySamples: number[] = [];
+  const absAySamples: number[] = [];
 
   let prev = islandPose(seed, 0);
   let prevVx = 0;
@@ -471,16 +478,24 @@ console.log('14. Phase 7A: 24-hour trajectory bounds, altitude & smoothness');
       if (spd > maxSpeed) maxSpeed = spd;
       const rotRate = Math.abs(p.rotationY - prev.rotationY);
       if (rotRate > maxRotRate) maxRotRate = rotRate;
-      if (Math.abs(vy) > peakVerticalSpeed) {
-        peakVerticalSpeed = Math.abs(vy);
-        peakSlopeTime = t;
+      absVySamples.push(Math.abs(vy));
+      if (vy > peakClimbVy) {
+        peakClimbVy = vy;
+        peakClimbTime = t;
+      }
+      if (vy < peakDescendVy) {
+        peakDescendVy = vy;
+        peakDescendTime = t;
       }
       if (t >= 2) {
         const ax = vx - prevVx;
         const ay = vy - prevVy;
         const az = vz - prevVz;
-        const dv = Math.hypot(ax, ay, az);
-        if (dv > maxSpeedJump) maxSpeedJump = dv;
+        absAySamples.push(Math.abs(ay));
+        if (Math.abs(ay) > peakAyVal) {
+          peakAyVal = Math.abs(ay);
+          peakAyTime = t;
+        }
         if (t >= 3) {
           const da = Math.hypot(ax - prevAx, ay - prevAy, az - prevAz);
           if (da > maxAccelJump) maxAccelJump = da;
@@ -496,25 +511,43 @@ console.log('14. Phase 7A: 24-hour trajectory bounds, altitude & smoothness');
     prev = p;
   }
 
-  // Fine 60 Hz continuity check around the steepest terrain transition found in 24 h
+  const percentile = (sorted: readonly number[], q: number): number =>
+    sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))];
+  absVySamples.sort((a, b) => a - b);
+  absAySamples.sort((a, b) => a - b);
+  const vyMed = percentile(absVySamples, 0.5);
+  const vyP99 = percentile(absVySamples, 0.99);
+  const vyMax = absVySamples[absVySamples.length - 1];
+  const ayMed = percentile(absAySamples, 0.5);
+  const ayP99 = percentile(absAySamples, 0.99);
+  const ayMax = absAySamples[absAySamples.length - 1];
+
+  // Fine 60 Hz continuity & vertical kinematics check around both peak climb and peak descent
+  const peakSlopeTime = Math.abs(peakClimbVy) >= Math.abs(peakDescendVy) ? peakClimbTime : peakDescendTime;
   let fineMaxDv = 0;
   let fineMaxDa = 0;
-  const tStart = Math.max(10, peakSlopeTime - 15);
-  let fp0 = islandPose(seed, tStart);
-  let fp1 = islandPose(seed, tStart + DT);
-  let fp2 = islandPose(seed, tStart + 2 * DT);
-  for (let i = 3; i <= 60 * 30; i++) {
-    const fp3 = islandPose(seed, tStart + i * DT);
-    const v0x = (fp1.x - fp0.x) / DT, v0y = (fp1.y - fp0.y) / DT, v0z = (fp1.z - fp0.z) / DT;
-    const v1x = (fp2.x - fp1.x) / DT, v1y = (fp2.y - fp1.y) / DT, v1z = (fp2.z - fp1.z) / DT;
-    const v2x = (fp3.x - fp2.x) / DT, v2y = (fp3.y - fp2.y) / DT, v2z = (fp3.z - fp2.z) / DT;
-    const a0x = (v1x - v0x) / DT, a0y = (v1y - v0y) / DT, a0z = (v1z - v0z) / DT;
-    const a1x = (v2x - v1x) / DT, a1y = (v2y - v1y) / DT, a1z = (v2z - v1z) / DT;
-    fineMaxDv = Math.max(fineMaxDv, Math.hypot(v1x - v0x, v1y - v0y, v1z - v0z));
-    fineMaxDa = Math.max(fineMaxDa, Math.hypot(a1x - a0x, a1y - a0y, a1z - a0z));
-    fp0 = fp1;
-    fp1 = fp2;
-    fp2 = fp3;
+  let fineMaxVy = 0;
+  let fineMaxAy = 0;
+  for (const centerT of [peakClimbTime, peakDescendTime, peakAyTime]) {
+    const tStart = Math.max(10, centerT - 15);
+    let fp0 = islandPose(seed, tStart);
+    let fp1 = islandPose(seed, tStart + DT);
+    let fp2 = islandPose(seed, tStart + 2 * DT);
+    for (let i = 3; i <= 60 * 30; i++) {
+      const fp3 = islandPose(seed, tStart + i * DT);
+      const v0x = (fp1.x - fp0.x) / DT, v0y = (fp1.y - fp0.y) / DT, v0z = (fp1.z - fp0.z) / DT;
+      const v1x = (fp2.x - fp1.x) / DT, v1y = (fp2.y - fp1.y) / DT, v1z = (fp2.z - fp1.z) / DT;
+      const v2x = (fp3.x - fp2.x) / DT, v2y = (fp3.y - fp2.y) / DT, v2z = (fp3.z - fp2.z) / DT;
+      const a0x = (v1x - v0x) / DT, a0y = (v1y - v0y) / DT, a0z = (v1z - v0z) / DT;
+      const a1x = (v2x - v1x) / DT, a1y = (v2y - v1y) / DT, a1z = (v2z - v1z) / DT;
+      fineMaxDv = Math.max(fineMaxDv, Math.hypot(v1x - v0x, v1y - v0y, v1z - v0z));
+      fineMaxDa = Math.max(fineMaxDa, Math.hypot(a1x - a0x, a1y - a0y, a1z - a0z));
+      fineMaxVy = Math.max(fineMaxVy, Math.abs(v1y));
+      fineMaxAy = Math.max(fineMaxAy, Math.abs(a0y));
+      fp0 = fp1;
+      fp1 = fp2;
+      fp2 = fp3;
+    }
   }
 
   check(
@@ -523,10 +556,15 @@ console.log('14. Phase 7A: 24-hour trajectory bounds, altitude & smoothness');
     `min distance to world edge = ${minMargin.toFixed(1)} m (required >= ${ISLAND_BOUNDARY_MARGIN} m)`,
   );
   check(
-    minClearTerrain >= ISLAND_ALTITUDE_MIN && maxClearTerrain <= ISLAND_ALTITUDE_MAX &&
-    minClearSurface >= ISLAND_ALTITUDE_MIN && maxClearSurface <= ISLAND_ALTITUDE_MAX,
-    'altitude band over 24 h (incl. mountains & sea)',
-    `above terrain [${minClearTerrain.toFixed(1)}, ${maxClearTerrain.toFixed(1)}] m, above land/sea [${minClearSurface.toFixed(1)}, ${maxClearSurface.toFixed(1)}] m (band [${ISLAND_ALTITUDE_MIN}, ${ISLAND_ALTITUDE_MAX}] m; highest terrain crossed ${maxGroundBelow.toFixed(1)} m)`,
+    minClearTerrain >= ISLAND_ALTITUDE_MIN && minClearSurface >= ISLAND_ALTITUDE_MIN,
+    'altitude floor >= 900 m over 24 h (may exceed 1500 m over valleys near mountains)',
+    `above terrain [${minClearTerrain.toFixed(1)}, ${maxClearTerrain.toFixed(1)}] m, above land/sea [${minClearSurface.toFixed(1)}, ${maxClearSurface.toFixed(1)}] m (min >= ${ISLAND_ALTITUDE_MIN} m, nominal ${ISLAND_ALTITUDE_MIN}-${ISLAND_ALTITUDE_MAX} m; highest terrain crossed ${maxGroundBelow.toFixed(1)} m)`,
+  );
+  check(
+    vyMax <= ISLAND_MAX_VERTICAL_SPEED && fineMaxVy <= ISLAND_MAX_VERTICAL_SPEED &&
+    ayMax <= ISLAND_MAX_VERTICAL_ACCEL && fineMaxAy <= ISLAND_MAX_VERTICAL_ACCEL,
+    '24 h vertical speed |vy| <= 1.0 m/s and |ay| <= 0.02 m/s²',
+    `|vy| med/p99/max = ${vyMed.toFixed(4)} / ${vyP99.toFixed(4)} / ${vyMax.toFixed(4)} m/s (60 Hz peak ${fineMaxVy.toFixed(4)}, climb +${peakClimbVy.toFixed(3)} @ t=${peakClimbTime}s, descend ${peakDescendVy.toFixed(3)} @ t=${peakDescendTime}s); |ay| med/p99/max = ${ayMed.toFixed(5)} / ${ayP99.toFixed(5)} / ${ayMax.toFixed(5)} m/s² (60 Hz peak ${fineMaxAy.toFixed(5)})`,
   );
   check(
     minSpeed >= ISLAND_SPEED_MIN && maxSpeed <= ISLAND_SPEED_MAX && maxRotRate < 0.02,
@@ -534,9 +572,9 @@ console.log('14. Phase 7A: 24-hour trajectory bounds, altitude & smoothness');
     `horizontal speed [${minSpeed.toFixed(2)}, ${maxSpeed.toFixed(2)}] m/s (band [${ISLAND_SPEED_MIN}, ${ISLAND_SPEED_MAX}]), max |dRot/dt| = ${(maxRotRate * 180 / Math.PI).toFixed(3)} deg/s`,
   );
   check(
-    fineMaxDv < 0.05 && fineMaxDa < 0.05 && maxAccelJump < 0.1,
+    fineMaxDv < 0.05 && fineMaxDa < 0.05 && maxAccelJump < 0.05,
     'continuous velocity & acceleration (C²)',
-    `60 Hz steepest slope @ t=${peakSlopeTime} s (|vy|=${peakVerticalSpeed.toFixed(2)} m/s): max |dv|=${fineMaxDv.toFixed(5)} m/s, max |da|=${fineMaxDa.toFixed(5)} m/s²; 24 h max 1s |da|=${maxAccelJump.toFixed(5)} m/s²`,
+    `60 Hz peaks: max |dv|=${fineMaxDv.toFixed(5)} m/s, max |da|=${fineMaxDa.toFixed(5)} m/s²; 24 h max 1s |da|=${maxAccelJump.toFixed(5)} m/s²`,
   );
 
   // Activate a moving test landmark reusing the Phase 6 platform's baked walk layer + pillar colliders
@@ -577,23 +615,28 @@ console.log('14. Phase 7A: 24-hour trajectory bounds, altitude & smoothness');
     );
   }
 
-  // Helper: advance moving island + carry walker + optional local-space walk input
+  // Helper: advance moving island + carry grounded walker + apply inherited air momentum & optional local-space walk input
   const stepMoving = (
     s: WalkerState,
     tNext: number,
     dxl: number,
     dzl: number,
     jump = false,
+    speed = WALK,
   ): { pose: LandmarkPose; dRot: number } => {
     meshLandmarks.updateDynamic(seed, tNext, dynGrid);
     const pose = meshLandmarks.poseOf(MOVING_ID)!;
-    const dRot = carryOnMovingLandmark(s);
+    const dRot = carryOnMovingLandmark(s, DT);
+    let moveDx = s.grounded ? 0 : (s.airVx ?? 0) * DT;
+    let moveDz = s.grounded ? 0 : (s.airVz ?? 0) * DT;
     if (dxl !== 0 || dzl !== 0) {
       const c = Math.cos(pose.rotationY);
       const sn = Math.sin(pose.rotationY);
-      const wx = dxl * c + dzl * sn;
-      const wz = -dxl * sn + dzl * c;
-      moveHorizontal(s, wx * WALK * DT, wz * WALK * DT, RADIUS, HEIGHT, seed, dynGrid);
+      moveDx += (dxl * c + dzl * sn) * speed * DT;
+      moveDz += (-dxl * sn + dzl * c) * speed * DT;
+    }
+    if (moveDx !== 0 || moveDz !== 0) {
+      moveHorizontal(s, moveDx, moveDz, RADIUS, HEIGHT, seed, dynGrid);
     }
     stepVertical(s, DT, seed, HEIGHT, jump ? JUMP : 0);
     return { pose, dRot };
@@ -684,13 +727,12 @@ console.log('14. Phase 7A: 24-hour trajectory bounds, altitude & smoothness');
     );
   }
 
-  // 18. Walk off moving island edge -> fall 900+ m -> land on ground ------------------------------------------
-  console.log('18. Phase 7A: fall off moving island edge and land on ground');
+  // 18. Walk / dodge off moving island edge -> inherit momentum -> fall 900+ m -> land on ground --------------
+  console.log('18. Phase 7A: step / dodge off moving island edge with inherited momentum');
   {
     meshLandmarks.updateDynamic(seed, t0, dynGrid, true);
     const pStart = meshLandmarks.poseOf(MOVING_ID)!;
     const pAhead = islandPose(seed, t0 + 1);
-    // Step off the trailing edge (opposite the island's horizontal travel) so the flying island does not scoop us back up
     const vLoc = worldToLandmark(pStart, pAhead.x, pStart.y, pAhead.z);
     const vLen = Math.hypot(vLoc.x, vLoc.z) || 1;
     const stepDirX = -vLoc.x / vLen;
@@ -701,10 +743,17 @@ console.log('14. Phase 7A: 24-hour trajectory bounds, altitude & smoothness');
     const startY = s.y;
     let fellAtStep = -1;
     let landedAtStep = -1;
-    // Max fall ~1500 m takes ~11.7 s -> budget 20 s (1200 ticks)
-    for (let i = 1; i <= 60 * 20; i++) {
+    let inheritedSpeed = 0;
+    let expectedSpeed = 0;
+    // Max fall ~2100 m takes ~14 s -> budget 25 s (1500 ticks)
+    for (let i = 1; i <= 60 * 25; i++) {
+      const wasGrounded = s.grounded;
       stepMoving(s, t0 + i * DT, fellAtStep < 0 ? stepDirX : 0, fellAtStep < 0 ? stepDirZ : 0);
-      if (fellAtStep < 0 && !s.grounded) fellAtStep = i;
+      if (wasGrounded && !s.grounded && fellAtStep < 0) {
+        fellAtStep = i;
+        inheritedSpeed = Math.hypot(s.airVx ?? 0, s.airVz ?? 0);
+        expectedSpeed = Math.hypot(s.platformVx ?? 0, s.platformVz ?? 0);
+      }
       if (fellAtStep >= 0 && s.grounded) {
         landedAtStep = i;
         break;
@@ -714,9 +763,36 @@ console.log('14. Phase 7A: 24-hour trajectory bounds, altitude & smoothness');
     const drop = startY - s.y;
     check(
       fellAtStep > 0 && landedAtStep > fellAtStep && s.grounded && s.ridingLandmarkId === null &&
-      Math.abs(s.y - ground) <= 0.01 && drop >= ISLAND_ALTITUDE_MIN - 20,
-      'falls off edge and lands accurately on ground',
-      `stepped off at ${(fellAtStep * DT).toFixed(2)} s, landed at ${(landedAtStep * DT).toFixed(2)} s, fell ${drop.toFixed(1)} m, |y - ground| = ${(Math.abs(s.y - ground) * 1000).toFixed(2)} mm`,
+      Math.abs(s.y - ground) <= 0.01 && drop >= ISLAND_ALTITUDE_MIN - 20 &&
+      inheritedSpeed >= ISLAND_SPEED_MIN - 0.5 && Math.abs(inheritedSpeed - expectedSpeed) < 1e-6 &&
+      (s.airVx ?? 0) === 0 && (s.airVz ?? 0) === 0,
+      'step off edge inherits island velocity and lands cleanly on ground',
+      `stepped off at ${(fellAtStep * DT).toFixed(2)} s with v=${inheritedSpeed.toFixed(2)} m/s, landed at ${(landedAtStep * DT).toFixed(2)} s, fell ${drop.toFixed(1)} m, |y - ground| = ${(Math.abs(s.y - ground) * 1000).toFixed(2)} mm`,
+    );
+
+    // Dodge roll (11 m/s) off the -X cliff edge (rim at lx ~ -15 m) also inherits island momentum on departure
+    meshLandmarks.updateDynamic(seed, t0, dynGrid, true);
+    const pD = meshLandmarks.poseOf(MOVING_ID)!;
+    const dw0 = landmarkToWorld(pD, -13, 8.2, 0);
+    const dSurf = supportSurface(dw0.x, dw0.z, dw0.y, seed);
+    const sd: WalkerState = { x: dw0.x, y: dSurf.y, z: dw0.z, vy: 0, grounded: true, ridingLandmarkId: dSurf.landmarkId };
+    let dodgeOff = -1;
+    let dodgeAirSpd = 0;
+    let dodgeExpectedSpd = 0;
+    for (let i = 1; i <= 60; i++) {
+      const wasG = sd.grounded;
+      stepMoving(sd, t0 + i * DT, i <= 21 ? -1 : 0, 0, false, 11.0);
+      if (wasG && !sd.grounded && dodgeOff < 0) {
+        dodgeOff = i;
+        dodgeAirSpd = Math.hypot(sd.airVx ?? 0, sd.airVz ?? 0);
+        dodgeExpectedSpd = Math.hypot(sd.platformVx ?? 0, sd.platformVz ?? 0);
+        break;
+      }
+    }
+    check(
+      dodgeOff > 0 && dodgeAirSpd >= ISLAND_SPEED_MIN - 0.5 && Math.abs(dodgeAirSpd - dodgeExpectedSpd) < 1e-6,
+      'dodge off edge inherits island velocity',
+      `dodged off at ${(dodgeOff * DT).toFixed(2)} s, inherited horizontal speed ${dodgeAirSpd.toFixed(2)} m/s`,
     );
   }
 
@@ -753,6 +829,97 @@ console.log('14. Phase 7A: 24-hour trajectory bounds, altitude & smoothness');
       'ground actor completely unaffected',
       `standing under island 10 s: horiz drift ${maxHorizDrift} m, height err ${maxHeightErr} m, riding=${everRode}; walked under pillar ${movedUnder.toFixed(2)} m`,
     );
+  }
+
+  // 20. Jump in place on flying & rotating island at peak climb and peak descent (<= 5 cm local error) --------
+  console.log('20. Phase 7A: jump in place at peak climb & peak descent (momentum inheritance)');
+  const testJumpInPlace = (label: string, tStart: number): void => {
+    meshLandmarks.updateDynamic(seed, tStart, dynGrid, true);
+    const pInit = meshLandmarks.poseOf(MOVING_ID)!;
+    // Stand off-centre (lx=9, lz=-4) so both island translation and rotation tangent velocity are significant
+    const w0 = landmarkToWorld(pInit, 9, 8.2, -4);
+    const surf = supportSurface(w0.x, w0.z, w0.y, seed);
+    const s: WalkerState = { x: w0.x, y: surf.y, z: w0.z, vy: 0, grounded: true, ridingLandmarkId: surf.landmarkId };
+    // Prime one tick of riding so platform velocity is measured, then jump on tick 2
+    stepMoving(s, tStart + DT, 0, 0, false);
+    const takeoffPose = meshLandmarks.poseOf(MOVING_ID)!;
+    const takeoffLoc = worldToLandmark(takeoffPose, s.x, s.y, s.z);
+    let airFrames = 0;
+    let maxPeakAbove = 0;
+    let stuckFrames = 0;
+    let landedStep = -1;
+    stepMoving(s, tStart + 2 * DT, 0, 0, true);
+    for (let i = 3; i <= 180; i++) {
+      const { pose } = stepMoving(s, tStart + i * DT, 0, 0, false);
+      const loc = worldToLandmark(pose, s.x, s.y, s.z);
+      maxPeakAbove = Math.max(maxPeakAbove, loc.y - takeoffLoc.y);
+      if (isWorldSolid(s.x, s.y + 0.5, s.z, seed) || meshLandmarks.blocks(s.x, s.z, s.y, HEIGHT)) stuckFrames++;
+      if (!s.grounded) {
+        airFrames++;
+      } else {
+        landedStep = i;
+        break;
+      }
+    }
+    const landPose = meshLandmarks.poseOf(MOVING_ID)!;
+    const landLoc = worldToLandmark(landPose, s.x, s.y, s.z);
+    const localErr = Math.hypot(landLoc.x - takeoffLoc.x, landLoc.z - takeoffLoc.z);
+    const dyIsland = landPose.y - takeoffPose.y;
+    const dHorizIsland = Math.hypot(landPose.x - takeoffPose.x, landPose.z - takeoffPose.z);
+    check(
+      landedStep > 0 && airFrames >= 30 && stuckFrames === 0 && s.ridingLandmarkId === MOVING_ID && localErr <= 0.05,
+      `jump in place (${label})`,
+      `air ${airFrames} frames, peak +${maxPeakAbove.toFixed(2)} m, island moved ${dHorizIsland.toFixed(2)} m (dy ${dyIsland >= 0 ? '+' : ''}${dyIsland.toFixed(3)} m), landing local err ${(localErr * 100).toFixed(3)} cm (<= 5 cm), stuck ${stuckFrames}`,
+    );
+  };
+  testJumpInPlace('peak climb', peakClimbTime);
+  testJumpInPlace('peak descent', peakDescendTime);
+
+  // 21. 20 consecutive jumps on flying, rotating & climbing/descending island ---------------------------------
+  console.log('21. Phase 7A: 20 consecutive jumps on flying & rotating island');
+  {
+    const test20Hops = (label: string, tStart: number): void => {
+      meshLandmarks.updateDynamic(seed, tStart, dynGrid, true);
+      const pInit = meshLandmarks.poseOf(MOVING_ID)!;
+      const w0 = landmarkToWorld(pInit, 6, 8.2, -3);
+      const surf = supportSurface(w0.x, w0.z, w0.y, seed);
+      const s: WalkerState = { x: w0.x, y: surf.y, z: w0.z, vy: 0, grounded: true, ridingLandmarkId: surf.landmarkId };
+      stepMoving(s, tStart + DT, 0, 0, false);
+      const startLoc = worldToLandmark(meshLandmarks.poseOf(MOVING_ID)!, s.x, s.y, s.z);
+
+      let jumpsStarted = 0;
+      let landings = 0;
+      let stuckFrames = 0;
+      let fellOff = false;
+      let prevGrounded = true;
+      let tickIdx = 1;
+      // 20 jumps * ~0.68 s ~= 13.6 s -> budget 20 s (1200 ticks)
+      while (landings < 20 && tickIdx < 1400) {
+        tickIdx++;
+        const wantJump = s.grounded && jumpsStarted < 20;
+        if (wantJump) jumpsStarted++;
+        const { pose } = stepMoving(s, tStart + tickIdx * DT, 0, 0, wantJump);
+        const loc = worldToLandmark(pose, s.x, s.y, s.z);
+        if (loc.y < startLoc.y - 0.5) fellOff = true;
+        if (isWorldSolid(s.x, s.y + 0.5, s.z, seed) || meshLandmarks.blocks(s.x, s.z, s.y, HEIGHT)) stuckFrames++;
+        if (!prevGrounded && s.grounded) {
+          if (s.ridingLandmarkId === MOVING_ID) landings++;
+          else fellOff = true;
+        }
+        prevGrounded = s.grounded;
+      }
+      const endPose = meshLandmarks.poseOf(MOVING_ID)!;
+      const endLoc = worldToLandmark(endPose, s.x, s.y, s.z);
+      const totalDrift = Math.hypot(endLoc.x - startLoc.x, endLoc.z - startLoc.z);
+      const islandTravel = Math.hypot(endPose.x - pInit.x, endPose.z - pInit.z);
+      check(
+        jumpsStarted === 20 && landings === 20 && !fellOff && stuckFrames === 0 && s.ridingLandmarkId === MOVING_ID,
+        `20 consecutive jumps (${label})`,
+        `${landings}/20 landed on island, island moved ${islandTravel.toFixed(1)} m, stuck ${stuckFrames}, fellOff ${fellOff}, cumulative local drift ${(totalDrift * 100).toFixed(2)} cm`,
+      );
+    };
+    test20Hops('peak climb', peakClimbTime);
+    test20Hops('peak descent', peakDescendTime);
   }
 
   meshLandmarks.deactivate(MOVING_ID);

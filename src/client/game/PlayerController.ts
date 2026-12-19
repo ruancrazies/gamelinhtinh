@@ -77,6 +77,11 @@ export class PlayerController implements NpcTarget {
   private vy = 0;
   private grounded = true;
   private ridingLandmarkId: string | null = null;
+  private airVx = 0;
+  private airVz = 0;
+  private platformVx = 0;
+  private platformVy = 0;
+  private platformVz = 0;
   private walkPhase = 0;
   private walkAmount = 0;
 
@@ -292,6 +297,8 @@ export class PlayerController implements NpcTarget {
     this.vy = 0;
     this.grounded = true;
     this.ridingLandmarkId = null;
+    this.airVx = this.airVz = 0;
+    this.platformVx = this.platformVy = this.platformVz = 0;
     this.dead = false;
     if (recovering) this.recoveryTime = 0.9;
     this.dodgeTime = this.stagger = this.invuln = 0;
@@ -308,6 +315,8 @@ export class PlayerController implements NpcTarget {
     this.attackIdx = -1;
     this.comboTimer = 0;
     this.recoveryTime = 0;
+    this.airVx = this.airVz = 0;
+    this.platformVx = this.platformVy = this.platformVz = 0;
   }
 
   /** Mouse look (pointer-lock deltas). */
@@ -369,17 +378,27 @@ export class PlayerController implements NpcTarget {
     this.vy = 0;
     this.grounded = true;
     this.ridingLandmarkId = surf.landmarkId;
+    this.airVx = this.airVz = 0;
+    this.platformVx = this.platformVy = this.platformVz = 0;
     this.avatar.group.position.copy(this.position);
   }
 
   /**
    * Carries the player along with a moving mesh landmark (translation + Y rotation) after
-   * `meshLandmarks.updateDynamic(...)` advances the landmark's pose for this frame.
+   * `meshLandmarks.updateDynamic(...)` advances the landmark's pose for this frame, and caches
+   * the platform's velocity at the player's feet so momentum is preserved on jump / dodge / step-off.
    */
-  carryOnMovingLandmarks(): void {
-    if (!this.visible || !this.grounded || !this.ridingLandmarkId) return;
+  carryOnMovingLandmarks(dt: number): void {
+    if (!this.visible || !this.grounded) return;
+    if (!this.ridingLandmarkId) {
+      this.platformVx = this.platformVy = this.platformVz = 0;
+      return;
+    }
     const w = this.walker();
-    const dRot = carryOnMovingLandmark(w);
+    const dRot = carryOnMovingLandmark(w, dt);
+    this.platformVx = w.platformVx ?? 0;
+    this.platformVy = w.platformVy ?? 0;
+    this.platformVz = w.platformVz ?? 0;
     if (w.x === this.position.x && w.y === this.position.y && w.z === this.position.z && dRot === 0) return;
     this.position.set(w.x, w.y, w.z);
     if (dRot !== 0) {
@@ -553,7 +572,10 @@ export class PlayerController implements NpcTarget {
 
     if (this.dodgeTime > 0) {
       this.dodgeTime = Math.max(0, this.dodgeTime - dt);
-      this.tryMove(this.dodgeDir.x * PLAYER_COMBAT.dodgeSpeed * dt, this.dodgeDir.y * PLAYER_COMBAT.dodgeSpeed * dt);
+      const airDx = this.grounded ? 0 : this.airVx * dt;
+      const airDz = this.grounded ? 0 : this.airVz * dt;
+      this.tryMove(this.dodgeDir.x * PLAYER_COMBAT.dodgeSpeed * dt + airDx, this.dodgeDir.y * PLAYER_COMBAT.dodgeSpeed * dt + airDz);
+      this.applyVerticalStep(dt, 0);
       this.walkPhase += dt * 16;
       this.walkAmount = 1;
       this.sync();
@@ -614,6 +636,10 @@ export class PlayerController implements NpcTarget {
     let ix = 0;
     let iz = 0;
     if (this.stagger > 0) {
+      if (!this.grounded && (this.airVx !== 0 || this.airVz !== 0)) {
+        this.tryMove(this.airVx * dt, this.airVz * dt);
+      }
+      if (!this.grounded) this.applyVerticalStep(dt, 0);
       this.sync();
       this.animationTime += dt;
       this.animate({ dt, time: now, speed: 0, moving: false, grounded: this.grounded, action: 'stagger', actionTime: this.staggerDuration - this.stagger, actionDuration: this.staggerDuration, hitX: this.kx });
@@ -624,6 +650,8 @@ export class PlayerController implements NpcTarget {
     if (keys.has('KeyA')) ix -= 1;
     if (keys.has('KeyD')) ix += 1;
     const moving = ix !== 0 || iz !== 0;
+    let moveDx = this.grounded ? 0 : this.airVx * dt;
+    let moveDz = this.grounded ? 0 : this.airVz * dt;
     if (moving) {
       const len = Math.hypot(ix, iz);
       ix /= len;
@@ -635,7 +663,8 @@ export class PlayerController implements NpcTarget {
       const wz = -ix * sin + iz * cos;
       const run = keys.has('ShiftLeft') || keys.has('ShiftRight');
       const speed = (run ? RUN_SPEED : WALK_SPEED) * moveScale;
-      this.tryMove(wx * speed * dt, wz * speed * dt);
+      moveDx += wx * speed * dt;
+      moveDz += wz * speed * dt;
       if (this.attackIdx < 0 && !this.spells.isStreaming) {
         const desired = Math.atan2(wx, wz);
         let diff = desired - this.yaw;
@@ -644,15 +673,13 @@ export class PlayerController implements NpcTarget {
       }
       this.walkPhase += dt * (run ? 12 : 8);
     }
+    if (moveDx !== 0 || moveDz !== 0) {
+      this.tryMove(moveDx, moveDz);
+    }
     this.walkAmount += ((moving && this.grounded ? 1 : 0) - this.walkAmount) * Math.min(1, dt * 10);
 
     // --- jump / gravity: shared with headless servers (src/shared/walkPhysics.ts), multi-layer aware ---
-    const w = this.walker();
-    stepVertical(w, dt, this.seed, HEIGHT, keys.has('Space') && this.attackIdx < 0 ? JUMP_SPEED : 0);
-    this.position.y = w.y;
-    this.vy = w.vy;
-    this.grounded = w.grounded;
-    this.ridingLandmarkId = w.ridingLandmarkId ?? null;
+    this.applyVerticalStep(dt, keys.has('Space') && this.attackIdx < 0 ? JUMP_SPEED : 0);
 
     this.sync();
     this.animationTime += dt;
@@ -667,8 +694,34 @@ export class PlayerController implements NpcTarget {
     this.anim = s;
   }
 
+  private applyVerticalStep(dt: number, jumpSpeed: number): void {
+    const w = this.walker();
+    stepVertical(w, dt, this.seed, HEIGHT, jumpSpeed);
+    this.position.y = w.y;
+    this.vy = w.vy;
+    this.grounded = w.grounded;
+    this.ridingLandmarkId = w.ridingLandmarkId ?? null;
+    this.airVx = w.airVx ?? 0;
+    this.airVz = w.airVz ?? 0;
+    this.platformVx = w.platformVx ?? 0;
+    this.platformVy = w.platformVy ?? 0;
+    this.platformVz = w.platformVz ?? 0;
+  }
+
   private walker(): WalkerState {
-    return { x: this.position.x, y: this.position.y, z: this.position.z, vy: this.vy, grounded: this.grounded, ridingLandmarkId: this.ridingLandmarkId };
+    return {
+      x: this.position.x,
+      y: this.position.y,
+      z: this.position.z,
+      vy: this.vy,
+      grounded: this.grounded,
+      ridingLandmarkId: this.ridingLandmarkId,
+      airVx: this.airVx,
+      airVz: this.airVz,
+      platformVx: this.platformVx,
+      platformVy: this.platformVy,
+      platformVz: this.platformVz,
+    };
   }
 
   /** Axis-separated (slides along water edges, world bounds, slopes and landmark walls), then collider pushout. */

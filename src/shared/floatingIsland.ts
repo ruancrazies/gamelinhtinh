@@ -9,10 +9,15 @@
  *    position, velocity, and acceleration are continuous everywhere) whose radii sum inside
  *    `TERRAIN_BOUNDS` with a wide safety margin and whose tangential speeds are bounded in
  *    `[ISLAND_SPEED_MIN, ISLAND_SPEED_MAX]` for every seed and every timestamp.
- *  - Vertical altitude `y` rides over a `C²`-smooth 2D uniform cubic B-spline of the
- *    world macro heightfield (clamped at `SEA_LEVEL`) plus a slow smooth altitude wave,
- *    keeping the island inside `[ISLAND_ALTITUDE_MIN, ISLAND_ALTITUDE_MAX]` above the real
- *    terrain beneath it (including high alpine peaks and deep ocean trenches).
+ *  - Vertical altitude `y` rides over a multi-kilometre `C²`-smooth terrain envelope:
+ *    1) Each node on a world-aligned lattice (`ISLAND_TERRAIN_SMOOTH_STEP = 2560 m`) takes the
+ *       peak elevation within radius `ISLAND_ENVELOPE_RADIUS = 3072 m` (clamped at `SEA_LEVEL`),
+ *       so the island starts rising kilometres before reaching a mountain range.
+ *    2) A separable 3x3 binomial filter smooths the peak lattice, then a 4x4 uniform cubic
+ *       B-spline evaluates a `C²` reference surface everywhere.
+ *    This keeps vertical speed `|vy| <= 1.0 m/s` and vertical acceleration `|ay| <= 0.02 m/s²`
+ *    at all times, stays inside `[900, 1500] m` over plains/ocean, may temporarily exceed
+ *    `1500 m` above valleys while clearing mountain ranges, and NEVER drops below `900 m`.
  *  - `rotationY` turns slowly and continuously (`C^∞`), without wrapping discontinuities.
  */
 import { SeededRNG } from './rng.ts';
@@ -39,10 +44,15 @@ export const ISLAND_SPEED_MAX = 8.0;
 
 /**
  * Target altitude band above the ground beneath the island (m).
- * Matches Decision #1 (900-1500 m); kept as exported constants for easy tuning.
+ * Never drops below `ISLAND_ALTITUDE_MIN`; may temporarily rise above `ISLAND_ALTITUDE_MAX`
+ * over valleys/foothills while smoothly clearing tall mountain ranges.
  */
 export const ISLAND_ALTITUDE_MIN = 900;
 export const ISLAND_ALTITUDE_MAX = 1500;
+
+/** Strict vertical kinematics budgets (m/s and m/s²). */
+export const ISLAND_MAX_VERTICAL_SPEED = 1.0;
+export const ISLAND_MAX_VERTICAL_ACCEL = 0.02;
 
 /** Minimum horizontal clearance from `TERRAIN_BOUNDS` edges (m). */
 export const ISLAND_BOUNDARY_MARGIN = 4000;
@@ -50,8 +60,12 @@ export const ISLAND_BOUNDARY_MARGIN = 4000;
 /** Base yaw rotation rate (rad/s, ~0.18 deg/s -> ~33 min per revolution). */
 export const ISLAND_ROTATION_SPEED = 0.0032;
 
-/** World-aligned grid spacing (m) for the C² cubic B-spline terrain envelope under the island. */
-export const ISLAND_TERRAIN_SMOOTH_STEP = 256;
+/** World-aligned lattice spacing (m) for the C² terrain envelope (exact multiple of 32 m macro step). */
+export const ISLAND_TERRAIN_SMOOTH_STEP = 2560;
+/** Radius (m) around each lattice node searched for the local peak elevation (3.072 km). */
+export const ISLAND_ENVELOPE_RADIUS = 3072;
+/** Sampling spacing (m) inside each node's peak-search disc (exact multiple of 32 m macro step). */
+const ENVELOPE_SAMPLE_STEP = 128;
 
 // Four incommensurate epicycle radii (sum = 16919 m <= halfSpan - margin = 19040 m).
 const EPICYCLE_RADII = [9200, 5317, 1789, 613] as const;
@@ -65,8 +79,8 @@ const WORLD_CENTER_X = (TERRAIN_BOUNDS.minX + TERRAIN_BOUNDS.maxX) * 0.5;
 const WORLD_CENTER_Z = (TERRAIN_BOUNDS.minZ + TERRAIN_BOUNDS.maxZ) * 0.5;
 const MAX_CENTER_OFFSET = 900; // sum(radii) + 900 = 17819 m < 19040 m (margin >= 5221 m)
 
-const ALT_WAVE_W1 = 0.00051;
-const ALT_WAVE_W2 = 0.00083;
+const ALT_WAVE_W1 = 0.00047;
+const ALT_WAVE_W2 = 0.00079;
 const ROT_WAVE_W = 0.00073;
 const ROT_WAVE_AMP = 0.22;
 
@@ -123,8 +137,23 @@ function bsplineWeights(t: number): readonly [number, number, number, number] {
   ];
 }
 
-/** Deterministic base elevation at a lattice node, using the always-loaded macro grid when active. */
-function sampleLatticeGround(wx: number, wz: number, seed: number): number {
+// Pure memoized cache of lattice nodes keyed by (seed, terrainData.isActive).
+// Holds ~300 floats across the entire 46 km world; invalidated automatically if seed or terrain source changes.
+let envCacheSeed = NaN;
+let envCacheBaked = false;
+const rawPeakCache = new Map<string, number>();
+const smoothNodeCache = new Map<string, number>();
+
+function ensureEnvCache(seed: number): void {
+  const baked = terrainData.isActive;
+  if (envCacheSeed === seed && envCacheBaked === baked) return;
+  envCacheSeed = seed;
+  envCacheBaked = baked;
+  rawPeakCache.clear();
+  smoothNodeCache.clear();
+}
+
+function sampleRawTerrain(wx: number, wz: number, seed: number): number {
   const cx = Math.max(TERRAIN_BOUNDS.minX, Math.min(TERRAIN_BOUNDS.maxX, wx));
   const cz = Math.max(TERRAIN_BOUNDS.minZ, Math.min(TERRAIN_BOUNDS.maxZ, wz));
   const h = terrainData.isActive
@@ -133,11 +162,54 @@ function sampleLatticeGround(wx: number, wz: number, seed: number): number {
   return h > SEA_LEVEL ? h : SEA_LEVEL;
 }
 
+/** Peak elevation inside the disc of radius `ISLAND_ENVELOPE_RADIUS` centred at lattice node `(ix, iz)`. */
+function rawPeakNode(ix: number, iz: number, seed: number): number {
+  const key = `${ix},${iz}`;
+  const hit = rawPeakCache.get(key);
+  if (hit !== undefined) return hit;
+
+  const cx = ix * ISLAND_TERRAIN_SMOOTH_STEP;
+  const cz = iz * ISLAND_TERRAIN_SMOOTH_STEP;
+  const r = ISLAND_ENVELOPE_RADIUS;
+  const r2 = r * r;
+  let peak = SEA_LEVEL;
+  for (let dz = -r; dz <= r; dz += ENVELOPE_SAMPLE_STEP) {
+    const rem = r2 - dz * dz;
+    const maxDx = Math.floor(Math.sqrt(rem) / ENVELOPE_SAMPLE_STEP) * ENVELOPE_SAMPLE_STEP;
+    for (let dx = -maxDx; dx <= maxDx; dx += ENVELOPE_SAMPLE_STEP) {
+      const h = sampleRawTerrain(cx + dx, cz + dz, seed);
+      if (h > peak) peak = h;
+    }
+  }
+  rawPeakCache.set(key, peak);
+  return peak;
+}
+
+/** One separable 3x3 binomial pass (`[1, 2, 1]/4` per axis) over the peak lattice for gentle slopes. */
+function smoothedEnvelopeNode(ix: number, iz: number, seed: number): number {
+  const key = `${ix},${iz}`;
+  const hit = smoothNodeCache.get(key);
+  if (hit !== undefined) return hit;
+
+  const w = [0.25, 0.5, 0.25] as const;
+  let sum = 0;
+  for (let dz = -1; dz <= 1; dz++) {
+    let row = 0;
+    for (let dx = -1; dx <= 1; dx++) {
+      row += w[dx + 1] * rawPeakNode(ix + dx, iz + dz, seed);
+    }
+    sum += w[dz + 1] * row;
+  }
+  smoothNodeCache.set(key, sum);
+  return sum;
+}
+
 /**
- * C²-continuous terrain reference elevation at `(x, z)` via 4x4 tensor-product uniform cubic B-spline
- * on a world-aligned lattice of spacing `ISLAND_TERRAIN_SMOOTH_STEP`.
+ * C²-continuous multi-kilometre terrain envelope elevation at `(x, z)` via 4x4 tensor-product
+ * uniform cubic B-spline over the smoothed peak lattice.
  */
 export function smoothGroundElevation(x: number, z: number, seed: number): number {
+  ensureEnvCache(seed);
   const step = ISLAND_TERRAIN_SMOOTH_STEP;
   const gx = x / step;
   const gz = z / step;
@@ -149,10 +221,9 @@ export function smoothGroundElevation(x: number, z: number, seed: number): numbe
   let sum = 0;
   for (let dz = -1; dz <= 2; dz++) {
     const rowW = wz[dz + 1];
-    const zPos = (iz0 + dz) * step;
     let rowSum = 0;
     for (let dx = -1; dx <= 2; dx++) {
-      rowSum += wx[dx + 1] * sampleLatticeGround((ix0 + dx) * step, zPos, seed);
+      rowSum += wx[dx + 1] * smoothedEnvelopeNode(ix0 + dx, iz0 + dz, seed);
     }
     sum += rowW * rowSum;
   }
@@ -179,9 +250,8 @@ export function islandPose(seed: number, worldTimeSeconds: number): IslandPose {
 
   const altMid = (ISLAND_ALTITUDE_MIN + ISLAND_ALTITUDE_MAX) * 0.5;
   const altHalf = (ISLAND_ALTITUDE_MAX - ISLAND_ALTITUDE_MIN) * 0.5;
-  // Keep the smooth altitude wave comfortably inside the band (<= 38% of half-range) so steep peaks
-  // and deep ocean trenches under the real 8 m terrain remain strictly inside [MIN, MAX].
-  const altWave = altHalf * (0.26 * Math.sin(ALT_WAVE_W1 * t + p.phiY1) + 0.12 * Math.sin(ALT_WAVE_W2 * t + p.phiY2));
+  // Gentle altitude wave (<= 0.06 m/s vertical contribution) keeping plains/ocean within [900, 1500] m.
+  const altWave = altHalf * (0.24 * Math.sin(ALT_WAVE_W1 * t + p.phiY1) + 0.1 * Math.sin(ALT_WAVE_W2 * t + p.phiY2));
   const y = smoothGroundElevation(x, z, seed) + altMid + altWave;
 
   const rotationY = p.rot0 + p.rotDir * (ISLAND_ROTATION_SPEED * t) + ROT_WAVE_AMP * Math.sin(ROT_WAVE_W * t + p.phiRot);

@@ -190,7 +190,7 @@ Heightfield chỉ cho mặt đất 2.5D, nên hai địa điểm mới cần h�
 
 **Việc cần làm**
 - Định nghĩa `MeshLandmark`: mesh glTF + LOD + bounding volume + vùng streaming (tải khi camera lại gần, giống cách thị trấn dựng ở ~1.1 km).
-- **Va chạm đa tầng (multi-layer):** theo code, mặt đất được lấy từ hàm độ cao 2.5D. Một người chơi đứng trên đảo bay (ở độ cao 600–900 m) và một người ở mặt đất bên dưới cần hai mặt đi bộ khác nhau. Cần: patch heightfield cục bộ cho từng địa điểm hoặc mesh collider, mở rộng `ColliderGrid`/`collision.ts` với khóa theo tầng Y. Giữ trong `src/shared` không phụ thuộc Three.js để server dùng chung.
+- **Va chạm đa tầng (multi-layer):** theo code, mặt đất được lấy từ hàm độ cao 2.5D. Một người chơi đứng trên đảo bay (ở độ cao 900–1500 m) và một người ở mặt đất bên dưới cần hai mặt đi bộ khác nhau. Cần: patch heightfield cục bộ cho từng địa điểm hoặc mesh collider, mở rộng `ColliderGrid`/`collision.ts` với khóa theo tầng Y. Giữ trong `src/shared` không phụ thuộc Three.js để server dùng chung.
 - Hệ **impostor xa** cho công trình lớn nhìn từ hàng km.
 - Kiểm tra độ chính xác số thực ở độ cao lớn và `camera.far = 6500` (có thể cần logarithmic depth hoặc đổi near/far theo vùng).
 - Quy trình asset: Blender → glTF → nén → danh mục `assets/` kèm file giấy phép (cập nhật `CREDITS.md`).
@@ -200,7 +200,7 @@ Heightfield chỉ cho mặt đất 2.5D, nên hai địa điểm mới cần h�
 ### Giai đoạn 7 — Nghịch Thiên thành (XL) — ⏭️ Tiếp theo
 
 **Khái niệm (đề xuất, cần xác nhận với lore)**
-- Hòn đảo lơ lửng với tòa thành đồ sộ, bề rộng khoảng 300–500 m, treo ở độ cao 600–900 m so với mặt đất. Gợi ý đặt phía trên vùng núi [5]/[4] hoặc giữa lục địa để nhìn thấy từ xa.
+- Hòn đảo lơ lửng với tòa thành đồ sộ, bề rộng khoảng 300–500 m, treo ở độ cao 900–1500 m so với mặt đất. Gợi ý đặt phía trên vùng núi [5]/[4] hoặc giữa lục địa để nhìn thấy từ xa.
 - Chủ đề "Nghịch Thiên" (đi ngược trời): thác nước chảy **lên**, đá nhỏ quay quanh đảo, vòng rune phát sáng, xích đá nối các mảnh trôi. Chỉ là gợi ý thẩm mỹ.
 - Cách lên đảo (thang mây, thuyền bay, cổng dịch chuyển, bậc đá trôi...) là quyết định gameplay, chưa có trong GDD hiện tại.
 

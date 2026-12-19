@@ -113,6 +113,8 @@ interface ActiveLandmark {
   readonly localCentreZ: number;
   pose: LandmarkPose;
   prevPose: LandmarkPose;
+  poseTime: number;
+  prevPoseTime: number;
   cos: number;
   sin: number;
   /** World-space XZ bounding circle and Y range, for a cheap reject before any grid lookup. */
@@ -274,6 +276,8 @@ class MeshLandmarkRegistry {
       localCentreZ,
       pose,
       prevPose: pose,
+      poseTime: NaN,
+      prevPoseTime: NaN,
       cos: Math.cos(pose.rotationY),
       sin: Math.sin(pose.rotationY),
       cx: centre.x,
@@ -309,6 +313,14 @@ class MeshLandmarkRegistry {
     return this.find(id)?.prevPose;
   }
 
+  /** Elapsed world-clock seconds between `prevPose` and `pose` (0 when unknown or frozen). */
+  poseStepDt(id: string): number {
+    const a = this.find(id);
+    if (!a || !Number.isFinite(a.poseTime) || !Number.isFinite(a.prevPoseTime)) return 0;
+    const dt = a.poseTime - a.prevPoseTime;
+    return dt > 0 ? dt : 0;
+  }
+
   /** True when the active landmark has a dynamic `poseAt` function. */
   isDynamic(id: string): boolean {
     return !!this.find(id)?.poseAt;
@@ -324,12 +336,19 @@ class MeshLandmarkRegistry {
    * Updates one active landmark to `pose`, saving the previous pose for rider carry and updating its
    * cached bounds and dynamic colliders in place. Pass `resetDelta = true` on teleports / time jumps.
    */
-  setPose(id: string, pose: LandmarkPose, resetDelta = false): boolean {
+  setPose(id: string, pose: LandmarkPose, resetDelta = false, timeSeconds?: number): boolean {
     const a = this.find(id);
     if (!a) return false;
     const next: LandmarkPose = { x: pose.x, y: pose.y, z: pose.z, rotationY: pose.rotationY };
     a.prevPose = resetDelta ? next : a.pose;
     a.pose = next;
+    if (timeSeconds !== undefined) {
+      a.prevPoseTime = resetDelta ? timeSeconds : (Number.isFinite(a.poseTime) ? a.poseTime : timeSeconds);
+      a.poseTime = timeSeconds;
+    } else {
+      a.prevPoseTime = NaN;
+      a.poseTime = NaN;
+    }
     a.cos = Math.cos(next.rotationY);
     a.sin = Math.sin(next.rotationY);
     const centre = landmarkToWorld(next, a.localCentreX, 0, a.localCentreZ);
@@ -354,7 +373,7 @@ class MeshLandmarkRegistry {
       if (!a.poseAt) continue;
       any = true;
       const next = a.poseAt(seed, worldTimeSeconds);
-      this.setPose(a.placement.id, next, resetDelta);
+      this.setPose(a.placement.id, next, resetDelta, worldTimeSeconds);
       if (colliders && a.dynamicColliders) {
         colliders.setDynamicGroup(a.placement.id, a.dynamicColliders, { cx: a.cx, cz: a.cz, r: a.r });
       }

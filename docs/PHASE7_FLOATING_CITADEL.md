@@ -1,25 +1,25 @@
 # Giai đoạn 7 — Nghịch Thiên thành (đảo bay di động)
 
-Nghịch Thiên thành là một tòa thành đồ sộ trên hòn đảo bay không cố định, trôi giả ngẫu nhiên trên bầu trời quần đảo Aurelia ở độ cao `900–1500 m` so với mặt đất bên dưới. Giai đoạn này mở rộng hạ tầng địa điểm mesh của [Giai đoạn 6](PHASE6_MESH_LANDMARKS.md) cho địa điểm di động, xây dựng khối thô (block-out) để duyệt tỷ lệ, sau đó hoàn thiện chi tiết kiến trúc, vật liệu PBR tự sinh, hiệu ứng "Nghịch Thiên", bóng chiếu và tích hợp đầy đủ vào game.
+Nghịch Thiên thành là một tòa thành đồ sộ trên hòn đảo bay không cố định, trôi giả ngẫu nhiên trên bầu trời quần đảo Aurelia ở độ cao danh định `900–1500 m` so với mặt đất bên dưới (đã chốt giữ `900–1500 m`; khi vượt dãy núi cao được phép tạm nâng trên `1500 m` so với thung lũng để giữ tốc độ lên/xuống mượt, nhưng không bao giờ xuống dưới `900 m`). Giai đoạn này mở rộng hạ tầng địa điểm mesh của [Giai đoạn 6](PHASE6_MESH_LANDMARKS.md) cho địa điểm di động, xây dựng khối thô (block-out) để duyệt tỷ lệ, sau đó hoàn thiện chi tiết kiến trúc, vật liệu PBR tự sinh, hiệu ứng "Nghịch Thiên", bóng chiếu và tích hợp đầy đủ vào game.
 
-> **Lưu ý về dải độ cao:** Mục 1 (Quyết định đã chốt) quy định độ cao bay **`900–1500 m`** so với mặt đất bên dưới, trong khi Mục 3 (7A) còn ghi con số cũ `600–900 m`. Triển khai 7A bám theo Mục 1 (`ISLAND_ALTITUDE_MIN = 900`, `ISLAND_ALTITUDE_MAX = 1500` trong `src/shared/floatingIsland.ts`), đồng thời tách thành hằng số để dễ chỉnh ngay nếu chủ dự án đổi lại.
-
-## Tiêu chí (viết trước khi sửa và đo, 2026-12-19)
+## Tiêu chí (viết trước khi sửa và đo, 2026-12-19; cập nhật 7A fix cùng ngày)
 
 ### Phần 7A — Chuyển động của đảo (`src/shared`, không có đồ họa)
 
 | Hạng mục | Mục tiêu |
 | :--- | :--- |
 | Hàm quỹ đạo thuần | `islandPose(seed, worldTimeSeconds)` trả `{ x, y, z, rotationY }`, đặt trong `src/shared`, không import Three.js, tất định từng bit giữa client và server headless |
-| Đường bay trơn & tốc độ | Quỹ đạo giả ngẫu nhiên theo `seed`, vận tốc và gia tốc liên tục (không nhảy cóc), tốc độ ngang chậm trong `3–8 m/s` (hằng số dễ chỉnh), xoay hướng từ từ |
-| Biên thế giới & độ cao (24 giờ mô phỏng) | Trong `24 giờ` (`86.400 s`), đảo luôn nằm trong `TERRAIN_BOUNDS` cách biên một khoảng an toàn và luôn giữ độ cao `900–1500 m` so với địa hình thật ngay bên dưới (kể cả khi bay qua núi cao và biển sâu) |
+| Đường bay trơn & tốc độ | Quỹ đạo giả ngẫu nhiên theo `seed`, vận tốc và gia tốc liên tục (`C²`), tốc độ ngang chậm trong `3–8 m/s` (hằng số dễ chỉnh), xoay hướng từ từ |
+| Tốc độ & gia tốc dọc | Ở mọi thời điểm trong `24 giờ`: `|vy| ≤ 1,0 m/s` và `|ay| ≤ 0,02 m/s²`; bao địa hình mượt tầm `2–3 km` để đảo nâng dần từ xa trước khi tới núi |
+| Biên thế giới & độ cao (`24 giờ`) | Luôn nằm trong `TERRAIN_BOUNDS` cách biên tối thiểu `4.000 m`; độ cao trên địa hình thật không bao giờ dưới `900 m` (dải danh định `900–1500 m`, cho phép tạm vượt `> 1500 m` khi vượt núi) |
 | Địa điểm mesh di động | Các hàm `supportHeight`, `blocks`, `ceiling`, `worldColliders`, `isWorldSolid`, `segmentClear` nhận được tư thế hiện tại của đảo; địa điểm tĩnh (bệ thử Phase 6) hoạt động y như cũ |
 | Đứng yên trên đảo đang bay | Đứng yên `60 s` ở `60 Hz` trên đảo đang bay và xoay: độ cao so với mặt đảo lệch `≤ 1 mm`, vị trí cục bộ trên đảo trôi `≤ 1 cm`, `0` khung hình lơ lửng |
 | Đi bộ trên đảo đang xoay | Đi bộ mượt trên đảo đang bay/xoay, collider trên đảo di chuyển cùng đảo; không trượt, không rung, không lọt xuống khi đảo lên/xuống dốc |
-| Rơi khỏi mép đảo | Bước khỏi mép đảo đang bay thì rơi tự do và đáp đúng mặt đất bên dưới (`≤ 1 cm`) |
+| Giữ quán tính khi rời đảo | Khi nhảy, né (`dodge`) hay bước khỏi mép, người chơi nhận vận tốc 3D của đảo tại điểm chân (tịnh tiến + tiếp tuyến xoay) và giữ khi trên không. Nhảy tại chỗ lúc đảo leo và hạ nhanh nhất: điểm đáp lệch `≤ 5 cm` theo tọa độ cục bộ của đảo. Nhảy liên tục `20` lần: không rơi khỏi đảo, `0` khung hình kẹt trong đảo |
+| Rơi khỏi mép đảo | Bước/né khỏi mép đảo đang bay thì mang quán tính đảo, rơi tự do và đáp đúng mặt đất bên dưới (`≤ 1 cm`) |
 | Người dưới đất cùng `(x, z)` | Actor đứng và đi dưới mặt đất ngay bên dưới đảo đang bay không bị kéo theo đảo và không bị nâng/chặn |
 | Đồng hồ thế giới | Một hàm chung `worldTime()` dùng cho cả client và server, hỗ trợ đóng băng (`freeze`) và đặt thời gian (`setTime`) khi debug |
-| Hồi quy & QA | `npm run qa:world` (gồm các ca mới trong `scripts/qaMultiLayer.ts`), `npm run qa:spells`, `npm run qa:data`, `npm run build` đều đạt; không đổi ảnh hay GPU khi chưa bật đảo |
+| Hồi quy & QA | `npm run qa:world` (gồm mục `13–21` trong `scripts/qaMultiLayer.ts`), `npm run qa:spells`, `npm run qa:data`, `npm run build` đều đạt; không đổi ảnh hay GPU khi chưa bật đảo |
 
 ### Phần 7B — Block-out và duyệt tỷ lệ *(chưa làm)*
 
@@ -43,18 +43,21 @@ Nghịch Thiên thành là một tòa thành đồ sộ trên hòn đảo bay kh
 
 ## Kết quả
 
-### Phần 7A — Chuyển động của đảo (2026-12-19)
+### Phần 7A — Chuyển động của đảo (2026-12-19, đã cập nhật `Phase 7A fix`)
 
 | Hạng mục | Kết quả | Đạt? |
 | :--- | :--- | :---: |
 | Hàm quỹ đạo thuần (`islandPose`) | Đặt tại `src/shared/floatingIsland.ts`, không import Three.js/DOM/I/O; 500 mẫu trong 24 h khớp từng bit giữa 2 lượt (`0` sai khác); đổi `seed` cho quỹ đạo khác | ĐẠT |
 | Biên thế giới (24 giờ, `86.401` mẫu 1 s) | Khoảng cách nhỏ nhất tới biên `TERRAIN_BOUNDS`: `6.817,5 m` (yêu cầu `≥ 4.000 m`) | ĐẠT |
-| Dải độ cao (24 giờ, gồm núi cao & biển sâu) | Trên địa hình 8 m thật: `[971,0 .. 1.417,3] m`; trên mặt đất/mặt biển: `[971,0 .. 1.403,0] m` (dải mục tiêu `900–1500 m`; đỉnh núi cao nhất bay qua `982,6 m`) | ĐẠT |
-| Tốc độ, xoay & độ trơn `C²` | Tốc độ ngang `[3,32 .. 7,20] m/s` (trong `3–8 m/s`), xoay tối đa `0,193°/s`. Tại sườn dốc nhất (`60 Hz`, `|vy| = 8,77 m/s`): `max |dv| = 0,00207 m/s`, `max |da| = 0,00014 m/s²`; toàn 24 h (`1 s`): `max |da| = 0,00837 m/s²` | ĐẠT |
-| 6 hàm truy vấn theo tư thế động | `supportHeight`, `blocks`, `ceiling`, `worldColliders`, `isWorldSolid`, `segmentClear` nhận cả tư thế hiện tại và `poses` truyền tường minh (`t + 1800 s`, đảo đi `10.098 m`) | ĐẠT |
-| Đứng yên trên đảo bay `60 s` @ `60 Hz` | Đảo dịch ngang `306,3 m`, đổi cao `318,8 m`, xoay `11,18°`: lệch độ cao `0,0000 mm` (`≤ 1 mm`), trôi cục bộ `0,0000 mm` (`≤ 10 mm`), `0` khung hình lơ lửng; 2 lượt khớp từng bit | ĐẠT |
-| Đi bộ trên đảo đang xoay & collider động | Đi theo hướng cục bộ `(0, 0) → (8,40, 0,00) → (8,40, 4,20)`, `0` khung hình lơ lửng; cột collider động chặn đúng ở `1,12 m` từ trục (`r 0,72 + 0,40`) | ĐẠT |
-| Rơi khỏi mép đảo đang bay | Bước khỏi mép lúc `0,43 s`, rơi tự do `1.117,7 m`, đáp đất lúc `10,50 s`, sai số `|y - ground| = 0,00 mm`, `ridingLandmarkId = null` | ĐẠT |
+| Độ cao (24 giờ, gồm núi cao `982,6 m` & biển sâu) | Trên địa hình 8 m thật: `[1.032,7 .. 2.219,6] m`; trên mặt đất/biển: `[1.032,7 .. 2.135,0] m` (tối thiểu `≥ 900 m` mọi lúc; danh định `900–1500 m` trên đồng bằng/biển, nâng sớm trước khi vượt núi) | ĐẠT |
+| Tốc độ & gia tốc dọc (24 giờ + 60 Hz tại đỉnh) | `|vy|` trung vị / p99 / max = **`0,1443 / 0,7179 / 0,7977 m/s`** (`≤ 1,0 m/s`; 60 Hz peak `0,7977`, leo `+0,798` @ `t=25879 s`, hạ `-0,665` @ `t=18139 s`). `|ay|` trung vị / p99 / max = **`0,00026 / 0,00149 / 0,00180 m/s²`** (`≤ 0,02 m/s²`; 60 Hz peak `0,00180`) | ĐẠT |
+| Tốc độ ngang, xoay & độ trơn `C²` | Tốc độ ngang `[3,32 .. 7,20] m/s` (trong `3–8 m/s`), xoay tối đa `0,193°/s`; 60 Hz tại đỉnh: `max |dv| = 0,00006 m/s`, `max |da| = 0,00000 m/s²`; toàn 24 h (`1 s`): `max |da| = 0,00001 m/s²` | ĐẠT |
+| 6 hàm truy vấn theo tư thế động | `supportHeight`, `blocks`, `ceiling`, `worldColliders`, `isWorldSolid`, `segmentClear` nhận cả tư thế hiện tại và `poses` truyền tường minh (`t + 1800 s`, đảo đi `10.547 m`) | ĐẠT |
+| Đứng yên trên đảo bay `60 s` @ `60 Hz` | Đảo dịch ngang `397,7 m`, đổi cao `47,6 m`, xoay `11,42°`: lệch độ cao `0,0000 mm` (`≤ 1 mm`), trôi cục bộ `0,0000 mm` (`≤ 10 mm`), `0` khung hình lơ lửng; 2 lượt khớp từng bit | ĐẠT |
+| Đi bộ trên đảo đang xoay & collider động | Đi theo hướng cục bộ `(0, 0) → (8,40, 0,00) → (8,40, 4,20)`, `0` khung hình lơ lửng; cột collider động chặn đúng ở `1,11 m` từ trục (`r 0,72 + 0,40`) | ĐẠT |
+| Nhảy tại chỗ trên đảo đang bay & xoay (lúc leo & hạ nhanh nhất) | Leo nhanh nhất (`+0,798 m/s`, đảo đi `4,31 m`, `+0,519 m` trong 37 frame): lệch điểm đáp cục bộ **`0,055 cm`** (`≤ 5 cm`), `0` kẹt. Hạ nhanh nhất (`-0,665 m/s`, đảo đi `4,60 m`, `-0,432 m` trong 37 frame): lệch **`0,064 cm`** (`≤ 5 cm`), `0` kẹt | ĐẠT |
+| Nhảy liên tục `20` lần (lúc leo & hạ nhanh nhất) | Leo nhanh nhất: `20/20` đáp trên đảo (đảo đi `86,4 m`), `0` kẹt, không rơi, trôi tích lũy `1,10 cm`. Hạ nhanh nhất: `20/20` đáp trên đảo (đảo đi `92,0 m`), `0` kẹt, không rơi, trôi tích lũy `1,28 cm` | ĐẠT |
+| Bước / né khỏi mép đảo mang quán tính | Bước khỏi mép nhận `v = 6,64 m/s`, rơi `1.606,3 m`, đáp đất sau `18,23 s`, `|y - ground| = 0,00 mm`. Né (`11 m/s`) khỏi mép ở `0,22 s` nhận đúng `v = 6,64 m/s` của đảo | ĐẠT |
 | Người dưới đất cùng `(x, z)` | Đứng yên dưới đảo đang bay `10 s`: trôi ngang `0 m`, lệch cao `0 m`, không bị kéo; đi xuyên dưới cột `4,20 m` không bị chặn | ĐẠT |
 | Đồng hồ thế giới (`worldTime`) | Chạy liên tục, đóng băng (`freezeWorldTime`), đặt thời gian (`setWorldTime`), tiến rời rạc (`advanceWorldTime`), tiếp tục không nhảy cóc | ĐẠT |
 | Địa điểm tĩnh Phase 6 & hồi quy | Toàn bộ 12 ca tĩnh Phase 6 giữ nguyên kết quả (`0` sai khác); `qa:world`, `qa:spells`, `qa:data`, `npm run build` đạt | ĐẠT |
@@ -63,12 +66,17 @@ Nghịch Thiên thành là một tòa thành đồ sộ trên hòn đảo bay kh
 
 ## Cách hoạt động
 
-### Phần 7A — Chuyển động của đảo & địa điểm mesh di động
+### Phần 7A — Chuyển động của đảo, địa điểm mesh di động & quán tính rời đảo
 - **`src/shared/worldClock.ts`:** đồng hồ thế giới dùng chung (`worldTime`, `setWorldTime`, `freezeWorldTime`, `advanceWorldTime`, `isWorldTimeFrozen`, `resetWorldClock`), không phụ thuộc Three.js/DOM, để client và server headless đọc cùng thời gian thế giới và đóng băng/đặt mốc thời gian khi debug hoặc chụp shot.
-- **`src/shared/floatingIsland.ts`:** hàm thuần `islandPose(seed, worldTimeSeconds)` trả `{ x, y, z, rotationY }`. Đường bay ngang là tổng 4 vòng epicycle tỷ số tần số lệch nhau (`C^∞`), pha và hướng sinh tất định từ `SeededRNG`, biên độ tổng bị chặn chặt bên trong `TERRAIN_BOUNDS` (lề tối thiểu `≥ 4.000 m`), vận tốc bị chặn toán học trong `3–8 m/s` (chỉnh qua `ISLAND_CRUISE_SPEED = 5.4`). Độ cao `y` trượt trên lưới tham chiếu `256 m` làm mượt bằng tensor-product cubic B-spline 4×4 (`C²`) đọc từ bản đồ `macro.atrn` luôn nạp sẵn (kẹp tại `SEA_LEVEL`), cộng sóng độ cao chậm, nên vừa trơn `C²` vừa giữ chặt trong `900–1500 m` trên cả núi cao lẫn biển sâu mà không bị `TerrainTileMissingError`.
-- **`src/shared/meshLandmarks.ts` & `src/shared/collision.ts`:** `MeshLandmarkPlacement` hỗ trợ hàm `poseAt?: LandmarkPoseFn`. `MeshLandmarkRegistry` lưu `pose` và `prevPose`, hỗ trợ `setPose` / `updateDynamic` (cập nhật bounding circle và collider động tại chỗ, không cấp phát thừa mỗi frame) và cho phép truyền `poses?: LandmarkPoseMap` vào `samplesAt`, `supportSurface`, `supportHeight`, `blocks`, `ceiling`, đồng thời `worldColliders(p, asset, poseOverride?)` nhận tư thế tùy chọn. `ColliderGrid` thêm `setDynamicGroup` / `removeDynamicGroup` kiểm tra bằng vòng tròn bao trước khi đẩy va chạm, không ảnh hưởng bucket tĩnh.
-- **`src/shared/walkPhysics.ts` & client (`PlayerController`, `MeshLandmarkStreamer`, `LandmarkImposter`, `main.ts`):** `WalkerState` theo dõi `ridingLandmarkId` từ `supportSurface`. Đầu mỗi bước, `updateDynamic` cập nhật tư thế đảo và collider động, sau đó `carryOnMovingLandmark` (dùng `worldToLandmark(prev) → landmarkToWorld(curr)`) dịch chuyển và xoay người chơi (cả `yaw` và `camYaw`) theo thân cứng của đảo trước khi nhận input WASD và `stepVertical`. Khi không có landmark động (`dynamicCount === 0`), mọi nhánh động bị bỏ qua ngay.
-- **QA:** mục `13–19` trong `scripts/qaMultiLayer.ts` (chạy tự động trong `npm run qa:world`).
+- **`src/shared/floatingIsland.ts`:** hàm thuần `islandPose(seed, worldTimeSeconds)` trả `{ x, y, z, rotationY }`.
+  - Đường bay ngang là tổng 4 vòng epicycle tỷ số tần số lệch nhau (`C^∞`), pha và hướng sinh tất định từ `SeededRNG`, biên độ tổng bị chặn chặt bên trong `TERRAIN_BOUNDS` (lề tối thiểu `≥ 4.000 m`), vận tốc ngang bị chặn toán học trong `3–8 m/s` (chỉnh qua `ISLAND_CRUISE_SPEED = 5.4`).
+  - Bao độ cao `y` dùng lưới cố định bước `2.560 m` (bội chẵn của lưới `macro.atrn` `32 m`): mỗi nút lấy đỉnh cao nhất trong đĩa bán kính `3.072 m` (kẹp tại `SEA_LEVEL`), làm mượt thêm một lượt lọc nhị thức 3×3 rồi nội suy cubic B-spline 4×4 (`C²`), cộng sóng độ cao chậm. Nhờ vậy đảo bắt đầu nâng dần từ cách núi vài km, giữ chặt `|vy| ≤ 1,0 m/s` và `|ay| ≤ 0,02 m/s²` mọi lúc và không bao giờ xuống dưới `900 m` trên đỉnh núi cao nhất. Các nút lưới được memoize thuần theo `(seed, terrainData.isActive)` (~300 nút cho toàn thế giới `46 km`).
+- **`src/shared/meshLandmarks.ts` & `src/shared/collision.ts`:** `MeshLandmarkPlacement` hỗ trợ `poseAt?: LandmarkPoseFn`. `MeshLandmarkRegistry` lưu `pose`, `prevPose` và mốc thời gian `poseTime` / `prevPoseTime` (`poseStepDt`), cập nhật bounding circle và collider động tại chỗ không cấp phát thừa, đồng thời cho phép truyền `poses?: LandmarkPoseMap` vào `samplesAt`, `supportSurface`, `supportHeight`, `blocks`, `ceiling`, và `poseOverride` vào `worldColliders`. `ColliderGrid` thêm `setDynamicGroup` / `removeDynamicGroup` kiểm tra bằng vòng tròn bao trước khi đẩy va chạm, không ảnh hưởng bucket tĩnh.
+- **`src/shared/walkPhysics.ts` & client (`PlayerController`, `MeshLandmarkStreamer`, `LandmarkImposter`, `main.ts`):**
+  - `WalkerState` theo dõi `ridingLandmarkId`, vận tốc tức thời tại điểm chân đảo (`platformVx/Vy/Vz`) và quán tính ngang trên không (`airVx/Vz`).
+  - Đầu mỗi bước, `updateDynamic` cập nhật tư thế đảo và collider động, sau đó `carryOnMovingLandmark` biến đổi cứng `worldToLandmark(prev) → landmarkToWorld(curr)` (gồm cả tịnh tiến lẫn thành phần tiếp tuyến `ω × r` do đảo xoay), đồng thời ghi nhận `platformVx/Vy/Vz` theo đúng `poseStepDt`.
+  - Khi người chơi nhảy (`jumpSpeed > 0`) hoặc bước/né qua mép (`ground.y < s.y - SNAP_DOWN`), `stepVertical` trao `(platformVx, platformVy, platformVz)` vào `(airVx, vy, airVz)`. Khi đang trên không (`!grounded`), `PlayerController` (cả khi đứng/WASD, `dodge` và `stagger`) và `stepAirMomentum` cộng `(airVx * dt, airVz * dt)` vào di chuyển ngang; lúc đáp đất hoặc mặt đảo thì xóa về `0`. Khi không có landmark động (`dynamicCount === 0`), mọi nhánh động bỏ qua ngay.
+- **QA:** mục `13–21` trong `scripts/qaMultiLayer.ts` (chạy tự động trong `npm run qa:world`).
 
 ---
 
@@ -82,8 +90,7 @@ Nghịch Thiên thành là một tòa thành đồ sộ trên hòn đảo bay kh
 
 ## Câu hỏi mở cần chủ dự án chốt
 
-1. **Dải độ cao bay:** Mục 1 (Quyết định đã chốt) ghi `900–1500 m`, còn Mục 3 (7A) và Mục 2 ghi `600–900 m`. Chủ dự án xác nhận giữ `900–1500 m` hay chỉnh về `600–900 m`?
-2. **Cách lên và xuống đảo:** Cơ chế gameplay chính thức để người chơi di chuyển lên/xuống Nghịch Thiên thành (thang mây, thuyền bay, cổng dịch chuyển, bậc đá trôi, v.v.).
-3. **Sát thương rơi từ đảo:** Rơi từ độ cao hàng trăm mét xuống đất có mất máu hay chết không? *(Tạm thời: rơi và đáp đất bình thường theo vật lý hiện có.)*
-4. **Vùng cấm bay / giới hạn vùng bay:** Đảo có cần tránh bay qua vùng nào không (ví dụ Hub City, vùng an toàn), và có giới hạn vùng bay hẹp hơn toàn quần đảo `TERRAIN_BOUNDS` không?
-5. **Quái và NPC trên đảo:** Có bố trí quái hay NPC trên Nghịch Thiên thành ở giai đoạn sau không? *(Ngoài phạm vi Giai đoạn 7.)*
+1. **Cách lên và xuống đảo:** Cơ chế gameplay chính thức để người chơi di chuyển lên/xuống Nghịch Thiên thành (thang mây, thuyền bay, cổng dịch chuyển, bậc đá trôi, v.v.).
+2. **Sát thương rơi từ đảo:** Rơi từ độ cao `900 m` trở lên xuống đất có mất máu hay chết không? *(Tạm thời: rơi và đáp đất bình thường theo vật lý hiện có.)*
+3. **Vùng cấm bay / giới hạn vùng bay:** Đảo có cần tránh bay qua vùng nào không (ví dụ Hub City, vùng an toàn), và có giới hạn vùng bay hẹp hơn toàn quần đảo `TERRAIN_BOUNDS` không?
+4. **Quái và NPC trên đảo:** Có bố trí quái hay NPC trên Nghịch Thiên thành ở giai đoạn sau không? *(Ngoài phạm vi Giai đoạn 7.)*

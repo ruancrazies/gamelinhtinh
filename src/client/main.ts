@@ -1421,7 +1421,7 @@ function animate(): void {
   const safeDt = Math.min(dt, 0.1);
   if (meshLandmarks.dynamicCount > 0) {
     meshLandmarks.updateDynamic(seed, worldTime(), colliderGrid);
-    player.carryOnMovingLandmarks();
+    player.carryOnMovingLandmarks(safeDt);
   }
   npcs.update(safeDt, elapsed, camera, player);
   townPeople.update(safeDt, elapsed, camera, player, true, sky.nightFactor > 0.5);
