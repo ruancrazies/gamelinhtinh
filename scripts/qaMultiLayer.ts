@@ -21,17 +21,42 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ColliderGrid } from '../src/shared/collision.ts';
 import { DEFAULT_SEED } from '../src/shared/constants.ts';
+import {
+  ISLAND_ALTITUDE_MAX,
+  ISLAND_ALTITUDE_MIN,
+  ISLAND_BOUNDARY_MARGIN,
+  ISLAND_SPEED_MAX,
+  ISLAND_SPEED_MIN,
+  islandPose,
+} from '../src/shared/floatingIsland.ts';
 import { PHASE6_TEST_PLATFORM } from '../src/shared/meshLandmarkCatalog.ts';
-import { landmarkToWorld, meshLandmarks } from '../src/shared/meshLandmarks.ts';
+import { landmarkToWorld, meshLandmarks, worldColliders, worldToLandmark, type LandmarkPose } from '../src/shared/meshLandmarks.ts';
 import { getTerrainHeight, getWalkableSurfaceHeight } from '../src/shared/terrainMath.ts';
-import { moveHorizontal, stepVertical, supportHeight, type WalkerState } from '../src/shared/walkPhysics.ts';
+import {
+  carryOnMovingLandmark,
+  isWorldSolid,
+  moveHorizontal,
+  segmentClear,
+  stepVertical,
+  supportHeight,
+  supportSurface,
+  type WalkerState,
+} from '../src/shared/walkPhysics.ts';
+import {
+  advanceWorldTime,
+  freezeWorldTime,
+  isWorldTimeFrozen,
+  resetWorldClock,
+  setWorldTime,
+  worldTime,
+} from '../src/shared/worldClock.ts';
 import { TERRAIN_BOUNDS } from '../src/shared/worldGrid.ts';
+import { SEA_LEVEL } from '../src/shared/worldTerrain.ts';
 import { readGlb, type MeshPart } from './lib/glb.ts';
 import { isHit, verticalGap, MELEE_VERTICAL_REACH, type CombatTarget } from '../src/shared/combat.ts';
 import { PROJECTILE_AIM, solveAim } from '../src/shared/aiming.ts';
 import { stepProjectile, type ProjectileState } from '../src/shared/spells.ts';
-import { isWorldSolid } from '../src/shared/walkPhysics.ts';
-import { loadMeshLandmarksNode, readLandmarkManifest } from './meshLandmarkNodeLoader.ts';
+import { DEFAULT_LANDMARK_DIR, loadMeshLandmarksNode, readLandmarkManifest } from './meshLandmarkNodeLoader.ts';
 import { loadBakedTerrainNode } from './terrainNodeLoader.ts';
 
 const seed = DEFAULT_SEED;
@@ -359,6 +384,380 @@ console.log('12. combat across layers');
   const ground = getWalkableSurfaceHeight(top.x, top.z, seed);
   const areaGap = verticalGap(ground, 0.5, top.y!, HEIGHT);
   check(areaGap > MELEE_VERTICAL_REACH, 'ground area misses the platform', `vertical gap ${areaGap.toFixed(2)} m`);
+}
+
+// ============================================================================================================
+// Phase 7A — Moving floating island (deterministic trajectory, dynamic landmark queries, rider carry)
+// ============================================================================================================
+
+// 13. World clock & bit-exact trajectory determinism ---------------------------------------------------------
+console.log('13. Phase 7A: world clock & islandPose determinism');
+{
+  resetWorldClock();
+  setWorldTime(1234.5, 10_000);
+  check(worldTime(10_000) === 1234.5 && worldTime(12_500) === 1237.0, 'worldTime running', `t(10s)=${worldTime(10_000)}, t(12.5s)=${worldTime(12_500)}`);
+  freezeWorldTime(true, 12_500);
+  check(isWorldTimeFrozen() && worldTime(99_999) === 1237.0, 'worldTime freeze', `frozen at ${worldTime(99_999)} s`);
+  advanceWorldTime(0.5);
+  check(worldTime(99_999) === 1237.5, 'worldTime advance while frozen', `advanced to ${worldTime(99_999)} s`);
+  freezeWorldTime(false, 20_000);
+  check(!isWorldTimeFrozen() && worldTime(21_000) === 1238.5, 'worldTime resume', `resumed to ${worldTime(21_000)} s`);
+  resetWorldClock();
+
+  // Bit-identical across two independent passes over 24 h samples
+  let bitMismatch = 0;
+  const sampleCount = 500;
+  const passA: LandmarkPose[] = [];
+  for (let i = 0; i < sampleCount; i++) passA.push(islandPose(seed, (i / (sampleCount - 1)) * 86400));
+  for (let i = 0; i < sampleCount; i++) {
+    const b = islandPose(seed, (i / (sampleCount - 1)) * 86400);
+    const a = passA[i];
+    if (a.x !== b.x || a.y !== b.y || a.z !== b.z || a.rotationY !== b.rotationY) bitMismatch++;
+  }
+  const otherSeed = islandPose(seed + 1, 0);
+  const diffSeeds = otherSeed.x !== passA[0].x || otherSeed.z !== passA[0].z;
+  check(bitMismatch === 0 && diffSeeds, 'bit-exact trajectory determinism', `${sampleCount} samples across 24 h: ${bitMismatch} bit mismatches; different seed gives distinct path`);
+}
+
+// 14. 24-hour trajectory bounds, altitude band, speed & C² smoothness ----------------------------------------
+console.log('14. Phase 7A: 24-hour trajectory bounds, altitude & smoothness');
+{
+  const HOURS_24 = 86400;
+  let minMargin = Infinity;
+  let minClearTerrain = Infinity;
+  let maxClearTerrain = -Infinity;
+  let minClearSurface = Infinity;
+  let maxClearSurface = -Infinity;
+  let maxGroundBelow = -Infinity;
+  let minSpeed = Infinity;
+  let maxSpeed = -Infinity;
+  let maxRotRate = 0;
+  let maxSpeedJump = 0;
+  let maxAccelJump = 0;
+  let peakSlopeTime = 0;
+  let peakVerticalSpeed = 0;
+
+  let prev = islandPose(seed, 0);
+  let prevVx = 0;
+  let prevVy = 0;
+  let prevVz = 0;
+  let prevAx = 0;
+  let prevAy = 0;
+  let prevAz = 0;
+
+  for (let t = 0; t <= HOURS_24; t++) {
+    const p = t === 0 ? prev : islandPose(seed, t);
+    const mx = Math.min(p.x - TERRAIN_BOUNDS.minX, TERRAIN_BOUNDS.maxX - p.x);
+    const mz = Math.min(p.z - TERRAIN_BOUNDS.minZ, TERRAIN_BOUNDS.maxZ - p.z);
+    const m = Math.min(mx, mz);
+    if (m < minMargin) minMargin = m;
+
+    const gTerrain = getTerrainHeight(p.x, p.z, seed);
+    const gSurface = Math.max(gTerrain, SEA_LEVEL);
+    if (gTerrain > maxGroundBelow) maxGroundBelow = gTerrain;
+    const cT = p.y - gTerrain;
+    const cS = p.y - gSurface;
+    if (cT < minClearTerrain) minClearTerrain = cT;
+    if (cT > maxClearTerrain) maxClearTerrain = cT;
+    if (cS < minClearSurface) minClearSurface = cS;
+    if (cS > maxClearSurface) maxClearSurface = cS;
+
+    if (t >= 1) {
+      const vx = p.x - prev.x;
+      const vy = p.y - prev.y;
+      const vz = p.z - prev.z;
+      const spd = Math.hypot(vx, vz);
+      if (spd < minSpeed) minSpeed = spd;
+      if (spd > maxSpeed) maxSpeed = spd;
+      const rotRate = Math.abs(p.rotationY - prev.rotationY);
+      if (rotRate > maxRotRate) maxRotRate = rotRate;
+      if (Math.abs(vy) > peakVerticalSpeed) {
+        peakVerticalSpeed = Math.abs(vy);
+        peakSlopeTime = t;
+      }
+      if (t >= 2) {
+        const ax = vx - prevVx;
+        const ay = vy - prevVy;
+        const az = vz - prevVz;
+        const dv = Math.hypot(ax, ay, az);
+        if (dv > maxSpeedJump) maxSpeedJump = dv;
+        if (t >= 3) {
+          const da = Math.hypot(ax - prevAx, ay - prevAy, az - prevAz);
+          if (da > maxAccelJump) maxAccelJump = da;
+        }
+        prevAx = ax;
+        prevAy = ay;
+        prevAz = az;
+      }
+      prevVx = vx;
+      prevVy = vy;
+      prevVz = vz;
+    }
+    prev = p;
+  }
+
+  // Fine 60 Hz continuity check around the steepest terrain transition found in 24 h
+  let fineMaxDv = 0;
+  let fineMaxDa = 0;
+  const tStart = Math.max(10, peakSlopeTime - 15);
+  let fp0 = islandPose(seed, tStart);
+  let fp1 = islandPose(seed, tStart + DT);
+  let fp2 = islandPose(seed, tStart + 2 * DT);
+  for (let i = 3; i <= 60 * 30; i++) {
+    const fp3 = islandPose(seed, tStart + i * DT);
+    const v0x = (fp1.x - fp0.x) / DT, v0y = (fp1.y - fp0.y) / DT, v0z = (fp1.z - fp0.z) / DT;
+    const v1x = (fp2.x - fp1.x) / DT, v1y = (fp2.y - fp1.y) / DT, v1z = (fp2.z - fp1.z) / DT;
+    const v2x = (fp3.x - fp2.x) / DT, v2y = (fp3.y - fp2.y) / DT, v2z = (fp3.z - fp2.z) / DT;
+    const a0x = (v1x - v0x) / DT, a0y = (v1y - v0y) / DT, a0z = (v1z - v0z) / DT;
+    const a1x = (v2x - v1x) / DT, a1y = (v2y - v1y) / DT, a1z = (v2z - v1z) / DT;
+    fineMaxDv = Math.max(fineMaxDv, Math.hypot(v1x - v0x, v1y - v0y, v1z - v0z));
+    fineMaxDa = Math.max(fineMaxDa, Math.hypot(a1x - a0x, a1y - a0y, a1z - a0z));
+    fp0 = fp1;
+    fp1 = fp2;
+    fp2 = fp3;
+  }
+
+  check(
+    minMargin >= ISLAND_BOUNDARY_MARGIN,
+    'stays inside TERRAIN_BOUNDS with margin',
+    `min distance to world edge = ${minMargin.toFixed(1)} m (required >= ${ISLAND_BOUNDARY_MARGIN} m)`,
+  );
+  check(
+    minClearTerrain >= ISLAND_ALTITUDE_MIN && maxClearTerrain <= ISLAND_ALTITUDE_MAX &&
+    minClearSurface >= ISLAND_ALTITUDE_MIN && maxClearSurface <= ISLAND_ALTITUDE_MAX,
+    'altitude band over 24 h (incl. mountains & sea)',
+    `above terrain [${minClearTerrain.toFixed(1)}, ${maxClearTerrain.toFixed(1)}] m, above land/sea [${minClearSurface.toFixed(1)}, ${maxClearSurface.toFixed(1)}] m (band [${ISLAND_ALTITUDE_MIN}, ${ISLAND_ALTITUDE_MAX}] m; highest terrain crossed ${maxGroundBelow.toFixed(1)} m)`,
+  );
+  check(
+    minSpeed >= ISLAND_SPEED_MIN && maxSpeed <= ISLAND_SPEED_MAX && maxRotRate < 0.02,
+    'slow cruise speed & gentle yaw',
+    `horizontal speed [${minSpeed.toFixed(2)}, ${maxSpeed.toFixed(2)}] m/s (band [${ISLAND_SPEED_MIN}, ${ISLAND_SPEED_MAX}]), max |dRot/dt| = ${(maxRotRate * 180 / Math.PI).toFixed(3)} deg/s`,
+  );
+  check(
+    fineMaxDv < 0.05 && fineMaxDa < 0.05 && maxAccelJump < 0.1,
+    'continuous velocity & acceleration (C²)',
+    `60 Hz steepest slope @ t=${peakSlopeTime} s (|vy|=${peakVerticalSpeed.toFixed(2)} m/s): max |dv|=${fineMaxDv.toFixed(5)} m/s, max |da|=${fineMaxDa.toFixed(5)} m/s²; 24 h max 1s |da|=${maxAccelJump.toFixed(5)} m/s²`,
+  );
+
+  // Activate a moving test landmark reusing the Phase 6 platform's baked walk layer + pillar colliders
+  // so every moving-platform physics test exercises the exact shared multi-layer + dynamic collider path.
+  const MOVING_ID = 'phase7a_moving_island';
+  const walkBin = readFileSync(resolve(DEFAULT_LANDMARK_DIR, asset.walkFile!));
+  const movingAsset = { ...asset, id: MOVING_ID };
+  const t0 = peakSlopeTime; // start right where the island climbs/descends steepest terrain!
+  const pose0 = islandPose(seed, t0);
+  const movingPlacement = { id: MOVING_ID, ...pose0, poseAt: islandPose };
+  const dynGrid = new ColliderGrid([]);
+  const initCols = meshLandmarks.activate(movingPlacement, movingAsset, walkBin, pose0);
+  dynGrid.setDynamicGroup(MOVING_ID, initCols, meshLandmarks.boundsOf(MOVING_ID)!);
+
+  // 15. Explicit pose queries on moving landmark (supportHeight, blocks, ceiling, worldColliders, isWorldSolid, segmentClear)
+  console.log('15. Phase 7A: moving landmark query APIs (current & explicit pose)');
+  {
+    const tAlt = t0 + 1800; // 30 minutes later: ~10 km away and rotated
+    const poseAlt = islandPose(seed, tAlt);
+    const poseMap = { [MOVING_ID]: poseAlt };
+    const topAlt = landmarkToWorld(poseAlt, 0, 8, 0);
+    const midAlt = landmarkToWorld(poseAlt, 0, 5, 0);
+    const underAlt = landmarkToWorld(poseAlt, 0, 0, 0);
+    const sup = supportHeight(topAlt.x, topAlt.z, topAlt.y + 0.3, seed, poseMap);
+    const solid = isWorldSolid(midAlt.x, midAlt.y, midAlt.z, seed, poseMap);
+    const ceil = meshLandmarks.ceiling(underAlt.x, underAlt.z, underAlt.y, poseMap);
+    const blk = meshLandmarks.blocks(midAlt.x, midAlt.z, poseAlt.y + 3.0, HEIGHT, poseMap);
+    const los = segmentClear(topAlt.x, topAlt.y + 2, topAlt.z, underAlt.x, underAlt.y - 2, underAlt.z, seed, undefined, 0.5, poseMap);
+    const colsNow = worldColliders(movingPlacement, movingAsset, pose0);
+    const colsAlt = worldColliders(movingPlacement, movingAsset, poseAlt);
+    const colDist = Math.hypot(colsAlt[0].x - colsNow[0].x, colsAlt[0].z - colsNow[0].z);
+    const expectedDist = Math.hypot(poseAlt.x - pose0.x, poseAlt.z - pose0.z);
+    check(
+      Math.abs(sup - topAlt.y) < 0.05 && solid && Number.isFinite(ceil) && ceil > poseAlt.y + 1.5 && ceil < poseAlt.y + 4.0 &&
+      blk && !los && Math.abs(colDist - expectedDist) < 20,
+      'all 6 query APIs respect moving pose',
+      `support=${(sup - poseAlt.y).toFixed(3)} m, solid=${solid}, ceiling=${(ceil - poseAlt.y).toFixed(2)} m, blocks=${blk}, segmentClear=${los}, collider moved ${colDist.toFixed(0)} m`,
+    );
+  }
+
+  // Helper: advance moving island + carry walker + optional local-space walk input
+  const stepMoving = (
+    s: WalkerState,
+    tNext: number,
+    dxl: number,
+    dzl: number,
+    jump = false,
+  ): { pose: LandmarkPose; dRot: number } => {
+    meshLandmarks.updateDynamic(seed, tNext, dynGrid);
+    const pose = meshLandmarks.poseOf(MOVING_ID)!;
+    const dRot = carryOnMovingLandmark(s);
+    if (dxl !== 0 || dzl !== 0) {
+      const c = Math.cos(pose.rotationY);
+      const sn = Math.sin(pose.rotationY);
+      const wx = dxl * c + dzl * sn;
+      const wz = -dxl * sn + dzl * c;
+      moveHorizontal(s, wx * WALK * DT, wz * WALK * DT, RADIUS, HEIGHT, seed, dynGrid);
+    }
+    stepVertical(s, DT, seed, HEIGHT, jump ? JUMP : 0);
+    return { pose, dRot };
+  };
+
+  // 16. Stand still on flying/rotating island for 60 s at 60 Hz -----------------------------------------------
+  console.log('16. Phase 7A: stand still 60 s at 60 Hz on flying & rotating island');
+  const runStand60s = (): { s: WalkerState; maxHeightErr: number; maxLocalDrift: number; airborne: number; travel: number; rotDeg: number; dyIsland: number } => {
+    meshLandmarks.updateDynamic(seed, t0, dynGrid, true);
+    const pStart = meshLandmarks.poseOf(MOVING_ID)!;
+    // Stand off-centre (lx=9, lz=-4) so rotation creates large tangential motion (~20+ m arc)
+    const startW = landmarkToWorld(pStart, 9, 8.2, -4);
+    const surf = supportSurface(startW.x, startW.z, startW.y, seed);
+    const s: WalkerState = { x: startW.x, y: surf.y, z: startW.z, vy: 0, grounded: true, ridingLandmarkId: surf.landmarkId };
+    const initLocal = worldToLandmark(pStart, s.x, s.y, s.z);
+    let maxHeightErr = 0;
+    let maxLocalDrift = 0;
+    let airborne = 0;
+    let minIslandY = pStart.y;
+    let maxIslandY = pStart.y;
+    const steps = 60 * 60;
+    for (let i = 1; i <= steps; i++) {
+      const { pose } = stepMoving(s, t0 + i * DT, 0, 0);
+      minIslandY = Math.min(minIslandY, pose.y);
+      maxIslandY = Math.max(maxIslandY, pose.y);
+      const loc = worldToLandmark(pose, s.x, s.y, s.z);
+      maxHeightErr = Math.max(maxHeightErr, Math.abs(loc.y - initLocal.y));
+      maxLocalDrift = Math.max(maxLocalDrift, Math.hypot(loc.x - initLocal.x, loc.z - initLocal.z));
+      if (!s.grounded) airborne++;
+    }
+    const pEnd = meshLandmarks.poseOf(MOVING_ID)!;
+    const travel = Math.hypot(pEnd.x - pStart.x, pEnd.z - pStart.z);
+    const rotDeg = Math.abs(pEnd.rotationY - pStart.rotationY) * (180 / Math.PI);
+    return { s, maxHeightErr, maxLocalDrift, airborne, travel, rotDeg, dyIsland: maxIslandY - minIslandY };
+  };
+  const standA = runStand60s();
+  const standB = runStand60s();
+  check(
+    standA.maxHeightErr <= 0.001 && standA.maxLocalDrift <= 0.01 && standA.airborne === 0 && standA.s.ridingLandmarkId === MOVING_ID,
+    'stand still 60 s on flying island',
+    `island moved ${standA.travel.toFixed(1)} m, dy ${standA.dyIsland.toFixed(1)} m, rotated ${standA.rotDeg.toFixed(2)} deg; height err ${(standA.maxHeightErr * 1000).toFixed(4)} mm (<= 1 mm), local drift ${(standA.maxLocalDrift * 1000).toFixed(4)} mm (<= 10 mm), airborne ${standA.airborne}`,
+  );
+  check(
+    standA.s.x === standB.s.x && standA.s.y === standB.s.y && standA.s.z === standB.s.z,
+    '60 s riding simulation bit-exact',
+    `(${standA.s.x.toFixed(3)}, ${standA.s.y.toFixed(3)}, ${standA.s.z.toFixed(3)})`,
+  );
+
+  // 17. Walk on rotating & flying island + dynamic pillar collider --------------------------------------------
+  console.log('17. Phase 7A: walk on rotating island & hit moving pillar');
+  {
+    meshLandmarks.updateDynamic(seed, t0, dynGrid, true);
+    const pStart = meshLandmarks.poseOf(MOVING_ID)!;
+    const w0 = landmarkToWorld(pStart, 0, 8.2, 0);
+    const surf = supportSurface(w0.x, w0.z, w0.y, seed);
+    const s: WalkerState = { x: w0.x, y: surf.y, z: w0.z, vy: 0, grounded: true, ridingLandmarkId: surf.landmarkId };
+    let airborne = 0;
+    // Walk 2 s along +X (8.4 m), then 1 s along +Z (4.2 m) in island-local directions while island flies & rotates
+    for (let i = 1; i <= 120; i++) {
+      stepMoving(s, t0 + i * DT, 1, 0);
+      if (!s.grounded) airborne++;
+    }
+    const midPose = meshLandmarks.poseOf(MOVING_ID)!;
+    const midLoc = worldToLandmark(midPose, s.x, s.y, s.z);
+    for (let i = 121; i <= 180; i++) {
+      stepMoving(s, t0 + i * DT, 0, 1);
+      if (!s.grounded) airborne++;
+    }
+    const endPose = meshLandmarks.poseOf(MOVING_ID)!;
+    const endLoc = worldToLandmark(endPose, s.x, s.y, s.z);
+    const walkedOk = Math.abs(midLoc.x - 8.4) < 0.25 && Math.abs(midLoc.z) < 0.25 &&
+      Math.abs(endLoc.x - 8.4) < 0.25 && Math.abs(endLoc.z - 4.2) < 0.25 && airborne === 0;
+
+    // Walk into pillar_0 (-8, -5) while the island is moving & rotating
+    const pillar = movingAsset.colliders.find((c) => c.name === 'pillar_0')!;
+    const pr = pillar.kind === 'cylinder' ? pillar.radius : 0;
+    const pw0 = landmarkToWorld(endPose, pillar.x + 3.5, 8.2, pillar.z);
+    const psurf = supportSurface(pw0.x, pw0.z, pw0.y, seed);
+    const sp: WalkerState = { x: pw0.x, y: psurf.y, z: pw0.z, vy: 0, grounded: true, ridingLandmarkId: psurf.landmarkId };
+    for (let i = 181; i <= 360; i++) stepMoving(sp, t0 + i * DT, -1, 0);
+    const pFinal = meshLandmarks.poseOf(MOVING_ID)!;
+    const spLoc = worldToLandmark(pFinal, sp.x, sp.y, sp.z);
+    const dPillar = Math.hypot(spLoc.x - pillar.x, spLoc.z - pillar.z);
+    check(
+      walkedOk && dPillar >= pr + RADIUS - 0.02 && sp.grounded,
+      'walks cleanly and collides with moving pillar',
+      `walked local (0,0)->(${midLoc.x.toFixed(2)},${midLoc.z.toFixed(2)})->(${endLoc.x.toFixed(2)},${endLoc.z.toFixed(2)}), airborne ${airborne}; pillar dist ${dPillar.toFixed(2)} m (min ${(pr + RADIUS).toFixed(2)} m)`,
+    );
+  }
+
+  // 18. Walk off moving island edge -> fall 900+ m -> land on ground ------------------------------------------
+  console.log('18. Phase 7A: fall off moving island edge and land on ground');
+  {
+    meshLandmarks.updateDynamic(seed, t0, dynGrid, true);
+    const pStart = meshLandmarks.poseOf(MOVING_ID)!;
+    const pAhead = islandPose(seed, t0 + 1);
+    // Step off the trailing edge (opposite the island's horizontal travel) so the flying island does not scoop us back up
+    const vLoc = worldToLandmark(pStart, pAhead.x, pStart.y, pAhead.z);
+    const vLen = Math.hypot(vLoc.x, vLoc.z) || 1;
+    const stepDirX = -vLoc.x / vLen;
+    const stepDirZ = -vLoc.z / vLen;
+    const w0 = landmarkToWorld(pStart, stepDirX * 8, 8.2, stepDirZ * 8);
+    const surf = supportSurface(w0.x, w0.z, w0.y, seed);
+    const s: WalkerState = { x: w0.x, y: surf.y, z: w0.z, vy: 0, grounded: true, ridingLandmarkId: surf.landmarkId };
+    const startY = s.y;
+    let fellAtStep = -1;
+    let landedAtStep = -1;
+    // Max fall ~1500 m takes ~11.7 s -> budget 20 s (1200 ticks)
+    for (let i = 1; i <= 60 * 20; i++) {
+      stepMoving(s, t0 + i * DT, fellAtStep < 0 ? stepDirX : 0, fellAtStep < 0 ? stepDirZ : 0);
+      if (fellAtStep < 0 && !s.grounded) fellAtStep = i;
+      if (fellAtStep >= 0 && s.grounded) {
+        landedAtStep = i;
+        break;
+      }
+    }
+    const ground = getWalkableSurfaceHeight(s.x, s.z, seed);
+    const drop = startY - s.y;
+    check(
+      fellAtStep > 0 && landedAtStep > fellAtStep && s.grounded && s.ridingLandmarkId === null &&
+      Math.abs(s.y - ground) <= 0.01 && drop >= ISLAND_ALTITUDE_MIN - 20,
+      'falls off edge and lands accurately on ground',
+      `stepped off at ${(fellAtStep * DT).toFixed(2)} s, landed at ${(landedAtStep * DT).toFixed(2)} s, fell ${drop.toFixed(1)} m, |y - ground| = ${(Math.abs(s.y - ground) * 1000).toFixed(2)} mm`,
+    );
+  }
+
+  // 19. Ground actor at the exact same (x, z) under flying island is unaffected -------------------------------
+  console.log('19. Phase 7A: actor on ground under flying island is unaffected');
+  {
+    meshLandmarks.updateDynamic(seed, t0, dynGrid, true);
+    const pStart = meshLandmarks.poseOf(MOVING_ID)!;
+    const gx = pStart.x;
+    const gz = pStart.z;
+    const gy = getWalkableSurfaceHeight(gx, gz, seed);
+    const gSurf = supportSurface(gx, gz, gy, seed);
+    const gWalker: WalkerState = { x: gx, y: gSurf.y, z: gz, vy: 0, grounded: true, ridingLandmarkId: gSurf.landmarkId };
+    let maxHorizDrift = 0;
+    let maxHeightErr = 0;
+    let everRode = false;
+    for (let i = 1; i <= 60 * 10; i++) {
+      stepMoving(gWalker, t0 + i * DT, 0, 0);
+      maxHorizDrift = Math.max(maxHorizDrift, Math.hypot(gWalker.x - gx, gWalker.z - gz));
+      maxHeightErr = Math.max(maxHeightErr, Math.abs(gWalker.y - getWalkableSurfaceHeight(gWalker.x, gWalker.z, seed)));
+      if (gWalker.ridingLandmarkId !== null) everRode = true;
+    }
+    // Also check ground actor walking directly underneath moving pillar/body isn't blocked
+    const pillar = movingAsset.colliders.find((c) => c.name === 'pillar_0')!;
+    const pNow = meshLandmarks.poseOf(MOVING_ID)!;
+    const underPillar = landmarkToWorld(pNow, pillar.x + 3, 0, pillar.z);
+    const upY = getWalkableSurfaceHeight(underPillar.x, underPillar.z, seed);
+    const walkUnder: WalkerState = { x: underPillar.x, y: upY, z: underPillar.z, vy: 0, grounded: true, ridingLandmarkId: null };
+    const startUnderX = walkUnder.x;
+    for (let i = 601; i <= 660; i++) stepMoving(walkUnder, t0 + i * DT, -1, 0);
+    const movedUnder = Math.hypot(walkUnder.x - startUnderX, walkUnder.z - underPillar.z);
+    check(
+      maxHorizDrift === 0 && maxHeightErr === 0 && !everRode && movedUnder > 3.5,
+      'ground actor completely unaffected',
+      `standing under island 10 s: horiz drift ${maxHorizDrift} m, height err ${maxHeightErr} m, riding=${everRode}; walked under pillar ${movedUnder.toFixed(2)} m`,
+    );
+  }
+
+  meshLandmarks.deactivate(MOVING_ID);
+  dynGrid.removeDynamicGroup(MOVING_ID);
+  resetWorldClock();
 }
 
 if (failures) {

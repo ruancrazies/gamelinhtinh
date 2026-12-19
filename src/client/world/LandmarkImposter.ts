@@ -214,6 +214,11 @@ export class LandmarkImposter {
     };
   }
 
+  /** Updates the imposter's world Y rotation uniform for moving landmarks. */
+  setRotationY(rotationY: number): void {
+    this.uniforms.uImpRot.value.set(Math.cos(rotationY), Math.sin(rotationY));
+  }
+
   /** World centre the imposter quad is drawn at. */
   centreWorld(anchor: THREE.Vector3, rotationY: number, out = new THREE.Vector3()): THREE.Vector3 {
     return out.copy(this.centreLocal).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotationY).add(anchor);

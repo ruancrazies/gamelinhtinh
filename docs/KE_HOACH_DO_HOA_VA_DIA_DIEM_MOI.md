@@ -5,9 +5,9 @@ Phạm vi: nâng đồ họa web lên mức photorealistic, tạo địa hình �
 
 > Tài liệu kế hoạch gốc đã được cập nhật theo các quyết định đã duyệt từ Giai đoạn 0, 1A và 1B (`WORLD_SCALE = 7.68`, quần đảo `46.08 × 46.08 km` gồm 7 khối đất liền `~972 km²`, dữ liệu địa hình Option C `8 m` tiles / `32 m` macro, và đo hiệu năng thực tế trong [`docs/PERF_BASELINE.md`](PERF_BASELINE.md)).
 
-## Trạng thái (cập nhật 2026-12-17)
+## Trạng thái (cập nhật 2026-12-19)
 
-**Đã xong Giai đoạn 0 → 6. Giai đoạn tiếp theo: Giai đoạn 7 (Nghịch Thiên thành).** Bảng chi tiết theo pha: [`docs/REBUILD_BLUEPRINT.md`](REBUILD_BLUEPRINT.md), mục 8.
+**Đã xong Giai đoạn 0 → 6. Đang làm Giai đoạn 7 (Nghịch Thiên thành — đã xong 7A).** Bảng chi tiết theo pha: [`docs/REBUILD_BLUEPRINT.md`](REBUILD_BLUEPRINT.md), mục 8.
 
 | Giai đoạn | Trạng thái | Tài liệu / bằng chứng |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ Phạm vi: nâng đồ họa web lên mức photorealistic, tạo địa hình �
 | 4 — Thực vật, đá, clutter | Xong (4A Stage 1–4) | [`PHASE4A_STAGE2.md`](PHASE4A_STAGE2.md), [`PHASE4A_STAGE3.md`](PHASE4A_STAGE3.md), [`PHASE4A_STAGE4.md`](PHASE4A_STAGE4.md); tồn đọng chuyển sang [`PHASE4B_NOTES.md`](PHASE4B_NOTES.md) |
 | 5 — Nước mặt | Xong | [`PHASE5_WATER.md`](PHASE5_WATER.md), `docs/phase5_shots/` |
 | 6 — Hạ tầng "địa điểm mesh" | Xong | [`PHASE6_MESH_LANDMARKS.md`](PHASE6_MESH_LANDMARKS.md), `scripts/qaMultiLayer.ts` trong `qa:world` |
-| **7 — Nghịch Thiên thành** | **Tiếp theo** | — |
+| **7 — Nghịch Thiên thành** | **Đang làm (xong 7A)** | [`PHASE7_FLOATING_CITADEL.md`](PHASE7_FLOATING_CITADEL.md), `scripts/qaMultiLayer.ts` (mục 13–19) |
 | 8 — Cung điện đáy biển | Chưa làm | — |
 | 9 — Tối ưu, tier, QA tổng | Chưa làm | — |
 | 10 — Xuất sang UE5/Unity | Chưa làm | — |

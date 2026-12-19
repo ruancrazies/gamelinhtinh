@@ -12,8 +12,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { ColliderGrid } from '@shared/collision';
+import { DEFAULT_SEED } from '@shared/constants';
 import { catalogEntry, type MeshLandmarkEntry } from '@shared/meshLandmarkCatalog';
-import { meshLandmarks, type MeshLandmarkAsset, type MeshLandmarkManifest } from '@shared/meshLandmarks';
+import { meshLandmarks, type LandmarkPose, type MeshLandmarkAsset, type MeshLandmarkManifest } from '@shared/meshLandmarks';
+import { worldTime } from '@shared/worldClock';
 import type { SceneMaterialPatcher } from '../render/SceneMaterialPatcher';
 import { LandmarkImposter } from './LandmarkImposter';
 
@@ -58,7 +60,7 @@ export class MeshLandmarkStreamer {
   }
 
   /** Activates and prepares the given landmarks (walk data, colliders, coarsest LOD, imposter bake). */
-  async init(ids: readonly string[]): Promise<void> {
+  async init(ids: readonly string[], seed = DEFAULT_SEED): Promise<void> {
     if (ids.length === 0) return;
     const manifest = (await (await fetch(`${DATA_URL}/manifest.json`)).json()) as MeshLandmarkManifest;
     for (const id of ids) {
@@ -69,12 +71,19 @@ export class MeshLandmarkStreamer {
         continue;
       }
       const bin = asset.walkFile ? await (await fetch(`${DATA_URL}/${asset.walkFile}`)).arrayBuffer() : null;
-      this.colliders.addColliders(meshLandmarks.activate(entry, asset, bin));
+      const initialPose: LandmarkPose = entry.poseAt ? entry.poseAt(seed, worldTime()) : entry;
+      const cols = meshLandmarks.activate(entry, asset, bin, initialPose);
+      if (entry.poseAt) {
+        const b = meshLandmarks.boundsOf(id);
+        if (b) this.colliders.setDynamicGroup(id, cols, b);
+      } else {
+        this.colliders.addColliders(cols);
+      }
 
       const root = new THREE.Group();
       root.name = `MeshLandmark_${id}`;
-      root.position.set(entry.x, entry.y, entry.z);
-      root.rotation.y = entry.rotationY;
+      root.position.set(initialPose.x, initialPose.y, initialPose.z);
+      root.rotation.y = initialPose.rotationY;
       root.updateMatrixWorld(true);
       this.group.add(root);
 
@@ -82,8 +91,8 @@ export class MeshLandmarkStreamer {
       const max = new THREE.Vector3(...asset.boundsMax);
       const centreLocal = min.clone().add(max).multiplyScalar(0.5);
       const radius = max.clone().sub(min).length() / 2;
-      const imposter = new LandmarkImposter(centreLocal, radius, entry.rotationY, entry.imposterTile);
-      const centre = imposter.centreWorld(root.position, entry.rotationY);
+      const imposter = new LandmarkImposter(centreLocal, radius, initialPose.rotationY, entry.imposterTile);
+      const centre = imposter.centreWorld(root.position, initialPose.rotationY);
       imposter.mesh.position.copy(centre);
       this.group.add(imposter.mesh);
       this.patcher.patchMaterial(imposter.mesh.material as THREE.Material);
@@ -150,6 +159,17 @@ export class MeshLandmarkStreamer {
 
   update(camera: THREE.Vector3): void {
     for (const l of this.live) {
+      if (l.entry.poseAt) {
+        const pose = meshLandmarks.poseOf(l.entry.id);
+        if (pose) {
+          l.root.position.set(pose.x, pose.y, pose.z);
+          l.root.rotation.y = pose.rotationY;
+          l.root.updateMatrixWorld(true);
+          l.imposter.centreWorld(l.root.position, pose.rotationY, l.centre);
+          l.imposter.mesh.position.copy(l.centre);
+          l.imposter.setRotationY(pose.rotationY);
+        }
+      }
       const d = camera.distanceTo(l.centre);
       const want = l.forced ?? this.wantedLevel(l, d);
       const nLod = l.lods.length;

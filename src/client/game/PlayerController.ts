@@ -8,7 +8,7 @@ import { TERRAIN_BOUNDS } from '@shared/worldGrid';
 import { getWaterSurfaceHeight, isDeepWater } from '@shared/worldWater';
 import { getWalkableSurfaceHeight } from '@shared/terrainMath';
 import { meshLandmarks } from '@shared/meshLandmarks';
-import { moveHorizontal, stepVertical, supportHeight, type WalkerState } from '@shared/walkPhysics';
+import { carryOnMovingLandmark, moveHorizontal, stepVertical, supportHeight, supportSurface, type WalkerState } from '@shared/walkPhysics';
 import { lookPitchFromCamera, MUZZLE_FORWARD, MUZZLE_HEIGHT, PROJECTILE_AIM, solveAim, type AimSolution } from '@shared/aiming';
 import { applyDamage, BASIC_COMBO, computeDamage, findHits, MELEE_VERTICAL_REACH, PLAYER_COMBAT, verticalGap, type AttackDef, type HitReaction } from '@shared/combat';
 import { DEFAULT_LOADOUT, SpellCaster } from '@shared/spells';
@@ -76,6 +76,7 @@ export class PlayerController implements NpcTarget {
 
   private vy = 0;
   private grounded = true;
+  private ridingLandmarkId: string | null = null;
   private walkPhase = 0;
   private walkAmount = 0;
 
@@ -290,6 +291,7 @@ export class PlayerController implements NpcTarget {
     this.camYaw = yaw + Math.PI; // camera sits behind the avatar
     this.vy = 0;
     this.grounded = true;
+    this.ridingLandmarkId = null;
     this.dead = false;
     if (recovering) this.recoveryTime = 0.9;
     this.dodgeTime = this.stagger = this.invuln = 0;
@@ -362,8 +364,36 @@ export class PlayerController implements NpcTarget {
 
   /** After `spawnAt` (which puts you on the ground): stand on the walking layer under feet height `layerY` instead. */
   snapToLayer(layerY: number): void {
-    this.position.y = supportHeight(this.position.x, this.position.z, layerY, this.seed);
+    const surf = supportSurface(this.position.x, this.position.z, layerY, this.seed);
+    this.position.y = surf.y;
+    this.vy = 0;
+    this.grounded = true;
+    this.ridingLandmarkId = surf.landmarkId;
     this.avatar.group.position.copy(this.position);
+  }
+
+  /**
+   * Carries the player along with a moving mesh landmark (translation + Y rotation) after
+   * `meshLandmarks.updateDynamic(...)` advances the landmark's pose for this frame.
+   */
+  carryOnMovingLandmarks(): void {
+    if (!this.visible || !this.grounded || !this.ridingLandmarkId) return;
+    const w = this.walker();
+    const dRot = carryOnMovingLandmark(w);
+    if (w.x === this.position.x && w.y === this.position.y && w.z === this.position.z && dRot === 0) return;
+    this.position.set(w.x, w.y, w.z);
+    if (dRot !== 0) {
+      this.yaw += dRot;
+      this.camYaw += dRot;
+      if (this.dodgeTime > 0) {
+        const c = Math.cos(dRot);
+        const s = Math.sin(dRot);
+        const dx = this.dodgeDir.x;
+        const dz = this.dodgeDir.y;
+        this.dodgeDir.set(dx * c + dz * s, -dx * s + dz * c);
+      }
+    }
+    this.sync();
   }
 
   /** Look pitch of the third-person camera: level at rest, tilting the camera down aims down. */
@@ -622,6 +652,7 @@ export class PlayerController implements NpcTarget {
     this.position.y = w.y;
     this.vy = w.vy;
     this.grounded = w.grounded;
+    this.ridingLandmarkId = w.ridingLandmarkId ?? null;
 
     this.sync();
     this.animationTime += dt;
@@ -637,7 +668,7 @@ export class PlayerController implements NpcTarget {
   }
 
   private walker(): WalkerState {
-    return { x: this.position.x, y: this.position.y, z: this.position.z, vy: this.vy, grounded: this.grounded };
+    return { x: this.position.x, y: this.position.y, z: this.position.z, vy: this.vy, grounded: this.grounded, ridingLandmarkId: this.ridingLandmarkId };
   }
 
   /** Axis-separated (slides along water edges, world bounds, slopes and landmark walls), then collider pushout. */

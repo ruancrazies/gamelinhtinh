@@ -339,9 +339,25 @@ export class ColliderGrid {
   private readonly cellSize = 16;
   private readonly buckets = new Map<string, ColliderPrimitive[]>();
   private readonly registeredIds = new Set<string>();
+  /** Moving collider groups (e.g. floating island), tested via a cheap bounding circle before pushout. */
+  private readonly dynamicGroups = new Map<string, { colliders: readonly ColliderPrimitive[]; cx: number; cz: number; r: number }>();
 
   constructor(colliders: ColliderPrimitive[]) {
     this.addColliders(colliders);
+  }
+
+  /** Registers or updates a moving collider group (zero re-hashing of static buckets). */
+  setDynamicGroup(groupId: string, colliders: readonly ColliderPrimitive[], bounds: { cx: number; cz: number; r: number }): void {
+    if (colliders.length === 0) {
+      this.dynamicGroups.delete(groupId);
+      return;
+    }
+    this.dynamicGroups.set(groupId, { colliders, cx: bounds.cx, cz: bounds.cz, r: bounds.r });
+  }
+
+  /** Removes a moving collider group. */
+  removeDynamicGroup(groupId: string): void {
+    this.dynamicGroups.delete(groupId);
   }
 
   /** Incrementally registers colliders (deduplicated by `id`) as 4 m terrain tiles stream in. */
@@ -380,6 +396,20 @@ export class ColliderGrid {
         const list = this.buckets.get(`${cx},${cz}`);
         if (!list) continue;
         for (const c of list) {
+          if (!seen.has(c.id)) {
+            seen.add(c.id);
+            out.push(c);
+          }
+        }
+      }
+    }
+    if (this.dynamicGroups.size > 0) {
+      for (const g of this.dynamicGroups.values()) {
+        const dx = x - g.cx;
+        const dz = z - g.cz;
+        const limit = g.r + radius;
+        if (dx * dx + dz * dz > limit * limit) continue;
+        for (const c of g.colliders) {
           if (!seen.has(c.id)) {
             seen.add(c.id);
             out.push(c);

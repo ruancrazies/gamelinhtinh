@@ -21,14 +21,32 @@ import type { ColliderPrimitive } from './types.ts';
 /** Highest rise you can walk up without jumping: a 0.6 m slope probe at the 46° walk limit rises 0.62 m. */
 export const STEP_UP = 0.75;
 
-/** Placement of one landmark in the world (gameplay data, lives in `meshLandmarkCatalog.ts`). */
-export interface MeshLandmarkPlacement {
-  readonly id: string;
+/** Pose of a landmark in world space (`rotationY` follows the Three.js `group.rotation.y` convention). */
+export interface LandmarkPose {
   readonly x: number;
   /** Absolute world Y of the landmark's local origin. */
   readonly y: number;
   readonly z: number;
   readonly rotationY: number;
+}
+
+/** Deterministic pose evaluator for moving landmarks (pure function of seed and world time in seconds). */
+export type LandmarkPoseFn = (seed: number, worldTimeSeconds: number) => LandmarkPose;
+
+/** Optional map of per-landmark pose overrides (`landmarkId -> pose`) for stateless / point-in-time queries. */
+export type LandmarkPoseMap = Readonly<Record<string, LandmarkPose>>;
+
+/** Placement of one landmark in the world (gameplay data, lives in `meshLandmarkCatalog.ts`). */
+export interface MeshLandmarkPlacement extends LandmarkPose {
+  readonly id: string;
+  /** When set, the landmark moves over time according to this pure function. */
+  readonly poseAt?: LandmarkPoseFn;
+}
+
+/** Result of a support query: surface elevation plus the landmark providing it (`null` = terrain / bridge). */
+export interface SupportSurface {
+  readonly y: number;
+  readonly landmarkId: string | null;
 }
 
 /** One baked layer grid, as written to the landmark manifest by `build:landmarks`. */
@@ -90,14 +108,21 @@ interface ActiveLandmark {
   readonly placement: MeshLandmarkPlacement;
   readonly asset: MeshLandmarkAsset;
   readonly layers: readonly ActiveLayer[];
-  readonly cos: number;
-  readonly sin: number;
+  readonly poseAt?: LandmarkPoseFn;
+  readonly localCentreX: number;
+  readonly localCentreZ: number;
+  pose: LandmarkPose;
+  prevPose: LandmarkPose;
+  cos: number;
+  sin: number;
   /** World-space XZ bounding circle and Y range, for a cheap reject before any grid lookup. */
-  readonly cx: number;
-  readonly cz: number;
+  cx: number;
+  cz: number;
   readonly r: number;
-  readonly yMin: number;
-  readonly yMax: number;
+  yMin: number;
+  yMax: number;
+  /** Mutable world-space colliders kept in sync in-place for dynamic landmarks (zero per-frame alloc). */
+  readonly dynamicColliders: ColliderPrimitive[] | null;
 }
 
 /** One surface found at a world (x, z): absolute world Y values. `walkTop` is NaN where nothing can be stood on. */
@@ -146,10 +171,36 @@ function sampleChannel(ch: Uint16Array, meta: WalkLayerMeta, lx: number, lz: num
 }
 
 /** Local -> world transform of a landmark-space point (Three.js `rotation.y` convention). */
-export function landmarkToWorld(p: MeshLandmarkPlacement, lx: number, ly: number, lz: number): { x: number; y: number; z: number } {
+export function landmarkToWorld(p: LandmarkPose, lx: number, ly: number, lz: number): { x: number; y: number; z: number } {
   const c = Math.cos(p.rotationY);
   const s = Math.sin(p.rotationY);
   return { x: p.x + lx * c + lz * s, y: p.y + ly, z: p.z - lx * s + lz * c };
+}
+
+/** World -> local inverse of `landmarkToWorld`. */
+export function worldToLandmark(p: LandmarkPose, wx: number, wy: number, wz: number): { x: number; y: number; z: number } {
+  const c = Math.cos(p.rotationY);
+  const s = Math.sin(p.rotationY);
+  const dx = wx - p.x;
+  const dz = wz - p.z;
+  return { x: dx * c - dz * s, y: wy - p.y, z: dx * s + dz * c };
+}
+
+/** Minimal interface satisfied by `ColliderGrid` for syncing dynamic landmark colliders. */
+export interface DynamicColliderSink {
+  setDynamicGroup(groupId: string, colliders: readonly ColliderPrimitive[], bounds: { cx: number; cz: number; r: number }): void;
+  removeDynamicGroup(groupId: string): void;
+}
+
+function writeWorldCollider(out: ColliderPrimitive, p: LandmarkPose, c: LocalCollider): void {
+  const w = landmarkToWorld(p, c.x, c.y, c.z);
+  out.x = w.x;
+  out.y = w.y;
+  out.z = w.z;
+  if (out.kind === 'box' && c.kind === 'box') {
+    // ColliderGrid rotates local -> world by (x cos - z sin, x sin + z cos): the opposite sense of Three.js
+    out.rotationY = -(p.rotationY + c.rotationY);
+  }
 }
 
 class MeshLandmarkRegistry {
@@ -161,15 +212,28 @@ class MeshLandmarkRegistry {
     return this.active.length;
   }
 
+  /** Number of active landmarks that have a dynamic `poseAt` function. */
+  get dynamicCount(): number {
+    let n = 0;
+    for (const a of this.active) if (a.poseAt) n++;
+    return n;
+  }
+
   ids(): string[] {
     return this.active.map((a) => a.placement.id);
   }
 
   /**
    * Makes a landmark's layers and colliders live. `walkBin` is the landmark's `.walk.bin` (null when it has none).
-   * Returns the landmark's colliders in world space, for `ColliderGrid.addColliders`.
+   * Returns the landmark's colliders in world space, for `ColliderGrid.addColliders` (static) or
+   * `ColliderGrid.setDynamicGroup` (dynamic).
    */
-  activate(placement: MeshLandmarkPlacement, asset: MeshLandmarkAsset, walkBin: ArrayBuffer | Uint8Array | null): ColliderPrimitive[] {
+  activate(
+    placement: MeshLandmarkPlacement,
+    asset: MeshLandmarkAsset,
+    walkBin: ArrayBuffer | Uint8Array | null,
+    initialPose?: LandmarkPose,
+  ): ColliderPrimitive[] {
     if (placement.id !== asset.id) throw new Error(`Mesh landmark id mismatch: placement ${placement.id} vs asset ${asset.id}`);
     this.deactivate(placement.id);
     const layers: ActiveLayer[] = [];
@@ -193,20 +257,33 @@ class MeshLandmarkRegistry {
     }
     const [x0, y0, z0] = asset.boundsMin;
     const [x1, y1, z1] = asset.boundsMax;
-    const centre = landmarkToWorld(placement, (x0 + x1) / 2, 0, (z0 + z1) / 2);
+    const localCentreX = (x0 + x1) / 2;
+    const localCentreZ = (z0 + z1) / 2;
+    const pose: LandmarkPose = initialPose
+      ? { x: initialPose.x, y: initialPose.y, z: initialPose.z, rotationY: initialPose.rotationY }
+      : { x: placement.x, y: placement.y, z: placement.z, rotationY: placement.rotationY };
+    const centre = landmarkToWorld(pose, localCentreX, 0, localCentreZ);
+    const dynamic = !!placement.poseAt;
+    const colliders = worldColliders(placement, asset, pose);
     this.active.push({
       placement,
       asset,
       layers,
-      cos: Math.cos(placement.rotationY),
-      sin: Math.sin(placement.rotationY),
+      poseAt: placement.poseAt,
+      localCentreX,
+      localCentreZ,
+      pose,
+      prevPose: pose,
+      cos: Math.cos(pose.rotationY),
+      sin: Math.sin(pose.rotationY),
       cx: centre.x,
       cz: centre.z,
       r: Math.hypot(x1 - x0, z1 - z0) / 2 + 0.5,
-      yMin: placement.y + y0,
-      yMax: placement.y + y1,
+      yMin: pose.y + y0,
+      yMax: pose.y + y1,
+      dynamicColliders: dynamic ? colliders : null,
     });
-    return worldColliders(placement, asset);
+    return colliders;
   }
 
   deactivate(id: string): void {
@@ -217,32 +294,132 @@ class MeshLandmarkRegistry {
     this.active = [];
   }
 
+  private find(id: string): ActiveLandmark | undefined {
+    for (const a of this.active) if (a.placement.id === id) return a;
+    return undefined;
+  }
+
+  /** Current pose of an active landmark. */
+  poseOf(id: string): LandmarkPose | undefined {
+    return this.find(id)?.pose;
+  }
+
+  /** Pose of an active landmark before its most recent `setPose` / `updateDynamic` call. */
+  prevPoseOf(id: string): LandmarkPose | undefined {
+    return this.find(id)?.prevPose;
+  }
+
+  /** True when the active landmark has a dynamic `poseAt` function. */
+  isDynamic(id: string): boolean {
+    return !!this.find(id)?.poseAt;
+  }
+
+  /** World XZ bounding circle of an active landmark at its current pose. */
+  boundsOf(id: string): { cx: number; cz: number; r: number } | undefined {
+    const a = this.find(id);
+    return a ? { cx: a.cx, cz: a.cz, r: a.r } : undefined;
+  }
+
+  /**
+   * Updates one active landmark to `pose`, saving the previous pose for rider carry and updating its
+   * cached bounds and dynamic colliders in place. Pass `resetDelta = true` on teleports / time jumps.
+   */
+  setPose(id: string, pose: LandmarkPose, resetDelta = false): boolean {
+    const a = this.find(id);
+    if (!a) return false;
+    const next: LandmarkPose = { x: pose.x, y: pose.y, z: pose.z, rotationY: pose.rotationY };
+    a.prevPose = resetDelta ? next : a.pose;
+    a.pose = next;
+    a.cos = Math.cos(next.rotationY);
+    a.sin = Math.sin(next.rotationY);
+    const centre = landmarkToWorld(next, a.localCentreX, 0, a.localCentreZ);
+    a.cx = centre.x;
+    a.cz = centre.z;
+    a.yMin = next.y + a.asset.boundsMin[1];
+    a.yMax = next.y + a.asset.boundsMax[1];
+    if (a.dynamicColliders) {
+      const local = a.asset.colliders;
+      for (let i = 0; i < local.length; i++) writeWorldCollider(a.dynamicColliders[i], next, local[i]);
+    }
+    return true;
+  }
+
+  /**
+   * Evaluates every active dynamic landmark (`poseAt`) at `(seed, worldTimeSeconds)` and optionally
+   * refreshes its dynamic group in `colliders`. Returns true when at least one dynamic landmark exists.
+   */
+  updateDynamic(seed: number, worldTimeSeconds: number, colliders?: DynamicColliderSink | null, resetDelta = false): boolean {
+    let any = false;
+    for (const a of this.active) {
+      if (!a.poseAt) continue;
+      any = true;
+      const next = a.poseAt(seed, worldTimeSeconds);
+      this.setPose(a.placement.id, next, resetDelta);
+      if (colliders && a.dynamicColliders) {
+        colliders.setDynamicGroup(a.placement.id, a.dynamicColliders, { cx: a.cx, cz: a.cz, r: a.r });
+      }
+    }
+    return any;
+  }
+
+  /** World colliders of an active landmark at its current pose (or an explicit `poseOverride`). */
+  worldCollidersOf(id: string, poseOverride?: LandmarkPose): ColliderPrimitive[] {
+    const a = this.find(id);
+    if (!a) return [];
+    return worldColliders(a.placement, a.asset, poseOverride ?? a.pose);
+  }
+
   /**
    * Every landmark surface covering world (x, z), absolute Y. The returned array is reused by the next call.
+   * Pass `poses` to evaluate one or more landmarks at an explicit pose without mutating registry state.
    */
-  samplesAt(x: number, z: number): readonly LayerSample[] {
+  samplesAt(x: number, z: number, poses?: LandmarkPoseMap): readonly LayerSample[] {
     const out = this.scratch;
     out.length = 0;
     for (const a of this.active) {
-      const dx = x - a.cx;
-      const dz = z - a.cz;
+      const override = poses?.[a.placement.id];
+      let px: number;
+      let py: number;
+      let pz: number;
+      let cos: number;
+      let sin: number;
+      let cx: number;
+      let cz: number;
+      if (override) {
+        px = override.x;
+        py = override.y;
+        pz = override.z;
+        cos = Math.cos(override.rotationY);
+        sin = Math.sin(override.rotationY);
+        cx = px + a.localCentreX * cos + a.localCentreZ * sin;
+        cz = pz - a.localCentreX * sin + a.localCentreZ * cos;
+      } else {
+        px = a.pose.x;
+        py = a.pose.y;
+        pz = a.pose.z;
+        cos = a.cos;
+        sin = a.sin;
+        cx = a.cx;
+        cz = a.cz;
+      }
+      const dx = x - cx;
+      const dz = z - cz;
       if (dx * dx + dz * dz > a.r * a.r) continue;
       // world -> local: inverse of landmarkToWorld
-      const wx = x - a.placement.x;
-      const wz = z - a.placement.z;
-      const lx = wx * a.cos - wz * a.sin;
-      const lz = wx * a.sin + wz * a.cos;
+      const wx = x - px;
+      const wz = z - pz;
+      const lx = wx * cos - wz * sin;
+      const lz = wx * sin + wz * cos;
       for (const l of a.layers) {
         const sb = sampleChannel(l.solidBottom, l.meta, lx, lz);
         const wt = sampleChannel(l.walkTop, l.meta, lx, lz);
         if (Number.isNaN(sb) && Number.isNaN(wt)) continue;
         const st = sampleChannel(l.solidTop, l.meta, lx, lz);
-        const y = a.placement.y;
         out.push({
           landmarkId: a.placement.id,
-          walkTop: y + wt,
-          solidBottom: y + (Number.isNaN(sb) ? wt : sb),
-          solidTop: y + (Number.isNaN(st) ? wt : Math.max(st, Number.isNaN(wt) ? st : wt)),
+          walkTop: py + wt,
+          solidBottom: py + (Number.isNaN(sb) ? wt : sb),
+          solidTop: py + (Number.isNaN(st) ? wt : Math.max(st, Number.isNaN(wt) ? st : wt)),
         });
       }
     }
@@ -250,35 +427,48 @@ class MeshLandmarkRegistry {
   }
 
   /**
+   * Surface an actor with feet at `footY` stands on: the highest landmark walk surface no more than
+   * `STEP_UP` above the feet, or the ground when that is higher (`landmarkId: null`).
+   */
+  supportSurface(groundY: number, x: number, z: number, footY: number, poses?: LandmarkPoseMap): SupportSurface {
+    if (this.active.length === 0) return { y: groundY, landmarkId: null };
+    let best = groundY;
+    let landmarkId: string | null = null;
+    for (const s of this.samplesAt(x, z, poses)) {
+      if (s.walkTop > best && s.walkTop <= footY + STEP_UP) {
+        best = s.walkTop;
+        landmarkId = s.landmarkId;
+      }
+    }
+    return { y: best, landmarkId };
+  }
+
+  /**
    * Height of the surface an actor with feet at `footY` stands on: the highest landmark walk surface no more than
    * `STEP_UP` above the feet, or the ground when that is higher.
    */
-  supportHeight(groundY: number, x: number, z: number, footY: number): number {
+  supportHeight(groundY: number, x: number, z: number, footY: number, poses?: LandmarkPoseMap): number {
     if (this.active.length === 0) return groundY;
-    let best = groundY;
-    for (const s of this.samplesAt(x, z)) {
-      if (s.walkTop > best && s.walkTop <= footY + STEP_UP) best = s.walkTop;
-    }
-    return best;
+    return this.supportSurface(groundY, x, z, footY, poses).y;
   }
 
   /**
    * True when a body of a landmark fills part of the actor's vertical span above the step height at (x, z), i.e.
    * the actor would walk into the landmark's side rather than onto it.
    */
-  blocks(x: number, z: number, footY: number, height: number): boolean {
+  blocks(x: number, z: number, footY: number, height: number, poses?: LandmarkPoseMap): boolean {
     if (this.active.length === 0) return false;
-    for (const s of this.samplesAt(x, z)) {
+    for (const s of this.samplesAt(x, z, poses)) {
       if (s.solidTop > footY + STEP_UP && s.solidBottom < footY + height) return true;
     }
     return false;
   }
 
   /** Lowest landmark underside above the actor's feet at (x, z) (Infinity when open sky). */
-  ceiling(x: number, z: number, footY: number): number {
+  ceiling(x: number, z: number, footY: number, poses?: LandmarkPoseMap): number {
     if (this.active.length === 0) return Infinity;
     let c = Infinity;
-    for (const s of this.samplesAt(x, z)) {
+    for (const s of this.samplesAt(x, z, poses)) {
       if (s.solidBottom > footY + 0.05 && s.solidBottom < c) c = s.solidBottom;
     }
     return c;
@@ -289,9 +479,10 @@ class MeshLandmarkRegistry {
 export const meshLandmarks = new MeshLandmarkRegistry();
 
 /** World-space colliders of a landmark, in `ColliderGrid` conventions (its box `rotationY` turns the other way). */
-export function worldColliders(p: MeshLandmarkPlacement, asset: MeshLandmarkAsset): ColliderPrimitive[] {
+export function worldColliders(p: MeshLandmarkPlacement, asset: MeshLandmarkAsset, poseOverride?: LandmarkPose): ColliderPrimitive[] {
+  const pose = poseOverride ?? p;
   return asset.colliders.map((c) => {
-    const w = landmarkToWorld(p, c.x, c.y, c.z);
+    const w = landmarkToWorld(pose, c.x, c.y, c.z);
     const id = `col_ml_${asset.id}_${c.name}`;
     if (c.kind === 'cylinder') return { id, kind: 'cylinder', x: w.x, y: w.y, z: w.z, radius: c.radius, halfH: c.halfH, tag: 'mesh_landmark' };
     return {
@@ -304,7 +495,7 @@ export function worldColliders(p: MeshLandmarkPlacement, asset: MeshLandmarkAsse
       halfH: c.halfH,
       halfD: c.halfD,
       // ColliderGrid rotates local -> world by (x cos - z sin, x sin + z cos): the opposite sense of Three.js
-      rotationY: -(p.rotationY + c.rotationY),
+      rotationY: -(pose.rotationY + c.rotationY),
       tag: 'mesh_landmark',
     };
   });

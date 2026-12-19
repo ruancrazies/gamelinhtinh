@@ -55,6 +55,8 @@ import { TownsAndRoads } from './world/TownsAndRoads';
 import { TerrainTileLoader } from './world/TerrainTileLoader';
 import { MeshLandmarkStreamer } from './world/MeshLandmarkStreamer';
 import { catalogEntry, MESH_LANDMARK_CATALOG, PHASE6_TEST_PLATFORM } from '@shared/meshLandmarkCatalog';
+import { meshLandmarks } from '@shared/meshLandmarks';
+import { worldTime } from '@shared/worldClock';
 import { RegionBanner, WorldMapUI } from './ui/WorldMapUI';
 import { ProgressDebugPanel, ProgressHud } from './ui/ProgressUI';
 import { SHOT_BOOKMARKS, getShotBookmark, resolveShotPose, type ShotBookmark } from './qa/shotBookmarks';
@@ -254,7 +256,7 @@ const urlMeshLandmarks = (urlParams.get('ml') ?? '').split(',').filter(Boolean).
 const meshLandmarkTestSpawn = urlMeshLandmarks.includes(PHASE6_TEST_PLATFORM.id) ? { x: 0, z: 0, yaw: 0 } : null;
 {
   const ids = [...new Set([...MESH_LANDMARK_CATALOG.filter((e) => e.enabledByDefault).map((e) => e.id), ...urlMeshLandmarks])];
-  await meshLandmarkStreamer.init(ids.filter((id) => catalogEntry(id)));
+  await meshLandmarkStreamer.init(ids.filter((id) => catalogEntry(id)), seed);
   if (meshLandmarkTestSpawn) {
     const p = PHASE6_TEST_PLATFORM;
     // 6 m beyond the foot of the ramp (local +X), facing up the ramp
@@ -1384,6 +1386,9 @@ function animate(): void {
     vegAndProps.updateShadowCulling(camera.position);
     regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
     farHorizon.update(camera.position);
+    if (meshLandmarks.dynamicCount > 0) {
+      meshLandmarks.updateDynamic(seed, qaFixedTime, colliderGrid, true);
+    }
     meshLandmarkStreamer.update(camera.position);
     townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFixedTime);
     updateRegionAtmosphere(10, qaFixedTime);
@@ -1414,6 +1419,10 @@ function animate(): void {
   }
 
   const safeDt = Math.min(dt, 0.1);
+  if (meshLandmarks.dynamicCount > 0) {
+    meshLandmarks.updateDynamic(seed, worldTime(), colliderGrid);
+    player.carryOnMovingLandmarks();
+  }
   npcs.update(safeDt, elapsed, camera, player);
   townPeople.update(safeDt, elapsed, camera, player, true, sky.nightFactor > 0.5);
   player.update(safeDt, elapsed, keysDown);
