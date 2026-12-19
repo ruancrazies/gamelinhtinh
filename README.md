@@ -13,6 +13,18 @@ npm run dev
 
 Mở URL do Vite in ra (mặc định `http://localhost:5173`).
 
+## Chạy như ứng dụng desktop (Tauri)
+
+Yêu cầu một lần (Windows): [Rust](https://rustup.rs/), *Microsoft C++ Build Tools* (workload "Desktop development with C++"); WebView2 đã có sẵn trên Windows 10/11.
+
+```bash
+npm install
+npm run app:dev     # mở cửa sổ app, tự chạy Vite dev server
+npm run app:build   # đóng gói bộ cài .exe (NSIS) trong src-tauri/target/release/bundle/nsis/
+```
+
+Lần build Rust đầu tiên mất vài phút. Trên Windows app yêu cầu WebView2 dùng GPU rời (`--force_high_performance_gpu`); đặt biến môi trường `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` để ghi đè.
+
 ## Các lệnh chính (`npm run ...`)
 
 | Lệnh | Mô tả |

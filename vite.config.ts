@@ -9,12 +9,15 @@ export default defineConfig({
       '@data': path.resolve(__dirname, 'data')
     }
   },
-  server: {
-    port: 5173,
-    open: false
+server: {
+  port: 5173,
+  strictPort: true,
+  open: false,
+  watch: {
+    ignored: ['**/src-tauri/**'],
   },
+},
   build: {
-    target: 'es2022',
-    sourcemap: false
-  }
+    target: 'esnext',
+  },
 });

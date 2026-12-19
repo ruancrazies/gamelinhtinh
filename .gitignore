@@ -18,3 +18,7 @@ npm-debug.log*
 
 # Scratch output of the QA capture scripts
 docs/qa_shots/
+
+# Tauri
+src-tauri/target/
+src-tauri/gen/

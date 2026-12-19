@@ -8,8 +8,10 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "export:data": "tsx scripts/exportData.ts",
+    "build:landmarks": "tsx scripts/buildMeshLandmarks.ts",
+    "build:suisui-anims": "tsx scripts/buildSuisuiAnims.ts",
     "qa:spells": "tsx scripts/qaSpellTest.ts",
-    "qa:world": "tsx scripts/qaWorldWalk.ts && tsx scripts/qaWorldChunks.ts && tsx scripts/qaWorldLandmarks.ts",
+    "qa:world": "tsx scripts/qaWorldWalk.ts && tsx scripts/qaWorldChunks.ts && tsx scripts/qaWorldLandmarks.ts && tsx scripts/qaMultiLayer.ts",
     "qa:worldmap": "tsx scripts/qaWorldMap.ts 16",
     "qa:shots": "tsx scripts/qaShots.ts",
     "qa:forest": "tsx scripts/qaTreeAttachment.ts && tsx scripts/qaForestCanopy.ts --metrics",
@@ -18,15 +20,22 @@
     "import:data": "tsx scripts/importGameData.ts",
     "qa:data": "tsx scripts/qaGameData.ts",
     "qa:leveling": "tsx scripts/qaLeveling.ts",
+    "qa:balance-whatif": "tsx scripts/qaBalanceWhatIf.ts",
+    "qa:farm-sim": "tsx scripts/qaFarmSim.ts",
+    "qa:balance-curve": "tsx scripts/qaBalanceCurve.ts",
     "build:roads": "tsx scripts/buildRoads.ts",
     "build:terrain": "tsx scripts/buildTerrain.ts",
     "build:textures": "tsx scripts/buildTextures.ts",
-    "build:foliage": "tsx scripts/buildFoliageTextures.ts"
+    "build:foliage": "tsx scripts/buildFoliageTextures.ts",
+    "app:dev": "tauri dev",
+    "app:build": "tauri build",
+    "tauri": "tauri"
   },
   "dependencies": {
     "three": "0.172.0"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^26.6.11",
     "@types/three": "0.172.0",
     "ktx2-encoder": "^0.6.0",
