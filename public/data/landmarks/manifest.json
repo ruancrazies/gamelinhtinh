@@ -91,34 +91,34 @@
     {
       "id": "nghich_thien_citadel",
       "boundsMin": [
-        -355.0734558105469,
+        -371.7654724121094,
         -328,
-        -376.4661560058594
+        -348.38677978515625
       ],
       "boundsMax": [
-        397.5929870605469,
-        350,
-        314.509033203125
+        410.630126953125,
+        362,
+        366.9500732421875
       ],
-      "minSurfaceGap": 3.596,
+      "minSurfaceGap": 3.298,
       "lods": [
         {
           "file": "nghich_thien_citadel.lod0.glb",
-          "triangles": 17768,
-          "bytes": 795624,
-          "minSurfaceGap": 0.448
+          "triangles": 18352,
+          "bytes": 816416,
+          "minSurfaceGap": 0.438
         },
         {
           "file": "nghich_thien_citadel.lod1.glb",
-          "triangles": 4784,
-          "bytes": 222728,
+          "triangles": 4623,
+          "bytes": 210752,
           "minSurfaceGap": 1.355
         },
         {
           "file": "nghich_thien_citadel.lod2.glb",
-          "triangles": 1735,
-          "bytes": 77724,
-          "minSurfaceGap": 3.596
+          "triangles": 1695,
+          "bytes": 74164,
+          "minSurfaceGap": 3.298
         }
       ],
       "walkFile": "nghich_thien_citadel.walk.bin",
@@ -128,7 +128,7 @@
           "originX": -264,
           "originZ": -262,
           "cell": 2,
-          "cols": 270,
+          "cols": 269,
           "rows": 290,
           "yMin": -328,
           "yStep": 0.005706961272011475,

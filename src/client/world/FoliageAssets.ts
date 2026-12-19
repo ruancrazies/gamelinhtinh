@@ -1020,9 +1020,9 @@ function attachCanopyShader(
     uniform float uWindStrength;
     ${treeSwayGlsl(TREE_SWAY_AMP)}`;
   const windBody = /* glsl */ `
-    vec3 fInstPos = vec3(0.0);
+    vec3 fInstPos = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
     #ifdef USE_INSTANCING
-      fInstPos = instanceMatrix[3].xyz;
+      fInstPos = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
     #endif
     transformed.xz += treeSway(fInstPos, color.r);
     // Flutter grows from the card root (atlas cell bottom) to its tip
@@ -1148,9 +1148,9 @@ function attachBarkWindAndMoss(
         #else
           vBarkInstTint = vec3(1.0);
         #endif
-        vec3 bInstPos = vec3(0.0);
+        vec3 bInstPos = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
         #ifdef USE_INSTANCING
-          bInstPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+          bInstPos = (modelMatrix * vec4(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2], 1.0)).xyz;
         #endif
         #if ${windAmp > 0.001 ? 1 : 0}
           transformed.xz += treeSway(bInstPos, color.r);
@@ -1206,9 +1206,9 @@ function attachFoliageShader(
   mat.customProgramCacheKey = () => `${prevKey ? prevKey() : ''}|p4a_fol_v2_${opts.tag}`;
 
   const vertexWindSnippet = /* glsl */ `
-    vec3 fInstPos = vec3(0.0);
+    vec3 fInstPos = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
     #ifdef USE_INSTANCING
-      fInstPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+      fInstPos = (modelMatrix * vec4(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2], 1.0)).xyz;
     #endif
     float fFlex = color.r;
     float fPhase = color.b * 6.28318 + fInstPos.x * 0.08 + fInstPos.z * 0.07;

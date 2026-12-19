@@ -20,6 +20,10 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 
+import { DEFAULT_SEED } from '../src/shared/constants.ts';
+import { islandPose } from '../src/shared/floatingIsland.ts';
+import { landmarkToWorld } from '../src/shared/meshLandmarks.ts';
+
 const require = createRequire(resolve('package.json'));
 const { chromium } = require('playwright-core') as typeof import('playwright-core');
 const sharp = require('sharp') as (input?: unknown) => {
@@ -82,13 +86,17 @@ async function measureBottom13(png: Buffer) {
 interface Spot {
   id: string;
   label: string;
-  mode: 'shot' | 'point';
+  mode: 'shot' | 'point' | 'world';
   shotId?: string;
   x?: number;
+  y?: number;
   z?: number;
   tx?: number;
+  ty?: number;
   tz?: number;
   to?: number;
+  fov?: number;
+  islandTime?: number;
   tod: string;
   medLimitMs: number;
   highLimitMs: number;
@@ -163,6 +171,29 @@ const LANDMARK_SPOTS: readonly Spot[] = [
   { id: 'ml_far', label: 'Bệ thử 2 km (imposter)', mode: 'point', x: -943, z: 621, tx: 857, tz: -249, to: 8, tod: 'noon', medLimitMs: 14.0, highLimitMs: 33.3 },
 ];
 
+/**
+ * `--citadel`: Phase 7C Nghịch Thiên thành (`?ml=citadel`) at fixed worldTime t=72135 s (median clearance ~1173 m):
+ *   - `cit_near`: on-island South Forecourt (LOD0 + effects + Phase 4 foliage)
+ *   - `cit_lod2`: 4 km 3/4 view (LOD2 + debris + outer rune + clouds)
+ *   - `cit_far`:  6 km 3/4 view (Imposter + outer rune + clouds)
+ * Add `--no-ml` for the exact same cameras WITHOUT the island (A/B). Report: docs/phase7_shots/perf_*.
+ */
+function buildCitadelSpots(): Spot[] {
+  const t = 72135;
+  const p = islandPose(DEFAULT_SEED, t);
+  const w = (lx: number, ly: number, lz: number) => landmarkToWorld(p, lx, ly, lz);
+  const nearCam = w(0, 5.0, 294);
+  const nearTgt = w(0, 92, -45);
+  const lod2Cam = w(2300, -760, 3270);
+  const farCam = w(3450, -900, 4910);
+  const ctrTgt = w(0, -5, 0);
+  return [
+    { id: 'cit_near', label: 'Nghịch Thiên thành gần (LOD0, 286 m)', mode: 'world', x: nearCam.x, y: nearCam.y, z: nearCam.z, tx: nearTgt.x, ty: nearTgt.y, tz: nearTgt.z, fov: 52, islandTime: t, tod: 'golden_hour', medLimitMs: 14.0, highLimitMs: 33.3 },
+    { id: 'cit_lod2', label: 'Nghịch Thiên thành xa 4 km (LOD2)', mode: 'world', x: lod2Cam.x, y: lod2Cam.y, z: lod2Cam.z, tx: ctrTgt.x, ty: ctrTgt.y, tz: ctrTgt.z, fov: 46, islandTime: t, tod: 'dawn', medLimitMs: 14.0, highLimitMs: 33.3 },
+    { id: 'cit_far', label: 'Nghịch Thiên thành xa 6 km (Imposter)', mode: 'world', x: farCam.x, y: farCam.y, z: farCam.z, tx: ctrTgt.x, ty: ctrTgt.y, tz: ctrTgt.z, fov: 46, islandTime: t, tod: 'dawn', medLimitMs: 14.0, highLimitMs: 33.3 },
+  ];
+}
+
 const WARMUP_FRAMES = 60;
 const INTER_REPEAT_WARMUP_FRAMES = 25;
 const COOLDOWN_BETWEEN_SPOTS_MS = 12000;
@@ -222,9 +253,10 @@ async function main() {
   if ((only || distArg) && !outArg) throw new Error('--regions / --dist need --out=dir');
   const water = process.argv.includes('--water');
   const landmark = process.argv.includes('--landmark');
-  const mlParam = landmark && !process.argv.includes('--no-ml') ? '&ml=test' : '';
-  const allSpots = landmark ? LANDMARK_SPOTS : water ? WATER_SPOTS : stage4 ? STAGE4_SPOTS : stage3 ? STAGE3_SPOTS : stage2 ? STAGE2_SPOTS : PROTOCOL_SPOTS;
-  const outDir = resolve(outArg ?? (landmark ? `docs/phase6_shots/${mlParam ? 'with_ml' : 'no_ml'}` : water ? 'docs/phase5_shots' : `docs/phase4a_stage${stage4 ? 4 : stage3 ? 3 : stage2 ? 2 : 1}_shots`));
+  const citadel = process.argv.includes('--citadel');
+  const mlParam = process.argv.includes('--no-ml') ? '' : citadel ? '&ml=citadel' : landmark ? '&ml=test' : '';
+  const allSpots = citadel ? buildCitadelSpots() : landmark ? LANDMARK_SPOTS : water ? WATER_SPOTS : stage4 ? STAGE4_SPOTS : stage3 ? STAGE3_SPOTS : stage2 ? STAGE2_SPOTS : PROTOCOL_SPOTS;
+  const outDir = resolve(outArg ?? (citadel ? `docs/phase7_shots/perf_${mlParam ? 'with_island' : 'no_island'}` : landmark ? `docs/phase6_shots/${mlParam ? 'with_ml' : 'no_ml'}` : water ? 'docs/phase5_shots' : `docs/phase4a_stage${stage4 ? 4 : stage3 ? 3 : stage2 ? 2 : 1}_shots`));
   mkdirSync(outDir, { recursive: true });
   const spots = only ? allSpots.filter((s) => only.includes(s.id)) : allSpots;
   const otherGpuLoad = readGpuUtilization();
@@ -292,10 +324,29 @@ async function main() {
               setToD(t: string): void;
               jumpToShot(id: string, o: unknown): Promise<boolean>;
               jumpToPoint(x: number, z: number, go: number, tx: number, tz: number, to: number): Promise<void>;
+              jumpToWorld(x: number, y: number, z: number, tx: number, ty: number, tz: number, fov?: number): Promise<unknown>;
+              island?: { freeze(v: boolean): void; setTime(t: number): void };
+              meshLandmarks?: { isLoading(): boolean; update(): void };
             };
           }).__HUB_CITY__;
           if (s.mode === 'shot') {
             await api.jumpToShot(s.shotId!, { tier: t, tod: s.tod, freeze: true, hideOverlays: true });
+          } else if (s.mode === 'world') {
+            api.setQuality(t);
+            api.setToD(s.tod);
+            if (s.islandTime !== undefined && api.island) {
+              api.island.freeze(true);
+              api.island.setTime(s.islandTime);
+            }
+            await api.jumpToWorld(s.x!, s.y!, s.z!, s.tx!, s.ty!, s.tz!, s.fov);
+            if (api.meshLandmarks) {
+              const deadline = performance.now() + 10000;
+              while (api.meshLandmarks.isLoading() && performance.now() < deadline) {
+                await new Promise((r) => setTimeout(r, 40));
+                api.meshLandmarks.update();
+              }
+              api.meshLandmarks.update();
+            }
           } else {
             api.setQuality(t);
             api.setToD(s.tod);

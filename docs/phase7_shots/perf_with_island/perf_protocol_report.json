@@ -1,0 +1,326 @@
+{
+  "gpu": {
+    "vendor": "Google Inc. (NVIDIA)",
+    "renderer": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+    "isSoftwareRenderer": false,
+    "maxTextureSize": 16384,
+    "drawingBufferWidth": 1920,
+    "drawingBufferHeight": 1080,
+    "devicePixelRatio": 1,
+    "viewportWidth": 1920,
+    "viewportHeight": 1080
+  },
+  "otherGpuLoadPct": 1,
+  "protocol": {
+    "warmupFrames": 60,
+    "cooldownBetweenSpotsMs": 12000,
+    "cooldownBetweenRepeatsMs": 3000,
+    "repeats": 3,
+    "framesPerRepeat": 10,
+    "order": [
+      "cit_near",
+      "cit_lod2",
+      "cit_far"
+    ]
+  },
+  "results": [
+    {
+      "region": "cit_near",
+      "label": "Nghịch Thiên thành gần (LOD0, 286 m)",
+      "tier": "medium",
+      "gpuTelemetry": "P0, 72.10, 1350 MHz",
+      "repeatMeansMs": [
+        8.85,
+        8.75,
+        8.93
+      ],
+      "medianMs": 8.85,
+      "minMs": 8.75,
+      "maxMs": 8.93,
+      "spreadMs": 0.18,
+      "fpsMedian": 113,
+      "limitMs": 14,
+      "pass": true,
+      "calls": 350,
+      "tris": 461892,
+      "vramMB": 380.11,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 4081.1,
+        "imposterMB": 117.1,
+        "cachedChunks": 169,
+        "activeInstances": 4571,
+        "activePools": 44
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 4.826,
+          "sceneCopy": 0.244,
+          "gtao": 0.745,
+          "dof": 0,
+          "bloom": 0.833,
+          "output": 0.245,
+          "smaa": 1.254,
+          "film": 0.358,
+          "totalPassesMs": 8.505
+        },
+        "sceneCopyPlainMs": 0.25,
+        "sanitizerDeltaMs": -0.006,
+        "shadowsDeltaMs": 0,
+        "terrainDeltaMs": 0.305,
+        "scatterDeltaMs": 0.223
+      }
+    },
+    {
+      "region": "cit_near",
+      "label": "Nghịch Thiên thành gần (LOD0, 286 m)",
+      "tier": "high",
+      "gpuTelemetry": "P0, 71.40, 1350 MHz",
+      "repeatMeansMs": [
+        11.51,
+        11.16,
+        11.72
+      ],
+      "medianMs": 11.51,
+      "minMs": 11.16,
+      "maxMs": 11.72,
+      "spreadMs": 0.56,
+      "fpsMedian": 86.9,
+      "limitMs": 33.3,
+      "pass": true,
+      "calls": 385,
+      "tris": 670598,
+      "vramMB": 464.98,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 4081.1,
+        "imposterMB": 117.1,
+        "cachedChunks": 288,
+        "activeInstances": 7888,
+        "activePools": 46
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 6.901,
+          "sceneCopy": 0.251,
+          "gtao": 1.214,
+          "dof": 0.418,
+          "bloom": 0.877,
+          "output": 0.252,
+          "smaa": 1.261,
+          "film": 0.372,
+          "totalPassesMs": 11.546
+        },
+        "sceneCopyPlainMs": 0.253,
+        "sanitizerDeltaMs": -0.002,
+        "shadowsDeltaMs": 0.914,
+        "terrainDeltaMs": 0.853,
+        "scatterDeltaMs": 0.625
+      }
+    },
+    {
+      "region": "cit_lod2",
+      "label": "Nghịch Thiên thành xa 4 km (LOD2)",
+      "tier": "medium",
+      "gpuTelemetry": "P0, 72.00, 1635 MHz",
+      "repeatMeansMs": [
+        6.58,
+        6.47,
+        6.45
+      ],
+      "medianMs": 6.47,
+      "minMs": 6.45,
+      "maxMs": 6.58,
+      "spreadMs": 0.13,
+      "fpsMedian": 154.6,
+      "limitMs": 14,
+      "pass": true,
+      "calls": 510,
+      "tris": 245134,
+      "vramMB": 381.32,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 4081.1,
+        "imposterMB": 117.1,
+        "cachedChunks": 184,
+        "activeInstances": 597,
+        "activePools": 9
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 3.63,
+          "sceneCopy": 0.213,
+          "gtao": 0.367,
+          "dof": 0,
+          "bloom": 0.773,
+          "output": 0.208,
+          "smaa": 1.011,
+          "film": 0.35,
+          "totalPassesMs": 6.552
+        },
+        "sceneCopyPlainMs": 0.217,
+        "sanitizerDeltaMs": -0.004,
+        "shadowsDeltaMs": 0.167,
+        "terrainDeltaMs": 1.299,
+        "scatterDeltaMs": 0.12
+      }
+    },
+    {
+      "region": "cit_lod2",
+      "label": "Nghịch Thiên thành xa 4 km (LOD2)",
+      "tier": "high",
+      "gpuTelemetry": "P0, 69.80, 1470 MHz",
+      "repeatMeansMs": [
+        8.45,
+        8.38,
+        8.39
+      ],
+      "medianMs": 8.39,
+      "minMs": 8.38,
+      "maxMs": 8.45,
+      "spreadMs": 0.07,
+      "fpsMedian": 119.2,
+      "limitMs": 33.3,
+      "pass": true,
+      "calls": 522,
+      "tris": 298557,
+      "vramMB": 466.18,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 4081.1,
+        "imposterMB": 117.1,
+        "cachedChunks": 290,
+        "activeInstances": 2022,
+        "activePools": 12
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 4.882,
+          "sceneCopy": 0.224,
+          "gtao": 0.355,
+          "dof": 0.574,
+          "bloom": 0.799,
+          "output": 0.218,
+          "smaa": 0.999,
+          "film": 0.35,
+          "totalPassesMs": 8.401
+        },
+        "sceneCopyPlainMs": 0.233,
+        "sanitizerDeltaMs": -0.009,
+        "shadowsDeltaMs": 0,
+        "terrainDeltaMs": 1.875,
+        "scatterDeltaMs": 0.357
+      }
+    },
+    {
+      "region": "cit_far",
+      "label": "Nghịch Thiên thành xa 6 km (Imposter)",
+      "tier": "medium",
+      "gpuTelemetry": "P0, 69.10, 1440 MHz",
+      "repeatMeansMs": [
+        8.71,
+        8.33,
+        8.31
+      ],
+      "medianMs": 8.33,
+      "minMs": 8.31,
+      "maxMs": 8.71,
+      "spreadMs": 0.4,
+      "fpsMedian": 120,
+      "limitMs": 14,
+      "pass": true,
+      "calls": 715,
+      "tris": 634724,
+      "vramMB": 379.47,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 4081.1,
+        "imposterMB": 117.1,
+        "cachedChunks": 216,
+        "activeInstances": 4836,
+        "activePools": 29
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 5.505,
+          "sceneCopy": 0.22,
+          "gtao": 0.358,
+          "dof": 0,
+          "bloom": 0.822,
+          "output": 0.213,
+          "smaa": 1.093,
+          "film": 0.352,
+          "totalPassesMs": 8.563
+        },
+        "sceneCopyPlainMs": 0.221,
+        "sanitizerDeltaMs": -0.001,
+        "shadowsDeltaMs": 0,
+        "terrainDeltaMs": 1.739,
+        "scatterDeltaMs": 0.474
+      }
+    },
+    {
+      "region": "cit_far",
+      "label": "Nghịch Thiên thành xa 6 km (Imposter)",
+      "tier": "high",
+      "gpuTelemetry": "P0, 69.40, 1470 MHz",
+      "repeatMeansMs": [
+        11.57,
+        11.18,
+        11.64
+      ],
+      "medianMs": 11.57,
+      "minMs": 11.18,
+      "maxMs": 11.64,
+      "spreadMs": 0.46,
+      "fpsMedian": 86.4,
+      "limitMs": 33.3,
+      "pass": true,
+      "calls": 743,
+      "tris": 982154,
+      "vramMB": 464.33,
+      "foliage": {
+        "ready": true,
+        "downloadMB": 12.07,
+        "gpuVramMB": 169.04,
+        "loadTimeMs": 4081.1,
+        "imposterMB": 117.1,
+        "cachedChunks": 301,
+        "activeInstances": 7854,
+        "activePools": 31
+      },
+      "breakdown": {
+        "passes": {
+          "sceneRender": 8.035,
+          "sceneCopy": 0.231,
+          "gtao": 0.406,
+          "dof": 0.62,
+          "bloom": 0.88,
+          "output": 0.227,
+          "smaa": 1.019,
+          "film": 0.367,
+          "totalPassesMs": 11.785
+        },
+        "sceneCopyPlainMs": 0.237,
+        "sanitizerDeltaMs": -0.006,
+        "shadowsDeltaMs": 0.894,
+        "terrainDeltaMs": 2.548,
+        "scatterDeltaMs": 1.355
+      }
+    }
+  ],
+  "r2Check": null,
+  "s1Check": null
+}

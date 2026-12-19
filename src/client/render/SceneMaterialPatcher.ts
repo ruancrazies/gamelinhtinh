@@ -20,6 +20,12 @@ export interface SharedCsmUniforms {
   uTerrainShadowMap: { value: THREE.DataTexture };
   uTerrainShadowBounds: { value: THREE.Vector4 };
   uTerrainShadowStrength: { value: number };
+  /** Moving floating-island ground shadow: (islandX, islandY, islandZ, radius); radius <= 0 disables it. */
+  uIslandShadowOrigin: { value: THREE.Vector4 };
+  /** Moving floating-island shadow projection: (sunDirX/max(sunDirY,0.28), sunDirZ/max(sunDirY,0.28), cosRotY, sinRotY). */
+  uIslandShadowProj: { value: THREE.Vector4 };
+  /** Shadow darkening strength (0..1, damped cleanly near dusk/night when direct sunlight fades). */
+  uIslandShadowStrength: { value: number };
 }
 
 export interface SharedAerialUniforms {
@@ -69,6 +75,9 @@ uniform float shadowFar;
 uniform sampler2D uTerrainShadowMap;
 uniform vec4 uTerrainShadowBounds;
 uniform float uTerrainShadowStrength;
+uniform vec4 uIslandShadowOrigin;
+uniform vec4 uIslandShadowProj;
+uniform float uIslandShadowStrength;
 #endif
 ` + THREE.ShaderChunk.lights_pars_begin;
 
@@ -225,17 +234,53 @@ IncidentLight directLight;
 			}
 		}
 
+		if ( uIslandShadowOrigin.w > 0.5 && uIslandShadowStrength > 0.001 && vAerialWorldPos.y < uIslandShadowOrigin.y - 260.0 ) {
+			float islDy = uIslandShadowOrigin.y - vAerialWorldPos.y;
+			vec2 islRel = ( vAerialWorldPos.xz + uIslandShadowProj.xy * islDy ) - uIslandShadowOrigin.xz;
+			float islDist = length( islRel );
+			float islMaxR = uIslandShadowOrigin.w * 1.75;
+			if ( islDist < islMaxR ) {
+				vec2 islLoc = vec2(
+					islRel.x * uIslandShadowProj.z - islRel.y * uIslandShadowProj.w,
+					islRel.x * uIslandShadowProj.w + islRel.y * uIslandShadowProj.z
+				);
+				float islAng = atan( islLoc.y, islLoc.x );
+				float islSil = uIslandShadowOrigin.w * ( 1.0 + 0.13 * cos( islAng * 3.0 - 0.5 ) + 0.07 * sin( islAng * 5.0 + 1.1 ) );
+				float islPen = uIslandShadowOrigin.w * ( 0.26 + clamp( islDy / 1600.0, 0.0, 1.0 ) * 0.28 );
+				float islMask = 1.0 - smoothstep( islSil - islPen * 0.45, islSil + islPen, islDist );
+				csmShadow = min( csmShadow, mix( 1.0, 0.22, islMask * uIslandShadowStrength ) );
+			}
+		}
+
 		directLight.color *= csmShadow;
 		RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 	#else
 		getDirectionalLightInfo( directionalLights[ 0 ], directLight );
+		float farShadow = 1.0;
 		if ( uTerrainShadowStrength > 0.001 ) {
 			vec2 tsUv = ( vAerialWorldPos.xz - uTerrainShadowBounds.xy ) * uTerrainShadowBounds.zw;
 			if ( tsUv.x >= 0.0 && tsUv.x <= 1.0 && tsUv.y >= 0.0 && tsUv.y <= 1.0 ) {
 				float tShadow = texture2D( uTerrainShadowMap, tsUv ).r;
-				directLight.color *= mix( 1.0, tShadow, uTerrainShadowStrength );
+				farShadow = min( farShadow, mix( 1.0, tShadow, uTerrainShadowStrength ) );
 			}
 		}
+		if ( uIslandShadowOrigin.w > 0.5 && uIslandShadowStrength > 0.001 && vAerialWorldPos.y < uIslandShadowOrigin.y - 260.0 ) {
+			float islDy = uIslandShadowOrigin.y - vAerialWorldPos.y;
+			vec2 islRel = ( vAerialWorldPos.xz + uIslandShadowProj.xy * islDy ) - uIslandShadowOrigin.xz;
+			float islDist = length( islRel );
+			if ( islDist < uIslandShadowOrigin.w * 1.75 ) {
+				vec2 islLoc = vec2(
+					islRel.x * uIslandShadowProj.z - islRel.y * uIslandShadowProj.w,
+					islRel.x * uIslandShadowProj.w + islRel.y * uIslandShadowProj.z
+				);
+				float islAng = atan( islLoc.y, islLoc.x );
+				float islSil = uIslandShadowOrigin.w * ( 1.0 + 0.13 * cos( islAng * 3.0 - 0.5 ) + 0.07 * sin( islAng * 5.0 + 1.1 ) );
+				float islPen = uIslandShadowOrigin.w * ( 0.26 + clamp( islDy / 1600.0, 0.0, 1.0 ) * 0.28 );
+				float islMask = 1.0 - smoothstep( islSil - islPen * 0.45, islSil + islPen, islDist );
+				farShadow = min( farShadow, mix( 1.0, 0.22, islMask * uIslandShadowStrength ) );
+			}
+		}
+		directLight.color *= farShadow;
 		RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 	#endif
 #endif
@@ -402,6 +447,9 @@ export class SceneMaterialPatcher {
       uTerrainShadowMap: { value: fallbackShadowTex },
       uTerrainShadowBounds: { value: new THREE.Vector4(-18432, -23040, 1 / 46080, 1 / 46080) },
       uTerrainShadowStrength: { value: 0.0 },
+      uIslandShadowOrigin: { value: new THREE.Vector4(0, 0, 0, 0) },
+      uIslandShadowProj: { value: new THREE.Vector4(0, 0, 1, 0) },
+      uIslandShadowStrength: { value: 0.0 },
     };
 
     this.aerialUniforms = {
@@ -479,6 +527,9 @@ export class SceneMaterialPatcher {
       shader.uniforms.uTerrainShadowMap = csmUniforms.uTerrainShadowMap;
       shader.uniforms.uTerrainShadowBounds = csmUniforms.uTerrainShadowBounds;
       shader.uniforms.uTerrainShadowStrength = csmUniforms.uTerrainShadowStrength;
+      shader.uniforms.uIslandShadowOrigin = csmUniforms.uIslandShadowOrigin;
+      shader.uniforms.uIslandShadowProj = csmUniforms.uIslandShadowProj;
+      shader.uniforms.uIslandShadowStrength = csmUniforms.uIslandShadowStrength;
 
       shader.uniforms.uAerialEnabled = aerialUniforms.uAerialEnabled;
       shader.uniforms.uAerialSunDir = aerialUniforms.uAerialSunDir;

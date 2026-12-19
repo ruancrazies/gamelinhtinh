@@ -21,7 +21,7 @@ Nghịch Thiên thành là một tòa thành đồ sộ trên hòn đảo bay kh
 | Đồng hồ thế giới | Một hàm chung `worldTime()` dùng cho cả client và server, hỗ trợ đóng băng (`freeze`) và đặt thời gian (`setTime`) khi debug |
 | Hồi quy & QA | `npm run qa:world` (gồm mục `13–21` trong `scripts/qaMultiLayer.ts`), `npm run qa:spells`, `npm run qa:data`, `npm run build` đều đạt; không đổi ảnh hay GPU khi chưa bật đảo |
 
-### Phần 7B — Block-out và duyệt tỷ lệ *(rev2 — chờ chủ dự án duyệt trước khi vào 7C)*
+### Phần 7B — Block-out và duyệt tỷ lệ *(rev2 — ĐÃ DUYỆT)*
 
 | Hạng mục | Mục tiêu |
 | :--- | :--- |
@@ -30,15 +30,27 @@ Nghịch Thiên thành là một tòa thành đồ sộ trên hòn đảo bay kh
 | Khối Gothic & tỷ lệ | Bề rộng `~480 m`, khối Gothic dày đặc dâng dần dạng kim tự tháp về thánh đường trung tâm áp đảo (cao `~1/3` cụm thành, có tháp chuông chính cao vượt mọi thứ); gian chính dài mái dốc, mặt tiền 2 tháp, chóp nhọn mảnh nhiều tầng, trụ chống bay, vòm cửa nhọn, bậc thang lớn; vàng chỉ làm điểm nhấn (`~90%` đá trắng); không trụ tròn đội nón; giảm sân trống; ngân sách block-out `LOD0` cho phép `30–60k` tam giác |
 | Ảnh duyệt & đối chiếu | Chụp đủ `9` góc (từ mặt đất ở trung vị & `1500 m`, từ xa `2–6 km`, từ trên đảo) + `1` ảnh mặt đất trùng góc ảnh mẫu chính (`blockout_hero_ref_match.png`), đặt ảnh mẫu và ảnh chụp cạnh nhau trong báo cáo; dừng chờ duyệt trước khi vào 7C |
 
-### Phần 7C & 7D — Chi tiết, hiệu ứng, tích hợp & ngân sách *(chưa làm)*
+### Phần 7C — Chi tiết, vật liệu, hiệu ứng & an toàn chiều sâu *(đã hoàn thành — chờ duyệt trước khi vào 7D)*
 
 | Hạng mục | Mục tiêu |
 | :--- | :--- |
-| Ngân sách hình học & draw call | LOD0 cả thành `≤ 300–500k` tam giác; gộp mesh theo vật liệu; thêm tối đa `~+40` draw call ở gần và `+10` ở xa |
-| Hiệu ứng & thực vật | Trim sheet PBR tự tạo bằng code (ghi nhận `CREDITS.md`), thác nước chảy ngược, đá vụn quay, vòng rune, xích đá, mây/sương dưới đáy, cây cỏ dùng hệ Giai đoạn 4, bóng đổ xuống mặt đất |
-| LOD & Impostor | `LOD0 → LOD2 → impostor` nhìn đúng từ dưới lên; ghi rõ xử lý rune xa khi impostor không có emissive |
+| An toàn chiều sâu (24-bit Z, `near = 0,6`) | Mở rộng mục 11 `qaMultiLayer.ts` kiểm tra **mọi mục** trong `MESH_LANDMARK_CATALOG` và **từng LOD `k`** (`depthStep(lodDistances[k] + r) < minSurfaceGap[k]`); mở rộng `minSurfaceGap` đo cả khe phương ngang (X/Z) lẫn dọc (Y); không đổi near plane hay bật logarithmic depth / reversed-Z |
+| Đáy đảo không hình nan dù | Phá kiểu chia tam giác tỏa tâm ở đáy đảo; thay bằng lưới biến dạng nhiều khối đá chồng lấn, nhiễu dịch chuyển 3D và vỉa tầng ngang rõ nét |
+| Vật liệu tách bạch & ánh sáng hắt | Đá đáy đảo & nhũ đá là đá xám–nâu có vỉa (tách biệt hẳn với thành trắng); thành là đá trắng ngà; vàng chỉ làm điểm nhấn; thêm ánh sáng hắt từ bầu trời lên đáy đảo để nhìn từ dưới không đen kịt |
+| Kiến trúc bám vách đá (`upf78ydl55l51.jpg`) | Bổ sung các khối kiến trúc Gothic (tường, vòm cửa, trụ chống, tháp nhỏ, cửa sổ lancet) bám xuống vách đá dưới mép đảo ở 1–2 phía, đặc biệt mặt tiền Đông-Nam / Tây-Nam |
+| Trim sheet PBR & gộp mesh | Trim sheet PBR tự sinh bằng code (`1024×1024`: đá vôi trắng, đá tầng xám–nâu, ngói đá phiến, vàng chạm, kim loại cũ + rune phát sáng `512×512`), ghi nhận trong `CREDITS.md`; gộp mesh theo vật liệu giữ draw call thấp |
+| Hiệu ứng "Nghịch Thiên" | Thác nước chảy **ngược lên**, đá vụn quay quanh đảo, vòng rune phát sáng, xích đá nối các mảnh trôi, lớp mây/sương dưới đáy đảo |
+| Cây cỏ & bóng đổ mặt đất | Cây và cỏ trên đảo dùng lại hệ thống Giai đoạn 4 (`FoliageAssetPack`); bóng đảo chiếu xuống mặt đất bên dưới và di chuyển theo đảo (đo chi phí GPU trước khi chốt phương án) |
+| LOD → Impostor & rune từ xa | `LOD0 → LOD2 → impostor` nhìn đúng từ dưới lên; ghi rõ impostor không có kênh emissive và cơ chế hiển thị vòng rune ở khoảng cách xa |
+| Ngân sách hình học, draw call & `qa:perf` | LOD0 `≤ 300–500k` tris; thêm tối đa `~+40` draw call gần, `+10` draw call xa; đo `npm run qa:perf -- --citadel` có và không có đảo (trung vị 3 lượt, Medium & High); tắt đảo thì ảnh và GPU không đổi |
+| Bộ ảnh đối chiếu 7C | Chụp lại đủ `10` góc giống rev2 (cùng camera & thời gian để so trước/sau) + `1` ảnh từ mặt đất cách `4–5 km` kiểm tra không nhấp nháy (+ ảnh xác nhận bóng đảo trên mặt đất) |
+
+### Phần 7D — Tích hợp *(chưa làm — chờ duyệt 7C)*
+
+| Hạng mục | Mục tiêu |
+| :--- | :--- |
 | Tích hợp & Debug | Mini-map & bản đồ `M` hiển thị vị trí thời gian thực; `enabledByDefault: true`, tắt bằng `?island=0`; `__HUB_CITY__.island` (`teleportOnto`, `freeze`, `setTime`, `pose`, `stats`); bookmark `S2` cố định thời gian |
-| Nghiệm thu hình ảnh & hiệu năng | `S2` đạt `≥ 4/5` ở tiêu chí 2, 3, 8 của [SCORECARD.md](SCORECARD.md); đo `npm run qa:perf` có/không có đảo (trung vị 3 lượt, Medium & High); tắt đảo thì ảnh và GPU không đổi |
+| Nghiệm thu cuối cùng | `S2` đạt `≥ 4/5` ở tiêu chí 2, 3, 8 của [SCORECARD.md](SCORECARD.md); tắt đảo thì ảnh và GPU không đổi |
 
 ---
 
@@ -94,10 +106,73 @@ Nghịch Thiên thành là một tòa thành đồ sộ trên hòn đảo bay kh
 | Hình học, LOD & draw call (`npm run build:landmarks`) | Gộp theo vật liệu (`6–8` draw call): `LOD0` **`29.727` tris** (`1.264,1 KB`), `LOD1` **`12.079` tris** (`499,0 KB`), `LOD2` **`3.389` tris** (`139,2 KB`); `walk.bin` `273 × 316 @ 2 m` (`yStep = 5,71 mm`); giấy phép tự tạo trong `CREDITS.md` hợp lệ | ĐẠT |
 | Đi bộ liền mạch trên các tầng | Kiểm chứng bằng `teleportOnto()` trong Chrome: Tiền Sảnh `0,002 m`, Tầng 1 `+4,468 m`, Tầng 2 `+22,002 m`, Tầng 3 `+30,802 m`; tất cả cầu thang dốc `17,4–21,8°`, vòm Cổng Chính `21 × 30 m` thông hành | ĐẠT |
 | Chuyển LOD & Impostor | Kiểm chứng trong Chrome (`lodDistances: [1350, 3000, 4800]`): `291–683 m` (`LOD0`), `1.321–2.466 m` (`LOD1`), `4.048 m` (`LOD2`), `6.046 m` (`imposter`, `2` tris) | ĐẠT |
-| Bộ 10 ảnh duyệt (`docs/phase7_shots/`) | Đủ 9 góc cũ (`blockout_ground_median.png`, `blockout_ground_1500m.png`, `blockout_ground_horizon_median.png`, `blockout_ground_horizon_1500m.png`, `blockout_far_2km.png`, `blockout_far_4km.png`, `blockout_far_6km.png`, `blockout_on_island_gate.png`, `blockout_on_island_overview.png`) + ảnh đối chiếu mặt đất **`blockout_hero_ref_match.png`** | CHỜ DUYỆT |
+| Bộ 10 ảnh duyệt (`docs/phase7_shots/`) | Đủ 9 góc cũ (`blockout_ground_median.png`, `blockout_ground_1500m.png`, `blockout_ground_horizon_median.png`, `blockout_ground_horizon_1500m.png`, `blockout_far_2km.png`, `blockout_far_4km.png`, `blockout_far_6km.png`, `blockout_on_island_gate.png`, `blockout_on_island_overview.png`) + ảnh đối chiếu mặt đất **`blockout_hero_ref_match.png`** | ĐÃ DUYỆT |
 | Hồi quy khi tắt đảo | `enabledByDefault: false` (chỉ bật bằng `?ml=citadel`); không có `?ml=` thì không tải gì; `qa:world`, `qa:spells`, `qa:data`, `npm run build` đạt | ĐẠT |
 
+---
+
+### Phần 7C — Chi tiết, vật liệu, hiệu ứng & hiệu năng (2026-12-19, chờ duyệt)
+
+#### 1. Kết quả kiểm tra tiêu chí 7C
+
+| Hạng mục | Kết quả | Đạt? |
+| :--- | :--- | :---: |
+| An toàn chiều sâu 3 trục (`Phase 7C: depth safety`, commit `5a8c1c6` + kiểm lại sau 7C) | Mục 11 `qaMultiLayer.ts` kiểm tra mọi mục trong `MESH_LANDMARK_CATALOG` trên từng LOD với `near = 0,6` (24-bit depth, không đổi near/log-Z): `phase6_test_platform` đạt `0,900 m` trên cả 3 LOD; `nghich_thien_citadel` đạt **`LOD0: 0,44 m > 0,388 m`** (`1.350 + r`), **`LOD1: 1,35 m > 1,310 m`** (`3.000 + r`), **`LOD2: 3,30 m > 2,931 m`** (`4.800 + r`) | ĐẠT |
+| Đáy đảo không nan dù & vỉa tầng ngang | Thay vỏ nón tỏa tâm bằng **lưới biến dạng squircle nhiều góc cạnh** (`18×18` ở LOD0, `10×10` ở LOD1, `6×6` ở LOD2) có nhiễu dịch chuyển 3D, bậc vỉa tầng ngang `~14 m`, 6 khối đá vách chồng lấn + 5 rễ núi lớn + 28 nhũ đá phụ; nhìn thẳng từ dưới lên (`7c_ground_median.png`) hết sạch hình nan dù | ĐẠT |
+| Vật liệu tách bạch & ánh sáng hắt đáy đảo | Đá đáy đảo & nhũ đá là **đá vỉa xám–nâu ấm** (`baseColor [0,35, 0,30, 0,25]` + vỉa màu tầng); thành là **đá vôi trắng ngà** (`[0,92, 0,90, 0,85]`); mái đá phiến xanh xám; vàng chỉ nhấn `3` mái vòm và đầu chóp; thêm **ánh sáng hắt từ bầu trời & chân trời** (`uCitHorizonColor`/`uCitZenithColor`) cho cả mesh LOD lẫn `LandmarkImposter` nên đáy đảo có chiều sâu rõ vỉa, không đen kịt | ĐẠT |
+| Kiến trúc Gothic bám vách đá (`upf78ydl55l51.jpg`) | `7` cụm kiến trúc Gothic (sảnh vòm nhọn, đầu hồi, tháp canh lơ lửng, cửa sổ lancet sâu, trụ chống & dải rune nền) bám xuống vách đá `y = +16 .. -104 m` ở mặt tiền Đông-Nam (`26°–78°`) và Tây-Nam (`106°–146°`) | ĐẠT |
+| Trim sheet PBR tự sinh & hình học gộp vật liệu | Trim sheet PBR **`1024×1024`** (`albedo`, `normal`, `orm`) + đĩa rune **`512×512`** sinh 100% bằng code trong `src/client/world/CitadelMaterials.ts` (đã ghi nhận `CC0 1.0 Universal` trong `CREDITS.md`); dùng box-projection trục chính kèm `textureGrad` (chỉ 2 lần đọc texture/pixel, không rách mip). `LOD0` **`18.352` tris** (`≤ 300–500k`), `LOD1` **`4.623` tris**, `LOD2` **`1.695` tris**, gộp thành `8–10` phần theo vật liệu | ĐẠT |
+| 5 hiệu ứng "Nghịch Thiên" (`FloatingIslandEffects.ts`) | (1) `5` **thác nước chảy ngược lên trời** + hạt sương bốc lên; (2) `64` **đá vụn quay quanh đảo** (1 `InstancedMesh`); (3) `3` **vòng rune phát sáng** quay ngược chiều nhau (vòng ngoài giữ sáng cả ở tầm `LOD2`/impostor); (4) **xích đá & khóa sắt** nối vách chính với `5` đảo vệ tinh lớn; (5) **vành mây/sương** (`42` đám mây mềm) ôm quanh eo đá dưới đáy đảo | ĐẠT |
+| Cây cỏ trên đảo (dùng hệ Giai đoạn 4) | `FloatingIslandFoliage.ts` tái sử dụng trực tiếp `FoliageAssetPack` (bạch dương lá vàng–xanh, sồi cổ thụ, cỏ rừng, dương xỉ) trên `12` khu vườn sân các tầng `0 / +12 / +22 / +46 m` (chỉ bật ở `LOD0`, `0` draw call ở xa); đã sửa `modelMatrix` trong `FoliageAssets.ts` để cây/cỏ đi theo đảo động không bị ẩn | ĐẠT |
+| Bóng đảo trên mặt đất bên dưới | Tích hợp trực tiếp bóng chiếu theo hướng mặt trời vào `SceneMaterialPatcher.ts` (**`0` draw call phụ**, `0` render target phụ, chi phí GPU `< 0,05 ms`, bám chuẩn địa hình đồi núi/cây cối/sông ngòi và di chuyển thời gian thực theo đảo + hướng nắng); xác nhận trực quan tại `7c_ground_shadow.png` | ĐẠT |
+| Impostor từ dưới lên & xử lý rune xa | `LandmarkImposter` (octahedral toàn cầu `12×12` góc nhìn) đã thêm ánh sáng hắt bầu trời cho mặt hướng xuống; **impostor không có kênh emissive**, nên vòng rune ngoài (`NghichThien_RuneRing_Outer`, `1` draw call additive) chạy song song ngoài impostor và mờ dần theo khoảng cách `4,2–9,6 km` | ĐẠT |
+| Kiểm tra không nhấp nháy ở `4–5 km` | `7c_ground_4_5km.png` chụp từ mặt đất Vùng `[11]` (đồng trống không cây) ở **`4.412 m`** (`LOD2`, `1.695 tris`): hình khối sắc nét, mây & đá vụn quay quanh rõ, **0 Z-fighting / nhấp nháy** | ĐẠT |
+| Hồi quy & kiểm tra tự động | `enabledByDefault: false` (khi tắt đảo `uIslandShadowOrigin.w = 0`, không tạo texture/hiệu ứng/mesh → ảnh và GPU không đổi); `qa:world`, `qa:spells`, `qa:data`, `npm run build` đều đạt | ĐẠT |
+
+#### 2. Kết quả đo hiệu năng `npm run qa:perf -- --citadel` (NVIDIA T500, 1920×1080, trung vị 3 lượt)
+
+So sánh A/B trên cùng 3 góc máy cố định ở `t = 72.135 s` (độ cao trung vị `1.173 m`): tắt đảo (`--citadel --no-ml`) so với bật đảo 7C (`--citadel`, gồm toàn bộ mesh, PBR trim sheet, 5 hiệu ứng Nghịch Thiên, cây cỏ Giai đoạn 4 và bóng đảo trên mặt đất):
+
+| Góc đo | Tier | Không đảo (median / calls / tris) | Có Nghịch Thiên thành 7C (median / calls / tris) | Chênh lệch (Delta) | Ngân sách | Đạt? |
+| :--- | :--- | :--- | :--- | :--- | :--- | :---: |
+| **Gần trên đảo (`cit_near`, `286 m`, `LOD0`)** | **Medium** | `5,30 ms` / `324` / `401.798` | **`8,85 ms`** (`113 fps`) / **`350`** / `461.892` | `+3,55 ms` / **`+26` calls** / `+60.094` tris | `≤ 14 ms`, `≤ +40` calls | ĐẠT |
+| **Gần trên đảo (`cit_near`, `286 m`, `LOD0`)** | **High** | `6,96 ms` / `355` / `602.358` | **`11,51 ms`** (`86,9 fps`) / **`385`** / `670.598` | `+4,55 ms` / **`+30` calls** / `+68.240` tris | `≤ 33,3 ms`, `≤ +40` calls | ĐẠT |
+| **Xa 4 km (`cit_lod2`, `4.054 m`, `LOD2`)** | **Medium** | `6,36 ms` / `502` / `238.233` | **`6,47 ms`** (`154,6 fps`) / **`510`** / `245.134` | `+0,11 ms` / **`+8` calls** / `+6.901` tris | `≤ 14 ms`, `≤ +10` calls | ĐẠT |
+| **Xa 4 km (`cit_lod2`, `4.054 m`, `LOD2`)** | **High** | `8,33 ms` / `514` / `291.656` | **`8,39 ms`** (`119,2 fps`) / **`522`** / `298.557` | `+0,06 ms` / **`+8` calls** / `+6.901` tris | `≤ 33,3 ms`, `≤ +10` calls | ĐẠT |
+| **Xa 6 km (`cit_far`, `6.052 m`, `Imposter`)** | **Medium** | `8,35 ms` / `712` / `634.636` | **`8,33 ms`** (`120,0 fps`) / **`715`** / `634.724` | **`-0,02 ms`** / **`+3` calls** / `+88` tris | `≤ 14 ms`, `≤ +10` calls | ĐẠT |
+| **Xa 6 km (`cit_far`, `6.052 m`, `Imposter`)** | **High** | `11,51 ms` / `740` / `982.066` | **`11,57 ms`** (`86,4 fps`) / **`743`** / `982.154` | **`+0,06 ms`** / **`+3` calls** / `+88` tris | `≤ 33,3 ms`, `≤ +10` calls | ĐẠT |
+
+*(Báo cáo JSON gốc lưu tại `docs/phase7_shots/perf_no_island/perf_protocol_report.json` và `docs/phase7_shots/perf_with_island/perf_protocol_report.json`. Bóng đảo trên địa hình đo chung trong shader terrain không tăng draw call và chi phí nằm dưới mức nhiễu đo `±0,06 ms`.)*
+
+#### 3. Đối chiếu ảnh trước / sau (7B rev2 → 7C) & ảnh kiểm tra bổ sung (`docs/phase7_shots/`)
+
+| Góc chụp | Trước — Block-out 7B rev2 | Sau — Chi tiết & hiệu ứng 7C |
+| :--- | :---: | :---: |
+| **Góc đối chiếu ảnh mẫu (`hero_ref_match`, `noon`, `2,47 km`)** | ![7B rev2 hero](phase7_shots/blockout_hero_ref_match.png) | ![7C hero](phase7_shots/7c_hero_ref_match.png) |
+| **Nhìn thẳng từ mặt đất ở độ cao trung vị (`ground_median`, `1.173 m`)** | ![7B rev2 underside](phase7_shots/blockout_ground_median.png) | ![7C underside](phase7_shots/7c_ground_median.png) |
+| **Từ xa `2 km` bình minh (`far_2km`, `LOD1`)** | ![7B rev2 2km](phase7_shots/blockout_far_2km.png) | ![7C 2km](phase7_shots/7c_far_2km.png) |
+| **Trên đảo — Cổng Chính & Cầu Đá (`on_island_gate`, `LOD0`)** | ![7B rev2 gate](phase7_shots/blockout_on_island_gate.png) | ![7C gate](phase7_shots/7c_on_island_gate.png) |
+| **Toàn cảnh trên đảo (`on_island_overview`, `LOD0`)** | ![7B rev2 overview](phase7_shots/blockout_on_island_overview.png) | ![7C overview](phase7_shots/7c_on_island_overview.png) |
+| **Từ xa `4 km` (`LOD2`) & `6 km` (`Imposter`)** | ![7B rev2 4km](phase7_shots/blockout_far_4km.png) | ![7C 4km](phase7_shots/7c_far_4km.png) |
+
+| Kiểm tra bổ sung 7C: Mặt đất cách `4,41 km` (`LOD2`, không nhấp nháy) | Kiểm tra bổ sung 7C: Bóng chiếu của đảo trên mặt đất bên dưới (`noon`) |
+| :---: | :---: |
+| ![7C 4.41 km ground](phase7_shots/7c_ground_4_5km.png) | ![7C ground shadow](phase7_shots/7c_ground_shadow.png) |
+
+*(Đầy đủ 12 ảnh 7C trong `docs/phase7_shots/7c_*.png`: `7c_ground_median.png`, `7c_ground_1500m.png`, `7c_ground_horizon_median.png`, `7c_ground_horizon_1500m.png`, `7c_hero_ref_match.png`, `7c_far_2km.png`, `7c_far_4km.png`, `7c_far_6km.png`, `7c_on_island_gate.png`, `7c_on_island_overview.png`, `7c_ground_4_5km.png`, `7c_ground_shadow.png`.)*
+
 ## Cách hoạt động
+
+### Phần 7C — Vật liệu PBR, đáy đảo địa chất, hiệu ứng Nghịch Thiên, cây cỏ & bóng chiếu
+- **An toàn chiều sâu (`scripts/buildMeshLandmarks.ts`, `scripts/qaMultiLayer.ts`, `src/shared/meshLandmarks.ts`):** `minSurfaceGap3D` quét khe bề mặt theo cả 3 trục `Y`, `X`, `Z` (đo cả mặt đứng song song như ô cửa sổ trên tường và gờ trang trí) cho từng LOD và ghi vào `manifest.json`. Mục 11 của `qaMultiLayer.ts` tự động duyệt toàn bộ `MESH_LANDMARK_CATALOG` và kiểm tra từng LOD `k` thỏa mãn `depthStep(lodDistances[k] + radius) < minSurfaceGap[k]` với 24-bit depth buffer (`near = 0,6`).
+- **Đáy đảo không nan dù & kiến trúc bám vách (`scripts/lib/citadelBlockout.ts`, `src/shared/citadelLayout.ts`):** Đáy đảo dùng lưới vuông `(N+1)×(N+1)` ánh xạ squircle vào biên gãy không tròn (triệt tiêu hoàn toàn tam giác tỏa tâm hình nan dù), cộng nhiễu vỉa tầng ngang 3D (`~14 m`/bậc), 6 khối đá vách phụ, 5 rễ núi lớn và 28 nhũ đá. `buildCliffClingingArchitecture` gắn 7 cụm kiến trúc Gothic (đầu hồi, cửa sổ lancet, tháp canh lơ lửng, dải rune nền) thả xuống vách đá mặt tiền Đông-Nam và Tây-Nam. `src/shared/citadelLayout.ts` dùng chung tọa độ Neo xích vệ tinh, 5 vị trí thác chảy ngược và 12 ô vườn sân giữa trình sinh GLB và client runtime.
+- **Trim sheet PBR tự sinh & ánh sáng hắt (`src/client/world/CitadelMaterials.ts`):** Sinh tại chỗ 3 texture `1024×1024` (4 dải: đá vôi trắng ashlar, đá tầng xám–nâu, ngói đá phiến, vàng chạm + kim loại cũ tán đinh) và 1 đĩa rune `512×512`. Shader dùng box-projection theo trục chính trong tọa độ cục bộ của đảo (không trôi texture khi đảo bay/xoay) kết hợp `textureGrad` giữ mipmap chuẩn (chỉ 2 lần đọc texture/pixel), đồng thời cộng ánh sáng hắt từ `uAerialHorizonColor`/`uAerialZenithColor` cho các mặt hướng xuống (`ny < 0`). `LandmarkImposter.ts` cũng được bổ sung ánh sáng hắt đáy tương đương.
+- **Hiệu ứng Nghịch Thiên & xử lý rune xa (`src/client/world/FloatingIslandEffects.ts`):**
+  - `nearGroup` (bật ở `LOD0`/`LOD1`): 5 thác nước chảy ngược lên (`ReverseWaterfalls` + hạt sương bốc lên `ReverseWaterfallSpray`), xích đá & khóa sắt (`SatelliteChains_Stone`/`Metal`), vòng rune lõi dưới và vòng rune quanh Tháp Chuông.
+  - `midGroup` (bật ở `LOD0`–`LOD2`): `64` tảng đá vụn quay quanh eo đảo (1 `InstancedMesh`, cập nhật theo `worldTime()`).
+  - `farGroup` (bật từ `LOD0` tới hết tầm `Imposter`): **vòng rune lớn ngoài (`NghichThien_RuneRing_Outer`)** và vành mây/sương đáy đảo (`UnderBellyCloudRing`). Vì `LandmarkImposter` chỉ bake 2 atlas `Albedo+Coverage` và `Normal` (không có kênh emissive), việc giữ 1 vòng rune additive nhẹ ngoài impostor (mờ dần trong khoảng `4,2–9,6 km`) giúp rune vẫn nhận diện được từ xa với chỉ `+1` draw call.
+- **Cây cỏ trên đảo (`src/client/world/FloatingIslandFoliage.ts`, `src/client/world/FoliageAssets.ts`):** Dùng lại trực tiếp hình học cây `mid` (`birch`, `oak`), cỏ rừng (`woodlandGrass`) và dương xỉ (`fern`) của Giai đoạn 4 gắn vào `live.root` (chỉ bật ở `LOD0`, `0` draw call ở `LOD1+`). Đã cập nhật `FoliageAssets.ts` nhân `modelMatrix` khi tính vị trí thế giới `fInstPos`/`bInstPos` để shader gió và khoảng cách fade hoạt động chính xác trên đảo đang bay (không ảnh hưởng tới các chunk tĩnh có `modelMatrix = I`).
+- **Bóng chiếu đảo trên địa hình (`src/client/render/SceneMaterialPatcher.ts`, `src/client/world/MeshLandmarkStreamer.ts`):** Vì hệ CSM không phủ tới độ cao `900–1500 m`, bóng của đảo được chiếu trực tiếp trong `lights_fragment_begin` bằng phép chiếu tia mặt trời từ `vAerialWorldPos` lên mặt phẳng đảo (chỉ áp dụng khi `y < islandY - 260 m`), có hình dáng đa thùy khớp biên đảo, độ mờ penumbra tăng tự nhiên theo độ cao `dy`, `0` draw call phụ và chi phí `< 0,05 ms` (về `0` khi tắt đảo vì `uIslandShadowOrigin.w = 0`).
 
 ### Phần 7B (rev2) — Block-out Nghịch Thiên thành
 - **`scripts/lib/citadelBlockout.ts` & `scripts/buildMeshLandmarks.ts`:** generator khối thô Gothic trắng–vàng thuần TypeScript, gộp mesh theo `6` vật liệu chính (`citadel_under_rock`, `citadel_deck_stone`, `citadel_white_stone`, `citadel_recess_stone`, `citadel_slate_roof`, `citadel_gold_accent`) + `2` nhóm vệ tinh (`DECOR_satellites_rock`, `DECOR_satellites_ruin`). Toàn bộ đá đáy đảo, 5 cụm rễ núi, nhũ đá và mảnh vệ tinh dựng bằng `flatQuad` / `flatTri` (không dùng chung đỉnh giữa các mặt) để giữ pháp tuyến phẳng góc cạnh sắc nét. Đáy đá, 4 bậc đi bộ (`0 / +12 / +22 / +46 m`), cầu và đại thang tạo thành thân đặc và lớp đi bộ (`WALK`); kiến trúc phía trên dùng prefix `DECOR_` kết hợp collider hộp (`COL_BOX`) để lối vòm nhọn Cổng Chính thông hành hoàn toàn.
@@ -120,8 +195,7 @@ Nghịch Thiên thành là một tòa thành đồ sộ trên hòn đảo bay kh
 
 ## Việc còn tồn
 
-- Phần 7B (rev2) đã dựng xong block-out Gothic trắng–vàng bất đối xứng và đủ `10` ảnh duyệt (kèm đối chiếu trực diện với ảnh mẫu chính), **đang chờ chủ dự án duyệt hình khối & tỷ lệ** trước khi triển khai 7C (chi tiết module, trim sheet PBR, thác ngược, rune, xích đá, mây đáy, cây cỏ Giai đoạn 4, bóng chiếu) và 7D (bật mặc định, mini-map/bản đồ `M`, bookmark `S2`, đo `qa:perf`).
-- Ở `LOD2` block-out hiện báo `minSurfaceGap = 0,04 m` tại vùng giao cắt giữa rìa deck và mép vách đá tầng trên; sang 7C sẽ tối ưu độ tách bề mặt ở `LOD2` (`≥ 2 m`) khi làm mesh chi tiết.
+- Phần 7C đã hoàn thành (sửa an toàn chiều sâu 3 trục cho mọi LOD, đáy đảo không nan dù có vỉa tầng ngang xám–nâu, kiến trúc Gothic bám vách mặt tiền, trim sheet PBR tự sinh, 5 hiệu ứng Nghịch Thiên, cây cỏ Giai đoạn 4 trên đảo, bóng đảo trên mặt đất, đo `qa:perf` Medium & High và chụp đủ 12 ảnh đối chiếu), **đang chờ chủ dự án duyệt 7C** trước khi sang **7D** (bật mặc định `enabledByDefault: true`, cờ tắt `?island=0`, biểu tượng đảo thời gian thực trên mini-map và bản đồ `M`, bookmark camera `S2` cố định thời gian, chấm điểm `SCORECARD.md` cho `S2`).
 - Chưa có cơ chế gameplay để người chơi tự lên đảo (chỉ có lệnh debug `__HUB_CITY__.island.teleportOnto()`).
 - Quái và NPC trên đảo ngoài phạm vi Giai đoạn 7.
 

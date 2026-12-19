@@ -65,6 +65,8 @@ export class LandmarkImposter {
     uImpNormal: { value: THREE.Texture | null };
     uImpRadius: { value: number };
     uImpRot: { value: THREE.Vector2 };
+    uImpSkyBounce: { value: THREE.Color };
+    uImpSkyExposure: { value: number };
   };
   private albedoRt: THREE.WebGLRenderTarget | null = null;
   private normalRt: THREE.WebGLRenderTarget | null = null;
@@ -79,6 +81,8 @@ export class LandmarkImposter {
     private readonly radius: number,
     rotationY: number,
     private readonly tile: number,
+    skyBounceColor?: { value: THREE.Color },
+    skyExposure?: { value: number },
   ) {
     const atlas = GRID * tile;
     this.vramMB = (atlas * atlas * 4 * 2 * 4) / 3 / (1024 * 1024);
@@ -87,6 +91,8 @@ export class LandmarkImposter {
       uImpNormal: { value: null },
       uImpRadius: { value: radius },
       uImpRot: { value: new THREE.Vector2(Math.cos(rotationY), Math.sin(rotationY)) },
+      uImpSkyBounce: skyBounceColor ?? { value: new THREE.Color(0x88a8cc) },
+      uImpSkyExposure: skyExposure ?? { value: 1.0 },
     };
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3));
@@ -172,6 +178,8 @@ export class LandmarkImposter {
           uniform sampler2D uImpAlbedo;
           uniform sampler2D uImpNormal;
           uniform vec2 uImpRot;
+          uniform vec3 uImpSkyBounce;
+          uniform float uImpSkyExposure;
           varying vec2 vImpUv0;
           varying vec4 vImpUv12;
           flat varying vec2 vImpF0;
@@ -210,6 +218,13 @@ export class LandmarkImposter {
           vec3 impNw = vec3(impNl.x * uImpRot.x + impNl.z * uImpRot.y, impNl.y, -impNl.x * uImpRot.y + impNl.z * uImpRot.x);
           vec3 normal = normalize((viewMatrix * vec4(impNw, 0.0)).xyz);
           vec3 nonPerturbedNormal = normal;`,
+        )
+        .replace(
+          '#include <aomap_fragment>',
+          /* glsl */ `#include <aomap_fragment>
+          // Match LOD2 underside sky bounce so the floating island imposter never turns pitch-black from below
+          float impDown = smoothstep(0.20, -0.82, impNw.y);
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * uImpSkyBounce * uImpSkyExposure * (0.14 + 0.56 * impDown);`,
         );
     };
   }

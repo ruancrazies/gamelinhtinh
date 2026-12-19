@@ -24,6 +24,7 @@
  * `DECOR_` (drawn, shadow-casting, imposter-baked) paired with explicit colliders so portals stay open.
  */
 import type { LocalCollider } from '../../src/shared/meshLandmarks.ts';
+import { CITADEL_MAJOR_SATELLITES } from '../../src/shared/citadelLayout.ts';
 import { SeededRNG } from '../../src/shared/rng.ts';
 import { computeFlatNormals, type MeshPart, type PbrMaterial } from './glb.ts';
 
@@ -35,12 +36,38 @@ export interface CitadelSourceModel {
 
 // ----------------------------------------------------------------------------------------------- materials
 
-const MAT_UNDER_ROCK: PbrMaterial = { name: 'citadel_under_rock', baseColor: [0.46, 0.48, 0.53], roughness: 0.92, metalness: 0.0 };
-const MAT_DECK_STONE: PbrMaterial = { name: 'citadel_deck_stone', baseColor: [0.70, 0.69, 0.67], roughness: 0.88, metalness: 0.0 };
-const MAT_WHITE_STONE: PbrMaterial = { name: 'citadel_white_stone', baseColor: [0.88, 0.87, 0.85], roughness: 0.76, metalness: 0.0 };
-const MAT_RECESS_STONE: PbrMaterial = { name: 'citadel_recess_stone', baseColor: [0.36, 0.39, 0.45], roughness: 0.86, metalness: 0.04 };
-const MAT_SLATE_ROOF: PbrMaterial = { name: 'citadel_slate_roof', baseColor: [0.58, 0.61, 0.68], roughness: 0.70, metalness: 0.12 };
-const MAT_GOLD_ACCENT: PbrMaterial = { name: 'citadel_gold_accent', baseColor: [0.85, 0.68, 0.30], roughness: 0.32, metalness: 0.74 };
+const MAT_UNDER_ROCK: PbrMaterial = { name: 'citadel_under_rock', baseColor: [0.35, 0.30, 0.25], roughness: 0.92, metalness: 0.03 };
+const MAT_DECK_STONE: PbrMaterial = { name: 'citadel_deck_stone', baseColor: [0.78, 0.75, 0.70], roughness: 0.84, metalness: 0.02 };
+const MAT_WHITE_STONE: PbrMaterial = { name: 'citadel_white_stone', baseColor: [0.92, 0.90, 0.85], roughness: 0.72, metalness: 0.03 };
+const MAT_RECESS_STONE: PbrMaterial = { name: 'citadel_recess_stone', baseColor: [0.22, 0.25, 0.34], roughness: 0.72, metalness: 0.08 };
+const MAT_SLATE_ROOF: PbrMaterial = { name: 'citadel_slate_roof', baseColor: [0.43, 0.48, 0.57], roughness: 0.62, metalness: 0.14 };
+const MAT_GOLD_ACCENT: PbrMaterial = { name: 'citadel_gold_accent', baseColor: [0.90, 0.70, 0.24], roughness: 0.28, metalness: 0.82 };
+const MAT_AGED_METAL: PbrMaterial = { name: 'citadel_aged_metal', baseColor: [0.28, 0.26, 0.25], roughness: 0.42, metalness: 0.78 };
+const MAT_RUNE_GLOW: PbrMaterial = {
+  name: 'citadel_rune_glow',
+  baseColor: [0.42, 0.88, 1.0],
+  roughness: 0.25,
+  metalness: 0.20,
+  emissive: [0.36, 0.84, 1.0],
+};
+
+/** Warm grey-brown stratified geological rock tint driven by elevation `y` and lateral noise. */
+function rockStrataColor(x: number, y: number, z: number, heightFrac = 0.5): RGB {
+  const warp = fbm(x * 0.014, z * 0.014, 701, 2) * 14;
+  const strataWave = Math.sin((y + warp) * 0.22);
+  const fineBand = Math.sin((y + warp * 0.5) * 0.58) * 0.35;
+  const band = Math.max(-1, Math.min(1, strataWave * 0.75 + fineBand));
+  const crag = ridge(x * 0.018 + 3.1, z * 0.018 - 1.7, 733);
+  const base = 0.64 + 0.28 * heightFrac + 0.16 * band + 0.12 * (crag - 0.5);
+  const s = Math.max(0.46, Math.min(1.12, base));
+  // Alternating warm umber-sandstone ledges & cooler dark slate-grey bedding crevices (never white!)
+  const warm = band > 0 ? 0.09 : -0.05;
+  return [
+    Math.min(1.15, s * (1.04 + warm)),
+    Math.min(1.10, s * (0.95 + warm * 0.35)),
+    Math.min(1.05, s * (0.85 - warm * 0.45)),
+  ];
+}
 
 // ----------------------------------------------------------------------------------------- deterministic noise
 
@@ -533,20 +560,22 @@ class Builder {
         const a = (i / segs) * Math.PI * 2;
         const ca = Math.cos(a);
         const sa = Math.sin(a);
-        const crag = 0.72 + 0.42 * ridge(ca * 2.0 + seed * 0.13, sa * 2.0, seed)
-          + 0.14 * fbm(ca * 3.0, sa * 3.0, seed + 41, 2);
+        const strataStep = capTop && k <= 1
+          ? 1.0
+          : 1.0 + 0.13 * Math.sin((y + fbm(ox * 0.02, oz * 0.02, seed + 17, 2) * 8) * 0.18);
+        const crag = (0.72 + 0.42 * ridge(ca * 2.0 + seed * 0.13, sa * 2.0, seed)
+          + 0.14 * fbm(ca * 3.0, sa * 3.0, seed + 41, 2)) * strataStep;
         const scale = Math.max(0.08, radialPow * crag);
-        const strataTone = 0.66 + 0.34 * f + ((k % 2 === 0) ? 0.08 : -0.07)
-          + 0.10 * ridge(ca * 2.2, sa * 2.2, seed + 7);
-        const s = Math.max(0.50, Math.min(1.08, strataTone));
-        rowP.push([ox + ca * rx * scale, y, oz + sa * rz * scale]);
-        rowC.push([s * 0.97, s * 0.98, s * 1.04]);
+        const px = ox + ca * rx * scale;
+        const pz = oz + sa * rz * scale;
+        rowP.push([px, y, pz]);
+        rowC.push(rockStrataColor(px, y, pz, f));
       }
       pts.push(rowP);
       cols.push(rowC);
     }
     const tipP: [number, number, number] = [cx + leanX, yTip, cz + leanZ];
-    const tipC: RGB = [0.56, 0.58, 0.64];
+    const tipC: RGB = rockStrataColor(tipP[0], tipP[1], tipP[2], 0.12);
     for (let r = 1; r < pts.length; r++) {
       for (let i = 0; i < segs; i++) {
         const j = (i + 1) % segs;
@@ -568,7 +597,7 @@ class Builder {
       const topP = pts[0];
       const topC = cols[0];
       const capP: [number, number, number] = [cx, yTop + Math.min(rx, rz) * 0.45, cz];
-      const capC: RGB = [0.96, 0.97, 1.0];
+      const capC: RGB = rockStrataColor(cx, capP[1], cz, 0.92);
       for (let i = 0; i < segs; i++) {
         const j = (i + 1) % segs;
         this.flatTri(topP[i], capP, topP[j], topC[i], capC, topC[j]);
@@ -646,103 +675,200 @@ function tier2Radius(a: number): number {
 // ----------------------------------------------------------------------------------------- fractured underside
 
 /**
- * Builds an uprooted mountain underside (`y = 0 .. -315 m`):
- *  - Stepped cliff rim skirt showing stratified broken rock layers around the jagged perimeter;
- *  - 4 massive offset mountain root clusters of different depths (`-315 / -255 / -210 / -175 m`);
- *  - ~30 smaller irregular hanging stalactite spires clustered asymmetrically around the roots;
- *  - Dedicated craggy rock pillar under the cantilevered South Forecourt.
+ * Computes the fractured stratified rock belly elevation at local `(x, z)` (`y <= -36 m`).
+ * Combines broad asymmetric mountain root massing, stepped horizontal geological strata terraces,
+ * and angular ridged rock cleavage — ZERO smooth radial cone!
+ */
+function undersideBellyY(x: number, z: number, edgeFrac: number): number {
+  // Smooth deepening toward interior, anchored asymmetrically around the 5 deep root positions
+  const interior = Math.pow(Math.max(0, 1 - edgeFrac * edgeFrac), 0.72);
+  let y = -34 - 56 * interior;
+  // Asymmetric root mass basins beneath the 5 major mountain fangs
+  const basins: readonly [number, number, number, number][] = [
+    [-10, -48, 86, -42],
+    [-136, 54, 68, -28],
+    [138, 62, 66, -24],
+    [118, -108, 64, -22],
+    [-132, -120, 68, -26],
+  ];
+  for (const [bx, bz, br, bd] of basins) {
+    const d2 = (x - bx) * (x - bx) + (z - bz) * (z - bz);
+    y += bd * Math.exp(-d2 / (2 * br * br));
+  }
+  // Multi-octave angular crag ridges + stepped horizontal rock strata shelves
+  const crag = (ridge(x * 0.011 + 2.3, z * 0.011 - 1.4, 271) - 0.5) * 34
+    + fbm(x * 0.022, z * 0.022, 283, 2) * 18;
+  const rawY = y + crag * (0.35 + 0.65 * interior);
+  // Quantize partially into horizontal sedimentary/basalt strata ledges (~14 m thick steps)
+  const stepH = 14;
+  const snapped = Math.round(rawY / stepH) * stepH;
+  return Math.min(-34, rawY * 0.55 + snapped * 0.45);
+}
+
+/**
+ * Builds an uprooted mountain underside (`y = 0 .. -328 m`) with ZERO radial umbrella-fan spokes:
+ *  - Stepped horizontal-strata cliff rim skirt descending from `y = 0` in jagged rock ledges;
+ *  - Watertight squircle-mapped perturbed grid belly (irregular angular rock facets, no center spoke);
+ *  - 6 thick overlapping cleaved rock monolith buttresses jutting asymmetrically from the belly;
+ *  - 5 massive offset stratified mountain root fangs (`-328 / -276 / -240 / -212 / -258 m`);
+ *  - Clustered angular hanging stalactite needles + Forecourt supporting crag.
  */
 function buildFracturedUnderside(rock: Builder, spec: CitadelLodSpec): void {
-  const segs = spec.rimSegs;
-  const pts: Array<Array<[number, number, number]>> = [];
-  const cols: Array<Array<RGB>> = [];
-  const mainTipX = -14;
-  const mainTipZ = -32;
-  // Upper cliff crust tapers cleanly to -66 m; below that the 5 massive separate mountain fangs seat at -66 m
-  // and carry the full -328 m depth with >= 4 m vertical clearance on every LOD.
-  const coreTipY = -66;
-
-  // Rim row at y = 0
-  const rimP: Array<[number, number, number]> = [];
-  const rimC: Array<RGB> = [];
-  for (let i = 0; i < segs; i++) {
-    const a = (i / segs) * Math.PI * 2;
-    const r = jaggedIslandRadius(a);
-    rimP.push([Math.cos(a) * r, TIER1_Y, Math.sin(a) * r]);
-    rimC.push([0.96, 0.96, 0.99]);
-  }
-  pts.push(rimP);
-  cols.push(rimC);
-
-  // Stratified angular cliff crust tapering monotonically inward to coreTipY (-78 m)
-  const rings = Math.max(4, Math.min(spec.mainRings, 8));
-  for (let k = 0; k < rings; k++) {
-    const f = 1 - k / rings; // 1 near top -> >0 at core tip
+  const N = spec.detailLevel === 0 ? 18 : spec.detailLevel === 1 ? 10 : 6;
+  // Build squircle-mapped perturbed (N+1) x (N+1) rock belly grid — NO single center vertex!
+  const gridP: Array<Array<[number, number, number]>> = [];
+  const gridC: Array<Array<RGB>> = [];
+  for (let iu = 0; iu <= N; iu++) {
     const rowP: Array<[number, number, number]> = [];
     const rowC: Array<RGB> = [];
-    for (let i = 0; i < segs; i++) {
-      const a = (i / segs) * Math.PI * 2;
-      const ca = Math.cos(a);
-      const sa = Math.sin(a);
-      const crag = 0.84 + 0.24 * ridge(ca * 3.0, sa * 3.0, 271)
-        + 0.08 * fbm(ca * 5.0, sa * 5.0, 283, 2);
-      const rr = k === 0
-        ? jaggedIslandRadius(a) * 1.005
-        : jaggedIslandRadius(a) * Math.pow(f, 1.15) * Math.min(1.0, crag);
-      const y = k === 0
-        ? -24
-        : coreTipY + (-24 - coreTipY) * Math.pow(f, 0.92);
-      const blend = 1 - f;
-      const vx = ca * rr + mainTipX * blend * 0.55;
-      const vz = sa * rr + mainTipZ * blend * 0.55;
-      const strataBand = 0.70 + 0.26 * f + ((k % 2 === 0) ? 0.08 : -0.06) + 0.10 * ridge(ca * 2.4, sa * 2.4, 307);
-      const s = Math.max(0.52, Math.min(1.06, strataBand));
-      rowP.push([vx, y, vz]);
-      rowC.push([s * 0.97, s * 0.98, s * 1.04]);
+    const u0 = (iu / N) * 2 - 1;
+    for (let iv = 0; iv <= N; iv++) {
+      const v0 = (iv / N) * 2 - 1;
+      const isEdge = iu === 0 || iu === N || iv === 0 || iv === N;
+      // Deterministic interior jitter breaks grid regularity into organic fractured rock slabs
+      const jitScale = isEdge ? 0 : (0.48 / N);
+      const u = Math.max(-0.98, Math.min(0.98, u0 + fbm(iu * 1.7 + 3.1, iv * 1.7 - 2.4, 809, 2) * jitScale));
+      const v = Math.max(-0.98, Math.min(0.98, v0 + fbm(iu * 1.7 - 4.2, iv * 1.7 + 1.9, 821, 2) * jitScale));
+      const sx = u * Math.sqrt(Math.max(0, 1 - 0.5 * v * v));
+      const sz = v * Math.sqrt(Math.max(0, 1 - 0.5 * u * u));
+      const rho = Math.min(1, Math.hypot(sx, sz));
+      const ang = Math.atan2(sz, sx);
+      const rEdge = jaggedIslandRadius(ang);
+      const r = rho * rEdge;
+      const px = Math.cos(ang) * r;
+      const pz = Math.sin(ang) * r;
+      const py = isEdge
+        ? -34 - 10 * ridge(Math.cos(ang) * 2.8, Math.sin(ang) * 2.8, 307)
+        : undersideBellyY(px, pz, rho);
+      rowP.push([px, py, pz]);
+      rowC.push(rockStrataColor(px, py, pz, Math.max(0.15, 1 - (-py / 130))));
     }
-    pts.push(rowP);
-    cols.push(rowC);
+    gridP.push(rowP);
+    gridC.push(rowC);
   }
-  const tipP: [number, number, number] = [mainTipX, coreTipY - 12, mainTipZ];
-  const tipC: RGB = [0.56, 0.58, 0.64];
-  for (let r = 1; r < pts.length; r++) {
-    for (let i = 0; i < segs; i++) {
-      const j = (i + 1) % segs;
+
+  // Emit downward-facing flat-shaded angular rock belly facets (alternating diagonals break grid bias)
+  for (let iu = 0; iu < N; iu++) {
+    for (let iv = 0; iv < N; iv++) {
+      const p00 = gridP[iu][iv];
+      const p10 = gridP[iu + 1][iv];
+      const p11 = gridP[iu + 1][iv + 1];
+      const p01 = gridP[iu][iv + 1];
+      const c00 = gridC[iu][iv];
+      const c10 = gridC[iu + 1][iv];
+      const c11 = gridC[iu + 1][iv + 1];
+      const c01 = gridC[iu][iv + 1];
+      if (((iu + iv) & 1) === 0) {
+        rock.flatTri(p00, p10, p11, c00, c10, c11);
+        rock.flatTri(p00, p11, p01, c00, c11, c01);
+      } else {
+        rock.flatTri(p00, p10, p01, c00, c10, c01);
+        rock.flatTri(p10, p11, p01, c10, c11, c01);
+      }
+    }
+  }
+
+  // Ordered perimeter boundary loop (strictly increasing angle 0 -> 2pi) stitched watertight to the belly edge!
+  const bIdx: Array<[number, number]> = [];
+  for (let iv = 0; iv < N; iv++) bIdx.push([N, iv]);       // +X edge going +Z
+  for (let iu = N; iu > 0; iu--) bIdx.push([iu, N]);       // +Z edge going -X
+  for (let iv = N; iv > 0; iv--) bIdx.push([0, iv]);       // -X edge going -Z
+  for (let iu = 0; iu < N; iu++) bIdx.push([iu, 0]);       // -Z edge going +X
+
+  // Stepped geological cliff rim skirt: y = 0 -> -14 m (overhang ledge) -> -26 m (undercut bedding) -> belly edge
+  const skirtSteps = spec.detailLevel === 0 ? 3 : 2;
+  const skirtP: Array<Array<[number, number, number]>> = [];
+  const skirtC: Array<Array<RGB>> = [];
+  for (let s = 0; s <= skirtSteps; s++) {
+    const rowP: Array<[number, number, number]> = [];
+    const rowC: Array<RGB> = [];
+    for (const [iu, iv] of bIdx) {
+      const bp = gridP[iu][iv];
+      if (s === 0) {
+        rowP.push([bp[0], TIER1_Y, bp[2]]);
+        rowC.push(rockStrataColor(bp[0], TIER1_Y, bp[2], 0.92));
+      } else if (s === skirtSteps) {
+        rowP.push(bp);
+        rowC.push(gridC[iu][iv]);
+      } else {
+        const t = s / skirtSteps;
+        const y = TIER1_Y + (bp[1] - TIER1_Y) * t;
+        // Distinct horizontal strata ledge step: alternate slight overhang and undercut
+        const radialStep = 1.0 + (s % 2 === 1 ? 0.018 : -0.024) + 0.014 * fbm(bp[0] * 0.02, bp[2] * 0.02, 853 + s * 11, 2);
+        const px = bp[0] * radialStep;
+        const pz = bp[2] * radialStep;
+        rowP.push([px, y, pz]);
+        rowC.push(rockStrataColor(px, y, pz, 0.92 - t * 0.28));
+      }
+    }
+    skirtP.push(rowP);
+    skirtC.push(rowC);
+  }
+  const bLen = bIdx.length;
+  for (let s = 1; s <= skirtSteps; s++) {
+    for (let i = 0; i < bLen; i++) {
+      const j = (i + 1) % bLen;
       rock.flatQuad(
-        pts[r - 1][i], pts[r - 1][j], pts[r][j], pts[r][i],
-        cols[r - 1][i], cols[r - 1][j], cols[r][j], cols[r][i],
+        skirtP[s - 1][i], skirtP[s - 1][j], skirtP[s][j], skirtP[s][i],
+        skirtC[s - 1][i], skirtC[s - 1][j], skirtC[s][j], skirtC[s][i],
       );
     }
   }
-  const lastP = pts[pts.length - 1];
-  const lastC = cols[cols.length - 1];
-  for (let i = 0; i < segs; i++) {
-    const j = (i + 1) % segs;
-    rock.flatTri(lastP[i], lastP[j], tipP, lastC[i], lastC[j], tipC);
-  }
 
   // 5 massive well-separated jagged mountain root fangs of unequal depth (-328 / -276 / -240 / -212 / -258 m)
-  // Top rings start cleanly at yTop = -64..-70 m (below the -66 m upper crust) so no fang runs parallel to the crust!
-  const roots: readonly { x: number; z: number; rx: number; rz: number; yTop: number; tipY: number; lx: number; lz: number; seed: number }[] = [
+  // Every fang starts cleanly below the local belly elevation so root sides never run closely parallel to the belly!
+  const roots: readonly { x: number; z: number; rx: number; rz: number; tipY: number; lx: number; lz: number; seed: number }[] = [
     // Deepest core fang beneath the Central Cathedral (-328 m)
-    { x: -10, z: -48, rx: 56, rz: 52, yTop: -70, tipY: -328, lx: -12, lz: -14, seed: 401 },
+    { x: -10, z: -48, rx: 56, rz: 52, tipY: -328, lx: -12, lz: -14, seed: 401 },
     // Huge West-Southwest jagged root fang (-276 m)
-    { x: -136, z: 54, rx: 46, rz: 44, yTop: -58, tipY: -276, lx: -22, lz: 14, seed: 431 },
+    { x: -136, z: 54, rx: 42, rz: 40, tipY: -276, lx: -22, lz: 14, seed: 431 },
     // East-Southeast promontory fang (-240 m)
-    { x: 138, z: 62, rx: 44, rz: 40, yTop: -58, tipY: -240, lx: 18, lz: 16, seed: 461 },
+    { x: 138, z: 62, rx: 40, rz: 36, tipY: -240, lx: 18, lz: 16, seed: 461 },
     // North-East crag fang (-212 m)
-    { x: 118, z: -108, rx: 42, rz: 38, yTop: -58, tipY: -212, lx: 16, lz: -16, seed: 491 },
+    { x: 118, z: -108, rx: 38, rz: 36, tipY: -212, lx: 16, lz: -16, seed: 491 },
     // North-West high Abbey headland fang (-258 m)
-    { x: -132, z: -120, rx: 44, rz: 40, yTop: -58, tipY: -258, lx: -18, lz: -16, seed: 521 },
+    { x: -132, z: -120, rx: 40, rz: 38, tipY: -258, lx: -18, lz: -16, seed: 521 },
   ];
   for (const rt of roots) {
-    rock.mountainRoot(rt.x, rt.z, rt.yTop, rt.tipY, rt.rx, rt.rz, spec.rootSegs, spec.rootRings, rt.seed, rt.lx, rt.lz, false);
+    const rho = Math.min(0.95, Math.hypot(rt.x, rt.z) / Math.max(1, jaggedIslandRadius(Math.atan2(rt.z, rt.x))));
+    const bellyHere = undersideBellyY(rt.x, rt.z, rho);
+    const drop = spec.detailLevel === 2 ? 24 : spec.detailLevel === 1 ? 12 : 6;
+    const scale = spec.detailLevel === 2 ? 0.84 : 1.0;
+    const yTop = Math.min(-76, bellyHere - drop);
+    rock.mountainRoot(rt.x, rt.z, yTop, rt.tipY, rt.rx * scale, rt.rz * scale, spec.rootSegs, spec.rootRings, rt.seed, rt.lx, rt.lz, false);
+  }
+
+  // 6 angular cleaved rock crag buttress blocks jutting from the mid-belly (LOD0/LOD1)
+  if (spec.detailLevel <= 1) {
+    const crags: readonly { x: number; z: number; rx: number; rz: number; tipY: number; lx: number; lz: number; seed: number }[] = [
+      { x: 62, z: 122, rx: 28, rz: 24, tipY: -178, lx: 14, lz: 16, seed: 541 },
+      { x: -58, z: 128, rx: 26, rz: 24, tipY: -168, lx: -12, lz: 14, seed: 557 },
+      { x: 184, z: -18, rx: 26, rz: 24, tipY: -162, lx: 18, lz: -4, seed: 569 },
+      { x: -182, z: -32, rx: 26, rz: 24, tipY: -174, lx: -16, lz: -6, seed: 577 },
+      { x: 18, z: -158, rx: 30, rz: 26, tipY: -186, lx: 4, lz: -18, seed: 587 },
+      { x: 64, z: -22, rx: 30, rz: 26, tipY: -204, lx: 12, lz: -6, seed: 599 },
+    ];
+    for (const c of crags) {
+      const rho = Math.min(0.95, Math.hypot(c.x, c.z) / Math.max(1, jaggedIslandRadius(Math.atan2(c.z, c.x))));
+      const bellyHere = undersideBellyY(c.x, c.z, rho);
+      const drop = spec.detailLevel === 1 ? 14 : 6;
+      const yTop = Math.min(-68, bellyHere - drop);
+      rock.mountainRoot(c.x, c.z, yTop, c.tipY, c.rx, c.rz, Math.max(6, spec.rootSegs - 2), Math.max(4, spec.rootRings - 1), c.seed, c.lx, c.lz, false);
+    }
   }
 
   // Seeded irregular clusters of razor-faceted hanging stalactites (omitted on LOD2 so 4.8 km stays >= 3.2 m depth-safe)
   const rng = new SeededRNG(77021);
-  const placedSpires: Array<{ x: number; z: number; r: number }> = roots.map((rt) => ({ x: rt.x, z: rt.z, r: Math.max(rt.rx, rt.rz) * 1.15 }));
-  const minClear = spec.detailLevel === 1 ? 12 : 5;
+  const placedSpires: Array<{ x: number; z: number; r: number }> = [
+    ...roots.map((rt) => ({ x: rt.x, z: rt.z, r: Math.max(rt.rx, rt.rz) * 1.12 })),
+    { x: 62, z: 122, r: 34 },
+    { x: -58, z: 128, r: 32 },
+    { x: 188, z: -18, r: 32 },
+    { x: -186, z: -32, r: 32 },
+    { x: 18, z: -158, r: 36 },
+    { x: 64, z: -22, r: 36 },
+  ];
+  const minClear = spec.detailLevel === 1 ? 12 : 6;
   const minorN = spec.detailLevel === 2 ? 0 : spec.minorSpireCount;
   for (let i = 0; i < minorN; i++) {
     const parent = roots[i % roots.length];
@@ -752,16 +878,16 @@ function buildFracturedUnderside(rock: Builder, spec: CitadelLodSpec): void {
     let ok = false;
     for (let attempt = 0; attempt < 18; attempt++) {
       const ang = rng.range(0, Math.PI * 2);
-      const dist = rng.range(48, 130);
+      const dist = rng.range(52, 136);
       const sx = parent.x + Math.cos(ang) * dist;
       const sz = parent.z + Math.sin(ang) * dist;
       const a = Math.atan2(sz, sx);
-      const maxR = jaggedIslandRadius(a) * 0.84;
+      const maxR = jaggedIslandRadius(a) * 0.82;
       const curR = Math.hypot(sx, sz);
       const k = curR > maxR ? maxR / curR : 1;
       px = sx * k;
       pz = sz * k;
-      rad = rng.range(10, 22);
+      rad = rng.range(10, 20);
       if (!placedSpires.some((o) => Math.hypot(o.x - px, o.z - pz) < o.r + rad + minClear)) {
         ok = true;
         break;
@@ -769,10 +895,12 @@ function buildFracturedUnderside(rock: Builder, spec: CitadelLodSpec): void {
     }
     if (!ok) continue;
     placedSpires.push({ x: px, z: pz, r: rad });
-    const depth = rng.range(85, 225);
+    const depth = rng.range(85, 205);
     const leanX = rng.range(-10, 10);
     const leanZ = rng.range(-10, 10);
-    rock.mountainRoot(px, pz, -32, -32 - depth, rad, rad * rng.range(0.78, 1.22), Math.max(5, spec.rootSegs - 3), Math.max(3, spec.rootRings - 2), 600 + i * 19, leanX, leanZ, false);
+    const bellyHere = undersideBellyY(px, pz, Math.min(1, Math.hypot(px, pz) / Math.max(1, jaggedIslandRadius(Math.atan2(pz, px)))));
+    const yStart = Math.min(-64, bellyHere - (spec.detailLevel === 1 ? 14 : 6));
+    rock.mountainRoot(px, pz, yStart, yStart - depth, rad, rad * rng.range(0.78, 1.22), Math.max(5, spec.rootSegs - 3), Math.max(3, spec.rootRings - 2), 600 + i * 19, leanX, leanZ, false);
   }
 
   // Fractured crag supporting the South Forecourt Plaza (starts at -14 m below forecourt slab for >= 6 m vertical gap)
@@ -819,7 +947,7 @@ function addJaggedDisc(
  * Walkable multi-tier decks, staircases and bridges shared by LOD visuals and the `.walk.bin` rasterizer.
  * All stairs stay <= 21.8 deg so players walk seamlessly from South Forecourt -> Tier 1 -> Tier 2 -> Tier 3.
  */
-function buildWalkableStructure(deck: Builder, rock: Builder | null, spec: CitadelLodSpec, topOnly: boolean): void {
+function buildWalkableStructure(deck: Builder, _rock: Builder | null, spec: CitadelLodSpec, topOnly: boolean): void {
   // 1. Tier 1 jagged outer deck (y = 0)
   addJaggedDisc(deck, null, 0, 0, TIER1_Y, TIER1_Y - 14, jaggedIslandRadius, spec.rimSegs, [0.96, 0.96, 0.95]);
 
@@ -830,8 +958,8 @@ function buildWalkableStructure(deck: Builder, rock: Builder | null, spec: Citad
   // 3. Asymmetric East Mid-Terrace (y = +12 m; sits cleanly East of Tier 2 [x > 114] and >= 14 m inside outer wall)
   deck.box(142, TIER1_Y, -6, 56, TIER_EAST_Y - TIER1_Y, 118, 0, [0.97, 0.96, 0.95], topOnly, { noBottom: true });
 
-  // 4. Tier 2 Asymmetric Upper City plateau (y = +22 m, shifted slightly West-North at (-22, -22))
-  addJaggedDisc(deck, rock, -22, -22, TIER2_Y, TIER1_Y, tier2Radius, Math.max(20, Math.floor(spec.rimSegs * 0.65)), [0.98, 0.98, 0.97]);
+  // 4. Tier 2 Asymmetric Upper City plateau (y = +22 m, shifted slightly West-North at (-22, -22); carved stone retaining skirt!)
+  addJaggedDisc(deck, topOnly ? null : deck, -22, -22, TIER2_Y, TIER1_Y, tier2Radius, Math.max(20, Math.floor(spec.rimSegs * 0.65)), [0.98, 0.98, 0.97]);
 
   // 5. Walkable stairs (LOD0 + walk.bin exact; LOD1 trims foot & head by 1.8 m vertically so slope never pinches <= 1.27 m; LOD2 omits low ramps)
   if (topOnly || spec.detailLevel <= 1) {
@@ -861,8 +989,12 @@ function buildWalkableStructure(deck: Builder, rock: Builder | null, spec: Citad
     } else {
       trimmedRamp(122, TIER_EAST_Y, -24, 92, TIER2_Y, -24, 14, [0.97, 0.97, 0.96]);
     }
-    // West auxiliary ramp Tier 1 -> Tier 2 (z = 24, starts at -194 clear of West curtain wall, meets Tier 2 at -148)
-    trimmedRamp(-194, TIER1_Y, 24, -148, TIER2_Y, 24, 14, [0.95, 0.95, 0.94]);
+    // West auxiliary ramp Tier 1 -> Tier 2 (z = 24; on LOD1 stops cleanly short of Tier 2 skirt for > 2 m depth margin)
+    if (!topOnly && spec.detailLevel === 1) {
+      deck.stairWedge(-190, TIER1_Y + 2.0, 24, -162, TIER2_Y - 2.0, 24, 14, TIER1_Y, [0.95, 0.95, 0.94], false);
+    } else {
+      trimmedRamp(-194, TIER1_Y, 24, -148, TIER2_Y, 24, 14, [0.95, 0.95, 0.94]);
+    }
   }
 
   // 6. Tier 3 Grand Cathedral Plinth (y = +46 m, centred at (-6, -78), 126 x 134 m; well inside Tier 2 rim)
@@ -887,6 +1019,127 @@ interface ArchBuilders {
   recess: Builder;
   slate: Builder;
   gold: Builder;
+  metal: Builder;
+  rune: Builder;
+}
+
+/**
+ * Signature Phase 7C detail inspired by `docs/phase7_reference/upf78ydl55l51.jpg`:
+ * Dramatic hanging Gothic architectural blocks (pointed-arch cliff galleries, buttressed gables,
+ * cantilevered watch-turrets, recessed lancet bays & glowing foundation rune seals) clinging DOWN
+ * the rocky cliff face below the island rim (`y = +4..-108 m`) on the South-East front hero face
+ * and South-West approach flank.
+ *
+ * Depth-safety contract: every hanging pier projects solidly >= 10 m clear of the cliff face behind it
+ * (no thin veneer shells), fine lancet recesses/buttress ribs appear on LOD0 only, and LOD2 keeps
+ * 4 thick (>= 20 m) well-separated cliff monolith gables for clean 4-6 km silhouette reading.
+ */
+function buildCliffClingingArchitecture(b: ArchBuilders, detail: 0 | 1 | 2): void {
+  const clusters: readonly {
+    angDeg: number;
+    w: number;
+    depth: number;
+    topY: number;
+    dropY: number;
+    gableH: number;
+    turret?: { side: -1 | 1; h: number; spireH: number };
+    lod2Keep?: boolean;
+    hasRune?: boolean;
+  }[] = [
+    // Primary Hero Face — South-East cliff (facing hero_ref_match & far_2km cameras!)
+    { angDeg: 26, w: 24, depth: 20, topY: 10, dropY: -78, gableH: 20, turret: { side: 1, h: 36, spireH: 28 }, lod2Keep: true, hasRune: true },
+    { angDeg: 45, w: 28, depth: 24, topY: 16, dropY: -104, gableH: 26, turret: { side: -1, h: 48, spireH: 36 }, lod2Keep: true, hasRune: true },
+    { angDeg: 64, w: 24, depth: 20, topY: 12, dropY: -86, gableH: 22, turret: { side: 1, h: 34, spireH: 26 }, lod2Keep: true, hasRune: true },
+    { angDeg: 78, w: 18, depth: 16, topY: 8, dropY: -62, gableH: 15, lod2Keep: false },
+    // Secondary Front-West Face — South-West approach cliff flanking the Main Gate & Bridge
+    { angDeg: 106, w: 20, depth: 18, topY: 10, dropY: -72, gableH: 18, turret: { side: -1, h: 34, spireH: 26 }, lod2Keep: false, hasRune: true },
+    { angDeg: 126, w: 26, depth: 22, topY: 14, dropY: -94, gableH: 24, turret: { side: 1, h: 42, spireH: 32 }, lod2Keep: true, hasRune: true },
+    { angDeg: 146, w: 20, depth: 18, topY: 8, dropY: -68, gableH: 16, lod2Keep: false },
+  ];
+
+  for (const cl of clusters) {
+    if (detail === 2 && !cl.lod2Keep) continue;
+    const a = (cl.angDeg * Math.PI) / 180;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    // Stand proudly just outside the jagged cliff rim (+6 m clearance from max local cliff bulge so
+    // cantilevered Gothic cliff galleries never acutely graze the curved rock skirt on ANY LOD!).
+    let maxLocalRim = jaggedIslandRadius(a);
+    for (const da of [-0.08, -0.04, 0.04, 0.08]) maxLocalRim = Math.max(maxLocalRim, jaggedIslandRadius(a + da));
+    const rCenter = maxLocalRim * 1.02 + cl.depth * 0.5 + 5.5;
+    const cx = ca * rCenter;
+    const cz = sa * rCenter;
+    // Outward normal points along (ca, 0, sa) -> local +Z points outward when rotY = atan2(ca, sa)
+    const rotY = Math.atan2(ca, sa);
+    const c = Math.cos(rotY);
+    const s = Math.sin(rotY);
+    const wx = (lx: number, lz: number): [number, number] => [cx + lx * c + lz * s, cz - lx * s + lz * c];
+
+    const upperBotY = cl.dropY * 0.56;
+    const upperH = cl.topY - upperBotY;
+    const lowerH = upperBotY - cl.dropY;
+
+    // 1. Upper cantilevered Gothic cliff hall block fused solidly to the cliff via a heavy corbel abutment
+    b.white.box(cx, upperBotY, cz, cl.w, upperH, cl.depth, rotY, [0.99, 0.99, 1.0], false, { noTop: true });
+    b.white.gableRoof(cx, cl.topY, cz, cl.w + 1.2, cl.gableH, cl.depth + 1.2, rotY, [1.0, 1.0, 1.0]);
+    if (detail <= 1) {
+      // Heavy flying stone arch/corbel bridge connecting the top of the cantilevered cliff gallery to the rim deck
+      const [brX, brZ] = wx(0, -(cl.depth * 0.5 + 5.0));
+      b.white.box(brX, -14, brZ, cl.w * 0.42, 14, 10, rotY, [0.95, 0.95, 0.98], false, { noTop: true });
+    }
+
+    // 2. Stepped lower hanging masonry pier narrowing down into the cloud/cliff zone like `upf78ydl55l51.jpg`
+    const lowW = cl.w * 0.66;
+    const lowD = cl.depth * 0.72;
+    b.white.box(cx, cl.dropY, cz, lowW, lowerH, lowD, rotY, [0.95, 0.95, 0.98], false, { noTop: true });
+    // Tapered Gothic corbel tail plunging downward (LOD0/LOD1 only; omitted on LOD2 so tip stays > 3.1 m wide!)
+    if (detail <= 1) {
+      b.white.pyramid(cx, cz, cl.dropY, cl.dropY - 24, lowW * 0.46, 0, 4, rotY, [0.90, 0.91, 0.95]);
+    }
+
+    // 3. Detailed LOD0 Gothic pointed-arch cliff bays, lancet windows, side buttress ribs & glowing rune anchor seal
+    if (detail === 0) {
+      const frontZ = cl.depth * 0.5;
+      // Tall recessed twin Gothic lancet bay on upper cliff face (protrude 1.45 m for oblique depth safety)
+      const [fx, fz] = wx(0, frontZ);
+      b.recess.wallPanel(fx, upperBotY + upperH * 0.16, fz, cl.w * 0.46, upperH * 0.66, 1.45, rotY);
+      const [mx, mz] = wx(0, frontZ + 1.45);
+      b.white.wallPanel(mx, upperBotY + upperH * 0.16, mz, 2.0, upperH * 0.66, 1.15, rotY);
+      // Twin flanking vertical cliff buttress ribs cleanly proud of front corners (zero shallow side overlap!)
+      for (const side of [-1, 1] as const) {
+        const [bx, bz] = wx(side * (cl.w * 0.5 + 1.4), frontZ * 0.45);
+        b.white.box(bx, upperBotY - 12, bz, 4.4, upperH + 14, 5.8, rotY, [1.0, 1.0, 1.0], false, { noBottom: true });
+        b.white.pyramid(bx, bz, cl.topY + 2, cl.topY + 14, 2.5, 0, 4, rotY, [1.0, 1.0, 1.0]);
+      }
+      // Aged-metal finial spike atop gable peak
+      b.metal.pyramid(cx, cz, cl.topY + cl.gableH, cl.topY + cl.gableH + 9, 1.2, 0, 4, rotY);
+
+      // Lower pier recessed lancet slit & glowing arcane Nghịch Thiên foundation rune collar
+      const [lfx, lfz] = wx(0, lowD * 0.5);
+      b.recess.wallPanel(lfx, cl.dropY + lowerH * 0.24, lfz, lowW * 0.34, lowerH * 0.52, 1.45, rotY);
+      if (cl.hasRune) {
+        const runeY = cl.dropY + lowerH * 0.12;
+        b.rune.box(cx, runeY, cz, lowW + 3.4, 3.0, lowD + 3.4, rotY, [1, 1, 1]);
+      }
+    }
+
+    // 4. Cantilevered slender cliff watch-turret cleanly spaced (+5.5 m air gap) beside major cliff blocks (LOD0/LOD1)
+    if (cl.turret && detail <= 1) {
+      const tw = detail === 0 ? 10.5 : 11.5;
+      const [tx, tz] = wx(cl.turret.side * (cl.w * 0.5 + tw * 0.5 + 5.5), 0);
+      const tBotY = upperBotY - 10;
+      const tTopY = cl.topY + cl.turret.h;
+      b.white.box(tx, tBotY, tz, tw, tTopY - tBotY, tw, rotY, [1.0, 1.0, 1.0]);
+      b.white.pyramid(tx, tz, tBotY, tBotY - 18, tw * 0.55, 0, 4, rotY, [0.90, 0.91, 0.95]);
+      if (detail === 0) {
+        const splitY = tTopY + cl.turret.spireH * 0.72;
+        b.white.pyramid(tx, tz, tTopY, splitY, tw * 0.66, tw * 0.18, 8, rotY);
+        b.gold.pyramid(tx, tz, splitY, tTopY + cl.turret.spireH, tw * 0.20, 0, 8, rotY);
+      } else {
+        b.white.pyramid(tx, tz, tTopY, tTopY + cl.turret.spireH, tw * 0.66, 0, 8, rotY);
+      }
+    }
+  }
 }
 
 /**
@@ -1153,6 +1406,10 @@ function buildGothicCitadel(b: ArchBuilders, spec: CitadelLodSpec, colliders: Lo
     b.white.gableRoof(0, TIER1_Y + 34, gateZ + 5.8, 22, 19, 3.6, 0, [1.0, 1.0, 1.0]);
     b.recess.wallPanel(0, TIER1_Y + 36, gateZ + 7.6, 3.8, 9.5, 0.70, 0);
     b.white.pyramid(0, gateZ + 5.8, TIER1_Y + 53, TIER1_Y + 64, 1.8, 0, 4, 0);
+    // Aged-metal portcullis arch brackets & sleek recessed rune keystone frieze on main portal
+    b.metal.box(-10.2, TIER1_Y + 26, gateZ + 4.2, 2.0, 6.0, 1.6, 0);
+    b.metal.box(10.2, TIER1_Y + 26, gateZ + 4.2, 2.0, 6.0, 1.6, 0);
+    b.rune.wallPanel(0, TIER1_Y + 32.0, gateZ + 7.6, 7.2, 1.4, 0.72, 0);
   }
   if (colliders) {
     colliders.push(
@@ -1387,6 +1644,9 @@ function buildGothicCitadel(b: ArchBuilders, spec: CitadelLodSpec, colliders: Lo
     b.recess.wallPanel(cx, TIER3_Y + 64, facadeZ, 18, 34, 0.80, 0);
     b.white.wallPanel(cx - 4.8, TIER3_Y + 64, facadeZ + 0.80, 1.5, 34, 0.75, 0);
     b.white.wallPanel(cx + 4.8, TIER3_Y + 64, facadeZ + 0.80, 1.5, 34, 0.75, 0);
+    // Aged-metal Gothic rose tracery cross & glowing rune collar over the cathedral front
+    b.metal.wallPanel(cx, TIER3_Y + 79, facadeZ + 0.80, 14, 1.6, 0.85, 0);
+    b.rune.wallPanel(cx, TIER3_Y + 55, facadeZ + 14.0, 22, 2.4, 0.90, 0);
     // Clerestory tall lancets positioned BETWEEN the flying buttress bays (zero flyer-window clash!)
     for (const side of [-1, 1] as const) {
       for (const lz of [-127, -112, -48, -32]) {
@@ -1437,7 +1697,14 @@ function buildGothicCitadel(b: ArchBuilders, spec: CitadelLodSpec, colliders: Lo
     b.white.pyramid(spX + 18, spZ + 14, TIER3_Y + naveH + 68, TIER3_Y + 286, 4.4, 0, 4, 0.25, [1.0, 1.0, 1.0]);
     b.white.pyramid(spX - 17, spZ - 13, TIER3_Y + naveH + 68, TIER3_Y + 270, 4.2, 0, 4, -0.2, [1.0, 1.0, 1.0]);
     b.gold.pyramid(spX, spZ, TIER3_Y + 286, TIER3_Y + 304, 3.0, 0, 4, 0, [1.0, 0.98, 0.90]);
+    // Aged-metal celestial spire cross & glowing rune lantern collar around the high crossing tower
+    b.metal.box(spX, TIER3_Y + 304, spZ, 1.6, 12, 1.6, 0);
+    b.metal.box(spX, TIER3_Y + 310, spZ, 8.0, 1.6, 1.6, 0);
+    b.rune.box(spX, TIER3_Y + naveH + 62, spZ, naveW + 2.6, 3.2, 42 + 2.6, 0);
   }
+
+  // ========================================================================= 6. CLIFF-CLINGING GOTHIC ARCHITECTURE
+  buildCliffClingingArchitecture(b, d);
 
   if (colliders) {
     colliders.push(
@@ -1450,54 +1717,61 @@ function buildGothicCitadel(b: ArchBuilders, spec: CitadelLodSpec, colliders: Lo
 // ----------------------------------------------------------------------------------------- seeded asymmetric satellites
 
 /**
- * Seeded, clustered asymmetric satellite rock fragments (varying sizes 8-42 m, uneven distances and heights,
- * with occasional broken masonry ruins on the largest shards).
+ * Seeded, clustered asymmetric satellite rock fragments:
+ *  - First places the 5 major chain-anchored satellite islands from `CITADEL_MAJOR_SATELLITES` so
+ *    runtime stone chains lock physically to their exact cliff & shard endpoints;
+ *  - Then scatters remaining smaller drifting shards around 4 asymmetric clusters.
  */
 function buildSeededSatellites(count: number, rockSegs: number, detail: 0 | 1 | 2): MeshPart[] {
   const rock = new Builder();
   const ruin = new Builder();
   const rng = new SeededRNG(20260702);
 
-  // 4 asymmetric cluster centres around the island (always clear of main cliff rim by >= 25 m)
+  const placedSat: Array<{ x: number; z: number; r: number }> = [];
+
+  // 1. Place the 5 deterministic chain-linked major satellite shards
+  for (let i = 0; i < Math.min(count, CITADEL_MAJOR_SATELLITES.length); i++) {
+    const s = CITADEL_MAJOR_SATELLITES[i];
+    placedSat.push({ x: s.x, z: s.z, r: s.rad });
+    const segs = Math.max(7, rockSegs);
+    rock.mountainRoot(s.x, s.z, s.topY, s.topY - s.depth, s.rad, s.rad * 0.92, segs, 5, 1100 + i * 41, (i % 2 === 0 ? 6 : -6), 4, true);
+    if (s.hasRuin && detail === 0) {
+      ruin.box(s.x, s.topY + 3, s.z, s.rad * 0.48, s.rad * 0.62, s.rad * 0.40, i * 0.7, [0.96, 0.96, 1.0], false, { noBottom: true });
+      ruin.pyramid(s.x + s.rad * 0.12, s.z, s.topY + 3 + s.rad * 0.62, s.topY + 3 + s.rad * 1.28, s.rad * 0.22, 0, 4, i * 0.7, [0.99, 0.99, 1.0]);
+    }
+  }
+
+  // 2. Scatter smaller irregular companion shards in 4 asymmetric clusters
   const clusters: readonly { angDeg: number; dist: number; yBase: number; spread: number }[] = [
-    { angDeg: 138, dist: 320, yBase: -38, spread: 48 },  // SW dramatic low-mid cluster
-    { angDeg: 22, dist: 335, yBase: -74, spread: 54 },   // ESE falling rock train
-    { angDeg: 228, dist: 325, yBase: -18, spread: 48 },  // NW high shards near Abbey cliffs
-    { angDeg: 322, dist: 345, yBase: -108, spread: 56 }, // NE distant deep fragments
+    { angDeg: 138, dist: 332, yBase: -38, spread: 52 },
+    { angDeg: 22, dist: 348, yBase: -74, spread: 56 },
+    { angDeg: 228, dist: 338, yBase: -18, spread: 52 },
+    { angDeg: 322, dist: 356, yBase: -108, spread: 58 },
   ];
 
-  const placedSat: Array<{ x: number; z: number; r: number }> = [];
-  for (let i = 0; i < count; i++) {
+  for (let i = CITADEL_MAJOR_SATELLITES.length; i < count; i++) {
     const cl = clusters[i % clusters.length];
     let cx = 0;
     let cz = 0;
     let topY = 0;
-    const big = i < 5;
-    let rad = big ? rng.range(22, 34) : rng.range(8, 16);
+    const rad = rng.range(9, 17);
     let ok = false;
     for (let attempt = 0; attempt < 16; attempt++) {
-      const ang = ((cl.angDeg + rng.range(-26, 26)) * Math.PI) / 180;
-      const dist = cl.dist + rng.range(-cl.spread * 0.4, cl.spread * 1.15);
+      const ang = ((cl.angDeg + rng.range(-28, 28)) * Math.PI) / 180;
+      const dist = cl.dist + rng.range(-cl.spread * 0.35, cl.spread * 1.15);
       cx = Math.cos(ang) * dist;
       cz = Math.sin(ang) * dist;
       topY = cl.yBase + rng.range(-48, 42);
-      // Guarantee >= 10 m separation from any neighbouring satellite shard so shards never graze each other
-      if (!placedSat.some((s) => Math.hypot(s.x - cx, s.z - cz) < s.r + rad + 10)) {
+      if (!placedSat.some((s) => Math.hypot(s.x - cx, s.z - cz) < s.r + rad + 12)) {
         ok = true;
         break;
       }
     }
     if (!ok) continue;
     placedSat.push({ x: cx, z: cz, r: rad });
-    const depth = rad * rng.range(1.9, 3.1);
-    const segs = big ? Math.max(6, rockSegs) : Math.max(5, rockSegs - 2);
-    rock.mountainRoot(cx, cz, topY, topY - depth, rad, rad * rng.range(0.75, 1.25), segs, big ? 4 : 3, 1200 + i * 37, rng.range(-8, 8), rng.range(-8, 8), true);
-
-    // Subtle Gothic masonry pinnacle ruin on the 3 largest high-flying shards (LOD0 only)
-    if (big && i < 3 && detail === 0) {
-      ruin.box(cx, topY + 2, cz, rad * 0.52, rad * 0.65, rad * 0.42, rng.range(0, Math.PI), [0.95, 0.96, 1.0], false, { noBottom: true });
-      ruin.pyramid(cx + rad * 0.14, cz, topY + 2 + rad * 0.65, topY + 2 + rad * 1.35, rad * 0.24, 0, 4, 0, [0.98, 0.98, 1.0]);
-    }
+    const depth = rad * rng.range(1.9, 3.0);
+    const segs = Math.max(5, rockSegs - 2);
+    rock.mountainRoot(cx, cz, topY, topY - depth, rad, rad * rng.range(0.76, 1.22), segs, 3, 1200 + i * 37, rng.range(-7, 7), rng.range(-7, 7), true);
   }
 
   const parts: MeshPart[] = [rock.part('DECOR_satellites_rock', MAT_UNDER_ROCK)];
@@ -1509,9 +1783,9 @@ function buildSeededSatellites(count: number, rockSegs: number, detail: 0 | 1 | 
 
 export function buildCitadelBlockout(): CitadelSourceModel {
   const lodSpecs: CitadelLodSpec[] = [
-    { rimSegs: 96, mainRings: 14, rootSegs: 12, rootRings: 7, minorSpireCount: 44, satelliteCount: 24, detailLevel: 0 },
-    { rimSegs: 56, mainRings: 9, rootSegs: 8, rootRings: 5, minorSpireCount: 28, satelliteCount: 16, detailLevel: 1 },
-    { rimSegs: 28, mainRings: 5, rootSegs: 6, rootRings: 3, minorSpireCount: 12, satelliteCount: 0, detailLevel: 2 },
+    { rimSegs: 72, mainRings: 14, rootSegs: 12, rootRings: 8, minorSpireCount: 28, satelliteCount: 24, detailLevel: 0 },
+    { rimSegs: 40, mainRings: 9, rootSegs: 8, rootRings: 5, minorSpireCount: 14, satelliteCount: 14, detailLevel: 1 },
+    { rimSegs: 24, mainRings: 5, rootSegs: 6, rootRings: 3, minorSpireCount: 0, satelliteCount: 0, detailLevel: 2 },
   ];
 
   const colliders: LocalCollider[] = [];
@@ -1523,6 +1797,8 @@ export function buildCitadelBlockout(): CitadelSourceModel {
       recess: new Builder(),
       slate: new Builder(),
       gold: new Builder(),
+      metal: new Builder(),
+      rune: new Builder(),
     };
 
     buildFracturedUnderside(underRock, spec);
@@ -1537,6 +1813,8 @@ export function buildCitadelBlockout(): CitadelSourceModel {
       arch.slate.part('DECOR_gothic_slate', MAT_SLATE_ROOF),
       arch.gold.part('DECOR_gothic_gold', MAT_GOLD_ACCENT),
     ];
+    if (arch.metal.idx.length > 0) parts.push(arch.metal.part('DECOR_gothic_metal', MAT_AGED_METAL));
+    if (arch.rune.idx.length > 0) parts.push(arch.rune.part('DECOR_gothic_rune', MAT_RUNE_GLOW));
     if (spec.satelliteCount > 0) parts.push(...buildSeededSatellites(spec.satelliteCount, spec.rootSegs - 2, spec.detailLevel));
     return parts;
   });

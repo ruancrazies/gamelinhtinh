@@ -13,10 +13,15 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { ColliderGrid } from '@shared/collision';
 import { DEFAULT_SEED } from '@shared/constants';
+import { FLOATING_ISLAND_ID } from '@shared/floatingIsland';
 import { catalogEntry, type MeshLandmarkEntry } from '@shared/meshLandmarkCatalog';
 import { meshLandmarks, type LandmarkPose, type MeshLandmarkAsset, type MeshLandmarkManifest } from '@shared/meshLandmarks';
 import { worldTime } from '@shared/worldClock';
 import type { SceneMaterialPatcher } from '../render/SceneMaterialPatcher';
+import { createCitadelMaterialSystem, type CitadelMaterialSystem } from './CitadelMaterials';
+import { FloatingIslandEffects } from './FloatingIslandEffects';
+import { FloatingIslandFoliage } from './FloatingIslandFoliage';
+import type { FoliageAssetPack } from './FoliageAssets';
 import { LandmarkImposter } from './LandmarkImposter';
 
 const DATA_URL = '/data/landmarks';
@@ -36,6 +41,10 @@ interface LiveLandmark {
   level: number;
   /** QA override of the distance-based choice (same encoding as `level`), null = automatic. */
   forced: number | null;
+  /** Phase 7C floating-citadel procedural PBR materials, Nghịch Thiên effects & Phase 4 courtyard foliage. */
+  citadelMats?: CitadelMaterialSystem;
+  islandEffects?: FloatingIslandEffects;
+  islandFoliage?: FloatingIslandFoliage;
 }
 
 export interface MeshLandmarkStats {
@@ -55,6 +64,7 @@ export class MeshLandmarkStreamer {
     private readonly renderer: THREE.WebGLRenderer,
     private readonly patcher: SceneMaterialPatcher,
     private readonly colliders: ColliderGrid,
+    private readonly foliageAssets?: FoliageAssetPack,
   ) {
     this.group.name = 'MeshLandmarks';
   }
@@ -91,13 +101,35 @@ export class MeshLandmarkStreamer {
       const max = new THREE.Vector3(...asset.boundsMax);
       const centreLocal = min.clone().add(max).multiplyScalar(0.5);
       const radius = max.clone().sub(min).length() / 2;
-      const imposter = new LandmarkImposter(centreLocal, radius, initialPose.rotationY, entry.imposterTile);
+      const imposter = new LandmarkImposter(
+        centreLocal,
+        radius,
+        initialPose.rotationY,
+        entry.imposterTile,
+        this.patcher.aerialUniforms.uAerialHorizonColor,
+        this.patcher.aerialUniforms.uAerialSkyExposure,
+      );
       const centre = imposter.centreWorld(root.position, initialPose.rotationY);
       imposter.mesh.position.copy(centre);
       this.group.add(imposter.mesh);
       this.patcher.patchMaterial(imposter.mesh.material as THREE.Material);
 
       const live: LiveLandmark = { entry, asset, root, centre, lods: asset.lods.map(() => null), loading: new Set(), imposter, level: -1, forced: null };
+      if (id === FLOATING_ISLAND_ID) {
+        const citadelMats = createCitadelMaterialSystem(this.patcher.aerialUniforms);
+        citadelMats.update(worldTime(), root.position, initialPose.rotationY);
+        const effects = new FloatingIslandEffects(citadelMats, this.patcher.aerialUniforms);
+        root.add(effects.group);
+        this.patcher.patchObject(effects.group);
+        live.citadelMats = citadelMats;
+        live.islandEffects = effects;
+        if (this.foliageAssets) {
+          const islandFoliage = new FloatingIslandFoliage(this.foliageAssets);
+          root.add(islandFoliage.group);
+          this.patcher.patchObject(islandFoliage.group);
+          live.islandFoliage = islandFoliage;
+        }
+      }
       this.live.push(live);
 
       const coarsest = asset.lods.length - 1;
@@ -117,12 +149,20 @@ export class MeshLandmarkStreamer {
       scene.traverse((o) => {
         const m = o as THREE.Mesh;
         if (!m.isMesh) return;
-        m.castShadow = true;
+        // For the massive floating citadel, only the 4 upper architecture/deck meshes cast CSM shadows
+        // on the decks (underside rock, satellites, recesses & glowing runes never cast visible deck shadows)
+        if (l.entry.id === FLOATING_ISLAND_ID) {
+          const n = m.name;
+          m.castShadow = n === 'citadel_decks' || n === 'DECOR_gothic_white' || n === 'DECOR_gothic_slate' || n === 'DECOR_gothic_gold';
+        } else {
+          m.castShadow = true;
+        }
         m.receiveShadow = true;
       });
       scene.visible = false;
       l.root.add(scene);
       scene.updateMatrixWorld(true);
+      l.citadelMats?.enhanceCitadelObject(scene);
       this.patcher.patchObject(scene);
       l.lods[k] = scene;
       return scene;
@@ -157,11 +197,14 @@ export class MeshLandmarkStreamer {
     return -1;
   }
 
-  update(camera: THREE.Vector3): void {
+  update(camera: THREE.Vector3, timeSeconds = worldTime(), sunDir?: THREE.Vector3): void {
+    let hasIslandShadow = false;
     for (const l of this.live) {
+      let curRotY = l.entry.rotationY;
       if (l.entry.poseAt) {
         const pose = meshLandmarks.poseOf(l.entry.id);
         if (pose) {
+          curRotY = pose.rotationY;
           l.root.position.set(pose.x, pose.y, pose.z);
           l.root.rotation.y = pose.rotationY;
           l.root.updateMatrixWorld(true);
@@ -169,6 +212,29 @@ export class MeshLandmarkStreamer {
           l.imposter.mesh.position.copy(l.centre);
           l.imposter.setRotationY(pose.rotationY);
         }
+      }
+      if (l.citadelMats) {
+        l.citadelMats.update(timeSeconds, l.root.position, curRotY);
+      }
+      if (l.entry.id === FLOATING_ISLAND_ID) {
+        hasIslandShadow = true;
+        const sd = sunDir ?? this.patcher.aerialUniforms.uAerialSunDir.value;
+        const sy = Math.max(sd.y, 0.45);
+        // Smoothly damp ground shadow strength when sun drops near/below horizon
+        const sunVis = THREE.MathUtils.smoothstep(sd.y, 0.04, 0.22);
+        this.patcher.csmUniforms.uIslandShadowOrigin.value.set(
+          l.root.position.x,
+          l.root.position.y,
+          l.root.position.z,
+          250, // ~500 m wide floating island shadow footprint
+        );
+        this.patcher.csmUniforms.uIslandShadowProj.value.set(
+          sd.x / sy,
+          sd.z / sy,
+          Math.cos(curRotY),
+          Math.sin(curRotY),
+        );
+        this.patcher.csmUniforms.uIslandShadowStrength.value = sunVis * 0.96;
       }
       const d = camera.distanceTo(l.centre);
       const want = l.forced ?? this.wantedLevel(l, d);
@@ -189,10 +255,21 @@ export class MeshLandmarkStreamer {
         if (s) s.visible = k === draw;
       }
       l.imposter.mesh.visible = draw === nLod;
+      if (l.islandEffects) {
+        l.islandEffects.setLodLevel(draw, nLod);
+        l.islandEffects.update(timeSeconds);
+      }
+      if (l.islandFoliage) {
+        l.islandFoliage.setLodLevel(draw);
+      }
       // Free finer LODs well out of range (the coarsest stays for re-baking and as streaming fallback)
       for (let k = 0; k < nLod - 1; k++) {
         if (l.lods[k] && d > l.entry.lodDistances[k] * 2) this.unloadLod(l, k);
       }
+    }
+    if (!hasIslandShadow) {
+      this.patcher.csmUniforms.uIslandShadowOrigin.value.w = 0;
+      this.patcher.csmUniforms.uIslandShadowStrength.value = 0;
     }
   }
 
