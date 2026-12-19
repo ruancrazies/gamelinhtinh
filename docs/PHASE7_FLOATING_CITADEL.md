@@ -21,13 +21,14 @@ Nghịch Thiên thành là một tòa thành đồ sộ trên hòn đảo bay kh
 | Đồng hồ thế giới | Một hàm chung `worldTime()` dùng cho cả client và server, hỗ trợ đóng băng (`freeze`) và đặt thời gian (`setTime`) khi debug |
 | Hồi quy & QA | `npm run qa:world` (gồm mục `13–21` trong `scripts/qaMultiLayer.ts`), `npm run qa:spells`, `npm run qa:data`, `npm run build` đều đạt; không đổi ảnh hay GPU khi chưa bật đảo |
 
-### Phần 7B — Block-out và duyệt tỷ lệ *(đã dựng — chờ chủ dự án duyệt trước khi vào 7C)*
+### Phần 7B — Block-out và duyệt tỷ lệ *(rev2 — chờ chủ dự án duyệt trước khi vào 7C)*
 
 | Hạng mục | Mục tiêu |
 | :--- | :--- |
-| Phân tích ảnh mẫu | Phân tích silhouette, tỷ lệ, vật liệu chính, chi tiết đặc trưng từ `docs/phase7_reference/` |
-| Hình khối thô | Đảo rộng `450–500 m` (nghiêng mức trên vì bay cao `900–1500 m`), đáy hình nón ngược có nhũ đá, tường thành, tháp, cổng, cầu; có mặt đi bộ trên đỉnh |
-| Ảnh duyệt | Chụp từ mặt đất ở độ cao trung vị (`~1173 m`) và `1500 m`, từ xa (`2–6 km`) và từ trên đảo; dừng chờ chủ dự án duyệt trước khi vào 7C |
+| Định hướng & phân tích ảnh mẫu | Phong cách **Gothic trắng–vàng** (ảnh mẫu chính `upf78ydl55l51.jpg`; chỉ tham khảo chi tiết cầu thang lớn/mái vòm vàng từ Anor Londo & Leyndell, không sao chép công trình nhận diện được; bỏ hẳn hướng cung điện phương Đông và đảo tím hoạt hình) |
+| Đáy đảo & bất đối xứng | Đáy đá lởm chởm gãy vỉa (flat-shaded), sâu `~250–350 m` xấp xỉ chiều cao thành, gồm `3–5` cụm nhũ đá lớn dài ngắn khác nhau + nhiều nhũ nhỏ; viền không tròn (mỏm nhô, chỗ khuyết, lộ lớp đá); mặt bằng không tròn/không đồng tâm, đá vệ tinh xếp cụm bất đối xứng có hạt giống; giữ 1 trục chính (`cầu → cổng → cầu thang lớn → thánh đường trung tâm`) |
+| Khối Gothic & tỷ lệ | Bề rộng `~480 m`, khối Gothic dày đặc dâng dần dạng kim tự tháp về thánh đường trung tâm áp đảo (cao `~1/3` cụm thành, có tháp chuông chính cao vượt mọi thứ); gian chính dài mái dốc, mặt tiền 2 tháp, chóp nhọn mảnh nhiều tầng, trụ chống bay, vòm cửa nhọn, bậc thang lớn; vàng chỉ làm điểm nhấn (`~90%` đá trắng); không trụ tròn đội nón; giảm sân trống; ngân sách block-out `LOD0` cho phép `30–60k` tam giác |
+| Ảnh duyệt & đối chiếu | Chụp đủ `9` góc (từ mặt đất ở trung vị & `1500 m`, từ xa `2–6 km`, từ trên đảo) + `1` ảnh mặt đất trùng góc ảnh mẫu chính (`blockout_hero_ref_match.png`), đặt ảnh mẫu và ảnh chụp cạnh nhau trong báo cáo; dừng chờ duyệt trước khi vào 7C |
 
 ### Phần 7C & 7D — Chi tiết, hiệu ứng, tích hợp & ngân sách *(chưa làm)*
 
@@ -64,35 +65,44 @@ Nghịch Thiên thành là một tòa thành đồ sộ trên hòn đảo bay kh
 
 ---
 
-### Phần 7B — Phân tích ảnh mẫu & Block-out (2026-12-19, chờ duyệt)
+### Phần 7B (rev2) — Phân tích ảnh mẫu & Block-out Gothic trắng–vàng (2026-12-19, chờ duyệt)
 
-#### Phân tích 10 ảnh mẫu trong `docs/phase7_reference/`
-- **Silhouette:** Đảo bay mang dáng **thoi kép bất đối xứng** (như `images.jpg`, `upf78ydl55l51.jpg`, `SHnH8dMZVPatVxRVmozyNo.jpg`): nửa dưới là khối đá hình nón ngược sâu, vát gân dọc sắc cạnh cùng chùm **nhũ đá lớn nhỏ** nhô xuống và các **mảnh đá vệ tinh** trôi quanh rìa; nửa trên là tòa thành **giật cấp nhiều tầng leo dần về trung tâm**, đạt đỉnh bằng **cụm tháp chóp nhọn trung tâm** vươn cao (không phải mái bằng phẳng).
-- **Tỷ lệ:** Chọn bề rộng mặt thành nghiêng mức trên **`480 × 424 m`** (dài **`~526 m`** Bắc–Nam tính cả cầu đá & sân tiền sảnh Nam), chiều cao tổng **`429 m`** (đáy nhũ đá `-231 m` tới đỉnh Tháp Nghịch Thiên `+198 m`, tỷ lệ rộng:cao `~1,12:1`). Với tầm bay `900–1500 m`, đường kính `480 m` tạo góc nhìn ngang `~21°` ở độ cao trung vị `1.173 m` và `~17°` ở `1.500 m` — đủ áp đảo bầu trời mà vẫn đọc rõ khối từ `2–6 km`. Bố cục trục nghi lễ 3 tầng bậc thang (`y = 0 / +20 / +42 m`, cầu thang dốc `19,6–20,1°` đi bộ liền mạch) kết hợp cảm giác đăng quang trục thẳng (`tu-dai-co-do-trung-quoc-bac-kinh.jpg.webp`, `Dark-Souls-3-Anor-Londo-Cropped.avif`, `images (2).jpg`) với độ dày kiến trúc tầng bậc và cụm tháp (`Featured-Image-Leyndell-Royal-Capital-Elden-Ring-1536x864.jpg`, `FntiU8nXEAAt5Wq.jpg`, `images (1).jpg`, `Screenshot 2026-12-19 123446.png`).
-- **Vật liệu chính (định hướng cho 7C; 7B dùng khối màu phân tách rõ):**
-  1. Đá bazan/phiến xám lạnh trầm cho đáy hình nón ngược, nhũ đá và mảnh vệ tinh.
-  2. Đá vôi/hoa cương sáng xám-kem cho tường thành, tháp, bậc thang, Đại Điện (bắt nắng bình minh tốt, tách lớp rõ trên nền trời).
-  3. Mái ngói/chóp vàng đồng cổ ánh kim nhẹ (gợi Leyndell & Tử Cấm Thành) tạo điểm nhấn tương phản với đá lạnh.
-  4. Đá đen / kim loại cũ cho gờ tầng, khung vòm, lan can, trụ cầu và trụ bay.
-- **Chi tiết đặc trưng (dành cho 7C sau khi duyệt tỷ lệ):** trụ bay Gothic sườn Đại Điện, vòm cổng song tháp, đài tròn trung tâm Tầng 2 (`Screenshot 2026-12-19 123446.png`), vòng rune phát sáng quanh lõi đáy (`SHnH8dMZVPatVxRVmozyNo.jpg`), thác nước chảy ngược từ rìa đảo, đá vệ tinh nối xích, lớp mây/sương dưới bụng đảo và cây tán vàng/tím trong sân thành.
+#### Phân tích ảnh mẫu (`docs/phase7_reference/`)
+- **Định hướng đã chốt:** **Gothic trắng–vàng nguyên bản**, lấy cảm hứng chủ đạo từ [`upf78ydl55l51.jpg`](phase7_reference/upf78ydl55l51.jpg) (tòa thành trắng vút cao trong mây với đáy đá gãy nhọn rủ sâu). Các ảnh `Dark-Souls-3-Anor-Londo-Cropped.avif`, `images (2).jpg`, `Featured-Image-Leyndell-Royal-Capital-Elden-Ring-1536x864.jpg`, `FntiU8nXEAAt5Wq.jpg` chỉ dùng để tham khảo nguyên lý chi tiết (trục cầu thang nghi lễ lớn, trụ chống bay, mái vòm vàng làm điểm nhấn), **không sao chép** bố cục hay kiến trúc nhận diện được của bất kỳ game nào. **Đã loại bỏ hoàn toàn** hướng cung điện mái ngói phương Đông (`tu-dai-co-do-trung-quoc-bac-kinh.jpg.webp`) và đảo bay tím hoạt hình (`Screenshot 2026-12-19 123446.png`).
+- **Silhouette:** Dáng **kim tự tháp Gothic bất đối xứng** trên một **mảnh núi bị nhổ bật khỏi mặt đất** (không phải cái đĩa, không tròn đồng tâm). Nửa dưới là khối vách đá phẳng cạnh sắc (flat-shaded) thót mạnh thành **5 cụm rễ núi lớn** có độ dài chênh lệch nhau (`-328 / -276 / -258 / -240 / -212 m`) kèm **44 nhũ đá nhỏ** và **24 mảnh đá vệ tinh** gom theo 4 cụm bất đối xứng có hạt giống. Nửa trên dâng dần dày đặc từ tường thành rìa vách → khu nhà tầng 1 & sân Đông (`+12 m`) → khu tu viện/nhà nguyện tầng 2 (`+22 m`) → cụm **Thánh đường trung tâm** chữ thập (`+46 .. +180 m`) với hai tháp mặt tiền lệch cao (`+246 / +228 m`) và **Tháp Chuông Chính** vươn vút tới **`+348 m`** áp đảo toàn bộ đường chân trời.
+- **Tỷ lệ:** Bề rộng thân đảo chính **`~480 m`** (bao toàn cục gồm đá vệ tinh `662 × 647 m`); tổng chiều cao đứng **`676 m`** (`-328 m` rễ núi tới `+348 m` chóp Tháp Chuông Chính — chiều sâu đáy xấp xỉ chiều cao phần thành, tỷ lệ `0,94:1`). Trục nghi lễ giữ hướng nhìn rõ ràng: `Sân Tiền Sảnh Nam (z = +288) → Cầu Đá vòm nhọn → Cổng Chính song tháp (z = +190) → Đại Thang 1→2 (19,5°) → Khải Hoàn Môn vòm nhọn → Đại Thang Thánh Đường 2→3 (21,8°) → Cổng Thánh Đường & Tháp Chuông Chính`.
+- **Vật liệu chính (bảng màu rev2; sang 7C thay bằng trim sheet PBR):**
+  1. **Đá trắng / đá vôi sáng (`~90%` khối kiến trúc):** toàn bộ thân tường, nhà, trụ chống bay, mặt tiền tháp, gờ vòm nhọn.
+  2. **Đá xám lạnh tối hốc sâu & mái đá phiến xám xanh:** ô cửa sổ lancet cao mảnh, hốc cổng, mái dốc chữ A tạo nhịp dọc Gothic tương phản mạnh với đá trắng.
+  3. **Vàng ánh kim (chỉ làm điểm nhấn):** đúng `3` mái vòm nhọn (Đông, Tu viện Tây, Hậu cung Bắc), đầu chóp một số tháp chính và sống nóc mái Thánh đường.
+  4. **Đá núi xám xanh vỉa tầng góc cạnh:** toàn bộ vách đá rìa đảo, 5 cụm rễ núi, nhũ đá và đá vệ tinh.
+- **Chi tiết đặc trưng (7B đã có khối thô; 7C làm chi tiết bề mặt & hiệu ứng):** vòm nhọn thực thông hành, trụ chống bay 2 tầng (`12` cụm dọc thân Thánh đường), cầu nối trên cao giữa các tầng, cụm kim chóp nhọn quanh đỉnh Tháp Chuông; sang 7C bổ sung trim sheet đá/vàng/kim loại, thác nước chảy ngược, vòng rune, xích đá nối vệ tinh, mây đáy đảo, cây cỏ Giai đoạn 4 và bóng đổ mặt đất.
 
-#### Kết quả Block-out 7B
+#### Đối chiếu ảnh mẫu chính và ảnh chụp mặt đất góc tương đương (`blockout_hero_ref_match.png`)
+
+| Ảnh mẫu chính (`docs/phase7_reference/upf78ydl55l51.jpg`) | Block-out 7B rev2 từ mặt đất (`docs/phase7_shots/blockout_hero_ref_match.png`, `noon`, cách `2,47 km`, độ cao `1.054 m`) |
+| :---: | :---: |
+| ![Ảnh mẫu chính Gothic trắng trong mây](phase7_reference/upf78ydl55l51.jpg) | ![Block-out 7B rev2 từ mặt đất góc 3/4](phase7_shots/blockout_hero_ref_match.png) |
+
+#### Kết quả Block-out 7B rev2
 
 | Hạng mục | Kết quả | Đạt? |
 | :--- | :--- | :---: |
-| Kích thước & bố cục | Mặt thành `480 × 424 m` (+ Cầu Đá `54 m` & Sân Tiền Sảnh Nam → dài `526 m`), cao `429 m` (`-231 .. +198 m`): đáy nón ngược có `14` nhũ đá + mỏm tiền sảnh + `8` đá vệ tinh; `3` tầng bậc thang (`0 / +20 / +42 m`), tường ngoài khép kín, `10` tháp canh, Cổng Chính song tháp (`90 m`), `10` cánh điện mái vàng, `4` tháp nội thành (`128–140 m`), Đại Điện chữ thập có trụ bay + `2` tháp mặt tiền (`162 m`) + Tháp Trung Tâm (`198 m`) | ĐẠT |
-| Hình học, LOD & draw call (`npm run build:landmarks`) | Gộp theo vật liệu (`5–6` draw call): `LOD0` **`8.002` tris** (`156,1 KB`), `LOD1` **`4.574` tris** (`100,8 KB`), `LOD2` **`1.524` tris** (`38,6 KB`); `walk.bin` `244 × 267 @ 2 m` (`yStep = 4,17 mm`); giấy phép tự tạo trong `CREDITS.md` hợp lệ | ĐẠT |
-| Đứng & đi bộ trên đảo | `teleportOnto(0, 285)` trong trình duyệt đặt nhân vật đúng mặt Sân Tiền Sảnh (`deck offset = 0,001 m`); 3 cầu thang dốc `19,6–20,1°` đi liền mạch từ Tầng 1 → Tầng 3 qua vòm Cổng Chính (`24 m` rộng) | ĐẠT |
-| Chuyển LOD & Impostor | Kiểm chứng trong Chrome: `298–553 m` (`LOD0`), `1.283–2.052 m` (`LOD1`), `2.326–4.070 m` (`LOD2`), `6.069 m` (`imposter`, `2` tris) | ĐẠT |
-| Ảnh duyệt (`docs/phase7_shots/`) | 9 ảnh: từ mặt đất ở trung vị `1.173 m` (`blockout_ground_median.png`, `blockout_ground_horizon_median.png`) và `1.500 m` (`blockout_ground_1500m.png`, `blockout_ground_horizon_1500m.png`); từ xa `2 / 4 / 6 km` lúc bình minh (`blockout_far_2km.png`, `blockout_far_4km.png`, `blockout_far_6km.png`); trên đảo (`blockout_on_island_gate.png`, `blockout_on_island_overview.png`) | CHỜ DUYỆT |
+| Đáy đảo lởm chởm (không đĩa, không đất sét mượt) | Chiều sâu **`-328,0 m`** (xấp xỉ chiều cao thành `+348,0 m`); viền không tròn gồm các mỏm nhô & vịnh đá gãy; vỏ đá **flat-shaded** lộ vỉa tầng + `5` cụm rễ núi tách rõ (`-328 / -276 / -258 / -240 / -212 m`) + `44` nhũ đá phụ + mỏm đá Tiền Sảnh (`-155 m`) | ĐẠT |
+| Bất đối xứng & trục nghi lễ | Mặt bằng không tròn, không đồng tâm (Tầng 2 lệch Tây-Bắc, sân trung gian phía Đông `+12 m`); `24` đá vệ tinh sinh bằng `SeededRNG` gom thành `4` cụm kích thước và khoảng cách khác nhau; giữ rõ 1 trục nghi lễ `Cầu → Cổng → Đại Thang → Thánh Đường` | ĐẠT |
+| Khối kiến trúc Gothic trắng–vàng | Hoàn toàn **không còn trụ tròn đội nón** hay mái phương Đông; khu dân cư/tu viện/nhà nguyện dày đặc, giảm mạnh sân trống, có cầu nối trên cao giữa các tầng; Thánh đường trung tâm mái dốc `+180 m`, `12` trụ chống bay 2 tầng, `2` tháp mặt tiền bất đối xứng (`+246 / +228 m`), Tháp Chuông Chính **`+348 m`**; vàng chỉ nhấn `3` mái vòm nhọn, đầu chóp và sống mái | ĐẠT |
+| Hình học, LOD & draw call (`npm run build:landmarks`) | Gộp theo vật liệu (`6–8` draw call): `LOD0` **`29.727` tris** (`1.264,1 KB`), `LOD1` **`12.079` tris** (`499,0 KB`), `LOD2` **`3.389` tris** (`139,2 KB`); `walk.bin` `273 × 316 @ 2 m` (`yStep = 5,71 mm`); giấy phép tự tạo trong `CREDITS.md` hợp lệ | ĐẠT |
+| Đi bộ liền mạch trên các tầng | Kiểm chứng bằng `teleportOnto()` trong Chrome: Tiền Sảnh `0,002 m`, Tầng 1 `+4,468 m`, Tầng 2 `+22,002 m`, Tầng 3 `+30,802 m`; tất cả cầu thang dốc `17,4–21,8°`, vòm Cổng Chính `21 × 30 m` thông hành | ĐẠT |
+| Chuyển LOD & Impostor | Kiểm chứng trong Chrome (`lodDistances: [1350, 3000, 4800]`): `291–683 m` (`LOD0`), `1.321–2.466 m` (`LOD1`), `4.048 m` (`LOD2`), `6.046 m` (`imposter`, `2` tris) | ĐẠT |
+| Bộ 10 ảnh duyệt (`docs/phase7_shots/`) | Đủ 9 góc cũ (`blockout_ground_median.png`, `blockout_ground_1500m.png`, `blockout_ground_horizon_median.png`, `blockout_ground_horizon_1500m.png`, `blockout_far_2km.png`, `blockout_far_4km.png`, `blockout_far_6km.png`, `blockout_on_island_gate.png`, `blockout_on_island_overview.png`) + ảnh đối chiếu mặt đất **`blockout_hero_ref_match.png`** | CHỜ DUYỆT |
 | Hồi quy khi tắt đảo | `enabledByDefault: false` (chỉ bật bằng `?ml=citadel`); không có `?ml=` thì không tải gì; `qa:world`, `qa:spells`, `qa:data`, `npm run build` đạt | ĐẠT |
 
 ## Cách hoạt động
 
-### Phần 7B — Block-out Nghịch Thiên thành
-- **`scripts/lib/citadelBlockout.ts` & `scripts/buildMeshLandmarks.ts`:** generator khối thô thuần TypeScript, gộp mesh theo `5` vật liệu (`citadel_under_rock`, `citadel_deck_stone`, `citadel_wall_stone`, `citadel_dark_trim`, `citadel_gold_roof`) + `DECOR_satellites`. Đáy đá, 3 bậc sân, cầu và cầu thang tạo thành thân đặc và lớp đi bộ (`WALK`); tường, tháp, mái và vòm cổng dùng prefix `DECOR_` kết hợp collider hộp/trụ (`COL_BOX`/`COL_CYL`) để lối cổng `24 m` thông hành mà vẫn chặn va chạm chính xác.
-- **`src/shared/meshLandmarkCatalog.ts`:** đăng ký `NGHICH_THIEN_CITADEL` gắn `poseAt: islandPose`, ngưỡng `lodDistances: [900, 2200, 4200]`, `imposterMaxDistance: 16000`, `imposterTile: 96`, `enabledByDefault: false` (bật tạm bằng `?ml=citadel` để duyệt 7B; bật mặc định ở 7D).
-- **`scripts/qaPhase7BlockoutShots.ts`:** tự tìm hai mốc thời gian thực trên quỹ đạo có độ cao `1.173 m` (trung vị) và `1.500 m` trên đất liền khô, rồi chụp đủ 9 góc duyệt vào `docs/phase7_shots/` bằng Chrome GPU thật.
+### Phần 7B (rev2) — Block-out Nghịch Thiên thành
+- **`scripts/lib/citadelBlockout.ts` & `scripts/buildMeshLandmarks.ts`:** generator khối thô Gothic trắng–vàng thuần TypeScript, gộp mesh theo `6` vật liệu chính (`citadel_under_rock`, `citadel_deck_stone`, `citadel_white_stone`, `citadel_recess_stone`, `citadel_slate_roof`, `citadel_gold_accent`) + `2` nhóm vệ tinh (`DECOR_satellites_rock`, `DECOR_satellites_ruin`). Toàn bộ đá đáy đảo, 5 cụm rễ núi, nhũ đá và mảnh vệ tinh dựng bằng `flatQuad` / `flatTri` (không dùng chung đỉnh giữa các mặt) để giữ pháp tuyến phẳng góc cạnh sắc nét. Đáy đá, 4 bậc đi bộ (`0 / +12 / +22 / +46 m`), cầu và đại thang tạo thành thân đặc và lớp đi bộ (`WALK`); kiến trúc phía trên dùng prefix `DECOR_` kết hợp collider hộp (`COL_BOX`) để lối vòm nhọn Cổng Chính thông hành hoàn toàn.
+- **`src/shared/meshLandmarkCatalog.ts`:** đăng ký `NGHICH_THIEN_CITADEL` gắn `poseAt: islandPose`, ngưỡng `lodDistances: [1350, 3000, 4800]`, `imposterMaxDistance: 16000`, `imposterTile: 96`, `enabledByDefault: false` (bật tạm bằng `?ml=citadel` để duyệt 7B; bật mặc định ở 7D).
+- **`scripts/qaPhase7BlockoutShots.ts`:** tự tìm 3 mốc thời gian thực trên quỹ đạo khô ráo (`1.173 m` trung vị, `1.500 m`, và `~1.054 m` có đường chân trời thoáng hướng 3/4 Đông-Nam cho ảnh đối chiếu `blockout_hero_ref_match.png`), chụp đủ 10 ảnh duyệt vào `docs/phase7_shots/` và kiểm tra đứng trên cả 4 tầng bằng Chrome GPU thật.
 
 ### Phần 7A — Chuyển động của đảo, địa điểm mesh di động & quán tính rời đảo
 - **`src/shared/worldClock.ts`:** đồng hồ thế giới dùng chung (`worldTime`, `setWorldTime`, `freezeWorldTime`, `advanceWorldTime`, `isWorldTimeFrozen`, `resetWorldClock`), không phụ thuộc Three.js/DOM, để client và server headless đọc cùng thời gian thế giới và đóng băng/đặt mốc thời gian khi debug hoặc chụp shot.
@@ -110,8 +120,8 @@ Nghịch Thiên thành là một tòa thành đồ sộ trên hòn đảo bay kh
 
 ## Việc còn tồn
 
-- Phần 7B đã dựng xong block-out và 9 ảnh duyệt, **đang chờ chủ dự án duyệt hình khối & tỷ lệ** trước khi triển khai 7C (chi tiết module, trim sheet PBR, thác ngược, rune, xích đá, mây đáy, cây cỏ Giai đoạn 4, bóng chiếu) và 7D (bật mặc định, mini-map/bản đồ `M`, bookmark `S2`, đo `qa:perf`).
-- Ở LOD2 block-out hiện còn `minSurfaceGap = 0,48 m` tại đường nối đáy tường với mặt sân `y = 0`; sang 7C sẽ cho chân tường ăn sâu xuống thân đảo để `minSurfaceGap ≥ 2,5 m`.
+- Phần 7B (rev2) đã dựng xong block-out Gothic trắng–vàng bất đối xứng và đủ `10` ảnh duyệt (kèm đối chiếu trực diện với ảnh mẫu chính), **đang chờ chủ dự án duyệt hình khối & tỷ lệ** trước khi triển khai 7C (chi tiết module, trim sheet PBR, thác ngược, rune, xích đá, mây đáy, cây cỏ Giai đoạn 4, bóng chiếu) và 7D (bật mặc định, mini-map/bản đồ `M`, bookmark `S2`, đo `qa:perf`).
+- Ở `LOD2` block-out hiện báo `minSurfaceGap = 0,04 m` tại vùng giao cắt giữa rìa deck và mép vách đá tầng trên; sang 7C sẽ tối ưu độ tách bề mặt ở `LOD2` (`≥ 2 m`) khi làm mesh chi tiết.
 - Chưa có cơ chế gameplay để người chơi tự lên đảo (chỉ có lệnh debug `__HUB_CITY__.island.teleportOnto()`).
 - Quái và NPC trên đảo ngoài phạm vi Giai đoạn 7.
 

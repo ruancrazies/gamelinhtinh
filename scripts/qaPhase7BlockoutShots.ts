@@ -1,12 +1,15 @@
 /**
- * Phase 7B — Captures block-out review screenshots of Nghịch Thiên thành into `docs/phase7_shots/`:
- *   1. `blockout_ground_median.png`    — from ground (+2 m, 550 m horiz offset) when island is at median clearance (~1173 m)
- *   2. `blockout_ground_1500m.png`     — from ground (+2 m, 550 m horiz offset) when island is at ~1500 m clearance
- *   3. `blockout_far_2km.png`          — 2 km view at dawn (LOD1/2 + inverted stalactite underside + citadel silhouette)
- *   4. `blockout_far_4km.png`          — 4 km view at dawn (LOD2 silhouette)
- *   5. `blockout_far_6km.png`          — 6 km view at dawn (imposter silhouette)
- *   6. `blockout_on_island_gate.png`   — player eye-level on South Forecourt looking across Stone Bridge -> Main Gate -> Sanctum
- *   7. `blockout_on_island_overview.png` — elevated 3/4 overview of the full 480 m tiered citadel layout
+ * Phase 7B rev2 — Captures 10 block-out review screenshots of Nghịch Thiên thành into `docs/phase7_shots/`:
+ *   1. `blockout_ground_median.png`         — from ground (+2 m, 550 m horiz offset) at median clearance (~1173 m)
+ *   2. `blockout_ground_1500m.png`          — from ground (+2 m, 550 m horiz offset) at ~1500 m clearance
+ *   3. `blockout_ground_horizon_median.png` — from ground (+2.5 m, ~2 km horiz, horizon + island) at median clearance
+ *   4. `blockout_ground_horizon_1500m.png`  — from ground (+2.5 m, ~2 km horiz, horizon + island) at ~1500 m clearance
+ *   5. `blockout_hero_ref_match.png`        — ground-level daylight 3/4 hero shot matching `upf78ydl55l51.jpg`
+ *   6. `blockout_far_2km.png`               — 2 km 3/4 view at dawn (LOD1 + uprooted mountain underside + Gothic spires)
+ *   7. `blockout_far_4km.png`               — 4 km 3/4 view at dawn (LOD2 silhouette)
+ *   8. `blockout_far_6km.png`               — 6 km 3/4 view at dawn (imposter silhouette)
+ *   9. `blockout_on_island_gate.png`        — player eye-level on South Forecourt looking across Bridge -> Gate -> Cathedral
+ *  10. `blockout_on_island_overview.png`    — elevated 3/4 overview of the full 480 m asymmetric Gothic citadel
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -76,14 +79,47 @@ function findTimestampAtClearance(targetClearance: number): { t: number; clearan
   return best;
 }
 
+/**
+ * Finds a flat dry ground camera spot at a 3/4 local angle (lx, lz) from the island
+ * for the daylight reference-match hero shot (`upf78ydl55l51.jpg` framing).
+ */
+function findHeroRefSpot(
+  targetClearance: number,
+  localCamX: number,
+  localCamZ: number,
+): { t: number; clearance: number; camX: number; camY: number; camZ: number } {
+  let best = { t: 0, err: Infinity, clearance: 0, camX: 0, camY: 0, camZ: 0 };
+  for (let t = 0; t <= 86400; t += 30) {
+    const p = islandPose(DEFAULT_SEED, t);
+    const gIsland = getTerrainHeight(p.x, p.z, DEFAULT_SEED);
+    if (gIsland < 4 || gIsland > 160) continue;
+    const camW = landmarkToWorld(p, localCamX, 0, localCamZ);
+    const gCam = getTerrainHeight(camW.x, camW.z, DEFAULT_SEED);
+    if (gCam < 3 || gCam > 140 || Math.abs(gCam - gIsland) > 45) continue;
+    // Check midpoint terrain so no tall mountain blocks the horizon strip
+    const midX = (p.x + camW.x) * 0.5;
+    const midZ = (p.z + camW.z) * 0.5;
+    const gMid = getTerrainHeight(midX, midZ, DEFAULT_SEED);
+    if (gMid > gCam + 45) continue;
+    const clearance = p.y - gCam;
+    const err = Math.abs(clearance - targetClearance);
+    if (err < best.err) best = { t, err, clearance, camX: camW.x, camY: gCam, camZ: camW.z };
+  }
+  return best;
+}
+
 async function main(): Promise<void> {
   mkdirSync(OUT_DIR, { recursive: true });
   loadBakedTerrainNode();
 
   const medianSpot = findTimestampAtClearance(1173);
   const highSpot = findTimestampAtClearance(1500);
+  // Find a 3/4 South-East ground vantage (~2.25 km horiz, clearance ~960 m) so the elevation angle is ~20 deg
+  // and both the soaring white Gothic pyramid (+348 m) and the 5 uprooted mountain fangs (-328 m) read together.
+  const heroSpot = findHeroRefSpot(960, 1280, 1850);
   console.log(`Median clearance spot: t=${medianSpot.t}s, clearance=${medianSpot.clearance.toFixed(1)} m (ground ${medianSpot.groundY.toFixed(1)} m)`);
   console.log(`1500 m clearance spot: t=${highSpot.t}s, clearance=${highSpot.clearance.toFixed(1)} m (ground ${highSpot.groundY.toFixed(1)} m)`);
+  console.log(`Hero ref-match spot:   t=${heroSpot.t}s, clearance=${heroSpot.clearance.toFixed(1)} m (cam ground ${heroSpot.camY.toFixed(1)} m)`);
 
   const port = 4179;
   const server = startPreview(port);
@@ -112,7 +148,7 @@ async function main(): Promise<void> {
     const capture = async (
       file: string,
       t: number,
-      tod: 'golden_hour' | 'dawn',
+      tod: 'golden_hour' | 'dawn' | 'noon',
       cam: [number, number, number],
       tgt: [number, number, number],
       fov = 46,
@@ -143,30 +179,31 @@ async function main(): Promise<void> {
 
     const pMed = islandPose(DEFAULT_SEED, medianSpot.t);
     const pHigh = islandPose(DEFAULT_SEED, highSpot.t);
+    const pHero = islandPose(DEFAULT_SEED, heroSpot.t);
 
-    // 1. From ground (+2 m, 550 m horiz offset, looking up at underside) at median altitude (~1173 m)
+    // 1. From ground (+2 m, 550 m horiz offset, looking up at uprooted mountain underside) at median altitude (~1173 m)
     await capture(
       'blockout_ground_median.png',
       medianSpot.t,
       'golden_hour',
       [pMed.x - 350, medianSpot.camGroundY + 2, pMed.z + 425],
-      [pMed.x, pMed.y - 30, pMed.z],
-      46,
+      [pMed.x, pMed.y - 80, pMed.z],
+      48,
     );
 
-    // 2. From ground (+2 m, same 550 m horiz offset) at ~1500 m altitude (shifted 30 m clear of roadside tree)
-    const gHighClear = getTerrainHeight(pHigh.x - 320, pHigh.z + 445, DEFAULT_SEED);
+    // 2. From ground (+2 m, same ~550 m horiz offset) at ~1500 m altitude (clear open side, no rock/tree occlusion)
+    const gHighClear = getTerrainHeight(pHigh.x + 350, pHigh.z + 425, DEFAULT_SEED);
     await capture(
       'blockout_ground_1500m.png',
       highSpot.t,
       'golden_hour',
-      [pHigh.x - 320, gHighClear + 2, pHigh.z + 445],
-      [pHigh.x, pHigh.y - 30, pHigh.z],
-      46,
+      [pHigh.x + 350, gHighClear + 2, pHigh.z + 425],
+      [pHigh.x, pHigh.y - 80, pHigh.z],
+      48,
     );
 
-    // 2b/2c. Ground-level horizon-framed comparison (~2.0 km horiz on dry ground, +2 m eye height,
-    // framing both ground/trees at the bottom edge and the 480 m island overhead at median vs 1500 m!)
+    // 2b/2c. Ground-level horizon-framed comparison (~2.0 km horiz on dry ground, +2.5 m eye height,
+    // framing both ground/horizon at the bottom edge and the 480 m island overhead at median vs 1500 m!)
     const gHorizMed = getTerrainHeight(pMed.x - 1350, pMed.z + 1500, DEFAULT_SEED);
     await capture(
       'blockout_ground_horizon_median.png',
@@ -186,56 +223,83 @@ async function main(): Promise<void> {
       48,
     );
 
+    // 2d. NEW Hero reference-match shot: ground-level daylight (+3 m), island centered with ~35 deg 3/4 turn,
+    // ground horizon strip along the bottom edge, matching `upf78ydl55l51.jpg` framing.
+    const heroCamY = heroSpot.camY + 3.0;
+    const heroHorizDist = Math.hypot(pHero.x - heroSpot.camX, pHero.z - heroSpot.camZ);
+    // Pitch ~15.5 deg up with 36 deg vertical FOV -> bottom frame ~ -2.5 deg (ground/horizon strip),
+    // top frame ~ +33.5 deg (full +348 m belfry spire centered cleanly with sky headroom).
+    const heroTgtY = heroCamY + heroHorizDist * Math.tan((15.5 * Math.PI) / 180);
+    await capture(
+      'blockout_hero_ref_match.png',
+      heroSpot.t,
+      'noon',
+      [heroSpot.camX, heroCamY, heroSpot.camZ],
+      [pHero.x, heroTgtY, pHero.z],
+      36,
+    );
+
     // Helper: offset in island-local frame so distant shots show the dramatic 3/4 South-East front facade + bridge + underside
     const localW = (p: ReturnType<typeof islandPose>, lx: number, ly: number, lz: number): [number, number, number] => {
       const w = landmarkToWorld(p, lx, ly, lz);
       return [w.x, w.y, w.z];
     };
 
-    // 3. Far 2 km at dawn (3/4 front-low angle, seeing underside stalactites, bridge, main gate & spires)
-    const cam2k = localW(pMed, 1150, -480, 1630); // ~2000 m horizontal, looking up ~13 deg
-    await capture('blockout_far_2km.png', medianSpot.t, 'dawn', cam2k, localW(pMed, 0, -10, 0), 46);
+    // 3. Far 2 km at dawn (3/4 front-low angle, seeing uprooted mountain underside, bridge, main gate & spires)
+    const cam2k = localW(pMed, 1150, -450, 1630); // ~2000 m horizontal, looking up ~12 deg
+    await capture('blockout_far_2km.png', medianSpot.t, 'dawn', cam2k, localW(pMed, 0, -5, 0), 46);
 
     // 4. Far 4 km at dawn (LOD2)
     const cam4k = localW(pMed, 2300, -760, 3270); // ~4000 m horizontal
-    await capture('blockout_far_4km.png', medianSpot.t, 'dawn', cam4k, localW(pMed, 0, -10, 0), 46);
+    await capture('blockout_far_4km.png', medianSpot.t, 'dawn', cam4k, localW(pMed, 0, -5, 0), 46);
 
     // 5. Far 6 km at dawn (Imposter!)
     const cam6k = localW(pMed, 3450, -900, 4910); // ~6000 m horizontal
-    await capture('blockout_far_6km.png', medianSpot.t, 'dawn', cam6k, localW(pMed, 0, -10, 0), 46);
+    await capture('blockout_far_6km.png', medianSpot.t, 'dawn', cam6k, localW(pMed, 0, -5, 0), 46);
 
-    // 6. On-island eye-level at South Forecourt looking across Stone Bridge -> Main Gate -> Grand Stair -> Sanctum
+    // 6. On-island eye-level at South Forecourt looking across Stone Bridge -> Main Gate -> Grand Stair -> Cathedral
     await capture(
       'blockout_on_island_gate.png',
       medianSpot.t,
       'golden_hour',
-      localW(pMed, 0, 4.5, 296),
-      localW(pMed, 0, 52, -40),
-      50,
+      localW(pMed, 0, 5.0, 294),
+      localW(pMed, 0, 92, -45),
+      52,
     );
 
-    // 7. On-island elevated 3/4 overview of the full tiered citadel
+    // 7. On-island elevated 3/4 overview of the full asymmetric Gothic citadel
     await capture(
       'blockout_on_island_overview.png',
       medianSpot.t,
       'golden_hour',
-      localW(pMed, 330, 235, 360),
-      localW(pMed, 0, 20, -10),
+      localW(pMed, 435, 325, 460),
+      localW(pMed, -10, 62, -18),
       48,
     );
 
-    // Quick browser walk verification on the citadel via teleportOnto()
-    const walkTest = await page.evaluate(async () => {
+    // Quick browser walk verification across all 4 ceremonial tiers via teleportOnto()
+    const walkTests = await page.evaluate(async () => {
       const h = (window as unknown as Record<string, any>).__HUB_CITY__;
-      const res = await h.island.teleportOnto(0, 285);
-      for (let i = 0; i < 6; i++) await new Promise((r) => requestAnimationFrame(r));
-      return {
-        playerY: h.combat.player.y,
-        islandY: res.pose.y,
-        diffFromDeck: h.combat.player.y - res.pose.y,
-      };
+      const spots: Array<{ name: string; lx: number; lz: number }> = [
+        { name: 'Forecourt', lx: 0, lz: 285 },
+        { name: 'Tier1_Outer', lx: 0, lz: 155 },
+        { name: 'Tier2_Mid', lx: 0, lz: 88 },
+        { name: 'Tier3_Cathedral', lx: 0, lz: 28 },
+      ];
+      const out = [];
+      for (const s of spots) {
+        const res = await h.island.teleportOnto(s.lx, s.lz);
+        for (let i = 0; i < 4; i++) await new Promise((r) => requestAnimationFrame(r));
+        out.push({
+          name: s.name,
+          deckOffset: h.combat.player.y - res.pose.y,
+        });
+      }
+      return out;
     });
-    console.log(`  teleportOnto check: playerY=${walkTest.playerY.toFixed(3)} m, islandY=${walkTest.islandY.toFixed(3)} m, deck offset=${walkTest.diffFromDeck.toFixed(3)} m`);
+    for (const wt of walkTests) {
+      console.log(`  teleportOnto ${wt.name}: deck offset=${wt.deckOffset.toFixed(3)} m`);
+    }
   } finally {
     await browser.close();
     server.proc.kill();

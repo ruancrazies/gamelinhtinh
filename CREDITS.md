@@ -57,7 +57,7 @@ Mesh của địa điểm được dựng và nén bằng `npm run build:landmar
 | Mã nội bộ | Nguồn | Tác giả | Giấy phép | Vai trò |
 | :--- | :--- | :--- | :--- | :--- |
 | `phase6_test_platform` | Sinh bằng mã nguồn (`buildTestPlatform` trong `scripts/buildMeshLandmarks.ts`) | Dự án Hub City | CC0 1.0 Universal | Bệ đá lơ lửng có dốc lên, dùng để nghiệm thu va chạm đa tầng, LOD và impostor của Giai đoạn 6 (chỉ bật bằng `?ml=test`) |
-| `nghich_thien_citadel` | Tự tạo bằng code (`buildCitadelBlockout` trong `scripts/lib/citadelBlockout.ts`) | Dự án Hub City | CC0 1.0 Universal | Khối thô (block-out) Nghịch Thiên thành (~480 m) của Giai đoạn 7B (đáy hình nón ngược có nhũ đá, 3 tầng thành, tường, tháp, cổng, cầu, Đại Điện) |
+| `nghich_thien_citadel` | Tự tạo bằng code (`buildCitadelBlockout` trong `scripts/lib/citadelBlockout.ts`) | Dự án Hub City | CC0 1.0 Universal | Khối thô (block-out rev2) Nghịch Thiên thành phong cách Gothic trắng–vàng bất đối xứng (`~480 m`, đáy đá rễ núi `-328 m`, Tháp Chuông Chính `+348 m`, 4 tầng đi bộ) |
 
 ---
 

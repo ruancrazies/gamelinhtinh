@@ -40,9 +40,9 @@ export const NGHICH_THIEN_CITADEL: MeshLandmarkEntry = {
   z: 0,
   rotationY: 0,
   poseAt: islandPose,
-  // Large 480 m floating citadel: LOD0 on/near island, LOD1 from ground looking up (1.1-1.6 km),
-  // LOD2 at medium range (2-4.2 km), full-sphere octahedral imposter out to 16 km.
-  lodDistances: [900, 2200, 4200],
+  // Large 480 m Gothic floating citadel: LOD0 on/near island, LOD1 from ground & 2-2.8 km hero range,
+  // LOD2 at medium range (2.8-4.8 km), full-sphere octahedral imposter out to 16 km.
+  lodDistances: [1350, 3000, 4800],
   imposterMaxDistance: 16000,
   imposterTile: 96,
   // Phase 7B block-out stays off by default (`?ml=citadel` enables it); Phase 7D turns it on.
