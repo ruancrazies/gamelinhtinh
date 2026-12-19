@@ -5,6 +5,7 @@
  * `PHASE6_TEST_PLATFORM` is the Phase 6 acceptance mesh: a floating stone platform with a ramp, on flat dry land of
  * region [1] 890 m east of Hub City. It is OFF in the normal game; `?ml=test` (client) or QA scripts turn it on.
  */
+import { FLOATING_ISLAND_ID, islandPose } from './floatingIsland.ts';
 import type { MeshLandmarkPlacement } from './meshLandmarks.ts';
 
 export interface MeshLandmarkEntry extends MeshLandmarkPlacement {
@@ -31,7 +32,24 @@ export const PHASE6_TEST_PLATFORM: MeshLandmarkEntry = {
   enabledByDefault: false,
 };
 
-export const MESH_LANDMARK_CATALOG: readonly MeshLandmarkEntry[] = [PHASE6_TEST_PLATFORM];
+export const NGHICH_THIEN_CITADEL: MeshLandmarkEntry = {
+  id: FLOATING_ISLAND_ID,
+  // Placeholder static fallback; live pose is always evaluated via `poseAt(seed, worldTime())` after terrain init.
+  x: 0,
+  y: 1200,
+  z: 0,
+  rotationY: 0,
+  poseAt: islandPose,
+  // Large 480 m floating citadel: LOD0 on/near island, LOD1 from ground looking up (1.1-1.6 km),
+  // LOD2 at medium range (2-4.2 km), full-sphere octahedral imposter out to 16 km.
+  lodDistances: [900, 2200, 4200],
+  imposterMaxDistance: 16000,
+  imposterTile: 96,
+  // Phase 7B block-out stays off by default (`?ml=citadel` enables it); Phase 7D turns it on.
+  enabledByDefault: false,
+};
+
+export const MESH_LANDMARK_CATALOG: readonly MeshLandmarkEntry[] = [PHASE6_TEST_PLATFORM, NGHICH_THIEN_CITADEL];
 
 export function catalogEntry(id: string): MeshLandmarkEntry | undefined {
   return MESH_LANDMARK_CATALOG.find((e) => e.id === id);

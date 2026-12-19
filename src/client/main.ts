@@ -54,9 +54,10 @@ import { MiniMap, type MiniMapMarker } from './ui/MiniMap';
 import { TownsAndRoads } from './world/TownsAndRoads';
 import { TerrainTileLoader } from './world/TerrainTileLoader';
 import { MeshLandmarkStreamer } from './world/MeshLandmarkStreamer';
-import { catalogEntry, MESH_LANDMARK_CATALOG, PHASE6_TEST_PLATFORM } from '@shared/meshLandmarkCatalog';
-import { meshLandmarks } from '@shared/meshLandmarks';
-import { worldTime } from '@shared/worldClock';
+import { catalogEntry, MESH_LANDMARK_CATALOG, NGHICH_THIEN_CITADEL, PHASE6_TEST_PLATFORM } from '@shared/meshLandmarkCatalog';
+import { landmarkToWorld, meshLandmarks } from '@shared/meshLandmarks';
+import { freezeWorldTime, isWorldTimeFrozen, setWorldTime, worldTime } from '@shared/worldClock';
+import { FLOATING_ISLAND_ID, islandPose } from '@shared/floatingIsland';
 import { RegionBanner, WorldMapUI } from './ui/WorldMapUI';
 import { ProgressDebugPanel, ProgressHud } from './ui/ProgressUI';
 import { SHOT_BOOKMARKS, getShotBookmark, resolveShotPose, type ShotBookmark } from './qa/shotBookmarks';
@@ -252,7 +253,10 @@ tileLoader.onTileLoaded((tx, tz) => {
 // off by default; with the test platform the player's first spawn is at the foot of its ramp.
 const meshLandmarkStreamer = new MeshLandmarkStreamer(renderer, materialPatcher, colliderGrid);
 scene.add(meshLandmarkStreamer.group);
-const urlMeshLandmarks = (urlParams.get('ml') ?? '').split(',').filter(Boolean).map((id) => (id === 'test' ? PHASE6_TEST_PLATFORM.id : id));
+const urlMeshLandmarks = (urlParams.get('ml') ?? '')
+  .split(',')
+  .filter(Boolean)
+  .map((id) => (id === 'test' ? PHASE6_TEST_PLATFORM.id : id === 'citadel' ? NGHICH_THIEN_CITADEL.id : id));
 const meshLandmarkTestSpawn = urlMeshLandmarks.includes(PHASE6_TEST_PLATFORM.id) ? { x: 0, z: 0, yaw: 0 } : null;
 {
   const ids = [...new Set([...MESH_LANDMARK_CATALOG.filter((e) => e.enabledByDefault).map((e) => e.id), ...urlMeshLandmarks])];
@@ -916,8 +920,36 @@ async function jumpToShot(
   meshLandmarks: {
     stats: () => meshLandmarkStreamer.stats(camera.position),
     update: () => meshLandmarkStreamer.update(camera.position),
+    isLoading: () => meshLandmarkStreamer.isLoading(),
     forceLevel: (id: string, level: number | 'imposter' | null) => meshLandmarkStreamer.forceLevel(id, level),
     imposterAtlases: (id: string) => meshLandmarkStreamer.imposterAtlases(id),
+  },
+  island: {
+    pose: (t?: number) => (t !== undefined ? islandPose(seed, t) : (meshLandmarks.poseOf(FLOATING_ISLAND_ID) ?? islandPose(seed, worldTime()))),
+    freeze: (on: boolean) => { freezeWorldTime(on); },
+    setTime: (t: number) => {
+      setWorldTime(t);
+      qaFixedTime = t;
+      if (meshLandmarks.dynamicCount > 0) {
+        meshLandmarks.updateDynamic(seed, t, colliderGrid, true);
+        meshLandmarkStreamer.update(camera.position);
+      }
+    },
+    isFrozen: () => isWorldTimeFrozen(),
+    worldTime: () => worldTime(),
+    stats: () => meshLandmarkStreamer.stats(camera.position).find((s) => s.id === FLOATING_ISLAND_ID) ?? null,
+    teleportOnto: async (lx = 0, lz = 285) => {
+      const p = meshLandmarks.poseOf(FLOATING_ISLAND_ID) ?? islandPose(seed, worldTime());
+      const w = landmarkToWorld(p, lx, 60, lz);
+      await tileLoader.ensureTilesInRadius(w.x, w.z, 2800);
+      terrain.warm(new THREE.Vector3(w.x, w.y, w.z), 2700);
+      if (camMode !== 'play') setCameraMode('play');
+      player.spawnAt(w.x, w.z, p.rotationY + Math.PI);
+      player.snapToLayer(w.y);
+      player.updateCamera(camera);
+      meshLandmarkStreamer.update(camera.position);
+      return { x: player.x, y: player.y, z: player.z, pose: p };
+    },
   },
   combat: {
     player,
@@ -932,6 +964,45 @@ async function jumpToShot(
     releaseSpell: (slot: number) => player.releaseSpell(slot),
   },
   flyToBookmark,
+  jumpToWorld: async (
+    x: number,
+    y: number,
+    z: number,
+    tx: number,
+    ty: number,
+    tz: number,
+    fov?: number,
+  ) => {
+    setCameraMode('fly');
+    await tileLoader.ensureTilesInRadius(x, z, 2900);
+    await tileLoader.ensureTilesInRadius(tx, tz, 1200);
+    townsAndRoads.syncLoadedTiles();
+    if (fov !== undefined) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+    camera.position.set(x, y, z);
+    controls.target.set(tx, ty, tz);
+    camera.lookAt(controls.target);
+    camera.updateMatrixWorld(true);
+    focusTarget.copy(controls.target);
+    terrain.warm(camera.position, 2700);
+    farHorizon.update(camera.position);
+    meshLandmarkStreamer.update(camera.position);
+    groundClutter.forceRebuild(camera.position);
+    biomeProps.forceRebuild(camera.position);
+    foliageAssets.windUniforms.uWindTime.value = qaFreeze ? qaFixedTime : clock.elapsedTime;
+    foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
+    townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFreeze ? qaFixedTime : clock.elapsedTime);
+    updateHubVisibility();
+    npcs.updateVisibility(camera.position);
+    regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
+    materialPatcher.patchObject(scene);
+    sunCascade.updateFrustums();
+    sunCascade.update();
+    updateOpticsUniforms(qaFreeze ? qaFixedTime : clock.elapsedTime);
+    return { groundAtCam: getWalkableSurfaceHeight(x, z, seed) };
+  },
   jumpToPoint: async (
     x: number,
     z: number,

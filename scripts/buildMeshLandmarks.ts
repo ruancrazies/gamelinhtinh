@@ -21,6 +21,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { EMPTY_Q, type LocalCollider, type MeshLandmarkAsset, type MeshLandmarkManifest, type WalkLayerMeta } from '../src/shared/meshLandmarks.ts';
+import { FLOATING_ISLAND_ID } from '../src/shared/floatingIsland.ts';
+import { buildCitadelBlockout } from './lib/citadelBlockout.ts';
 import { computeFlatNormals, readGlb, writeGlb, type MeshPart, type PbrMaterial } from './lib/glb.ts';
 
 const ASSET_DIR = resolve('public/assets/landmarks');
@@ -549,6 +551,13 @@ const SOURCES: readonly LandmarkSource[] = [
     lodBudgets: [20000, 6000, 1500],
     cell: 0.5,
     build: buildTestPlatform,
+  },
+  {
+    id: FLOATING_ISLAND_ID,
+    license: 'CC0 1.0 Universal',
+    lodBudgets: [500000, 150000, 30000],
+    cell: 2.0,
+    build: buildCitadelBlockout,
   },
 ];
 

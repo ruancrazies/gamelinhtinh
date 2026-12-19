@@ -7,7 +7,7 @@ Phạm vi: nâng đồ họa web lên mức photorealistic, tạo địa hình �
 
 ## Trạng thái (cập nhật 2026-12-19)
 
-**Đã xong Giai đoạn 0 → 6. Đang làm Giai đoạn 7 (Nghịch Thiên thành — đã xong 7A).** Bảng chi tiết theo pha: [`docs/REBUILD_BLUEPRINT.md`](REBUILD_BLUEPRINT.md), mục 8.
+**Đã xong Giai đoạn 0 → 6. Đang làm Giai đoạn 7 (Nghịch Thiên thành — đã xong 7A, 7B đang chờ duyệt block-out).** Bảng chi tiết theo pha: [`docs/REBUILD_BLUEPRINT.md`](REBUILD_BLUEPRINT.md), mục 8.
 
 | Giai đoạn | Trạng thái | Tài liệu / bằng chứng |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ Phạm vi: nâng đồ họa web lên mức photorealistic, tạo địa hình �
 | 4 — Thực vật, đá, clutter | Xong (4A Stage 1–4) | [`PHASE4A_STAGE2.md`](PHASE4A_STAGE2.md), [`PHASE4A_STAGE3.md`](PHASE4A_STAGE3.md), [`PHASE4A_STAGE4.md`](PHASE4A_STAGE4.md); tồn đọng chuyển sang [`PHASE4B_NOTES.md`](PHASE4B_NOTES.md) |
 | 5 — Nước mặt | Xong | [`PHASE5_WATER.md`](PHASE5_WATER.md), `docs/phase5_shots/` |
 | 6 — Hạ tầng "địa điểm mesh" | Xong | [`PHASE6_MESH_LANDMARKS.md`](PHASE6_MESH_LANDMARKS.md), `scripts/qaMultiLayer.ts` trong `qa:world` |
-| **7 — Nghịch Thiên thành** | **Đang làm (xong 7A)** | [`PHASE7_FLOATING_CITADEL.md`](PHASE7_FLOATING_CITADEL.md), `scripts/qaMultiLayer.ts` (mục 13–19) |
+| **7 — Nghịch Thiên thành** | **Đang làm (7A xong, 7B chờ duyệt)** | [`PHASE7_FLOATING_CITADEL.md`](PHASE7_FLOATING_CITADEL.md), `docs/phase7_shots/`, `scripts/qaMultiLayer.ts` |
 | 8 — Cung điện đáy biển | Chưa làm | — |
 | 9 — Tối ưu, tier, QA tổng | Chưa làm | — |
 | 10 — Xuất sang UE5/Unity | Chưa làm | — |

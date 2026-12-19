@@ -208,6 +208,11 @@ export class MeshLandmarkStreamer {
     return this.live.find((x) => x.entry.id === id)?.imposter.debugAtlases(this.renderer) ?? null;
   }
 
+  /** True while any LOD file is still being fetched. */
+  isLoading(): boolean {
+    return this.live.some((l) => l.loading.size > 0);
+  }
+
   stats(camera: THREE.Vector3): MeshLandmarkStats[] {
     return this.live.map((l) => {
       const nLod = l.lods.length;

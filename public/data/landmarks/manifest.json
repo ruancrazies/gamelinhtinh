@@ -84,6 +84,524 @@
         }
       ],
       "license": "CC0 1.0 Universal"
+    },
+    {
+      "id": "nghich_thien_citadel",
+      "boundsMin": [
+        -330.92999267578125,
+        -231,
+        -319.8477478027344
+      ],
+      "boundsMax": [
+        321.0765380859375,
+        198,
+        317.5001220703125
+      ],
+      "minSurfaceGap": 0.483,
+      "lods": [
+        {
+          "file": "nghich_thien_citadel.lod0.glb",
+          "triangles": 8002,
+          "bytes": 159836
+        },
+        {
+          "file": "nghich_thien_citadel.lod1.glb",
+          "triangles": 4574,
+          "bytes": 103208
+        },
+        {
+          "file": "nghich_thien_citadel.lod2.glb",
+          "triangles": 1524,
+          "bytes": 39496
+        }
+      ],
+      "walkFile": "nghich_thien_citadel.walk.bin",
+      "layers": [
+        {
+          "name": "main",
+          "originX": -244,
+          "originZ": -214,
+          "cell": 2,
+          "cols": 244,
+          "rows": 267,
+          "yMin": -231,
+          "yStep": 0.004165776543473617,
+          "byteOffset": 0
+        }
+      ],
+      "colliders": [
+        {
+          "kind": "box",
+          "name": "outer_wall_0",
+          "x": -66.91321465166497,
+          "y": 8,
+          "z": 195.38273167338474,
+          "halfW": 46.13085493830852,
+          "halfH": 8,
+          "halfD": 3.2,
+          "rotationY": 2.9840463749300343
+        },
+        {
+          "kind": "box",
+          "name": "outer_wall_1",
+          "x": -155.74074543083822,
+          "y": 8,
+          "z": 161.88426568329123,
+          "halfW": 50.61369787134364,
+          "halfH": 8,
+          "halfD": 3.2,
+          "rotationY": 2.596091370550022
+        },
+        {
+          "kind": "box",
+          "name": "outer_wall_2",
+          "x": -212.13052934186607,
+          "y": 8,
+          "z": 86.49607176438404,
+          "halfW": 50.84965220343913,
+          "halfH": 8,
+          "halfD": 3.2,
+          "rotationY": 1.8318003470206536
+        },
+        {
+          "kind": "box",
+          "name": "outer_wall_3",
+          "x": -224.28060272798757,
+          "y": 8,
+          "z": -12.14478707594867,
+          "halfW": 49.52294850794651,
+          "halfH": 8,
+          "halfD": 3.2,
+          "rotationY": 1.551173561761738
+        },
+        {
+          "kind": "box",
+          "name": "outer_wall_4",
+          "x": -201.68441577758512,
+          "y": 8,
+          "z": -107.15387443201251,
+          "halfW": 50.37334670715277,
+          "halfH": 8,
+          "halfD": 3.2,
+          "rotationY": 1.1270964550288627
+        },
+        {
+          "kind": "box",
+          "name": "outer_wall_5",
+          "x": -135.0915605060505,
+          "y": 8,
+          "z": -173.6023119299688,
+          "halfW": 49.610218922472754,
+          "halfH": 8,
+          "halfD": 3.2,
+          "rotationY": 0.4360338601766465
+        },
+        {
+          "kind": "box",
+          "name": "outer_wall_6",
+          "x": -45.061588682834355,
+          "y": 8,
+          "z": -194.73080284739436,
+          "halfW": 45.06193132126511,
+          "halfH": 8,
+          "halfD": 3.2,
+          "rotationY": 0.0038996749484063236
+        },
+        {
+          "kind": "box",
+          "name": "outer_wall_7",
+          "x": 43.960086510801794,
+          "y": 8,
+          "z": -192.3529146558372,
+          "halfW": 44.03419300634618,
+          "halfH": 8,
+          "halfD": 3.2,
+          "rotationY": -0.05802418394153672
+        },
+        {
+          "kind": "box",
+          "name": "outer_wall_8",
+          "x": 133.25850020583687,
+          "y": 8,
+          "z": -170.60423017986614,
+          "halfW": 49.23428295632125,
+          "halfH": 8,
+          "halfD": 3.2,
+          "rotationY": -0.400492622129988
+        },
+        {
+          "kind": "box",
+          "name": "outer_wall_9",
+          "x": 201.513161458831,
+          "y": 8,
+          "z": -106.68838732271405,
+          "halfW": 50.25043189810356,
+          "halfH": 8,
+          "halfD": 3.2,
+          "rotationY": -1.09725302707508
+        },
+        {
+          "kind": "box",
+          "name": "outer_wall_10",
+          "x": 224.08058368308212,
+          "y": 8,
+          "z": -12.425628615171433,
+          "halfW": 49.54321432979584,
+          "halfH": 8,
+          "halfD": 3.2,
+          "rotationY": -1.5778389608570689
+        },
+        {
+          "kind": "box",
+          "name": "outer_wall_11",
+          "x": 209.2984113249114,
+          "y": 8,
+          "z": 84.95801806551577,
+          "halfW": 49.97142718471281,
+          "halfH": 8,
+          "halfD": 3.2,
+          "rotationY": -1.8638011300170787
+        },
+        {
+          "kind": "box",
+          "name": "outer_wall_12",
+          "x": 154.96017382406313,
+          "y": 8,
+          "z": 162.63231271944107,
+          "halfW": 49.82362110446123,
+          "halfH": 8,
+          "halfD": 3.2,
+          "rotationY": -2.4996345737078456
+        },
+        {
+          "kind": "box",
+          "name": "outer_wall_13",
+          "x": 68.23318891696353,
+          "y": 8,
+          "z": 197.81550658369642,
+          "halfW": 47.12673254171356,
+          "halfH": 8,
+          "halfD": 3.2,
+          "rotationY": -3.027811744591758
+        },
+        {
+          "kind": "cylinder",
+          "name": "outer_tower_1",
+          "x": -112.47274972518157,
+          "y": 18,
+          "z": 188.1450150980915,
+          "radius": 9.2,
+          "halfH": 18
+        },
+        {
+          "kind": "cylinder",
+          "name": "outer_tower_2",
+          "x": -199.00874113649485,
+          "y": 22,
+          "z": 135.62351626849093,
+          "radius": 9.2,
+          "halfH": 22
+        },
+        {
+          "kind": "cylinder",
+          "name": "outer_tower_3",
+          "x": -225.2523175472373,
+          "y": 18,
+          "z": 37.368627260277144,
+          "radius": 9.2,
+          "halfH": 18
+        },
+        {
+          "kind": "cylinder",
+          "name": "outer_tower_5",
+          "x": -180.05994364643237,
+          "y": 18,
+          "z": -152.64954745185054,
+          "radius": 9.2,
+          "halfH": 18
+        },
+        {
+          "kind": "cylinder",
+          "name": "outer_tower_6",
+          "x": -90.12317736566867,
+          "y": 22,
+          "z": -194.55507640808707,
+          "radius": 9.2,
+          "halfH": 22
+        },
+        {
+          "kind": "cylinder",
+          "name": "outer_tower_8",
+          "x": 87.92017302160363,
+          "y": 22,
+          "z": -189.79930002497278,
+          "radius": 9.2,
+          "halfH": 22
+        },
+        {
+          "kind": "cylinder",
+          "name": "outer_tower_9",
+          "x": 178.5968273900701,
+          "y": 18,
+          "z": -151.4091603347595,
+          "radius": 9.2,
+          "halfH": 18
+        },
+        {
+          "kind": "cylinder",
+          "name": "outer_tower_11",
+          "x": 223.73167183857228,
+          "y": 18,
+          "z": 37.116357080325756,
+          "radius": 9.2,
+          "halfH": 18
+        },
+        {
+          "kind": "cylinder",
+          "name": "outer_tower_12",
+          "x": 194.86515081125052,
+          "y": 22,
+          "z": 132.79967905070578,
+          "radius": 9.2,
+          "halfH": 22
+        },
+        {
+          "kind": "cylinder",
+          "name": "outer_tower_13",
+          "x": 115.05519683687572,
+          "y": 18,
+          "z": 192.46494638817637,
+          "radius": 9.2,
+          "halfH": 18
+        },
+        {
+          "kind": "cylinder",
+          "name": "gate_tower_w",
+          "x": -20,
+          "y": 32,
+          "z": 204,
+          "radius": 11.2,
+          "halfH": 32
+        },
+        {
+          "kind": "box",
+          "name": "bridge_parapet_w",
+          "x": -9.5,
+          "y": 1.6,
+          "z": 240,
+          "halfW": 1.2,
+          "halfH": 1.6,
+          "halfD": 27,
+          "rotationY": 0
+        },
+        {
+          "kind": "cylinder",
+          "name": "gate_tower_e",
+          "x": 20,
+          "y": 32,
+          "z": 204,
+          "radius": 11.2,
+          "halfH": 32
+        },
+        {
+          "kind": "box",
+          "name": "bridge_parapet_e",
+          "x": 9.5,
+          "y": 1.6,
+          "z": 240,
+          "halfW": 1.2,
+          "halfH": 1.6,
+          "halfD": 27,
+          "rotationY": 0
+        },
+        {
+          "kind": "box",
+          "name": "wing_0",
+          "x": -118,
+          "y": 11,
+          "z": 92,
+          "halfW": 28,
+          "halfH": 11,
+          "halfD": 14,
+          "rotationY": 0.25
+        },
+        {
+          "kind": "box",
+          "name": "wing_1",
+          "x": 118,
+          "y": 11,
+          "z": 92,
+          "halfW": 28,
+          "halfH": 11,
+          "halfD": 14,
+          "rotationY": -0.25
+        },
+        {
+          "kind": "box",
+          "name": "wing_2",
+          "x": -155,
+          "y": 12,
+          "z": 24,
+          "halfW": 17,
+          "halfH": 12,
+          "halfD": 29,
+          "rotationY": 0.08
+        },
+        {
+          "kind": "box",
+          "name": "wing_3",
+          "x": 155,
+          "y": 12,
+          "z": 24,
+          "halfW": 17,
+          "halfH": 12,
+          "halfD": 29,
+          "rotationY": -0.08
+        },
+        {
+          "kind": "box",
+          "name": "wing_4",
+          "x": -148,
+          "y": 13,
+          "z": -72,
+          "halfW": 21,
+          "halfH": 13,
+          "halfD": 26,
+          "rotationY": -0.22
+        },
+        {
+          "kind": "box",
+          "name": "wing_5",
+          "x": 148,
+          "y": 13,
+          "z": -72,
+          "halfW": 21,
+          "halfH": 13,
+          "halfD": 26,
+          "rotationY": 0.22
+        },
+        {
+          "kind": "box",
+          "name": "wing_6",
+          "x": -78,
+          "y": 9,
+          "z": 146,
+          "halfW": 22,
+          "halfH": 9,
+          "halfD": 11,
+          "rotationY": 0.12
+        },
+        {
+          "kind": "box",
+          "name": "wing_7",
+          "x": 78,
+          "y": 9,
+          "z": 146,
+          "halfW": 22,
+          "halfH": 9,
+          "halfD": 11,
+          "rotationY": -0.12
+        },
+        {
+          "kind": "box",
+          "name": "wing_8",
+          "x": -86,
+          "y": 12,
+          "z": -148,
+          "halfW": 26,
+          "halfH": 12,
+          "halfD": 15,
+          "rotationY": -0.18
+        },
+        {
+          "kind": "box",
+          "name": "wing_9",
+          "x": 86,
+          "y": 12,
+          "z": -148,
+          "halfW": 26,
+          "halfH": 12,
+          "halfD": 15,
+          "rotationY": 0.18
+        },
+        {
+          "kind": "cylinder",
+          "name": "guard_tower_0",
+          "x": -86,
+          "y": 57,
+          "z": 62,
+          "radius": 14.5,
+          "halfH": 37
+        },
+        {
+          "kind": "cylinder",
+          "name": "guard_tower_1",
+          "x": 86,
+          "y": 57,
+          "z": 62,
+          "radius": 14.5,
+          "halfH": 37
+        },
+        {
+          "kind": "cylinder",
+          "name": "guard_tower_2",
+          "x": -98,
+          "y": 62,
+          "z": -76,
+          "radius": 14.5,
+          "halfH": 42
+        },
+        {
+          "kind": "cylinder",
+          "name": "guard_tower_3",
+          "x": 98,
+          "y": 62,
+          "z": -76,
+          "radius": 14.5,
+          "halfH": 42
+        },
+        {
+          "kind": "box",
+          "name": "sanctum_nave",
+          "x": 0,
+          "y": 69,
+          "z": -74,
+          "halfW": 24,
+          "halfH": 27,
+          "halfD": 43,
+          "rotationY": 0
+        },
+        {
+          "kind": "box",
+          "name": "sanctum_transept",
+          "x": 0,
+          "y": 67,
+          "z": -78,
+          "halfW": 46,
+          "halfH": 25,
+          "halfD": 17,
+          "rotationY": 0
+        },
+        {
+          "kind": "cylinder",
+          "name": "facade_tower_w",
+          "x": -30,
+          "y": 83,
+          "z": -34,
+          "radius": 11.8,
+          "halfH": 41
+        },
+        {
+          "kind": "cylinder",
+          "name": "facade_tower_e",
+          "x": 30,
+          "y": 83,
+          "z": -34,
+          "radius": 11.8,
+          "halfH": 41
+        }
+      ],
+      "license": "CC0 1.0 Universal"
     }
   ]
 }
