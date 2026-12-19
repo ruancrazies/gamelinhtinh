@@ -47,3 +47,21 @@ Toàn bộ 18 bộ texture nguồn độ phân giải `1024×1024` (Diffuse, Ope
 ## 3. Thư viện giải mã GPU (Local Runtime)
 
 - **Basis Universal Transcoder (`public/basis/basis_transcoder.js`, `public/basis/basis_transcoder.wasm`)**: Trích trực tiếp từ gói `three@0.172.0` (`node_modules/three/examples/jsm/libs/basis/`, Apache-2.0 / MIT).
+
+---
+
+## 4. Địa điểm mesh (`MeshLandmark`) — Giai đoạn 6 (`public/data/landmarks/manifest.json`)
+
+Mesh của địa điểm được dựng và nén bằng `npm run build:landmarks` ([scripts/buildMeshLandmarks.ts](scripts/buildMeshLandmarks.ts)). Script dừng nếu một địa điểm không có dòng giấy phép ở bảng dưới (khớp theo mã nội bộ và tên giấy phép). Mô hình dựng bằng Blender đặt ở `assets-src/landmarks/<mã>.glb`.
+
+| Mã nội bộ | Nguồn | Tác giả | Giấy phép | Vai trò |
+| :--- | :--- | :--- | :--- | :--- |
+| `phase6_test_platform` | Sinh bằng mã nguồn (`buildTestPlatform` trong `scripts/buildMeshLandmarks.ts`) | Dự án Hub City | CC0 1.0 Universal | Bệ đá lơ lửng có dốc lên, dùng để nghiệm thu va chạm đa tầng, LOD và impostor của Giai đoạn 6 (chỉ bật bằng `?ml=test`) |
+
+---
+
+## 5. Nhân vật người chơi — Suisui (`public/assets/characters/suisui/suisui.glb`)
+
+- **Nguồn**: tệp `R2T1SuisuiMd10011.glb` do chủ dự án cung cấp (thư mục `models/GLB/characters/FemaleM/Suisui`), khung xương Bip001, 7 texture 512/256 px, không kèm animation.
+- **Hoạt ảnh** (`public/assets/characters/suisui/suisui_anims.glb`): 16 clip trích từ `FemaleM_BaseAnim.glb` (thư mục `models/GLB/animations`, cùng khung xương FemaleM) bằng `npm run build:suisui-anims`; bỏ root motion và xương tóc/váy của nhân vật khác. Đòn chém kiếm vẫn tạo bằng code vì bộ FemaleM không có clip tấn công.
+- **Giấy phép**: **chưa ghi nhận** — cần bổ sung tác giả và giấy phép trước khi phát hành công khai.

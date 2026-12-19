@@ -1,17 +1,21 @@
 /**
  * Third-person player: WASD movement (camera-relative), jump, sprint and a 3-hit basic-attack chain
- * (GDD Ch.4: right mouse = basic attack). Hits are resolved with the shared combat module.
+ * (left mouse / J = basic attack). Hits are resolved with the shared combat module.
  */
 import * as THREE from 'three';
 import type { ColliderGrid } from '@shared/collision';
-import { SCALE_RULES } from '@shared/constants';
 import { TERRAIN_BOUNDS } from '@shared/worldGrid';
 import { getWaterSurfaceHeight, isDeepWater } from '@shared/worldWater';
 import { getWalkableSurfaceHeight } from '@shared/terrainMath';
-import { applyDamage, BASIC_COMBO, computeDamage, findHits, PLAYER_COMBAT, type AttackDef, type HitReaction } from '@shared/combat';
+import { meshLandmarks } from '@shared/meshLandmarks';
+import { moveHorizontal, stepVertical, supportHeight, type WalkerState } from '@shared/walkPhysics';
+import { lookPitchFromCamera, MUZZLE_FORWARD, MUZZLE_HEIGHT, PROJECTILE_AIM, solveAim, type AimSolution } from '@shared/aiming';
+import { applyDamage, BASIC_COMBO, computeDamage, findHits, MELEE_VERTICAL_REACH, PLAYER_COMBAT, verticalGap, type AttackDef, type HitReaction } from '@shared/combat';
 import { DEFAULT_LOADOUT, SpellCaster } from '@shared/spells';
-import { damageReduction, scaleWeaponDamage, statsAtLevel, type PlayerProgress } from '@shared/leveling';
+import { addExp, damageReduction, levelUpRestore, normalizePlayerProgress, scaleWeaponDamage, statsAtLevel, type LevelUpResult, type PlayerProgress } from '@shared/leveling';
 import { Humanoid } from './Humanoid';
+import { HumanoidAnimator, type HumanoidAction, type HumanoidAnimationState } from './HumanoidAnimator';
+import type { SuisuiAvatar } from './SuisuiAvatar';
 import { SpellSystem, type CastContext } from './SpellSystem';
 import type { NpcTarget } from './NpcManager';
 import type { Combatant, CombatWorld } from './CombatWorld';
@@ -20,13 +24,10 @@ import type { CombatFx } from './CombatFx';
 const WALK_SPEED = 4.2;
 const RUN_SPEED = 7.4;
 const JUMP_SPEED = 7.2;
-const GRAVITY = 22;
 const RADIUS = 0.4;
 const HEIGHT = 1.75;
 /** Base damage of the player's basic attack (stat-derived in the real game). (tạm) */
 const PLAYER_ATTACK = 26;
-/** tan of the maximum walkable slope (SCALE_RULES.maxWalkableSlopeDeg, with a little forgiveness). */
-const MAX_SLOPE_TAN = Math.tan(((SCALE_RULES.maxWalkableSlopeDeg + 6) * Math.PI) / 180);
 
 export interface PlayerStats {
   kills: number;
@@ -36,9 +37,15 @@ export interface PlayerStats {
 
 export class PlayerController implements NpcTarget {
   readonly avatar: Humanoid;
+  private readonly animator: HumanoidAnimator;
+  private recoveryTime = 0;
+  private animationTime = 0;
+  private previewAction: HumanoidAction | null = null;
+  private previewClock = 0;
+  setAnimationPreview(action: HumanoidAction | null): void { this.previewAction = action; this.previewClock = 0; }
   readonly position = new THREE.Vector3();
   readonly stats: PlayerStats = { kills: 0, totalDamage: 0, hits: 0 };
-  readonly progress: PlayerProgress = { level: 1, exp: 0, bonusMpFromItems: 0 };
+  readonly progress: PlayerProgress;
   readonly vitals: { hp: number; maxHp: number } = { hp: 0, maxHp: 0 };
   stamina: number = PLAYER_COMBAT.maxStamina;
   readonly radius = RADIUS;
@@ -51,6 +58,12 @@ export class PlayerController implements NpcTarget {
   private invuln = 0;
   private dodgeTime = 0;
   private dodgeDir = new THREE.Vector2();
+  /** The current dodge goes backwards (no direction held). */
+  private dodgeBack = false;
+  /** Length of the current hit reaction (flinch / stun / knockdown). */
+  private staggerDuration = 0;
+  /** This frame's animation state, replayed on the Suisui model by update(). */
+  private anim: HumanoidAnimationState = { dt: 0, time: 0, speed: 0, moving: false, grounded: true, action: 'idle', actionTime: 0, actionDuration: 0.8 };
   private kx = 0;
   private kz = 0;
   private flash = 0;
@@ -84,24 +97,58 @@ export class PlayerController implements NpcTarget {
   private castPosed = false;
 
   constructor(
+    /** Visible player model; the Humanoid stays as its hidden pose rig (driven by HumanoidAnimator). */
+    readonly model: SuisuiAvatar,
     private readonly seed: number,
     private readonly colliders: ColliderGrid,
     private readonly npcs: CombatWorld,
     private readonly fx: CombatFx,
+    initialProgress: PlayerProgress = { level: 1, exp: 0 },
   ) {
+    this.progress = normalizePlayerProgress(initialProgress);
     const initialStats = this.levelStats;
     this.vitals.hp = this.vitals.maxHp = initialStats.maxHp;
     this.caster = new SpellCaster(DEFAULT_LOADOUT, initialStats.maxMp);
     this.spells = new SpellSystem(npcs, colliders, fx, this.stats, () => this.levelStats.atk);
+    this.spells.worldSeed = seed;
     this.avatar = new Humanoid(HEIGHT, { skin: 0xe6bd98, shirt: 0xe9a93b, pants: 0x2b3350, hair: 0x2a1c14 });
+    this.animator = new HumanoidAnimator(this.avatar);
     this.avatar.armL.visible = false; // avatar faces +Z, so its right hand is at -X: replaced by the sword arm below
     this.buildSword();
     this.avatar.body.add(this.swordPivot);
+    this.avatar.body.visible = false; // hidden pose rig: Suisui plays clips from its state (attack swing from its pose)
+    this.avatar.group.add(this.model.group);
     this.avatar.group.visible = false;
   }
 
   get levelStats() {
-    return statsAtLevel(this.progress.level, this.progress.bonusMpFromItems);
+    return statsAtLevel(this.progress.level);
+  }
+
+  gainExperience(amount: number): LevelUpResult {
+    const result = addExp(this.progress, amount);
+    if (result.gainedLevels > 0) this.refreshLevelStats(levelUpRestore);
+    return result;
+  }
+
+  setLevel(level: number): void {
+    const next = normalizePlayerProgress({ level, exp: 0 });
+    this.progress.level = next.level;
+    this.progress.exp = 0;
+    this.refreshLevelStats(false);
+  }
+
+  resetProgress(): void {
+    this.progress.level = 1;
+    this.progress.exp = 0;
+    this.refreshLevelStats(false);
+  }
+
+  private refreshLevelStats(restoreVitals: boolean): void {
+    const stats = this.levelStats;
+    this.vitals.maxHp = stats.maxHp;
+    this.vitals.hp = restoreVitals ? stats.maxHp : Math.min(this.vitals.hp, stats.maxHp);
+    this.caster.setMaxMana(stats.maxMp, restoreVitals);
   }
 
   private buildSword(): void {
@@ -157,7 +204,7 @@ export class PlayerController implements NpcTarget {
     this.sinceHit = 0;
     this.flash = 1;
     // GDD Ch.4 hit reactions: khựng (short), choáng (longer), ngã (longest).
-    this.stagger = reaction === 'knockdown' ? 0.9 : reaction === 'stun' ? 0.6 : PLAYER_COMBAT.staggerSeconds;
+    this.stagger = this.staggerDuration = reaction === 'knockdown' ? 0.9 : reaction === 'stun' ? 0.6 : PLAYER_COMBAT.staggerSeconds;
     this.kx = dirX * knockback;
     this.kz = dirZ * knockback;
     this.cancelAttack();
@@ -195,7 +242,7 @@ export class PlayerController implements NpcTarget {
     this.setSwordPose(0.55, -0.2, 0);
   }
 
-  /** Dodge roll (GDD: left mouse). Costs stamina, brief i-frames. */
+  /** Dodge roll (right mouse / K). Costs stamina, brief i-frames. */
   pressDodge(keys: ReadonlySet<string>): void {
     if (!this.visible || this.dead || this.dodgeTime > 0 || this.stagger > 0) return;
     if (this.stamina < PLAYER_COMBAT.dodgeCost) return;
@@ -203,7 +250,8 @@ export class PlayerController implements NpcTarget {
     this.staminaDelay = PLAYER_COMBAT.staminaRegenDelay;
     let ix = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
     let iz = (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0);
-    if (ix === 0 && iz === 0) {
+    this.dodgeBack = ix === 0 && iz === 0;
+    if (this.dodgeBack) {
       // No input: dodge backwards from where we face.
       this.dodgeDir.set(-Math.sin(this.yaw), -Math.cos(this.yaw));
     } else {
@@ -236,12 +284,14 @@ export class PlayerController implements NpcTarget {
   }
 
   spawnAt(x: number, z: number, yaw: number): void {
+    const recovering = this.dead;
     this.position.set(x, getWalkableSurfaceHeight(x, z, this.seed), z);
     this.yaw = yaw;
     this.camYaw = yaw + Math.PI; // camera sits behind the avatar
     this.vy = 0;
     this.grounded = true;
     this.dead = false;
+    if (recovering) this.recoveryTime = 0.9;
     this.dodgeTime = this.stagger = this.invuln = 0;
     this.kx = this.kz = 0;
     this.avatar.body.rotation.x = 0;
@@ -255,6 +305,7 @@ export class PlayerController implements NpcTarget {
     this.avatar.group.visible = false;
     this.attackIdx = -1;
     this.comboTimer = 0;
+    this.recoveryTime = 0;
   }
 
   /** Mouse look (pointer-lock deltas). */
@@ -288,8 +339,11 @@ export class PlayerController implements NpcTarget {
     if (!this.visible || this.dead || this.stagger > 0 || this.dodgeTime > 0) return;
     const spell = this.caster.slots[slot];
     if (spell && this.caster.check(slot) === 'ok') {
-      if (spell.form === 'orb' || spell.form === 'bolt') this.yaw = this.aimYaw(spell.projectile?.range ?? 20);
-      else if (spell.form === 'stream') this.yaw = this.camYaw + Math.PI;
+      if (spell.form === 'orb' || spell.form === 'bolt') {
+        // Locate the shot in 3D: lock on to a target in view (also far above / below), else fire along the look
+        this.aim = this.solveCastAim(spell.projectile?.range ?? 20);
+        this.yaw = this.aim.yaw;
+      } else if (spell.form === 'stream') this.yaw = this.camYaw + Math.PI;
       if (spell.form !== 'utility') this.cancelAttack(); // casting cancels the basic chain
     }
     this.caster.press(slot);
@@ -303,30 +357,45 @@ export class PlayerController implements NpcTarget {
     for (let i = 0; i < this.caster.slots.length; i++) this.caster.release(i);
   }
 
-  /** Camera-forward yaw, nudged onto the nearest NPC inside a narrow cone (soft aim assist for orbs/bolts). */
-  private aimYaw(maxDist: number): number {
-    const camYaw = this.camYaw + Math.PI;
-    const fx = Math.sin(camYaw);
-    const fz = Math.cos(camYaw);
-    let best: Combatant | null = null;
-    let bestAngle = Math.cos(0.38); // ~22° half-angle
-    for (const n of this.npcs.npcs) {
-      if (!n.alive) continue;
-      const dx = n.x - this.position.x;
-      const dz = n.z - this.position.z;
-      const d = Math.hypot(dx, dz);
-      if (d > maxDist || d < 0.01) continue;
-      const cos = (dx * fx + dz * fz) / d;
-      if (cos > bestAngle) {
-        bestAngle = cos;
-        best = n;
-      }
-    }
-    return best ? Math.atan2(best.x - this.position.x, best.z - this.position.z) : camYaw;
+  /** Aim of the last projectile cast (kept for that cast's context only). */
+  private aim: AimSolution | null = null;
+
+  /** After `spawnAt` (which puts you on the ground): stand on the walking layer under feet height `layerY` instead. */
+  snapToLayer(layerY: number): void {
+    this.position.y = supportHeight(this.position.x, this.position.z, layerY, this.seed);
+    this.avatar.group.position.copy(this.position);
+  }
+
+  /** Look pitch of the third-person camera: level at rest, tilting the camera down aims down. */
+  get lookPitch(): number {
+    return lookPitchFromCamera(this.camPitch);
+  }
+
+  /**
+   * 3D aim for a projectile: from the hand along the camera's look, locked on to the best visible target within a
+   * 22° horizontal cone and 65° up / down (`@shared/aiming`), so a caster on high ground can shoot down at enemies
+   * below and the line of sight is checked against terrain, landmark bodies and colliders.
+   */
+  solveCastAim(range: number): AimSolution {
+    const yaw = this.camYaw + Math.PI;
+    return solveAim(
+      {
+        x: this.position.x + Math.sin(yaw) * MUZZLE_FORWARD,
+        y: this.position.y + MUZZLE_HEIGHT,
+        z: this.position.z + Math.cos(yaw) * MUZZLE_FORWARD,
+        yaw,
+        pitch: this.lookPitch,
+        range,
+        ...PROJECTILE_AIM,
+      },
+      this.npcs.npcs,
+      this.seed,
+      this.spells.colliderAt,
+    );
   }
 
   private castContext(): CastContext {
-    return { x: this.position.x, y: this.position.y, z: this.position.z, yaw: this.yaw };
+    return { x: this.position.x, y: this.position.y, z: this.position.z, yaw: this.yaw, pitch: this.lookPitch, aim: this.aim };
   }
 
   releaseAttack(): void {
@@ -351,6 +420,7 @@ export class PlayerController implements NpcTarget {
       const dz = n.z - this.position.z;
       const d = Math.hypot(dx, dz);
       if (d > 4.5 || d < 0.01) continue;
+      if (verticalGap(this.position.y, HEIGHT, n.y, n.height) > MELEE_VERTICAL_REACH) continue;
       const cos = (dx * camFwdX + dz * camFwdZ) / d;
       if (cos < Math.cos(Math.PI * 0.45)) continue;
       if (d < bestScore) {
@@ -362,7 +432,8 @@ export class PlayerController implements NpcTarget {
   }
 
   private resolveAttackHit(atk: AttackDef, now: number): void {
-    const origin = { x: this.position.x, z: this.position.z };
+    // Heights on: a sword reaches a step up or down, not a player on a platform overhead (MELEE_VERTICAL_REACH)
+    const origin = { x: this.position.x, z: this.position.z, y: this.position.y, height: HEIGHT };
     const slashPos = new THREE.Vector3(this.position.x, this.position.y + 1.0, this.position.z);
     this.fx.spawnSlash(slashPos, this.yaw, atk.range, atk.arc, atk.reaction === 'knockdown' ? 0xffb347 : 0xfff1c9);
 
@@ -377,7 +448,7 @@ export class PlayerController implements NpcTarget {
         reduction: npc.reduction,
         elementMult: this.npcs.elementMult(npc, ''),
       });
-      const { result } = this.npcs.applyHit(npc, dmg, atk.reaction, dx / d, dz / d, atk.knockback, now);
+      const { result } = this.npcs.applyHit(npc, dmg, atk.reaction, dx / d, dz / d, atk.knockback, now, 'player');
       this.stats.hits++;
       this.stats.totalDamage += result.damage;
       const at = new THREE.Vector3(npc.x, npc.y + npc.height + 0.1, npc.z);
@@ -390,10 +461,18 @@ export class PlayerController implements NpcTarget {
   }
 
   update(dt: number, now: number, keys: ReadonlySet<string>): void {
+    this.step(dt, now, keys);
+    if (!this.visible) return;
+    this.model.setFlash(this.flash);
+    this.model.animate(this.avatar, this.anim, { vy: this.vy, dodgeBack: this.dodgeBack, castHold: !!this.caster.activeSpell }, this.swordPivot.rotation);
+  }
+
+  private step(dt: number, now: number, keys: ReadonlySet<string>): void {
     if (!this.visible) return;
 
     // --- timers / regen ---
     this.sinceHit += dt;
+    this.recoveryTime = Math.max(0, this.recoveryTime - dt);
     this.flash = Math.max(0, this.flash - dt * 4);
     this.avatar.setFlash(this.flash);
     this.invuln = Math.max(0, this.invuln - dt);
@@ -417,6 +496,7 @@ export class PlayerController implements NpcTarget {
       this.spells.handle(ev, this.castContext(), now);
       if (ev.type === 'cast') this.castAnim = 0.28;
     }
+    this.aim = null; // an aim belongs to the cast it was solved for
     this.spells.update(dt, now, this.castContext());
 
     // knockback slide
@@ -430,9 +510,8 @@ export class PlayerController implements NpcTarget {
 
     if (this.dead) {
       this.deathTimer -= dt;
-      this.avatar.body.rotation.x = Math.max(-Math.PI / 2, this.avatar.body.rotation.x - dt * 6);
-      this.avatar.setWalk(0, 0);
-      this.avatar.group.position.set(this.position.x, this.position.y + 0.12, this.position.z);
+      this.animationTime += dt;
+      this.animate({ dt, time: now, speed: 0, moving: false, grounded: true, action: 'death', actionTime: this.animationTime, actionDuration: 0.35 });
       if (this.deathTimer <= 0) {
         this.vitals.hp = this.vitals.maxHp;
         this.stamina = PLAYER_COMBAT.maxStamina;
@@ -448,7 +527,8 @@ export class PlayerController implements NpcTarget {
       this.walkPhase += dt * 16;
       this.walkAmount = 1;
       this.sync();
-      this.avatar.body.rotation.x = 0.35; // roll lean
+      this.animationTime += dt;
+      this.animate({ dt, time: now, speed: PLAYER_COMBAT.dodgeSpeed, moving: true, grounded: this.grounded, action: 'dodge', actionTime: PLAYER_COMBAT.dodgeDuration - this.dodgeTime, actionDuration: PLAYER_COMBAT.dodgeDuration });
       return;
     }
 
@@ -505,7 +585,8 @@ export class PlayerController implements NpcTarget {
     let iz = 0;
     if (this.stagger > 0) {
       this.sync();
-      this.avatar.body.rotation.x = -0.3;
+      this.animationTime += dt;
+      this.animate({ dt, time: now, speed: 0, moving: false, grounded: this.grounded, action: 'stagger', actionTime: this.staggerDuration - this.stagger, actionDuration: this.staggerDuration, hitX: this.kx });
       return;
     }
     if (keys.has('KeyW')) iz -= 1;
@@ -535,60 +616,46 @@ export class PlayerController implements NpcTarget {
     }
     this.walkAmount += ((moving && this.grounded ? 1 : 0) - this.walkAmount) * Math.min(1, dt * 10);
 
-    // --- jump / gravity ---
-    if (keys.has('Space') && this.grounded && this.attackIdx < 0) {
-      this.vy = JUMP_SPEED;
-      this.grounded = false;
-    }
-    const ground = getWalkableSurfaceHeight(this.position.x, this.position.z, this.seed);
-    if (!this.grounded) {
-      this.vy -= GRAVITY * dt;
-      this.position.y += this.vy * dt;
-      if (this.position.y <= ground) {
-        this.position.y = ground;
-        this.vy = 0;
-        this.grounded = true;
-      }
-    } else if (ground < this.position.y - 0.35) {
-      this.grounded = false; // walked off a ledge
-    } else {
-      this.position.y = ground;
-    }
+    // --- jump / gravity: shared with headless servers (src/shared/walkPhysics.ts), multi-layer aware ---
+    const w = this.walker();
+    stepVertical(w, dt, this.seed, HEIGHT, keys.has('Space') && this.attackIdx < 0 ? JUMP_SPEED : 0);
+    this.position.y = w.y;
+    this.vy = w.vy;
+    this.grounded = w.grounded;
 
     this.sync();
+    this.animationTime += dt;
+    const action: HumanoidAction = this.previewAction ?? (this.attackIdx >= 0 ? 'attack' : this.recoveryTime > 0 ? 'rise' : this.caster.activeSpell || this.castAnim > 0 ? 'cast' : !this.grounded ? 'air' : (keys.has('ShiftLeft') || keys.has('ShiftRight')) && moving ? 'run' : moving ? 'walk' : 'idle');
+    if (this.previewAction) this.previewClock += dt * 0.25;
+    this.animate({ dt: this.previewAction ? dt * 0.25 : dt, time: now, speed: this.previewAction ? (action === 'run' ? RUN_SPEED : action === 'walk' ? WALK_SPEED : 0) : this.walkAmount * (sprinting ? RUN_SPEED : WALK_SPEED), moving: this.previewAction ? action === 'walk' || action === 'run' : moving, grounded: true, action, actionTime: this.previewAction ? this.previewClock : action === 'rise' ? 0.9 - this.recoveryTime : this.attackTime, actionDuration: this.attackIdx >= 0 ? BASIC_COMBO[this.attackIdx].duration : action === 'rise' ? 0.9 : 0.8, attack: this.attackIdx >= 0 ? BASIC_COMBO[this.attackIdx] : BASIC_COMBO[0], attackIndex: this.attackIdx });
   }
 
+  /** Pose the hidden Humanoid and keep the state for the Suisui model. */
+  private animate(s: HumanoidAnimationState): void {
+    this.animator.update(s);
+    this.anim = s;
+  }
+
+  private walker(): WalkerState {
+    return { x: this.position.x, y: this.position.y, z: this.position.z, vy: this.vy, grounded: this.grounded };
+  }
+
+  /** Axis-separated (slides along water edges, world bounds, slopes and landmark walls), then collider pushout. */
   private tryMove(dx: number, dz: number): void {
-    const nx = this.position.x + dx;
-    const nz = this.position.z + dz;
-    // Axis-separated so the player slides along water edges / world bounds.
-    if (this.canStand(nx, this.position.z) && this.slopeOk(dx, 0)) this.position.x = nx;
-    if (this.canStand(this.position.x, nz) && this.slopeOk(0, dz)) this.position.z = nz;
-    this.colliders.resolveHorizontal(this.position, RADIUS, HEIGHT);
+    const w = this.walker();
+    moveHorizontal(w, dx, dz, RADIUS, HEIGHT, this.seed, this.colliders, (x, z) => this.canStand(x, z));
+    this.position.x = w.x;
+    this.position.z = w.z;
   }
 
   private canStand(x: number, z: number): boolean {
     const m = 40;
     if (x < TERRAIN_BOUNDS.minX + m || x > TERRAIN_BOUNDS.maxX - m) return false;
     if (z < TERRAIN_BOUNDS.minZ + m || z > TERRAIN_BOUNDS.maxZ - m) return false;
-    const surfY = getWalkableSurfaceHeight(x, z, this.seed);
+    const surfY = supportHeight(x, z, this.position.y, this.seed);
     // Water up to MAX_WADE_DEPTH (0.8 m) is wadeable; deeper water blocks unless crossing a bridge/ford or airborne above it
     if (!isDeepWater(x, z, this.seed, surfY)) return true;
     return this.position.y > getWaterSurfaceHeight(x, z) + 1.0;
-  }
-
-  /**
-   * Blocks walking up faces steeper than the walkable limit (cliffs, ridges). The slope is measured over a fixed
-   * 0.6 m probe ahead, so small curbs / bridge lips (well under the limit over 0.6 m) never block the player.
-   */
-  private slopeOk(dx: number, dz: number): boolean {
-    const len = Math.hypot(dx, dz);
-    if (len < 1e-6 || !this.grounded) return true;
-    const probe = 0.6;
-    const px = this.position.x + (dx / len) * probe;
-    const pz = this.position.z + (dz / len) * probe;
-    const rise = getWalkableSurfaceHeight(px, pz, this.seed) - getWalkableSurfaceHeight(this.position.x, this.position.z, this.seed);
-    return rise / probe <= MAX_SLOPE_TAN;
   }
 
   /** Sword keyframes per chain step: [start pose] -> [end pose] (x, y rotation). */
@@ -621,10 +688,18 @@ export class PlayerController implements NpcTarget {
   private sync(): void {
     this.avatar.group.position.copy(this.position);
     this.avatar.group.rotation.y = this.yaw;
-    this.avatar.setWalk(this.walkPhase, this.walkAmount);
-    this.avatar.armL.rotation.x = 0;
-    // lunge/lean while attacking
-    this.avatar.body.rotation.x = this.attackIdx >= 0 ? 0.12 : 0;
+    this.avatar.setWalk(this.walkPhase, 0);
+  }
+
+  /**
+   * Lock-on reticle: shows where a projectile cast right now would go (the target `solveCastAim` locks on to),
+   * so the player sees the shot is "located" on an enemy below / above before pressing the key.
+   */
+  private updateAimReticle(camera: THREE.Camera): void {
+    let range = 0;
+    for (const sp of this.caster.slots) if (sp?.projectile) range = Math.max(range, sp.projectile.range);
+    const aim = range > 0 && this.visible && !this.dead ? this.solveCastAim(range) : null;
+    this.spells.showAim(aim?.target ? new THREE.Vector3(aim.pointX, aim.pointY, aim.pointZ) : null, camera, performance.now() / 1000);
   }
 
   /** Third-person follow camera. */
@@ -637,8 +712,12 @@ export class PlayerController implements NpcTarget {
       Math.cos(this.camYaw) * cp * this.camDistance,
     );
     camera.position.copy(target).add(off);
-    const g = getWalkableSurfaceHeight(camera.position.x, camera.position.z, this.seed);
+    const g = supportHeight(camera.position.x, camera.position.z, camera.position.y, this.seed);
     if (camera.position.y < g + 0.5) camera.position.y = g + 0.5;
+    // Under a mesh landmark keep the camera below its underside instead of inside the rock
+    const ceil = meshLandmarks.ceiling(camera.position.x, camera.position.z, this.position.y);
+    if (camera.position.y > ceil - 0.3) camera.position.y = Math.max(this.position.y + 0.4, ceil - 0.3);
     camera.lookAt(target);
+    this.updateAimReticle(camera);
   }
 }

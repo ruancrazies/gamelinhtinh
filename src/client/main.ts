@@ -14,6 +14,7 @@ import { createPainterlyTextures } from './textures/PainterlyTextures';
 import { SkyAtmosphere, type TimeOfDay } from './render/SkyAtmosphere';
 import { QualityManager, type QualityTier } from './core/QualityManager';
 import { RenderPipeline, type EffectOverrides, type ToneMappingMode } from './render/RenderPipeline';
+import { PointLightBudget } from './render/PointLightBudget';
 import { SceneMaterialPatcher } from './render/SceneMaterialPatcher';
 import { SunCascadeLight } from './render/SunCascadeLight';
 import { AerialPerspective } from './render/AerialPerspective';
@@ -34,10 +35,13 @@ import { AtmosphereEffects } from './scene/AtmosphereEffects';
 import { CombatFx } from './game/CombatFx';
 import { NpcManager } from './game/NpcManager';
 import { CombatWorld } from './game/CombatWorld';
-import { MonsterManager } from './game/MonsterManager';
+import { MonsterManager, type Monster } from './game/MonsterManager';
 import { TownPopulation } from './game/TownPopulation';
 import { DroppedBags, Inventory, InventoryPanel, lootLabel } from './game/Inventory';
 import { PlayerController } from './game/PlayerController';
+import { SuisuiAvatar } from './game/SuisuiAvatar';
+import { PlayerProgressStorage } from './game/PlayerProgressStorage';
+import { expLevelModifier } from '@shared/leveling';
 import { SPELL_KEYS } from '@shared/spells';
 import { REGIONS, RACE_START_REGION, type RegionId } from '@shared/regions';
 import { regionCenter } from '@shared/worldGrid';
@@ -49,7 +53,10 @@ import { nationAt, nationAtMacro, TOWNS, townFootprintsForMiniMap } from '@share
 import { MiniMap, type MiniMapMarker } from './ui/MiniMap';
 import { TownsAndRoads } from './world/TownsAndRoads';
 import { TerrainTileLoader } from './world/TerrainTileLoader';
+import { MeshLandmarkStreamer } from './world/MeshLandmarkStreamer';
+import { catalogEntry, MESH_LANDMARK_CATALOG, PHASE6_TEST_PLATFORM } from '@shared/meshLandmarkCatalog';
 import { RegionBanner, WorldMapUI } from './ui/WorldMapUI';
+import { ProgressDebugPanel, ProgressHud } from './ui/ProgressUI';
 import { SHOT_BOOKMARKS, getShotBookmark, resolveShotPose, type ShotBookmark } from './qa/shotBookmarks';
 import { getGpuInfo, measureFramePerformance } from './qa/perfProbe';
 
@@ -112,7 +119,7 @@ const layout = generateCityLayout(seed);
 const spawns = buildSpawnsData(seed);
 
 const textures = createPainterlyTextures();
-const qualityManager = new QualityManager('high');
+const qualityManager = new QualityManager('medium');
 const materialPatcher = new SceneMaterialPatcher(qualityManager.profile.shadowCascades);
 const sky = new SkyAtmosphere(scene, renderer, qualityManager);
 const aerialPerspective = new AerialPerspective(materialPatcher, sky);
@@ -239,21 +246,43 @@ tileLoader.onTileLoaded((tx, tz) => {
   materialPatcher.patchObject(regionLandmarks.group);
   materialPatcher.patchObject(townsAndRoads.group);
 });
+// --- Phase 6: mesh landmarks with multi-layer walking. `?ml=test` (or `?ml=<id>,...`) adds catalog entries that are
+// off by default; with the test platform the player's first spawn is at the foot of its ramp.
+const meshLandmarkStreamer = new MeshLandmarkStreamer(renderer, materialPatcher, colliderGrid);
+scene.add(meshLandmarkStreamer.group);
+const urlMeshLandmarks = (urlParams.get('ml') ?? '').split(',').filter(Boolean).map((id) => (id === 'test' ? PHASE6_TEST_PLATFORM.id : id));
+const meshLandmarkTestSpawn = urlMeshLandmarks.includes(PHASE6_TEST_PLATFORM.id) ? { x: 0, z: 0, yaw: 0 } : null;
+{
+  const ids = [...new Set([...MESH_LANDMARK_CATALOG.filter((e) => e.enabledByDefault).map((e) => e.id), ...urlMeshLandmarks])];
+  await meshLandmarkStreamer.init(ids.filter((id) => catalogEntry(id)));
+  if (meshLandmarkTestSpawn) {
+    const p = PHASE6_TEST_PLATFORM;
+    // 6 m beyond the foot of the ramp (local +X), facing up the ramp
+    const lx = 39.5;
+    meshLandmarkTestSpawn.x = p.x + lx * Math.cos(p.rotationY);
+    meshLandmarkTestSpawn.z = p.z - lx * Math.sin(p.rotationY);
+    meshLandmarkTestSpawn.yaw = Math.atan2(p.x - meshLandmarkTestSpawn.x, p.z - meshLandmarkTestSpawn.z);
+    await tileLoader.ensureTilesInRadius(p.x, p.z, 2800);
+  }
+}
 const zones = buildZonesData().zones;
 const combatFx = new CombatFx(appEl);
 scene.add(combatFx.group);
 const npcs = new NpcManager(layout.waypoints, seed, colliderGrid, appEl);
 hubGroup.add(npcs.group);
 // Monsters from the designer workbook (npm run import:data), loot bag and death sacks.
+const progressStorage = new PlayerProgressStorage();
+const savedProgress = progressStorage.load();
 const inventory = new Inventory();
+inventory.restoreLifetimeExp(savedProgress.lifetimeExp);
+let grantPlayerExperience: (monster: Monster, baseExp: number) => void = () => {};
 const droppedBags = new DroppedBags(seed);
 scene.add(droppedBags.group);
 const monsters = new MonsterManager(seed, colliderGrid, appEl, combatFx, {
-  onKill: (m, loot, exp) => {
+  onKill: (m, loot, baseExp) => {
     inventory.add(loot);
-    inventory.addExp(exp);
+    if (baseExp > 0) grantPlayerExperience(m, baseExp);
     const at = new THREE.Vector3(m.x, m.y + m.height + 0.9, m.z);
-    if (exp > 0) combatFx.spawnText(`+${exp} EXP`, at, 'normal');
     loot.forEach((l, i) => combatFx.spawnText(lootLabel(l), at.clone().add(new THREE.Vector3(0, 0.45 * (i + 1), 0)), 'heavy'));
   },
 });
@@ -261,7 +290,46 @@ scene.add(monsters.group);
 const townPeople = new TownPopulation(seed, colliderGrid, appEl);
 scene.add(townPeople.group);
 const combatWorld = new CombatWorld([npcs, monsters, townPeople]);
-const player = new PlayerController(seed, colliderGrid, combatWorld, combatFx);
+// Player model: Suisui skinned GLB, posed from the hidden Humanoid rig (see SuisuiAvatar).
+const player = new PlayerController(await SuisuiAvatar.create(1.65), seed, colliderGrid, combatWorld, combatFx, savedProgress.progress);
+progressStorage.attach(player.progress, () => inventory.exp);
+const progressHud = new ProgressHud(appEl);
+let refreshProgressDebug = (): void => {};
+const applyPlayerExperience = (amount: number, at?: THREE.Vector3) => {
+  const accepted = Math.max(0, Math.floor(Number.isFinite(amount) ? amount : 0));
+  if (accepted <= 0) return;
+  inventory.addExp(accepted);
+  const result = player.gainExperience(accepted);
+  if (at) combatFx.spawnText(`+${accepted} EXP`, at, 'normal');
+  if (result.gainedLevels > 0) {
+    progressHud.showLevelUp(player.progress.level);
+    progressStorage.saveNow();
+  } else {
+    progressStorage.scheduleSave();
+  }
+  progressHud.update(player.progress);
+  refreshProgressDebug();
+};
+grantPlayerExperience = (monster, baseExp) => {
+  const reward = Math.max(1, Math.floor(baseExp * expLevelModifier(player.progress.level, monster.level)));
+  applyPlayerExperience(reward, new THREE.Vector3(monster.x, monster.y + monster.height + 0.9, monster.z));
+};
+const progressDebug = new ProgressDebugPanel(appEl, {
+  getProgress: () => player.progress,
+  getLifetimeExp: () => inventory.exp,
+  setLevel: (level) => {
+    player.setLevel(level);
+    progressStorage.saveNow();
+    progressHud.update(player.progress);
+  },
+  addExp: (amount) => applyPlayerExperience(amount),
+  reset: () => {
+    player.resetProgress();
+    progressStorage.saveNow();
+    progressHud.update(player.progress);
+  },
+});
+refreshProgressDebug = () => progressDebug.refresh();
 player.respawn.x = spawns.spawns[1].x;
 player.respawn.z = spawns.spawns[1].z;
 player.respawn.yaw = spawns.spawns[1].rotationY;
@@ -358,6 +426,7 @@ function setCameraMode(mode: CameraMode): void {
   }
   playHint.style.display = mode === 'play' ? 'block' : 'none';
   vitalsBox.style.display = mode === 'play' ? 'flex' : 'none';
+  progressHud.setVisible(mode === 'play');
   slotsBox.style.display = mode === 'play' ? 'flex' : 'none';
   if (mode !== 'play') player.releaseAllSpells();
 
@@ -366,10 +435,13 @@ function setCameraMode(mode: CameraMode): void {
     rightMouseDown = false;
     if (!playerSpawned) {
       const sp = spawns.spawns[0];
-      player.spawnAt(sp.x, sp.z, sp.rotationY);
+      if (meshLandmarkTestSpawn) player.spawnAt(meshLandmarkTestSpawn.x, meshLandmarkTestSpawn.z, meshLandmarkTestSpawn.yaw);
+      else player.spawnAt(sp.x, sp.z, sp.rotationY);
       playerSpawned = true;
     } else {
+      const layerY = player.position.y;
       player.spawnAt(player.position.x, player.position.z, player.yaw);
+      player.snapToLayer(layerY);
     }
     camera.fov = 55;
     camera.updateProjectionMatrix();
@@ -464,11 +536,11 @@ renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 renderer.domElement.addEventListener('mousedown', (e) => {
   if (camMode === 'play') {
     e.preventDefault();
-    if (e.button === 2) {
-      player.pressAttack();
-    } else if (e.button === 0) {
+    if (e.button === 0) {
       if (document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock();
-      else player.pressDodge(keysDown);
+      else player.pressAttack();
+    } else if (e.button === 2) {
+      player.pressDodge(keysDown);
     }
     return;
   }
@@ -497,10 +569,8 @@ window.addEventListener('mousemove', (e) => {
 });
 
 window.addEventListener('mouseup', (e) => {
-  if (e.button === 2) {
-    rightMouseDown = false;
-    player.releaseAttack();
-  }
+  if (e.button === 0) player.releaseAttack();
+  if (e.button === 2) rightMouseDown = false;
 });
 
 renderer.domElement.addEventListener(
@@ -524,6 +594,13 @@ const todOrder: TimeOfDay[] = ['golden_hour', 'dawn', 'noon', 'sunset', 'twiligh
 let todIdx = 0;
 
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    const target = e.target;
+    if (target instanceof HTMLElement && target.closest('input,textarea,select,[contenteditable="true"]')) return;
+    e.preventDefault();
+    progressDebug.toggle();
+    return;
+  }
   if (e.code === 'KeyP' && !e.ctrlKey && !e.altKey && !e.metaKey) {
     e.preventDefault();
     setCameraMode(camMode === 'play' ? 'orbit' : 'play');
@@ -649,6 +726,14 @@ SHOT_BOOKMARKS.forEach((shot) => {
   shotWrap.appendChild(btn);
 });
 hud.appendChild(shotWrap);
+const animPreview = document.createElement('select');
+animPreview.title = 'Animation preview at 0.25x';
+animPreview.style.cssText = 'padding:3px 6px;border-radius:4px;background:#20243a;color:#fff;border:1px solid rgba(255,255,255,.3);';
+[['', 'ANIM: LIVE'], ['idle', 'IDLE'], ['walk', 'WALK'], ['run', 'RUN'], ['dodge', 'DODGE'], ['attack', 'ATTACK'], ['cast', 'CAST'], ['flinch', 'FLINCH'], ['stagger', 'STAGGER'], ['death', 'DEATH'], ['rise', 'RISE'], ['air', 'AIR']].forEach(([value, label]) => {
+  const option = document.createElement('option'); option.value = value; option.textContent = label; animPreview.appendChild(option);
+});
+animPreview.onchange = () => player.setAnimationPreview((animPreview.value || null) as import('./game/HumanoidAnimator').HumanoidAction | null);
+hud.appendChild(animPreview);
 appEl.appendChild(hud);
 
 const vitalsBox = document.createElement('div');
@@ -826,6 +911,12 @@ async function jumpToShot(
   }),
   setToD: (t: TimeOfDay) => sky.applyTimeOfDay(t),
   setCameraMode,
+  meshLandmarks: {
+    stats: () => meshLandmarkStreamer.stats(camera.position),
+    update: () => meshLandmarkStreamer.update(camera.position),
+    forceLevel: (id: string, level: number | 'imposter' | null) => meshLandmarkStreamer.forceLevel(id, level),
+    imposterAtlases: (id: string) => meshLandmarkStreamer.imposterAtlases(id),
+  },
   combat: {
     player,
     npcs: npcs.npcs,
@@ -1003,6 +1094,7 @@ async function jumpToShot(
     controls.update();
     terrain.warm(camera.position, 900);
     biomeProps.update(camera.position);
+    biomeProps.flushRefill();
     sunCascade.update();
   },
   getWaterCopies: () => waterGrab.copies,
@@ -1238,6 +1330,50 @@ function updateOpticsUniforms(elapsed: number): void {
 // Initial scene material patching for CSM + aerial perspective + sky rim light
 materialPatcher.patchObject(scene);
 
+// The point light count is held at the most the tier can show (all spill lights on): switching a spill light
+// on or off no longer recompiles every lit shader, which stalled the frame for seconds on ANGLE / D3D11.
+// One step only, so the loading compile covers it; the fillers cost a few empty light loops per pixel.
+const lightBudget = new PointLightBudget(scene);
+lightBudget.track(scene);
+function pointLightSteps(): number[] {
+  const limit = activeSpillLightLimit();
+  const pools = townsAndRoads.spillLightCount + vegAndProps.spillLightCount;
+  const base = lightBudget.trackedCount - pools;
+  return [base + Math.min(townsAndRoads.spillLightCount, limit) + Math.min(vegAndProps.spillLightCount, limit)];
+}
+/** Stand-ins for materials made later in play (monster bodies, people, loot, combat effects), so their programs exist before they spawn. */
+function shaderWarmupMeshes(): THREE.Group {
+  const g = new THREE.Group();
+  const geo = new THREE.BoxGeometry(0.01, 0.01, 0.01);
+  const mats: THREE.Material[] = [
+    new THREE.MeshStandardMaterial(),
+    new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }),
+    new THREE.MeshBasicMaterial(),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }),
+  ];
+  for (const m of mats) {
+    for (const receiveShadow of [false, true]) {
+      const mesh = new THREE.Mesh(geo, m);
+      mesh.receiveShadow = receiveShadow;
+      g.add(mesh);
+    }
+  }
+  return g;
+}
+let lightStepsKey = '';
+function syncLightBudgetSteps(): void {
+  const steps = pointLightSteps();
+  const key = steps.join(',');
+  if (key === lightStepsKey) return;
+  lightStepsKey = key;
+  lightBudget.setSteps(steps);
+}
+post.beforeRender = () => {
+  syncLightBudgetSteps();
+  lightBudget.update();
+};
+
 function animate(): void {
   requestAnimationFrame(animate);
   if (perfMeasuring) return;
@@ -1248,6 +1384,7 @@ function animate(): void {
     vegAndProps.updateShadowCulling(camera.position);
     regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
     farHorizon.update(camera.position);
+    meshLandmarkStreamer.update(camera.position);
     townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFixedTime);
     updateRegionAtmosphere(10, qaFixedTime);
     sky.update(qaFixedTime, focusTarget, camera.position);
@@ -1293,7 +1430,8 @@ function animate(): void {
 
   tileLoader.ensureTilesInBackground(camera.position.x, camera.position.z, 2900);
   terrain.update(camera.position);
-  farHorizon.update(camera.position);
+  farHorizon.update(camera.position, 3);
+  meshLandmarkStreamer.update(camera.position);
   groundClutter.update(camera.position);
   biomeProps.update(camera.position);
   foliageAssets.windUniforms.uWindTime.value = elapsed;
@@ -1328,6 +1466,7 @@ function animate(): void {
     const zone = queryZoneAt(player.position.x, player.position.y, player.position.z, zones);
     const s = player.stats;
     playTag = ` | ${zone?.hudLabel ?? (currentRegion ? REGIONS[currentRegion].name : 'Biển cả')} | Combo: ${player.comboStep}/3 | Hit: ${s.hits} | Dmg: ${s.totalDamage} | KO: ${s.kills} | EXP: ${inventory.exp} | Quái: ${monsters.monsters.filter((m) => m.alive).length}`;
+    progressHud.update(player.progress);
     hpBar.fill.style.width = `${(player.vitals.hp / player.vitals.maxHp) * 100}%`;
     hpBar.label.textContent = `HP ${Math.ceil(player.vitals.hp)} / ${player.vitals.maxHp}`;
     stBar.fill.style.width = `${(player.stamina / 100) * 100}%`;
@@ -1347,7 +1486,7 @@ function animate(): void {
     });
     const locked = document.pointerLockElement === renderer.domElement;
     playHint.textContent = locked
-      ? 'WASD: Di chuyển | Shift: Chạy | Space: Nhảy | Chuột phải / J: Đánh (3 đòn) | Chuột trái / K: Né | Q E R T: Chiêu (giữ R để phun, giữ T để thắp lửa) | Lăn chuột: Zoom | I: Túi đồ | P: Thoát | Esc: Nhả chuột'
+      ? 'WASD: Di chuyển | Shift: Chạy | Space: Nhảy | Chuột trái / J: Đánh (3 đòn) | Chuột phải / K: Né | Q E R T: Chiêu (giữ R để phun, giữ T để thắp lửa) | Lăn chuột: Zoom | I: Túi đồ | H: Debug | P: Thoát | Esc: Nhả chuột'
       : 'Click vào màn hình để khóa chuột và điều khiển camera | P: Thoát chế độ chơi';
   }
   hudStats.textContent =
@@ -1404,6 +1543,9 @@ if (urlShotId) {
   }
 }
 await Promise.all([pbrLoadPromise, foliageLoadPromise]);
+// Compile every program now (behind the loading wait) rather than on the first frame that needs it
+syncLightBudgetSteps();
+await lightBudget.precompile(renderer, camera, post.sceneTarget, shaderWarmupMeshes());
 qaReady = true;
 
 animate();

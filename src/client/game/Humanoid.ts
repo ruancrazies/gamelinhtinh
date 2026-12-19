@@ -79,6 +79,11 @@ export class Humanoid {
   readonly group = new THREE.Group();
   /** Rotated around X for the lying-down / lean-back animations. */
   readonly body = new THREE.Group();
+  /** Secondary torso joints used by layered animation. */
+  readonly hips = new THREE.Group();
+  readonly chest = new THREE.Group();
+  readonly neck = new THREE.Group();
+  readonly head = new THREE.Group();
   readonly legL = new THREE.Group();
   readonly legR = new THREE.Group();
   readonly armL = new THREE.Group();
@@ -111,7 +116,7 @@ export class Humanoid {
     };
 
     // torso
-    const torso = new THREE.Group();
+    const torso = this.chest;
     torso.scale.set(bulk, 1, bulk);
     this.body.add(torso);
     mesh(G.pelvis, pants, 0, 0.93, 0, torso);
@@ -122,30 +127,31 @@ export class Humanoid {
     mesh(G.belt, trim, 0, 1.46, 0, torso, false).scale.set(0.9, 0.9, 0.9); // collar
 
     // neck + head
-    mesh(G.neck, skin, 0, 1.51, 0.005, this.body, false);
-    const head = new THREE.Group();
-    head.position.set(0, 1.63, 0.01);
-    this.body.add(head);
-    mesh(G.head, skin, 0, 0, 0, head);
-    mesh(G.nose, skin, 0, -0.01, 0.122, head, false);
-    for (const x of [-0.115, 0.115]) mesh(G.ear, skin, x, 0, -0.005, head, false).scale.set(0.5, 1, 0.8);
+    this.neck.position.set(0, 1.51, 0.005);
+    this.body.add(this.neck);
+    mesh(G.neck, skin, 0, 0, 0, this.neck, false);
+    this.head.position.set(0, 0.12, 0.005);
+    this.neck.add(this.head);
+    mesh(G.head, skin, 0, 0, 0, this.head);
+    mesh(G.nose, skin, 0, -0.01, 0.122, this.head, false);
+    for (const x of [-0.115, 0.115]) mesh(G.ear, skin, x, 0, -0.005, this.head, false).scale.set(0.5, 1, 0.8);
     if (opts.undead || opts.eyeGlow !== undefined) {
       const glow = this.mat(0x000000, 0.4);
       glow.emissive.setHex(opts.eyeGlow ?? 0x7fd0ff);
       glow.emissiveIntensity = 1.4;
       this.glowMats.push(glow);
-      for (const x of [-0.04, 0.04]) mesh(G.eye, glow, x, 0.022, 0.107, head, false);
+      for (const x of [-0.04, 0.04]) mesh(G.eye, glow, x, 0.022, 0.107, this.head, false);
     } else {
       const white = this.mat(0xf4f1ea, 0.4);
       const iris = this.mat(0x2a1c12, 0.3);
       for (const x of [-0.04, 0.04]) {
-        mesh(G.eye, white, x, 0.022, 0.104, head, false);
-        mesh(G.pupil, iris, x, 0.022, 0.118, head, false);
+        mesh(G.eye, white, x, 0.022, 0.104, this.head, false);
+        mesh(G.pupil, iris, x, 0.022, 0.118, this.head, false);
       }
     }
     if (!opts.undead) {
-      mesh(G.hair, hair, 0, 0.018, -0.006, head, false);
-      mesh(G.hairBack, hair, 0, -0.03, -0.065, head, false);
+      mesh(G.hair, hair, 0, 0.018, -0.006, this.head, false);
+      mesh(G.hairBack, hair, 0, -0.03, -0.065, this.head, false);
     }
 
     // legs: hip -> knee -> boot
@@ -194,6 +200,10 @@ export class Humanoid {
     this.elbowR.rotation.x = -0.25 - 0.25 * amount;
     // slight bob
     this.body.position.y = Math.abs(Math.sin(phase)) * 0.03 * amount;
+    this.body.rotation.y = Math.sin(phase) * 0.035 * amount;
+    this.body.rotation.z = Math.sin(phase + 1) * 0.025 * amount;
+    this.chest.rotation.y = Math.sin(phase + Math.PI) * 0.045 * amount;
+    this.head.rotation.z = Math.sin(phase + 0.5) * 0.018 * amount;
   }
 
   /**
@@ -295,6 +305,9 @@ export class Humanoid {
         this.armL.rotation.x = Math.sin(t * 0.7) * 0.05;
         this.armR.rotation.x = -Math.sin(t * 0.7) * 0.05;
         this.body.rotation.x = breathe;
+        this.body.position.y = Math.sin(t * 1.1) * 0.008;
+        this.body.rotation.y = Math.sin(t * 0.35) * 0.025;
+        this.head.rotation.y = Math.sin(t * 0.23) * 0.12;
     }
   }
 

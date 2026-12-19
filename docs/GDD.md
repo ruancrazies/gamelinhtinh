@@ -317,8 +317,8 @@ Các giá trị đánh dấu **(tạm)** chỉ để chạy prototype và sẽ c
 | --- | --- |
 | W A S D | Di chuyển |
 | Phím cách | Nhảy |
-| Chuột phải | Đánh thường, nối thành chuỗi đòn |
-| Chuột trái | Né |
+| Chuột trái | Đánh thường, nối thành chuỗi đòn |
+| Chuột phải | Né |
 | Q E R T F (bấm) | Tung chiêu tức thời (5 ô chiêu) |
 | Q E R T F (giữ) | Niệm chiêu có cách kích hoạt niệm chú, thả ra để phóng (xem mục "Niệm chú và ngắt niệm") |
 | 1 2 | Đổi vũ khí (mang tối đa 2 vũ khí) |
@@ -423,7 +423,7 @@ Với game nhiều người chơi, kết quả mỗi đòn (trúng hay trượt,
 
 - [ ] Cách hủy chiêu đang niệm (phím hủy hoặc thao tác nào), và có cần đủ ma năng mới bắt đầu niệm không?
 - [ ] Sau này có thêm phản đòn (parry) hoặc hiệu ứng khi né không? Hiện tạm chỉ có né, nên ví dụ "vừa né xong" ở kỹ năng không tốn ma năng (Chương 1) chưa áp dụng.
-- [ ] Giữ chuột phải hiện chưa có chức năng riêng (có thể dành cho đòn nặng sau này).
+- [ ] Giữ chuột trái hiện chưa có chức năng riêng (có thể dành cho đòn nặng sau này).
 - [ ] Công thức sát thương chính thức, công thức tính giáp, hệ số hệ.
 - [ ] Giao hữu: máu và ma năng có được hồi lại sau trận không?
 - [ ] PvP tự do: "trận kết thúc" (để ma năng bắt đầu hồi lại) được tính thế nào khi không có điểm bắt đầu và kết thúc rõ ràng?
