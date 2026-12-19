@@ -27,6 +27,7 @@ import { QualityManager, type QualityProfile, type QualityTier } from '../core/Q
 import { GtaoContactPass } from './GtaoContactPass';
 import { FilmOpticsPass, LightDofPass } from './CameraOpticsPass';
 import type { WaterSceneGrab } from './WaterSceneGrab';
+import type { ManaCloudShell } from '../world/ManaCloudShell';
 
 export type ToneMappingMode = 'agx' | 'neutral';
 
@@ -51,6 +52,8 @@ class SceneDepthRenderPass extends Pass {
   private readonly plainMat: THREE.ShaderMaterial;
   private readonly fsQuad: FullScreenQuad;
   public sanitizerEnabled = true;
+  public manaCloud: ManaCloudShell | null = null;
+  private lastCloudTex: THREE.Texture | null = null;
 
   constructor(scene: THREE.Scene, camera: THREE.PerspectiveCamera, sceneRt: THREE.WebGLRenderTarget, private readonly waterGrab: WaterSceneGrab) {
     super();
@@ -58,15 +61,26 @@ class SceneDepthRenderPass extends Pass {
     this.camera = camera;
     this.sceneRt = sceneRt;
     this.needsSwap = true;
+    const baseUniforms = {
+      ...THREE.UniformsUtils.clone(CopyShader.uniforms),
+      tCloud: { value: null as THREE.Texture | null },
+      uHasCloud: { value: 0.0 },
+    };
     this.sanitizeMat = new THREE.ShaderMaterial({
-      uniforms: THREE.UniformsUtils.clone(CopyShader.uniforms),
+      uniforms: baseUniforms,
       vertexShader: CopyShader.vertexShader,
       fragmentShader: /* glsl */ `
         uniform float opacity;
         uniform sampler2D tDiffuse;
+        uniform sampler2D tCloud;
+        uniform float uHasCloud;
         varying vec2 vUv;
         void main() {
           vec4 c = texture2D(tDiffuse, vUv);
+          if (uHasCloud > 0.5) {
+            vec4 cl = texture2D(tCloud, vUv);
+            c.rgb = c.rgb * cl.a + cl.rgb;
+          }
           // Sanitize any NaN/Inf pixel from any scene shader before GTAO/DOF/UnrealBloomPass!
           bvec3 bad = bvec3(isnan(c.r) || isinf(c.r), isnan(c.g) || isinf(c.g), isnan(c.b) || isinf(c.b));
           c.rgb = mix(clamp(c.rgb, vec3(0.0), vec3(64.0)), vec3(0.0), vec3(bad));
@@ -77,9 +91,27 @@ class SceneDepthRenderPass extends Pass {
       depthWrite: false,
     });
     this.plainMat = new THREE.ShaderMaterial({
-      uniforms: THREE.UniformsUtils.clone(CopyShader.uniforms),
+      uniforms: {
+        ...THREE.UniformsUtils.clone(CopyShader.uniforms),
+        tCloud: { value: null as THREE.Texture | null },
+        uHasCloud: { value: 0.0 },
+      },
       vertexShader: CopyShader.vertexShader,
-      fragmentShader: CopyShader.fragmentShader,
+      fragmentShader: /* glsl */ `
+        uniform float opacity;
+        uniform sampler2D tDiffuse;
+        uniform sampler2D tCloud;
+        uniform float uHasCloud;
+        varying vec2 vUv;
+        void main() {
+          vec4 c = texture2D(tDiffuse, vUv);
+          if (uHasCloud > 0.5) {
+            vec4 cl = texture2D(tCloud, vUv);
+            c.rgb = c.rgb * cl.a + cl.rgb;
+          }
+          gl_FragColor = vec4(c.rgb, c.a * opacity);
+        }
+      `,
       depthTest: false,
       depthWrite: false,
     });
@@ -93,12 +125,25 @@ class SceneDepthRenderPass extends Pass {
     renderer.clear();
     renderer.render(this.scene, this.camera);
     this.waterGrab.finish();
+    if (this.manaCloud?.active && this.sceneRt.depthTexture) {
+      this.lastCloudTex = this.manaCloud.renderToTarget(
+        renderer,
+        this.camera,
+        this.sceneRt.depthTexture,
+        this.sceneRt.width,
+        this.sceneRt.height,
+      );
+    } else {
+      this.lastCloudTex = null;
+    }
   }
 
   public renderCopyOnly(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget): void {
     const mat = this.sanitizerEnabled ? this.sanitizeMat : this.plainMat;
     this.fsQuad.material = mat;
     mat.uniforms.tDiffuse.value = this.sceneRt.texture;
+    mat.uniforms.tCloud.value = this.lastCloudTex;
+    mat.uniforms.uHasCloud.value = this.lastCloudTex ? 1.0 : 0.0;
     if (this.renderToScreen) {
       renderer.setRenderTarget(null);
     } else {
@@ -149,6 +194,7 @@ export class RenderPipeline {
   private exposure = 1.0;
   private isPlayMode = false;
   private overrides: EffectOverrides = {};
+  private manaCloud: ManaCloudShell | null = null;
 
   /** Runs at the start of every `render()`, e.g. to settle the light count before shader programs are picked. */
   public beforeRender: (() => void) | null = null;
@@ -213,6 +259,12 @@ export class RenderPipeline {
     if (this.isPlayMode === isPlay) return;
     this.isPlayMode = isPlay;
     this.syncPassEnabledFlags();
+  }
+
+  public setManaCloud(cloud: ManaCloudShell | null): void {
+    this.manaCloud = cloud;
+    if (this.scenePass) this.scenePass.manaCloud = cloud;
+    cloud?.setQualityTier(this.qualityManager.tier);
   }
 
   public setEffectOverrides(next: EffectOverrides): void {
@@ -370,6 +422,8 @@ export class RenderPipeline {
 
     // 1. Main HDR scene + depth into sceneRt -> blit color into composer
     this.scenePass = new SceneDepthRenderPass(this.scene, this.camera, this.sceneRt, this.waterGrab);
+    this.scenePass.manaCloud = this.manaCloud;
+    this.manaCloud?.setQualityTier(profile.tier);
     this.composer.addPass(this.scenePass);
 
     // 2. Half-res GTAO contact shadows (reads sceneRt.depthTexture)

@@ -199,6 +199,176 @@ class Builder {
   }
 
   /**
+   * Outward-protruding pointed Gothic lancet glass panel (lower rectangle + 6-segment ogive pointed arch)
+   * with NO back face inside the wall. `rotY` orients local +Z outward.
+   */
+  pointedLancetPanel(
+    cx: number, y0: number, cz: number,
+    w: number, h: number, protrude: number,
+    rotY = 0,
+    shade: RGB = [1, 1, 1],
+  ): void {
+    const hw = w * 0.5;
+    const archH = Math.min(h * 0.34, w * 0.92);
+    const springY = y0 + h - archH;
+    const c = Math.cos(rotY);
+    const s = Math.sin(rotY);
+    const pt = (lx: number, y: number, lz: number, col: RGB): number =>
+      this.v(cx + lx * c + lz * s, y, cz - lx * s + lz * c, col);
+    const fCol: RGB = [shade[0] * 0.94, shade[1] * 0.95, shade[2] * 1.0];
+    const sCol: RGB = [shade[0] * 0.78, shade[1] * 0.80, shade[2] * 0.86];
+
+    // Rectangular lower pane
+    this.quad(pt(-hw, y0, protrude, fCol), pt(hw, y0, protrude, fCol), pt(hw, springY, protrude, fCol), pt(-hw, springY, protrude, fCol));
+    // Pointed ogive arch upper fan (3 steps per side)
+    const steps = 3;
+    const midV = pt(0, springY, protrude, fCol);
+    const arcPt = (side: -1 | 1, k: number): [number, number] => {
+      const t = k / steps;
+      const x = side * hw * Math.cos(t * Math.PI * 0.5);
+      const y = springY + archH * Math.pow(Math.sin(t * Math.PI * 0.5), 0.78);
+      return [x, y];
+    };
+    for (let k = 0; k < steps; k++) {
+      const [rx0, ry0] = arcPt(1, k);
+      const [rx1, ry1] = arcPt(1, k + 1);
+      this.tri(midV, pt(rx0, ry0, protrude, fCol), pt(rx1, ry1, protrude, fCol));
+      // Right arch bevel edge back to wall
+      this.quad(pt(rx0, ry0, 0, sCol), pt(rx0, ry0, protrude, sCol), pt(rx1, ry1, protrude, sCol), pt(rx1, ry1, 0, sCol));
+
+      const [lx0, ly0] = arcPt(-1, k);
+      const [lx1, ly1] = arcPt(-1, k + 1);
+      this.tri(midV, pt(lx1, ly1, protrude, fCol), pt(lx0, ly0, protrude, fCol));
+      // Left arch bevel edge back to wall
+      this.quad(pt(lx1, ly1, 0, sCol), pt(lx1, ly1, protrude, sCol), pt(lx0, ly0, protrude, sCol), pt(lx0, ly0, 0, sCol));
+    }
+    // Left, right & bottom reveals back to wall
+    this.quad(pt(hw, y0, protrude, sCol), pt(hw, y0, 0, sCol), pt(hw, springY, 0, sCol), pt(hw, springY, protrude, sCol));
+    this.quad(pt(-hw, y0, 0, sCol), pt(-hw, y0, protrude, sCol), pt(-hw, springY, protrude, sCol), pt(-hw, springY, 0, sCol));
+    this.quad(pt(-hw, y0, 0, sCol), pt(hw, y0, 0, sCol), pt(hw, y0, protrude, sCol), pt(-hw, y0, protrude, sCol));
+  }
+
+  /**
+   * Continuous non-overlapping pointed Gothic arch hood ribbon arching smoothly from left spring
+   * over the pointed ogive apex to the right spring (zero overlapping segment boxes!).
+   */
+  pointedArchHood(
+    cx: number, springY: number, cz: number,
+    innerHalfW: number, innerArchH: number,
+    thick: number, protrude: number,
+    rotY = 0,
+    shade: RGB = [1, 1, 1],
+  ): void {
+    const c = Math.cos(rotY);
+    const s = Math.sin(rotY);
+    const pt = (lx: number, y: number, lz: number, col: RGB): number =>
+      this.v(cx + lx * c + lz * s, y, cz - lx * s + lz * c, col);
+    const fCol: RGB = [shade[0] * 0.99, shade[1] * 0.99, shade[2] * 1.0];
+    const sCol: RGB = [shade[0] * 0.80, shade[1] * 0.82, shade[2] * 0.88];
+
+    const steps = 3;
+    const outerHalfW = innerHalfW + thick;
+    const outerArchH = innerArchH + thick * 1.35;
+    const arcPt = (side: -1 | 1, k: number, hw: number, ah: number): [number, number] => {
+      const t = k / steps;
+      return [side * hw * Math.cos(t * Math.PI * 0.5), springY + ah * Math.pow(Math.sin(t * Math.PI * 0.5), 0.78)];
+    };
+
+    for (const side of [-1, 1] as const) {
+      for (let k = 0; k < steps; k++) {
+        const [ix0, iy0] = arcPt(side, k, innerHalfW, innerArchH);
+        const [ix1, iy1] = arcPt(side, k + 1, innerHalfW, innerArchH);
+        const [ox0, oy0] = arcPt(side, k, outerHalfW, outerArchH);
+        const [ox1, oy1] = arcPt(side, k + 1, outerHalfW, outerArchH);
+        if (side === 1) {
+          // Front face (+Z)
+          this.quad(pt(ix0, iy0, protrude, fCol), pt(ox0, oy0, protrude, fCol), pt(ox1, oy1, protrude, fCol), pt(ix1, iy1, protrude, fCol));
+          // Outer extrados return to wall
+          this.quad(pt(ox0, oy0, protrude, sCol), pt(ox0, oy0, 0, sCol), pt(ox1, oy1, 0, sCol), pt(ox1, oy1, protrude, sCol));
+          // Inner intrados soffit return to wall
+          this.quad(pt(ix0, iy0, 0, sCol), pt(ix0, iy0, protrude, sCol), pt(ix1, iy1, protrude, sCol), pt(ix1, iy1, 0, sCol));
+        } else {
+          // Front face (+Z)
+          this.quad(pt(ox0, oy0, protrude, fCol), pt(ix0, iy0, protrude, fCol), pt(ix1, iy1, protrude, fCol), pt(ox1, oy1, protrude, fCol));
+          // Outer extrados return to wall
+          this.quad(pt(ox1, oy1, protrude, sCol), pt(ox1, oy1, 0, sCol), pt(ox0, oy0, 0, sCol), pt(ox0, oy0, protrude, sCol));
+          // Inner intrados soffit return to wall
+          this.quad(pt(ix1, iy1, 0, sCol), pt(ix1, iy1, protrude, sCol), pt(ix0, iy0, protrude, sCol), pt(ix0, iy0, 0, sCol));
+        }
+      }
+    }
+  }
+
+  /**
+   * Continuous non-overlapping polygonal stone wheel surround for a Gothic rose window.
+   */
+  roseWheelRing(
+    cx: number, cy: number, cz: number,
+    rIn: number, rOut: number, protrude: number,
+    rotY = 0, segs = 12, shade: RGB = [1, 1, 1],
+  ): void {
+    const c = Math.cos(rotY);
+    const s = Math.sin(rotY);
+    const pt = (lx: number, ly: number, lz: number, col: RGB): number =>
+      this.v(cx + lx * c + lz * s, cy + ly, cz - lx * s + lz * c, col);
+    const fCol: RGB = [shade[0] * 0.99, shade[1] * 0.99, shade[2] * 1.0];
+    const sCol: RGB = [shade[0] * 0.80, shade[1] * 0.82, shade[2] * 0.88];
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI * 2;
+      const a1 = ((i + 1) / segs) * Math.PI * 2;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0);
+      const c1 = Math.cos(a1), s1 = Math.sin(a1);
+      // Front ring quad
+      this.quad(
+        pt(c0 * rIn, s0 * rIn, protrude, fCol),
+        pt(c0 * rOut, s0 * rOut, protrude, fCol),
+        pt(c1 * rOut, s1 * rOut, protrude, fCol),
+        pt(c1 * rIn, s1 * rIn, protrude, fCol),
+      );
+      // Outer bezel return
+      this.quad(
+        pt(c0 * rOut, s0 * rOut, protrude, sCol),
+        pt(c0 * rOut, s0 * rOut, 0, sCol),
+        pt(c1 * rOut, s1 * rOut, 0, sCol),
+        pt(c1 * rOut, s1 * rOut, protrude, sCol),
+      );
+      // Inner bezel return
+      this.quad(
+        pt(c0 * rIn, s0 * rIn, 0, sCol),
+        pt(c0 * rIn, s0 * rIn, protrude, sCol),
+        pt(c1 * rIn, s1 * rIn, protrude, sCol),
+        pt(c1 * rIn, s1 * rIn, 0, sCol),
+      );
+    }
+  }
+
+  /**
+   * Outward-protruding circular/polygonal rose-window stained glass disc (no back face inside wall).
+   */
+  roseDiscPanel(
+    cx: number, cy: number, cz: number,
+    radius: number, protrude: number,
+    rotY = 0,
+    segs = 12,
+    shade: RGB = [1, 1, 1],
+  ): void {
+    const c = Math.cos(rotY);
+    const s = Math.sin(rotY);
+    const pt = (lx: number, ly: number, lz: number, col: RGB): number =>
+      this.v(cx + lx * c + lz * s, cy + ly, cz - lx * s + lz * c, col);
+    const fCol: RGB = [shade[0] * 0.90, shade[1] * 0.92, shade[2] * 1.0];
+    const ctr = pt(0, 0, protrude, fCol);
+    const ring: number[] = [];
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      ring.push(pt(Math.cos(a) * radius, Math.sin(a) * radius, protrude, fCol));
+    }
+    for (let i = 0; i < segs; i++) {
+      this.tri(ctr, ring[i], ring[(i + 1) % segs]);
+    }
+  }
+
+  /**
    * Outward-protruding recessed lancet / panel mounted flush on a wall at `(cx, y0, cz)` with its outer face
    * offset `protrude` m along local +Z (`rotY` orients +Z outward). Emits NO back face inside the wall so the
    * nearest parallel surface to the wall is at full distance `protrude` (preventing near-coplanar Z-fighting).
@@ -1024,6 +1194,94 @@ interface ArchBuilders {
 }
 
 /**
+ * Real carved pointed Gothic lancet window (Phase 7C rev2 — replaces flat grey rectangles on LOD0):
+ *  - Dark pointed ogive stained-glass recess (`protrude = 0.44 m` > 0.165 m LOD0 depth step);
+ *  - Carved ivory stone jamb shafts, projecting window sill & pointed ogive arch hood (`protrude = 0.92 m`);
+ *  - Slender central stone mullion & horizontal transom bar on wide lancets (`protrude = 0.74 m`).
+ */
+function addGothicLancetWindow(
+  b: ArchBuilders,
+  cx: number,
+  y0: number,
+  cz: number,
+  w: number,
+  h: number,
+  rotY: number,
+  glassProtrude = 0.44,
+): void {
+  const c = Math.cos(rotY);
+  const s = Math.sin(rotY);
+  const wx = (lx: number, lz: number): [number, number] => [cx + lx * c + lz * s, cz - lx * s + lz * c];
+
+  const isOblique = Math.abs(Math.sin(rotY * 2)) > 0.15;
+  const gPro = isOblique ? Math.max(glassProtrude, 0.72) : glassProtrude;
+
+  // 1. Pointed ogive recessed stained-glass lancet
+  b.recess.pointedLancetPanel(cx, y0, cz, w, h, gPro, rotY);
+
+  // 2. Carved ivory stone surround (jamb shafts, projecting sill & continuous pointed hood moulding)
+  // On oblique 45-deg walls, skip the narrow white-on-white side-return dihedral to preserve >= 0.35 m depth safety.
+  const archH = Math.min(h * 0.34, w * 0.92);
+  const springY = y0 + h - archH;
+  if (!isOblique) {
+    const frameT = Math.max(0.55, Math.min(1.25, w * 0.16));
+    const frameP = gPro + 0.50;
+    const innerHalfW = w * 0.5 + 0.32;
+    const jambOff = innerHalfW + frameT * 0.5;
+
+    for (const side of [-1, 1] as const) {
+      const [jx, jz] = wx(side * jambOff, 0);
+      b.white.wallPanel(jx, y0, jz, frameT, h - archH, frameP, rotY, [1.0, 1.0, 1.0]);
+    }
+    // Projecting sill moulding cleanly below glass base
+    b.white.wallPanel(cx, y0 - frameT - 0.30, cz, (innerHalfW + frameT * 1.15) * 2, frameT, frameP + 0.30, rotY, [0.97, 0.97, 0.99]);
+    // Continuous pointed Gothic arch hood arching seamlessly over the ogive glass
+    b.white.pointedArchHood(cx, springY, cz, innerHalfW, archH + 0.32, frameT, frameP, rotY, [1.0, 1.0, 1.0]);
+  }
+
+  // 3. Central slender mullion & upper transom bar for wide lancets (w >= 4.2 m)
+  if (!isOblique && w >= 4.2 && h >= 12) {
+    const mW = Math.max(0.45, Math.min(0.95, w * 0.11));
+    const [mx, mz] = wx(0, gPro);
+    b.white.wallPanel(mx, y0 + 0.30, mz, mW, h - archH * 0.45 - 0.30, 0.36, rotY, [0.98, 0.98, 1.0]);
+    b.white.wallPanel(mx, springY - mW * 0.5, mz, w - 0.60, mW, 0.36, rotY, [0.98, 0.98, 1.0]);
+  }
+}
+
+/**
+ * Carved Gothic Rose Window with dark circular stained-glass disc, 12-segment stone wheel surround,
+ * radial aged-metal tracery spokes and a gilded central boss (LOD0 only).
+ */
+function addGothicRoseWindow(
+  b: ArchBuilders,
+  cx: number,
+  cy: number,
+  cz: number,
+  radius: number,
+  rotY: number,
+): void {
+  const c = Math.cos(rotY);
+  const s = Math.sin(rotY);
+  const wx = (lx: number, lz: number): [number, number] => [cx + lx * c + lz * s, cz - lx * s + lz * c];
+
+  // 1. Recessed circular stained-glass disc
+  b.recess.roseDiscPanel(cx, cy, cz, radius, 0.44, rotY, 12);
+
+  // 2. Continuous 12-segment sculpted stone outer wheel moulding (cleanly outside rose disc!)
+  const rimT = Math.max(0.85, radius * 0.18);
+  const rIn = radius + 0.32;
+  b.white.roseWheelRing(cx, cy, cz, rIn, rIn + rimT, 0.96, rotY, 12, [1.0, 1.0, 1.0]);
+
+  // 3. Radial aged-metal tracery bars & sacred golden central boss (properly rotated along local +Z!)
+  const spokeT = Math.max(0.48, radius * 0.08);
+  const [spX, spZ] = wx(0, 0.44);
+  b.metal.wallPanel(spX, cy - radius * 0.88, spZ, spokeT, radius * 1.76, 0.36, rotY);
+  b.metal.wallPanel(spX, cy - spokeT * 0.5, spZ, radius * 1.76, spokeT, 0.36, rotY);
+  const bossR = Math.max(1.0, radius * 0.20);
+  b.gold.wallPanel(spX, cy - bossR, spZ, bossR * 2, bossR * 2, 0.72, rotY, [1.0, 0.96, 0.86]);
+}
+
+/**
  * Signature Phase 7C detail inspired by `docs/phase7_reference/upf78ydl55l51.jpg`:
  * Dramatic hanging Gothic architectural blocks (pointed-arch cliff galleries, buttressed gables,
  * cantilevered watch-turrets, recessed lancet bays & glowing foundation rune seals) clinging DOWN
@@ -1100,11 +1358,9 @@ function buildCliffClingingArchitecture(b: ArchBuilders, detail: 0 | 1 | 2): voi
     // 3. Detailed LOD0 Gothic pointed-arch cliff bays, lancet windows, side buttress ribs & glowing rune anchor seal
     if (detail === 0) {
       const frontZ = cl.depth * 0.5;
-      // Tall recessed twin Gothic lancet bay on upper cliff face (protrude 1.45 m for oblique depth safety)
+      // Real carved pointed Gothic lancet bay on upper cliff face
       const [fx, fz] = wx(0, frontZ);
-      b.recess.wallPanel(fx, upperBotY + upperH * 0.16, fz, cl.w * 0.46, upperH * 0.66, 1.45, rotY);
-      const [mx, mz] = wx(0, frontZ + 1.45);
-      b.white.wallPanel(mx, upperBotY + upperH * 0.16, mz, 2.0, upperH * 0.66, 1.15, rotY);
+      addGothicLancetWindow(b, fx, upperBotY + upperH * 0.16, fz, cl.w * 0.46, upperH * 0.66, rotY, 0.52);
       // Twin flanking vertical cliff buttress ribs cleanly proud of front corners (zero shallow side overlap!)
       for (const side of [-1, 1] as const) {
         const [bx, bz] = wx(side * (cl.w * 0.5 + 1.4), frontZ * 0.45);
@@ -1114,9 +1370,9 @@ function buildCliffClingingArchitecture(b: ArchBuilders, detail: 0 | 1 | 2): voi
       // Aged-metal finial spike atop gable peak
       b.metal.pyramid(cx, cz, cl.topY + cl.gableH, cl.topY + cl.gableH + 9, 1.2, 0, 4, rotY);
 
-      // Lower pier recessed lancet slit & glowing arcane Nghịch Thiên foundation rune collar
+      // Lower pier pointed Gothic lancet slit & glowing arcane Nghịch Thiên foundation rune collar
       const [lfx, lfz] = wx(0, lowD * 0.5);
-      b.recess.wallPanel(lfx, cl.dropY + lowerH * 0.24, lfz, lowW * 0.34, lowerH * 0.52, 1.45, rotY);
+      addGothicLancetWindow(b, lfx, cl.dropY + lowerH * 0.24, lfz, lowW * 0.36, lowerH * 0.54, rotY, 0.52);
       if (cl.hasRune) {
         const runeY = cl.dropY + lowerH * 0.12;
         b.rune.box(cx, runeY, cz, lowW + 3.4, 3.0, lowD + 3.4, rotY, [1, 1, 1]);
@@ -1200,23 +1456,23 @@ function addGothicTower(
       }
     }
 
-    // Tall recessed dark lancet window slits on LOD0 only (protrude = 0.90 m on straight, 1.05 m on oblique so projection > 0.50 m!)
+    // Real carved pointed Gothic lancet windows on all 4 faces (LOD0 only — depth step is 0.165 m inside cloud shell!)
     if (detail === 0) {
-      const winH = h * 0.54;
-      const winY = curY + h * 0.24;
-      const slits = curW > 18 ? [-curW * 0.16, curW * 0.16] : [0];
-      const slitW = curW > 18 ? curW * 0.14 : curW * 0.20;
+      const winH = h * 0.56;
+      const winY = curY + h * 0.22;
+      const slits = curW > 18 ? [-curW * 0.18, curW * 0.18] : [0];
+      const slitW = curW > 18 ? curW * 0.16 : curW * 0.24;
       const half = curW * 0.5;
-      const pro = isOblique ? 1.05 : 0.90;
+      const pro = isOblique ? 0.62 : 0.46;
       for (const so of slits) {
         const [fx, fz] = wx(so, half);
         const [bx, bz] = wx(so, -half);
         const [rx, rz] = wx(half, so);
         const [lx, lz] = wx(-half, so);
-        b.recess.wallPanel(fx, winY, fz, slitW, winH, pro, rotY);
-        b.recess.wallPanel(bx, winY, bz, slitW, winH, pro, rotY + Math.PI);
-        b.recess.wallPanel(rx, winY, rz, slitW, winH, pro, rotY + Math.PI * 0.5);
-        b.recess.wallPanel(lx, winY, lz, slitW, winH, pro, rotY - Math.PI * 0.5);
+        addGothicLancetWindow(b, fx, winY, fz, slitW, winH, rotY, pro);
+        addGothicLancetWindow(b, bx, winY, bz, slitW, winH, rotY + Math.PI, pro);
+        addGothicLancetWindow(b, rx, winY, rz, slitW, winH, rotY + Math.PI * 0.5, pro);
+        addGothicLancetWindow(b, lx, winY, lz, slitW, winH, rotY - Math.PI * 0.5, pro);
       }
     }
 
@@ -1281,14 +1537,14 @@ function addGothicHall(
         const mz = lz + bayStep * 0.5;
         for (const sx of [-1, 1] as const) {
           const [rx, rz] = wx(sx * (w * 0.5), mz);
-          b.recess.wallPanel(rx, y0 + h * 0.25, rz, bayStep * 0.36, h * 0.55, 0.70, rotY + (sx > 0 ? Math.PI * 0.5 : -Math.PI * 0.5));
+          addGothicLancetWindow(b, rx, y0 + h * 0.22, rz, bayStep * 0.40, h * 0.58, rotY + (sx > 0 ? Math.PI * 0.5 : -Math.PI * 0.5), 0.44);
         }
       }
     }
-    // Tall pointed gable facade slit at both ends
+    // Tall pointed Gothic lancet facade window at both ends
     for (const sz of [-1, 1] as const) {
       const [fx, fz] = wx(0, sz * (d * 0.5));
-      b.recess.wallPanel(fx, y0 + h * 0.22, fz, w * 0.24, h * 0.62, 0.70, rotY + (sz > 0 ? 0 : Math.PI));
+      addGothicLancetWindow(b, fx, y0 + h * 0.20, fz, w * 0.28, h * 0.64, rotY + (sz > 0 ? 0 : Math.PI), 0.44);
     }
   }
 }
@@ -1402,14 +1658,17 @@ function buildGothicCitadel(b: ArchBuilders, spec: CitadelLodSpec, colliders: Lo
   b.white.pointedArchHeader(0, gateZ, TIER1_Y + 14, TIER1_Y + 30, TIER1_Y + 43, 27, 21, 8, 0, d === 0 ? 5 : 3, [1, 1, 1], true);
   b.slate.gableRoof(0, TIER1_Y + 43, gateZ, 8, 13, 27, Math.PI * 0.5);
   if (d === 0) {
-    // Clean recessed Gothic gable hood abutting front face flush (z = 194..197.6, front clears wall by 3.6 m!)
+    // Clean recessed Gothic gable hood abutting front face flush (z = 194..197.6) + real Gothic Rose Window & ornate cornice!
     b.white.gableRoof(0, TIER1_Y + 34, gateZ + 5.8, 22, 19, 3.6, 0, [1.0, 1.0, 1.0]);
-    b.recess.wallPanel(0, TIER1_Y + 36, gateZ + 7.6, 3.8, 9.5, 0.70, 0);
+    addGothicRoseWindow(b, 0, TIER1_Y + 41.2, gateZ + 7.6, 3.4, 0);
     b.white.pyramid(0, gateZ + 5.8, TIER1_Y + 53, TIER1_Y + 64, 1.8, 0, 4, 0);
+    // Decorative stepped string-course cornice & gilded crest band across the gatehouse lintel
+    b.white.box(0, TIER1_Y + 33.4, gateZ + 4.4, 29, 1.6, 2.2, 0, [1.0, 1.0, 1.0]);
+    b.gold.box(0, TIER1_Y + 35.0, gateZ + 4.2, 27, 0.85, 1.6, 0, [1.0, 0.96, 0.86]);
     // Aged-metal portcullis arch brackets & sleek recessed rune keystone frieze on main portal
     b.metal.box(-10.2, TIER1_Y + 26, gateZ + 4.2, 2.0, 6.0, 1.6, 0);
     b.metal.box(10.2, TIER1_Y + 26, gateZ + 4.2, 2.0, 6.0, 1.6, 0);
-    b.rune.wallPanel(0, TIER1_Y + 32.0, gateZ + 7.6, 7.2, 1.4, 0.72, 0);
+    b.rune.wallPanel(0, TIER1_Y + 31.2, gateZ + 4.0, 7.2, 1.3, 0.65, 0);
   }
   if (colliders) {
     colliders.push(
@@ -1609,14 +1868,16 @@ function buildGothicCitadel(b: ArchBuilders, spec: CitadelLodSpec, colliders: Lo
     b.gold.box(cx, TIER3_Y + naveH + 42.0, -124, 2.2, 3.0, 38, 0, [1, 0.96, 0.88], false, { noBottom: true });
   }
 
-  // Side aisles with authentic Gothic lean-to roofs (LOD0/LOD1); flat parapet deck on LOD2 so zero sloped roof meets nave wall at <3 m!
+  // Side aisles cleanly split around the Transept wings (South bay z=-63..-25, North bay z=-139..-105) so shed roofs never clip Transept!
   for (const side of [-1, 1] as const) {
     const innerX = cx + side * (naveW * 0.5);
     const outerX = cx + side * (naveW * 0.5 + 16);
     const midX = (innerX + outerX) * 0.5;
-    b.white.box(midX, TIER3_Y, cz - 4, 16, 46, naveL - 26, 0, [0.97, 0.97, 1.0], false, { noBottom: true, noTop: d <= 1 });
-    if (d <= 1) {
-      b.slate.shedRoof(innerX, outerX, TIER3_Y + 60, TIER3_Y + 46, cz - 4, naveL - 26, [0.97, 0.98, 1.0]);
+    for (const [bayZ, bayL] of [[-44, 38], [-122, 34]] as const) {
+      b.white.box(midX, TIER3_Y, bayZ, 16, 46, bayL, 0, [0.97, 0.97, 1.0], false, { noBottom: true, noTop: d <= 1 });
+      if (d <= 1) {
+        b.slate.shedRoof(innerX, outerX, TIER3_Y + 60, TIER3_Y + 46, bayZ, bayL, [0.97, 0.98, 1.0]);
+      }
     }
   }
 
@@ -1640,22 +1901,27 @@ function buildGothicCitadel(b: ArchBuilders, spec: CitadelLodSpec, colliders: Lo
   b.white.pointedArchHeader(cx, facadeZ + 7.0, TIER3_Y + 18, TIER3_Y + 42, TIER3_Y + 52, 34, 20, 14.0, 0, d === 0 ? 5 : 3);
   b.white.gableRoof(cx, TIER3_Y + 52, facadeZ + 7.0, 34, 34, 14.0, 0, [1.0, 1.0, 1.0]);
   if (d === 0) {
-    // Giant tall recessed Gothic rose/lancet window group above the portal porch (protrude = 0.80 m; mullions at +1.55 m)
-    b.recess.wallPanel(cx, TIER3_Y + 64, facadeZ, 18, 34, 0.80, 0);
-    b.white.wallPanel(cx - 4.8, TIER3_Y + 64, facadeZ + 0.80, 1.5, 34, 0.75, 0);
-    b.white.wallPanel(cx + 4.8, TIER3_Y + 64, facadeZ + 0.80, 1.5, 34, 0.75, 0);
-    // Aged-metal Gothic rose tracery cross & glowing rune collar over the cathedral front
-    b.metal.wallPanel(cx, TIER3_Y + 79, facadeZ + 0.80, 14, 1.6, 0.85, 0);
-    b.rune.wallPanel(cx, TIER3_Y + 55, facadeZ + 14.0, 22, 2.4, 0.90, 0);
-    // Clerestory tall lancets positioned BETWEEN the flying buttress bays (zero flyer-window clash!)
+    // Grand Cathedral South Facade: Carved Gothic Rose Window (radius 8.8 m!) + flanking tall pointed lancets
+    addGothicRoseWindow(b, cx, TIER3_Y + 96, facadeZ, 8.8, 0);
+    addGothicLancetWindow(b, cx - 15.5, TIER3_Y + 64, facadeZ, 5.2, 24, 0, 0.46);
+    addGothicLancetWindow(b, cx + 15.5, TIER3_Y + 64, facadeZ, 5.2, 24, 0, 0.46);
+    // Decorative stepped gallery cornice & glowing rune frieze over the Grand Portal porch
+    b.white.box(cx, TIER3_Y + 51.0, facadeZ + 7.2, 36.4, 1.8, 15.6, 0, [1.0, 1.0, 1.0]);
+    b.gold.wallPanel(cx, TIER3_Y + 52.8, facadeZ + 14.0, 32, 1.0, 1.1, 0, [1.0, 0.96, 0.86]);
+    b.rune.wallPanel(cx, TIER3_Y + 54.4, facadeZ + 14.0, 22, 1.8, 0.85, 0);
+    // Clerestory tall pointed Gothic lancets positioned BETWEEN the flying buttress bays
     for (const side of [-1, 1] as const) {
+      const fRot = side > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
       for (const lz of [-127, -112, -48, -32]) {
-        b.recess.wallPanel(cx + side * (naveW * 0.5), TIER3_Y + 54, lz, 6.2, 32, 0.75, side > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
+        addGothicLancetWindow(b, cx + side * (naveW * 0.5), TIER3_Y + 52, lz, 6.4, 34, fRot, 0.46);
       }
     }
-    // Transept end rose/lancet bays (East & West facades)
+    // Transept East & West facades: giant carved Gothic Rose Window + twin lower pointed lancets
     for (const side of [-1, 1] as const) {
-      b.recess.wallPanel(cx + side * 59, TIER3_Y + 34, cz - 2, 18, 44, 0.80, side > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
+      const tRot = side > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+      addGothicRoseWindow(b, cx + side * 59, TIER3_Y + 66, cz - 2, 7.2, tRot);
+      addGothicLancetWindow(b, cx + side * 59, TIER3_Y + 26, cz - 10, 5.4, 24, tRot, 0.46);
+      addGothicLancetWindow(b, cx + side * 59, TIER3_Y + 26, cz + 6, 5.4, 24, tRot, 0.46);
     }
   }
 
@@ -1782,10 +2048,10 @@ function buildSeededSatellites(count: number, rockSegs: number, detail: 0 | 1 | 
 // ----------------------------------------------------------------------------------------------- entry point
 
 export function buildCitadelBlockout(): CitadelSourceModel {
+  // Phase 7C rev2: only 2 LODs needed (citadel is ONLY viewed inside the Mana Cloud Shell, max ~1050 m).
   const lodSpecs: CitadelLodSpec[] = [
     { rimSegs: 72, mainRings: 14, rootSegs: 12, rootRings: 8, minorSpireCount: 28, satelliteCount: 24, detailLevel: 0 },
     { rimSegs: 40, mainRings: 9, rootSegs: 8, rootRings: 5, minorSpireCount: 14, satelliteCount: 14, detailLevel: 1 },
-    { rimSegs: 24, mainRings: 5, rootSegs: 6, rootRings: 3, minorSpireCount: 0, satelliteCount: 0, detailLevel: 2 },
   ];
 
   const colliders: LocalCollider[] = [];

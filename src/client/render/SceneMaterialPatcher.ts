@@ -12,6 +12,24 @@
  * material, so per-frame updates are O(1) with zero per-material iteration.
  */
 import * as THREE from 'three';
+import { MANA_CLOUD_LOBES } from '@shared/citadelLayout';
+
+/** Shared GLSL helper evaluating the exact multi-lobe cumulus cloud projection footprint on the ground. */
+const CLOUD_SHADOW_LOBE_GLSL = /* glsl */ `
+float evalManaCloudShadowMask(vec2 rel, float dy, vec4 proj) {
+  vec2 loc = vec2(rel.x * proj.z - rel.y * proj.w, rel.x * proj.w + rel.y * proj.z);
+  float pen = 115.0 + clamp(dy / 1500.0, 0.0, 1.0) * 145.0;
+  // Evaluate smooth union of the 10 authored cumulus cloud lobes projected onto the ground plane!
+  float d = 1e5;
+  ${MANA_CLOUD_LOBES.map(([lx, _ly, lz, lr]) => {
+    const rFoot = (lr * 1.12).toFixed(1);
+    return `{ float dl = length(loc - vec2(${lx.toFixed(1)}, ${lz.toFixed(1)})) - ${rFoot}; float h = clamp(0.5 + 0.5 * (d - dl) / 95.0, 0.0, 1.0); d = mix(d, dl, h) - 95.0 * h * (1.0 - h); }`;
+  }).join('\n  ')}
+  // Subtle organic billow breakup along the cumulus cloud rim (never a rigid circle!)
+  float billow = sin(loc.x * 0.011 + loc.y * 0.007) * 28.0 + cos(loc.x * 0.006 - loc.y * 0.013) * 24.0;
+  return 1.0 - smoothstep(-pen * 0.45, pen * 0.85, d + billow);
+}
+`;
 
 export interface SharedCsmUniforms {
   CSM_cascades: { value: THREE.Vector2[] };
@@ -78,6 +96,7 @@ uniform float uTerrainShadowStrength;
 uniform vec4 uIslandShadowOrigin;
 uniform vec4 uIslandShadowProj;
 uniform float uIslandShadowStrength;
+${CLOUD_SHADOW_LOBE_GLSL}
 #endif
 ` + THREE.ShaderChunk.lights_pars_begin;
 
@@ -234,21 +253,12 @@ IncidentLight directLight;
 			}
 		}
 
-		if ( uIslandShadowOrigin.w > 0.5 && uIslandShadowStrength > 0.001 && vAerialWorldPos.y < uIslandShadowOrigin.y - 260.0 ) {
+		if ( uIslandShadowOrigin.w > 0.5 && uIslandShadowStrength > 0.001 && vAerialWorldPos.y < uIslandShadowOrigin.y - 360.0 ) {
 			float islDy = uIslandShadowOrigin.y - vAerialWorldPos.y;
 			vec2 islRel = ( vAerialWorldPos.xz + uIslandShadowProj.xy * islDy ) - uIslandShadowOrigin.xz;
-			float islDist = length( islRel );
-			float islMaxR = uIslandShadowOrigin.w * 1.75;
-			if ( islDist < islMaxR ) {
-				vec2 islLoc = vec2(
-					islRel.x * uIslandShadowProj.z - islRel.y * uIslandShadowProj.w,
-					islRel.x * uIslandShadowProj.w + islRel.y * uIslandShadowProj.z
-				);
-				float islAng = atan( islLoc.y, islLoc.x );
-				float islSil = uIslandShadowOrigin.w * ( 1.0 + 0.13 * cos( islAng * 3.0 - 0.5 ) + 0.07 * sin( islAng * 5.0 + 1.1 ) );
-				float islPen = uIslandShadowOrigin.w * ( 0.26 + clamp( islDy / 1600.0, 0.0, 1.0 ) * 0.28 );
-				float islMask = 1.0 - smoothstep( islSil - islPen * 0.45, islSil + islPen, islDist );
-				csmShadow = min( csmShadow, mix( 1.0, 0.22, islMask * uIslandShadowStrength ) );
+			if ( dot( islRel, islRel ) < ( uIslandShadowOrigin.w * 1.55 ) * ( uIslandShadowOrigin.w * 1.55 ) ) {
+				float islMask = evalManaCloudShadowMask( islRel, islDy, uIslandShadowProj );
+				csmShadow = min( csmShadow, mix( 1.0, 0.20, islMask * uIslandShadowStrength ) );
 			}
 		}
 
@@ -264,20 +274,12 @@ IncidentLight directLight;
 				farShadow = min( farShadow, mix( 1.0, tShadow, uTerrainShadowStrength ) );
 			}
 		}
-		if ( uIslandShadowOrigin.w > 0.5 && uIslandShadowStrength > 0.001 && vAerialWorldPos.y < uIslandShadowOrigin.y - 260.0 ) {
+		if ( uIslandShadowOrigin.w > 0.5 && uIslandShadowStrength > 0.001 && vAerialWorldPos.y < uIslandShadowOrigin.y - 360.0 ) {
 			float islDy = uIslandShadowOrigin.y - vAerialWorldPos.y;
 			vec2 islRel = ( vAerialWorldPos.xz + uIslandShadowProj.xy * islDy ) - uIslandShadowOrigin.xz;
-			float islDist = length( islRel );
-			if ( islDist < uIslandShadowOrigin.w * 1.75 ) {
-				vec2 islLoc = vec2(
-					islRel.x * uIslandShadowProj.z - islRel.y * uIslandShadowProj.w,
-					islRel.x * uIslandShadowProj.w + islRel.y * uIslandShadowProj.z
-				);
-				float islAng = atan( islLoc.y, islLoc.x );
-				float islSil = uIslandShadowOrigin.w * ( 1.0 + 0.13 * cos( islAng * 3.0 - 0.5 ) + 0.07 * sin( islAng * 5.0 + 1.1 ) );
-				float islPen = uIslandShadowOrigin.w * ( 0.26 + clamp( islDy / 1600.0, 0.0, 1.0 ) * 0.28 );
-				float islMask = 1.0 - smoothstep( islSil - islPen * 0.45, islSil + islPen, islDist );
-				farShadow = min( farShadow, mix( 1.0, 0.22, islMask * uIslandShadowStrength ) );
+			if ( dot( islRel, islRel ) < ( uIslandShadowOrigin.w * 1.55 ) * ( uIslandShadowOrigin.w * 1.55 ) ) {
+				float islMask = evalManaCloudShadowMask( islRel, islDy, uIslandShadowProj );
+				farShadow = min( farShadow, mix( 1.0, 0.20, islMask * uIslandShadowStrength ) );
 			}
 		}
 		directLight.color *= farShadow;

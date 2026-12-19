@@ -40,12 +40,13 @@ export const NGHICH_THIEN_CITADEL: MeshLandmarkEntry = {
   z: 0,
   rotationY: 0,
   poseAt: islandPose,
-  // Large 480 m Gothic floating citadel: LOD0 on/near island, LOD1 from ground & 2-2.8 km hero range,
-  // LOD2 at medium range (2.8-4.8 km), full-sphere octahedral imposter out to 16 km.
-  lodDistances: [1350, 3000, 4800],
-  imposterMaxDistance: 16000,
+  // Phase 7C rev2: concealed inside the ~1.12 km volumetric Mana Cloud Shell from outside, so the citadel mesh
+  // is ONLY ever seen from inside the Eye of the Storm (max sight distance ~950-1050 m).
+  // LOD2 and octahedral imposter are no longer needed (`imposterMaxDistance: 0`).
+  lodDistances: [680, 1150],
+  imposterMaxDistance: 0,
   imposterTile: 96,
-  // Phase 7B block-out stays off by default (`?ml=citadel` enables it); Phase 7D turns it on.
+  // Stays off by default (`?ml=citadel` enables it); Phase 7D turns it on.
   enabledByDefault: false,
 };
 

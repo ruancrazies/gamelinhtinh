@@ -172,25 +172,25 @@ const LANDMARK_SPOTS: readonly Spot[] = [
 ];
 
 /**
- * `--citadel`: Phase 7C Nghịch Thiên thành (`?ml=citadel`) at fixed worldTime t=72135 s (median clearance ~1173 m):
- *   - `cit_near`: on-island South Forecourt (LOD0 + effects + Phase 4 foliage)
- *   - `cit_lod2`: 4 km 3/4 view (LOD2 + debris + outer rune + clouds)
- *   - `cit_far`:  6 km 3/4 view (Imposter + outer rune + clouds)
+ * `--citadel`: Phase 7C rev2 Nghịch Thiên thành (`?ml=citadel`) at fixed worldTime t=72135 s (median clearance ~1173 m):
+ *   - `cit_cloud30`: outside Mana Cloud Shell at ~1.23 km (~30% of 1080p viewport; budget Med <= +1.5 ms, High <= +2.5 ms)
+ *   - `cit_near`:    inside Eye of the Storm on South Forecourt (LOD0 + effects + Phase 4 foliage + eye cloud walls)
+ *   - `cit_far`:     6 km outside cloud shell (cloud shell only, 0 citadel triangles / draw calls)
  * Add `--no-ml` for the exact same cameras WITHOUT the island (A/B). Report: docs/phase7_shots/perf_*.
  */
 function buildCitadelSpots(): Spot[] {
   const t = 72135;
   const p = islandPose(DEFAULT_SEED, t);
   const w = (lx: number, ly: number, lz: number) => landmarkToWorld(p, lx, ly, lz);
+  const cloud30Cam = w(750, -180, 960);
   const nearCam = w(0, 5.0, 294);
   const nearTgt = w(0, 92, -45);
-  const lod2Cam = w(2300, -760, 3270);
   const farCam = w(3450, -900, 4910);
   const ctrTgt = w(0, -5, 0);
   return [
-    { id: 'cit_near', label: 'Nghịch Thiên thành gần (LOD0, 286 m)', mode: 'world', x: nearCam.x, y: nearCam.y, z: nearCam.z, tx: nearTgt.x, ty: nearTgt.y, tz: nearTgt.z, fov: 52, islandTime: t, tod: 'golden_hour', medLimitMs: 14.0, highLimitMs: 33.3 },
-    { id: 'cit_lod2', label: 'Nghịch Thiên thành xa 4 km (LOD2)', mode: 'world', x: lod2Cam.x, y: lod2Cam.y, z: lod2Cam.z, tx: ctrTgt.x, ty: ctrTgt.y, tz: ctrTgt.z, fov: 46, islandTime: t, tod: 'dawn', medLimitMs: 14.0, highLimitMs: 33.3 },
-    { id: 'cit_far', label: 'Nghịch Thiên thành xa 6 km (Imposter)', mode: 'world', x: farCam.x, y: farCam.y, z: farCam.z, tx: ctrTgt.x, ty: ctrTgt.y, tz: ctrTgt.z, fov: 46, islandTime: t, tod: 'dawn', medLimitMs: 14.0, highLimitMs: 33.3 },
+    { id: 'cit_cloud30', label: 'Vỏ mây ~30% màn hình (1.23 km)', mode: 'world', x: cloud30Cam.x, y: cloud30Cam.y, z: cloud30Cam.z, tx: ctrTgt.x, ty: ctrTgt.y, tz: ctrTgt.z, fov: 46, islandTime: t, tod: 'golden_hour', medLimitMs: 14.0, highLimitMs: 33.3 },
+    { id: 'cit_near', label: 'Trong mắt bão (LOD0, 286 m)', mode: 'world', x: nearCam.x, y: nearCam.y, z: nearCam.z, tx: nearTgt.x, ty: nearTgt.y, tz: nearTgt.z, fov: 52, islandTime: t, tod: 'golden_hour', medLimitMs: 14.0, highLimitMs: 33.3 },
+    { id: 'cit_far', label: 'Vỏ mây xa 6 km', mode: 'world', x: farCam.x, y: farCam.y, z: farCam.z, tx: ctrTgt.x, ty: ctrTgt.y, tz: ctrTgt.z, fov: 46, islandTime: t, tod: 'dawn', medLimitMs: 14.0, highLimitMs: 33.3 },
   ];
 }
 

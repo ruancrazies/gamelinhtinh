@@ -126,3 +126,28 @@ export const CITADEL_GARDEN_ZONES: readonly IslandGardenZone[] = [
   { x: -40, y: 46, z: 28, rx: 8, rz: 10, trees: 2, grass: 14, seed: 7283 },
   { x: 26, y: 46, z: 28, rx: 8, rz: 10, trees: 2, grass: 14, seed: 7297 },
 ];
+
+/**
+ * Shared macro-shape of the Nghịch Thiên thành Mana Cloud Shell (Phase 7C rev2):
+ *  - Bounding box spans ~1.28 km wide x ~0.92 km tall (cloud body ~1.12 km wide, ~820 m tall),
+ *    completely enclosing the citadel (+362 m spire), mountain fangs (-328 m), satellite shards and orbiting debris.
+ *  - 10 asymmetric sculpted cumulus lobes (5 broad flat-bottomed base pillows + 5 towering cauliflower domes)
+ *    shared identically by the volumetric raymarcher (`ManaCloudShell.ts`) and the ground shadow (`SceneMaterialPatcher.ts`).
+ */
+export const MANA_CLOUD_CENTER_Y = 20;
+export const MANA_CLOUD_HALF_EXTENTS: readonly [number, number, number] = [720, 480, 720];
+
+export const MANA_CLOUD_LOBES: readonly [number, number, number, number][] = [
+  // Broad irregular cumulus condensation base deck (~1.18 km wide, asymmetric, flattened below y = -345 m)
+  [ -20, -135,  -10, 355],
+  [ 285, -165,  135, 295],  // Wide East-South-East shelf
+  [-290, -155,  175, 275],  // South-West shoulder
+  [ 235, -170, -245, 265],  // North-East trailing skirt
+  [-245, -150, -210, 305],  // North-West heavy base bank
+  [  25, -160,  295, 255],  // South forecourt shelf
+  // Asymmetric multi-headed billowing cauliflower turrets (staggered heights — NEVER a symmetric cone!)
+  [ -55,  135,  -45, 295],  // Main towering cumulus head (covers +362 m Belfry spire)
+  [ 185,   65,   65, 230],  // Secondary lower East cumulus turret
+  [-205,   85,   25, 225],  // West shoulder cumulus dome
+  [ -95,  275,  -75, 195],  // Crown cauliflower peak (asymmetric West-North offset)
+];

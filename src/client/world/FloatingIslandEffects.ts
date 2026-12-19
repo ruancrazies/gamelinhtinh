@@ -27,7 +27,6 @@ export class FloatingIslandEffects {
 
   private readonly waterfallMat: THREE.ShaderMaterial;
   private readonly mistRiseMat: THREE.ShaderMaterial;
-  private readonly cloudMat: THREE.ShaderMaterial;
   private readonly runeNearMat: THREE.ShaderMaterial;
   private readonly runeFarMat: THREE.ShaderMaterial;
   private readonly runeInnerMesh: THREE.Mesh;
@@ -49,7 +48,6 @@ export class FloatingIslandEffects {
   }> = [];
   private readonly dummy = new THREE.Object3D();
   private lastDebrisTime = Number.NaN;
-  private readonly cloudTex: THREE.DataTexture;
   private readonly ownedGeos: THREE.BufferGeometry[] = [];
   private readonly ownedMats: THREE.Material[] = [];
 
@@ -254,114 +252,22 @@ export class FloatingIslandEffects {
     chainMetal.castShadow = false;
     chainMetal.receiveShadow = true;
     this.nearGroup.add(chainStone, chainMetal);
-
-    // ------------------------------------------------------------------ 5. UNDER-BELLY CLOUD / MIST RING (1 draw call)
-    this.cloudTex = this.generateCloudPuffTexture();
-    const cloudQuad = new THREE.PlaneGeometry(1, 1);
-    this.ownedGeos.push(cloudQuad);
-    this.cloudMat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      uniforms: {
-        uCloudTex: { value: this.cloudTex },
-        uTime: { value: 0 },
-        uSunDir: aerialUniforms.uAerialSunDir,
-        uHorizonCol: aerialUniforms.uAerialHorizonColor,
-        uZenithCol: aerialUniforms.uAerialZenithColor,
-        uSunGlowCol: aerialUniforms.uAerialSunGlowColor,
-        uSkyExposure: aerialUniforms.uAerialSkyExposure,
-      },
-      vertexShader: /* glsl */ `
-        attribute vec4 aCloudParams; // (angle, radius, yOff, scale)
-        uniform float uTime;
-        varying vec2 vUv;
-        varying float vCamFade;
-        varying float vShade;
-        void main() {
-          vUv = uv;
-          float ang = aCloudParams.x + uTime * (0.008 + fract(aCloudParams.x * 7.3) * 0.006);
-          float rad = aCloudParams.y;
-          vec3 localCenter = vec3(cos(ang) * rad, aCloudParams.z + sin(uTime * 0.35 + aCloudParams.x * 3.0) * 6.0, sin(ang) * rad);
-          vec4 worldCenter = modelMatrix * vec4(localCenter, 1.0);
-
-          // Camera-facing billboard in world space (keeps puffs soft from ground, side AND above!)
-          vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
-          vec3 camUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-          float sx = aCloudParams.w * 2.15;
-          float sy = aCloudParams.w * 0.95;
-          vec3 wp = worldCenter.xyz + (camRight * position.x * sx + camUp * position.y * sy);
-
-          float d = distance(cameraPosition, worldCenter.xyz);
-          // Fade softly when player is walking right inside the cloud ring (eliminates near overdraw)
-          vCamFade = smoothstep(240.0, 460.0, d) * (1.0 - smoothstep(6800.0, 9800.0, d));
-          vShade = clamp(0.45 + 0.55 * position.y + 0.15 * sin(aCloudParams.x * 2.0), 0.0, 1.0);
-          gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
-        }`,
-      fragmentShader: /* glsl */ `
-        precision highp float;
-        uniform sampler2D uCloudTex;
-        uniform vec3 uSunDir;
-        uniform vec3 uHorizonCol;
-        uniform vec3 uZenithCol;
-        uniform vec3 uSunGlowCol;
-        uniform float uSkyExposure;
-        varying vec2 vUv;
-        varying float vCamFade;
-        varying float vShade;
-        void main() {
-          vec4 s = texture2D(uCloudTex, vUv);
-          float a = s.a * 0.34 * vCamFade;
-          if (a < 0.01) discard;
-          // Bright sunlit cream-white top, cool sky-blue shadowed belly (matches upf78ydl55l51.jpg!)
-          vec3 shadowCol = mix(uZenithCol, uHorizonCol, 0.55) * uSkyExposure * 0.85;
-          vec3 litCol = mix(vec3(0.95, 0.96, 0.99), uSunGlowCol * 1.15, 0.24) * clamp(uSkyExposure, 0.85, 1.35);
-          vec3 col = mix(shadowCol, litCol, clamp(vShade * 0.75 + s.r * 0.25, 0.0, 1.0));
-          gl_FragColor = vec4(col, a);
-        }`,
-    });
-    this.ownedMats.push(this.cloudMat);
-
-    const cloudCount = 42;
-    const cloudInst = new THREE.InstancedMesh(cloudQuad, this.cloudMat, cloudCount);
-    cloudInst.name = 'UnderBellyCloudRing';
-    cloudInst.frustumCulled = false;
-    cloudInst.renderOrder = 2;
-    const cloudParams = new Float32Array(cloudCount * 4);
-    const cRng = new SeededRNG(70793);
-    const idMat = new THREE.Matrix4();
-    for (let i = 0; i < cloudCount; i++) {
-      const ang = (i / cloudCount) * Math.PI * 2 + cRng.range(-0.14, 0.14);
-      const inner = i % 3 === 0;
-      const rad = inner ? cRng.range(165, 235) : cRng.range(245, 365);
-      const yOff = inner ? cRng.range(-138, -72) : cRng.range(-96, -24);
-      const scale = inner ? cRng.range(125, 195) : cRng.range(140, 230);
-      cloudParams[i * 4] = ang;
-      cloudParams[i * 4 + 1] = rad;
-      cloudParams[i * 4 + 2] = yOff;
-      cloudParams[i * 4 + 3] = scale;
-      cloudInst.setMatrixAt(i, idMat);
-    }
-    cloudQuad.setAttribute('aCloudParams', new THREE.InstancedBufferAttribute(cloudParams, 4));
-    cloudInst.instanceMatrix.needsUpdate = true;
-    this.farGroup.add(cloudInst);
+    // Old 7C flat UnderBellyCloudRing removed in 7C rev2 — replaced by the true 3D volumetric ManaCloudShell!
   }
 
-  /** Switches active effect complexity to match the landmark streamer's current LOD level. */
+  /** Switches active effect visibility (strictly hidden outside the Mana Cloud Shell!). */
   setLodLevel(level: number, lodCount: number): void {
-    // level: 0 = LOD0, 1 = LOD1, 2 = LOD2, 3 = imposter, -1 = hidden
-    const visible = level >= 0;
+    const visible = level >= 0 && level < lodCount;
     this.group.visible = visible;
     if (!visible) return;
     this.nearGroup.visible = level <= 1;
-    this.midGroup.visible = level <= lodCount - 1;
+    this.midGroup.visible = true;
     this.farGroup.visible = true;
   }
 
   update(worldTimeSeconds: number): void {
     this.waterfallMat.uniforms.uTime.value = worldTimeSeconds;
     this.mistRiseMat.uniforms.uTime.value = worldTimeSeconds;
-    this.cloudMat.uniforms.uTime.value = worldTimeSeconds;
     this.runeNearMat.uniforms.uTime.value = worldTimeSeconds;
     this.runeFarMat.uniforms.uTime.value = worldTimeSeconds;
     if (this.midGroup.visible && worldTimeSeconds !== this.lastDebrisTime) {
@@ -684,56 +590,8 @@ export class FloatingIslandEffects {
     return { stoneGeo: toGeo(sPos, sNorm, sIdx), metalGeo: toGeo(mPos, mNorm, mIdx) };
   }
 
-  /** Generates a soft multi-lobed procedural cumulus cloud puff alpha/shade texture (256x256). */
-  private generateCloudPuffTexture(): THREE.DataTexture {
-    const S = 256;
-    const data = new Uint8Array(S * S * 4);
-    const lobes: readonly [number, number, number, number][] = [
-      [0.0, 0.04, 0.36, 1.0],
-      [-0.28, -0.04, 0.28, 0.85],
-      [0.29, -0.02, 0.27, 0.85],
-      [-0.14, 0.16, 0.24, 0.92],
-      [0.16, 0.14, 0.25, 0.90],
-      [-0.42, -0.10, 0.20, 0.65],
-      [0.42, -0.10, 0.20, 0.65],
-    ];
-    for (let y = 0; y < S; y++) {
-      const ny = (y / (S - 1)) * 2 - 1;
-      for (let x = 0; x < S; x++) {
-        const nx = (x / (S - 1)) * 2 - 1;
-        let density = 0;
-        for (const [lx, ly, lr, lw] of lobes) {
-          const d = Math.hypot((nx - lx) / (lr * 1.18), (ny - ly) / lr);
-          if (d < 1.0) {
-            const w = 1 - d * d;
-            density = Math.max(density, w * w * lw);
-          }
-        }
-        // Subtle billowing wispy fbm breakup
-        const wisp = 0.84 + 0.16 * Math.sin(nx * 11.3 + ny * 7.1) * Math.cos(ny * 9.7 - nx * 5.3);
-        const edgeFade = Math.max(0, 1 - Math.hypot(nx * 0.96, ny * 1.05));
-        const a = Math.max(0, Math.min(1, density * wisp * Math.min(1, edgeFade * 2.2)));
-        const topLit = Math.max(0, Math.min(1, 0.55 + ny * 0.45));
-        const o = (y * S + x) * 4;
-        const c = Math.round(topLit * 255);
-        data[o] = c;
-        data[o + 1] = c;
-        data[o + 2] = c;
-        data[o + 3] = Math.round(a * 255);
-      }
-    }
-    const tex = new THREE.DataTexture(data, S, S, THREE.RGBAFormat, THREE.UnsignedByteType);
-    tex.name = 'CitadelCloudPuff';
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.generateMipmaps = true;
-    tex.needsUpdate = true;
-    return tex;
-  }
-
   dispose(): void {
     for (const g of this.ownedGeos) g.dispose();
     for (const m of this.ownedMats) m.dispose();
-    this.cloudTex.dispose();
   }
 }

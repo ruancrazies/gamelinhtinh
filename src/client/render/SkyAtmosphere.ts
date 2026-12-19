@@ -735,6 +735,19 @@ export class SkyAtmosphere {
     return PRESETS[this.currentToD];
   }
 
+  /** Live sky-cloud color uniforms shared by reference with `ManaCloudShell` so it matches natural clouds at every ToD. */
+  public get cloudColorUniforms(): {
+    lit: { value: THREE.Color };
+    lowLit: { value: THREE.Color };
+    shadow: { value: THREE.Color };
+  } {
+    return {
+      lit: this.skyUniforms.uCloudLitColor as { value: THREE.Color },
+      lowLit: this.skyUniforms.uCloudLowLitColor as { value: THREE.Color },
+      shadow: this.skyUniforms.uCloudShadowColor as { value: THREE.Color },
+    };
+  }
+
   public onTimeOfDayChange(listener: (preset: SkyPreset) => void): () => void {
     this.onToDListeners.add(listener);
     return () => this.onToDListeners.delete(listener);

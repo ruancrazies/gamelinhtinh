@@ -23,6 +23,7 @@ import { FloatingIslandEffects } from './FloatingIslandEffects';
 import { FloatingIslandFoliage } from './FloatingIslandFoliage';
 import type { FoliageAssetPack } from './FoliageAssets';
 import { LandmarkImposter } from './LandmarkImposter';
+import { ManaCloudShell, type CloudSkyBindings } from './ManaCloudShell';
 
 const DATA_URL = '/data/landmarks';
 const ASSET_URL = '/assets/landmarks';
@@ -34,17 +35,20 @@ interface LiveLandmark {
   /** Placed at the landmark anchor with its rotation; LOD scenes are its children. */
   readonly root: THREE.Group;
   readonly centre: THREE.Vector3;
+  readonly centreLocal: THREE.Vector3;
   readonly lods: (THREE.Object3D | null)[];
   readonly loading: Set<number>;
-  readonly imposter: LandmarkImposter;
+  readonly imposter: LandmarkImposter | null;
   /** Currently drawn: LOD index, `lods.length` = imposter, -1 = nothing. */
   level: number;
   /** QA override of the distance-based choice (same encoding as `level`), null = automatic. */
   forced: number | null;
-  /** Phase 7C floating-citadel procedural PBR materials, Nghịch Thiên effects & Phase 4 courtyard foliage. */
+  /** Phase 7C/rev2 floating-citadel procedural PBR materials, Nghịch Thiên effects, foliage & Mana Cloud Shell. */
   citadelMats?: CitadelMaterialSystem;
   islandEffects?: FloatingIslandEffects;
   islandFoliage?: FloatingIslandFoliage;
+  manaCloud?: ManaCloudShell;
+  lastCloudState?: { revealed: boolean; dEntry: number; eyeOpen: number; wallClose: number };
 }
 
 export interface MeshLandmarkStats {
@@ -65,8 +69,19 @@ export class MeshLandmarkStreamer {
     private readonly patcher: SceneMaterialPatcher,
     private readonly colliders: ColliderGrid,
     private readonly foliageAssets?: FoliageAssetPack,
+    private readonly skyCloudColors?: CloudSkyBindings,
   ) {
     this.group.name = 'MeshLandmarks';
+  }
+
+  /** Returns the active volumetric Mana Cloud Shell (if `nghich_thien_citadel` is loaded) for `RenderPipeline`. */
+  get manaCloud(): ManaCloudShell | null {
+    return this.live.find((l) => l.manaCloud)?.manaCloud ?? null;
+  }
+
+  /** Returns the latest camera/cloud shell transition state for QA inspection. */
+  cloudState(): { revealed: boolean; dEntry: number; eyeOpen: number; wallClose: number } | null {
+    return this.live.find((l) => l.manaCloud)?.lastCloudState ?? null;
   }
 
   /** Activates and prepares the given landmarks (walk data, colliders, coarsest LOD, imposter bake). */
@@ -101,40 +116,70 @@ export class MeshLandmarkStreamer {
       const max = new THREE.Vector3(...asset.boundsMax);
       const centreLocal = min.clone().add(max).multiplyScalar(0.5);
       const radius = max.clone().sub(min).length() / 2;
-      const imposter = new LandmarkImposter(
-        centreLocal,
-        radius,
-        initialPose.rotationY,
-        entry.imposterTile,
-        this.patcher.aerialUniforms.uAerialHorizonColor,
-        this.patcher.aerialUniforms.uAerialSkyExposure,
-      );
-      const centre = imposter.centreWorld(root.position, initialPose.rotationY);
-      imposter.mesh.position.copy(centre);
-      this.group.add(imposter.mesh);
-      this.patcher.patchMaterial(imposter.mesh.material as THREE.Material);
+      const useImposter = entry.imposterMaxDistance > 0;
+      const imposter = useImposter
+        ? new LandmarkImposter(
+            centreLocal,
+            radius,
+            initialPose.rotationY,
+            entry.imposterTile,
+            this.patcher.aerialUniforms.uAerialHorizonColor,
+            this.patcher.aerialUniforms.uAerialSkyExposure,
+          )
+        : null;
+      const centre = centreLocal.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), initialPose.rotationY).add(root.position);
+      if (imposter) {
+        imposter.mesh.position.copy(centre);
+        this.group.add(imposter.mesh);
+        this.patcher.patchMaterial(imposter.mesh.material as THREE.Material);
+      }
 
-      const live: LiveLandmark = { entry, asset, root, centre, lods: asset.lods.map(() => null), loading: new Set(), imposter, level: -1, forced: null };
+      const live: LiveLandmark = {
+        entry,
+        asset,
+        root,
+        centre,
+        centreLocal,
+        lods: asset.lods.map(() => null),
+        loading: new Set(),
+        imposter,
+        level: -1,
+        forced: null,
+      };
       if (id === FLOATING_ISLAND_ID) {
         const citadelMats = createCitadelMaterialSystem(this.patcher.aerialUniforms);
         citadelMats.update(worldTime(), root.position, initialPose.rotationY);
         const effects = new FloatingIslandEffects(citadelMats, this.patcher.aerialUniforms);
+        effects.group.visible = false;
         root.add(effects.group);
         this.patcher.patchObject(effects.group);
         live.citadelMats = citadelMats;
         live.islandEffects = effects;
         if (this.foliageAssets) {
           const islandFoliage = new FloatingIslandFoliage(this.foliageAssets);
+          islandFoliage.group.visible = false;
           root.add(islandFoliage.group);
           this.patcher.patchObject(islandFoliage.group);
           live.islandFoliage = islandFoliage;
         }
+        const skyCols = this.skyCloudColors ?? {
+          lit: { value: new THREE.Color(0xfff4e0) },
+          lowLit: { value: new THREE.Color(0xffe0b8) },
+          shadow: { value: new THREE.Color(0x7688a8) },
+        };
+        const manaCloud = new ManaCloudShell(this.patcher.aerialUniforms, skyCols);
+        this.group.add(manaCloud.lowTierMesh);
+        live.manaCloud = manaCloud;
       }
       this.live.push(live);
 
-      const coarsest = asset.lods.length - 1;
-      const scene = await this.loadLod(live, coarsest);
-      imposter.bake(this.renderer, scene);
+      // Only pre-load coarsest LOD at startup if we need to bake an imposter (for the cloud-hidden citadel,
+      // meshes stay unloaded until the player/camera actually pierces the Mana Cloud Shell!).
+      if (imposter) {
+        const coarsest = asset.lods.length - 1;
+        const scene = await this.loadLod(live, coarsest);
+        imposter.bake(this.renderer, scene);
+      }
     }
   }
 
@@ -188,8 +233,9 @@ export class MeshLandmarkStreamer {
   private wantedLevel(l: LiveLandmark, d: number): number {
     const dists = l.entry.lodDistances;
     const n = dists.length;
+    const maxK = l.imposter ? n : n - 1;
     const limit = (k: number): number => (k < n ? dists[k] : l.entry.imposterMaxDistance);
-    for (let k = 0; k <= n; k++) {
+    for (let k = 0; k <= maxK; k++) {
       // Leaving the current level needs 5 % more distance, entering a finer one 5 % less
       const bias = k === l.level ? 1 + HYSTERESIS : k < l.level ? 1 - HYSTERESIS : 1;
       if (d <= limit(k) * bias) return k;
@@ -197,8 +243,9 @@ export class MeshLandmarkStreamer {
     return -1;
   }
 
-  update(camera: THREE.Vector3, timeSeconds = worldTime(), sunDir?: THREE.Vector3): void {
+  update(camera: THREE.Vector3, timeSeconds = worldTime(), sunDir?: THREE.Vector3, nightFactor = 0): void {
     let hasIslandShadow = false;
+    const upAxis = new THREE.Vector3(0, 1, 0);
     for (const l of this.live) {
       let curRotY = l.entry.rotationY;
       if (l.entry.poseAt) {
@@ -208,13 +255,20 @@ export class MeshLandmarkStreamer {
           l.root.position.set(pose.x, pose.y, pose.z);
           l.root.rotation.y = pose.rotationY;
           l.root.updateMatrixWorld(true);
-          l.imposter.centreWorld(l.root.position, pose.rotationY, l.centre);
-          l.imposter.mesh.position.copy(l.centre);
-          l.imposter.setRotationY(pose.rotationY);
+          l.centre.copy(l.centreLocal).applyAxisAngle(upAxis, pose.rotationY).add(l.root.position);
+          if (l.imposter) {
+            l.imposter.mesh.position.copy(l.centre);
+            l.imposter.setRotationY(pose.rotationY);
+          }
         }
       }
       if (l.citadelMats) {
         l.citadelMats.update(timeSeconds, l.root.position, curRotY);
+      }
+      let cloudConcealed = false;
+      if (l.manaCloud) {
+        l.lastCloudState = l.manaCloud.update(camera, l.root.position, curRotY, timeSeconds, nightFactor);
+        cloudConcealed = !l.lastCloudState.revealed && l.forced === null;
       }
       if (l.entry.id === FLOATING_ISLAND_ID) {
         hasIslandShadow = true;
@@ -226,7 +280,7 @@ export class MeshLandmarkStreamer {
           l.root.position.x,
           l.root.position.y,
           l.root.position.z,
-          250, // ~500 m wide floating island shadow footprint
+          560, // ~1.12 km wide Mana Cloud Shell shadow footprint!
         );
         this.patcher.csmUniforms.uIslandShadowProj.value.set(
           sd.x / sy,
@@ -237,8 +291,8 @@ export class MeshLandmarkStreamer {
         this.patcher.csmUniforms.uIslandShadowStrength.value = sunVis * 0.96;
       }
       const d = camera.distanceTo(l.centre);
-      const want = l.forced ?? this.wantedLevel(l, d);
       const nLod = l.lods.length;
+      const want = cloudConcealed ? -1 : (l.forced ?? this.wantedLevel(l, d));
       if (want >= 0 && want < nLod && !l.lods[want] && !l.loading.has(want)) {
         void this.loadLod(l, want).catch((err) => console.error(`[MeshLandmarks] LOD${want} of ${l.entry.id} failed`, err));
       }
@@ -254,17 +308,19 @@ export class MeshLandmarkStreamer {
         const s = l.lods[k];
         if (s) s.visible = k === draw;
       }
-      l.imposter.mesh.visible = draw === nLod;
+      if (l.imposter) l.imposter.mesh.visible = draw === nLod;
       if (l.islandEffects) {
         l.islandEffects.setLodLevel(draw, nLod);
-        l.islandEffects.update(timeSeconds);
+        if (draw >= 0 && draw < nLod) l.islandEffects.update(timeSeconds);
       }
       if (l.islandFoliage) {
         l.islandFoliage.setLodLevel(draw);
       }
-      // Free finer LODs well out of range (the coarsest stays for re-baking and as streaming fallback)
-      for (let k = 0; k < nLod - 1; k++) {
-        if (l.lods[k] && d > l.entry.lodDistances[k] * 2) this.unloadLod(l, k);
+      // Free finer LODs well out of range (when cloud-concealed, free even LOD0 once far outside shell)
+      const keepLast = l.imposter ? nLod - 1 : nLod;
+      for (let k = 0; k < keepLast; k++) {
+        const unloadDist = (l.entry.lodDistances[k] ?? 1200) * 2;
+        if (l.lods[k] && d > unloadDist) this.unloadLod(l, k);
       }
     }
     if (!hasIslandShadow) {
@@ -282,7 +338,7 @@ export class MeshLandmarkStreamer {
 
   /** QA: the imposter atlases of a landmark as PNG data URLs. */
   imposterAtlases(id: string): { albedo: string; normal: string } | null {
-    return this.live.find((x) => x.entry.id === id)?.imposter.debugAtlases(this.renderer) ?? null;
+    return this.live.find((x) => x.entry.id === id)?.imposter?.debugAtlases(this.renderer) ?? null;
   }
 
   /** True while any LOD file is still being fetched. */
@@ -296,10 +352,10 @@ export class MeshLandmarkStreamer {
       const drawn = l.lods.findIndex((s) => s?.visible);
       let triangles = 0;
       if (drawn >= 0) triangles = l.asset.lods[drawn].triangles;
-      else if (l.imposter.mesh.visible) triangles = 2;
+      else if (l.imposter?.mesh.visible) triangles = 2;
       return {
         id: l.entry.id,
-        level: drawn >= 0 ? `LOD${drawn}` : l.imposter.mesh.visible ? 'imposter' : 'hidden',
+        level: drawn >= 0 ? `LOD${drawn}` : l.imposter?.mesh.visible ? 'imposter' : l.manaCloud ? 'cloud_shell' : 'hidden',
         distance: camera.distanceTo(l.centre),
         loadedLods: l.lods.map((s, k) => (s ? k : -1)).filter((k) => k >= 0 && k < nLod),
         triangles,

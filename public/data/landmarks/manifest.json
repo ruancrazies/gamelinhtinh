@@ -100,25 +100,19 @@
         362,
         366.9500732421875
       ],
-      "minSurfaceGap": 3.298,
+      "minSurfaceGap": 1.223,
       "lods": [
         {
           "file": "nghich_thien_citadel.lod0.glb",
-          "triangles": 18352,
-          "bytes": 816416,
-          "minSurfaceGap": 0.438
+          "triangles": 46414,
+          "bytes": 1887964,
+          "minSurfaceGap": 0.3
         },
         {
           "file": "nghich_thien_citadel.lod1.glb",
-          "triangles": 4623,
-          "bytes": 210752,
-          "minSurfaceGap": 1.355
-        },
-        {
-          "file": "nghich_thien_citadel.lod2.glb",
-          "triangles": 1695,
-          "bytes": 74164,
-          "minSurfaceGap": 3.298
+          "triangles": 4647,
+          "bytes": 211792,
+          "minSurfaceGap": 1.223
         }
       ],
       "walkFile": "nghich_thien_citadel.walk.bin",

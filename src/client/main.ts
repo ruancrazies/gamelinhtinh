@@ -251,7 +251,7 @@ tileLoader.onTileLoaded((tx, tz) => {
 });
 // --- Phase 6: mesh landmarks with multi-layer walking. `?ml=test` (or `?ml=<id>,...`) adds catalog entries that are
 // off by default; with the test platform the player's first spawn is at the foot of its ramp.
-const meshLandmarkStreamer = new MeshLandmarkStreamer(renderer, materialPatcher, colliderGrid, foliageAssets);
+const meshLandmarkStreamer = new MeshLandmarkStreamer(renderer, materialPatcher, colliderGrid, foliageAssets, sky.cloudColorUniforms);
 scene.add(meshLandmarkStreamer.group);
 const urlMeshLandmarks = (urlParams.get('ml') ?? '')
   .split(',')
@@ -261,6 +261,10 @@ const meshLandmarkTestSpawn = urlMeshLandmarks.includes(PHASE6_TEST_PLATFORM.id)
 {
   const ids = [...new Set([...MESH_LANDMARK_CATALOG.filter((e) => e.enabledByDefault).map((e) => e.id), ...urlMeshLandmarks])];
   await meshLandmarkStreamer.init(ids.filter((id) => catalogEntry(id)), seed);
+  if (meshLandmarkStreamer.manaCloud) {
+    if (urlParams.get('cloudRune') === '0') meshLandmarkStreamer.manaCloud.runeFlashEnabled = false;
+    post.setManaCloud(meshLandmarkStreamer.manaCloud);
+  }
   if (meshLandmarkTestSpawn) {
     const p = PHASE6_TEST_PLATFORM;
     // 6 m beyond the foot of the ramp (local +X), facing up the ramp
@@ -919,7 +923,7 @@ async function jumpToShot(
   setCameraMode,
   meshLandmarks: {
     stats: () => meshLandmarkStreamer.stats(camera.position),
-    update: () => meshLandmarkStreamer.update(camera.position, qaFreeze ? qaFixedTime : worldTime(), sky.keyLightDir),
+    update: () => meshLandmarkStreamer.update(camera.position, qaFreeze ? qaFixedTime : worldTime(), sky.keyLightDir, sky.nightFactor),
     isLoading: () => meshLandmarkStreamer.isLoading(),
     forceLevel: (id: string, level: number | 'imposter' | null) => meshLandmarkStreamer.forceLevel(id, level),
     imposterAtlases: (id: string) => meshLandmarkStreamer.imposterAtlases(id),
@@ -932,12 +936,16 @@ async function jumpToShot(
       qaFixedTime = t;
       if (meshLandmarks.dynamicCount > 0) {
         meshLandmarks.updateDynamic(seed, t, colliderGrid, true);
-        meshLandmarkStreamer.update(camera.position, t, sky.keyLightDir);
+        meshLandmarkStreamer.update(camera.position, t, sky.keyLightDir, sky.nightFactor);
       }
     },
     isFrozen: () => isWorldTimeFrozen(),
     worldTime: () => worldTime(),
     stats: () => meshLandmarkStreamer.stats(camera.position).find((s) => s.id === FLOATING_ISLAND_ID) ?? null,
+    cloudState: () => meshLandmarkStreamer.cloudState(),
+    setCloudRuneFlash: (on: boolean) => {
+      if (meshLandmarkStreamer.manaCloud) meshLandmarkStreamer.manaCloud.runeFlashEnabled = on;
+    },
     teleportOnto: async (lx = 0, lz = 285) => {
       const p = meshLandmarks.poseOf(FLOATING_ISLAND_ID) ?? islandPose(seed, worldTime());
       const w = landmarkToWorld(p, lx, 60, lz);
@@ -947,7 +955,7 @@ async function jumpToShot(
       player.spawnAt(w.x, w.z, p.rotationY + Math.PI);
       player.snapToLayer(w.y);
       player.updateCamera(camera);
-      meshLandmarkStreamer.update(camera.position, qaFreeze ? qaFixedTime : worldTime(), sky.keyLightDir);
+      meshLandmarkStreamer.update(camera.position, qaFreeze ? qaFixedTime : worldTime(), sky.keyLightDir, sky.nightFactor);
       return { x: player.x, y: player.y, z: player.z, pose: p };
     },
   },
@@ -988,7 +996,7 @@ async function jumpToShot(
     focusTarget.copy(controls.target);
     terrain.warm(camera.position, 2700);
     farHorizon.update(camera.position);
-    meshLandmarkStreamer.update(camera.position, qaFreeze ? qaFixedTime : worldTime(), sky.keyLightDir);
+    meshLandmarkStreamer.update(camera.position, qaFreeze ? qaFixedTime : worldTime(), sky.keyLightDir, sky.nightFactor);
     groundClutter.forceRebuild(camera.position);
     biomeProps.forceRebuild(camera.position);
     foliageAssets.windUniforms.uWindTime.value = qaFreeze ? qaFixedTime : clock.elapsedTime;
@@ -1460,7 +1468,7 @@ function animate(): void {
     if (meshLandmarks.dynamicCount > 0) {
       meshLandmarks.updateDynamic(seed, qaFixedTime, colliderGrid, true);
     }
-    meshLandmarkStreamer.update(camera.position, qaFixedTime, sky.keyLightDir);
+    meshLandmarkStreamer.update(camera.position, qaFixedTime, sky.keyLightDir, sky.nightFactor);
     townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFixedTime);
     updateRegionAtmosphere(10, qaFixedTime);
     sky.update(qaFixedTime, focusTarget, camera.position);
@@ -1511,7 +1519,7 @@ function animate(): void {
   tileLoader.ensureTilesInBackground(camera.position.x, camera.position.z, 2900);
   terrain.update(camera.position);
   farHorizon.update(camera.position, 3);
-  meshLandmarkStreamer.update(camera.position, worldTime(), sky.keyLightDir);
+  meshLandmarkStreamer.update(camera.position, worldTime(), sky.keyLightDir, sky.nightFactor);
   groundClutter.update(camera.position);
   biomeProps.update(camera.position);
   foliageAssets.windUniforms.uWindTime.value = elapsed;

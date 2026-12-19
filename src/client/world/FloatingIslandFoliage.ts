@@ -16,6 +16,31 @@ import type { FoliageAssetPack } from './FoliageAssets';
 
 export class FloatingIslandFoliage {
   readonly group = new THREE.Group();
+  private readonly clonedMats: THREE.Material[] = [];
+
+  /** Clones a Phase 4 foliage material so only island instances transform wind/fade positions through `modelMatrix`. */
+  private cloneForMovingIsland<T extends THREE.Material>(src: T): T {
+    const m = src.clone() as T;
+    const prevCompile = m.onBeforeCompile;
+    const prevKey = m.customProgramCacheKey?.bind(m);
+    m.customProgramCacheKey = () => `${prevKey ? prevKey() : ''}|p7c_island_move`;
+    m.onBeforeCompile = (shader, renderer) => {
+      if (prevCompile) prevCompile(shader, renderer);
+      shader.vertexShader = shader.vertexShader
+        .replace('fInstPos = instanceMatrix[3].xyz;', 'fInstPos = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;')
+        .replace(
+          'fInstPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);',
+          'fInstPos = (modelMatrix * vec4(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2], 1.0)).xyz;',
+        )
+        .replace(
+          'bInstPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);',
+          'bInstPos = (modelMatrix * vec4(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2], 1.0)).xyz;',
+        );
+    };
+    m.needsUpdate = true;
+    this.clonedMats.push(m);
+    return m;
+  }
 
   constructor(foliage: FoliageAssetPack) {
     this.group.name = 'NghichThien_Foliage';
@@ -124,13 +149,18 @@ export class FloatingIslandFoliage {
 
     const birchTint = new THREE.Color(1.06, 1.05, 1.02);
     const oakBarkTint = new THREE.Color(0.95, 0.92, 0.88);
+    const barkBirch = this.cloneForMovingIsland(foliage.barkBirchMat);
+    const barkOak = this.cloneForMovingIsland(foliage.barkOakMat);
+    const canopyMid = this.cloneForMovingIsland(foliage.canopyMidMats[0]);
+    const woodGrass = this.cloneForMovingIsland(foliage.woodGrassMat);
+    const fernMat = this.cloneForMovingIsland(foliage.fernMat);
     // Use area-conserving mid-LOD Phase 4 tree geometry & light shadow footprint to stay well within +40 near draw calls
-    addInst('IslandBirchTrunks', foliage.trees.birch.trunk.mid, foliage.barkBirchMat, birchTransforms, birchTransforms.map(() => birchTint), false);
-    addInst('IslandBirchCanopies', foliage.trees.birch.canopy.mid, foliage.canopyMidMats[0], birchTransforms, birchLeafTints, false);
-    addInst('IslandOakTrunks', foliage.trees.oak.trunk.mid, foliage.barkOakMat, oakTransforms, oakTransforms.map(() => oakBarkTint), false);
-    addInst('IslandOakCanopies', foliage.trees.oak.canopy.mid, foliage.canopyMidMats[0], oakTransforms, oakLeafTints, false);
-    addInst('IslandWoodlandGrass', foliage.woodlandGrass, foliage.woodGrassMat, grassTransforms, grassTints, false);
-    addInst('IslandFerns', foliage.fern.far, foliage.fernMat, fernTransforms, fernTints, false);
+    addInst('IslandBirchTrunks', foliage.trees.birch.trunk.mid, barkBirch, birchTransforms, birchTransforms.map(() => birchTint), false);
+    addInst('IslandBirchCanopies', foliage.trees.birch.canopy.mid, canopyMid, birchTransforms, birchLeafTints, false);
+    addInst('IslandOakTrunks', foliage.trees.oak.trunk.mid, barkOak, oakTransforms, oakTransforms.map(() => oakBarkTint), false);
+    addInst('IslandOakCanopies', foliage.trees.oak.canopy.mid, canopyMid, oakTransforms, oakLeafTints, false);
+    addInst('IslandWoodlandGrass', foliage.woodlandGrass, woodGrass, grassTransforms, grassTints, false);
+    addInst('IslandFerns', foliage.fern.far, fernMat, fernTransforms, fernTints, false);
   }
 
   setLodLevel(level: number): void {
@@ -139,7 +169,8 @@ export class FloatingIslandFoliage {
   }
 
   dispose(): void {
-    // Shared geometries/materials are owned by FoliageAssetPack; nothing extra to dispose beyond group removal.
+    for (const m of this.clonedMats) m.dispose();
+    this.clonedMats.length = 0;
     this.group.clear();
   }
 }

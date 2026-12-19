@@ -707,7 +707,7 @@ const SOURCES: readonly LandmarkSource[] = [
   {
     id: FLOATING_ISLAND_ID,
     license: 'CC0 1.0 Universal',
-    lodBudgets: [500000, 150000, 30000],
+    lodBudgets: [500000, 150000],
     cell: 2.0,
     build: buildCitadelBlockout,
   },
