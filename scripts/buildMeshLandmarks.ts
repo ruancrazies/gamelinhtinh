@@ -452,37 +452,189 @@ function triangles(parts: readonly MeshPart[]): number {
   return parts.reduce((n, p) => n + p.indices.length / 3, 0);
 }
 
+interface SurfaceGapReport {
+  readonly gap: number;
+  readonly axis: 'X' | 'Y' | 'Z';
+  readonly at: readonly [number, number, number];
+  readonly parts: readonly [string, string];
+}
+
 /**
- * Smallest vertical gap between two distinct overlapping surfaces of `parts`, sampled on a 1 m grid. A gap counts only
- * when it also holds at the four neighbouring nodes (an overlap area that can Z-fight), not along the line where two
- * surfaces intersect.
+ * Smallest gap between two distinct overlapping surfaces of `parts`, measured along all three axes:
+ *   - Y (vertical: overlapping decks, roofs, cliff crust & underside)
+ *   - X and Z (horizontal: parallel standing walls, recessed windows, trim bands, piers)
+ *
+ * Samples on a 1 m grid per projection plane and ignores edge-on triangles (`|n[axis]| < 0.25`).
+ * A gap counts only when it also holds at the four neighbouring grid nodes (a real overlap area that can Z-fight,
+ * not a 1D line where two surfaces meet at an angle). Coplanar faces (`d <= 2 cm`) from two distinct parts facing
+ * the same direction are flagged immediately as `0.001 m`.
  */
-function minSurfaceGap(parts: readonly MeshPart[]): number {
+function minSurfaceGap3D(parts: readonly MeshPart[]): SurfaceGapReport {
   const b = boundsOf(parts);
-  const g: Grid = {
-    originX: Math.floor(b.min[0]), originZ: Math.floor(b.min[2]), cell: 1,
-    cols: Math.ceil(b.max[0] - Math.floor(b.min[0])) + 1, rows: Math.ceil(b.max[2] - Math.floor(b.min[2])) + 1,
-  };
-  const hits: number[][] = Array.from({ length: g.cols * g.rows }, () => []);
-  rasterize(parts, g, (i, y) => hits[i].push(y));
-  const nodeGap = hits.map((h) => {
-    h.sort((p, q) => p - q);
-    let gap = Infinity;
-    for (let k = 1; k < h.length; k++) {
-      const d = h[k] - h[k - 1];
-      if (d > 0.02 && d < gap) gap = d; // < 2 cm = the same surface met twice along a shared edge
+  const axes: readonly { name: 'X' | 'Y' | 'Z'; a: 0 | 1 | 2; u: 0 | 1 | 2; v: 0 | 1 | 2 }[] = [
+    { name: 'Y', a: 1, u: 0, v: 2 },
+    { name: 'X', a: 0, u: 2, v: 1 },
+    { name: 'Z', a: 2, u: 0, v: 1 },
+  ];
+
+  let best: SurfaceGapReport = { gap: Infinity, axis: 'Y', at: [0, 0, 0], parts: ['', ''] };
+
+  for (const ax of axes) {
+    const originU = Math.floor(b.min[ax.u]);
+    const originV = Math.floor(b.min[ax.v]);
+    const cols = Math.ceil(b.max[ax.u] - originU) + 1;
+    const rows = Math.ceil(b.max[ax.v] - originV) + 1;
+    const cell = 1;
+    const n = cols * rows;
+    // Compact parallel arrays per cell: store encoded hits as small tuples only where visited
+    const hits: Array<Array<{ c: number; s: number; p: number }>> = new Array(n);
+
+    for (let pIdx = 0; pIdx < parts.length; pIdx++) {
+      const p = parts[pIdx];
+      const P = p.positions;
+      const idx = p.indices;
+      for (let t = 0; t < idx.length; t += 3) {
+        const ia = idx[t] * 3;
+        const ib = idx[t + 1] * 3;
+        const ic = idx[t + 2] * 3;
+        // Face normal to reject grazing/edge-on faces along this axis
+        const e1x = P[ib] - P[ia], e1y = P[ib + 1] - P[ia + 1], e1z = P[ib + 2] - P[ia + 2];
+        const e2x = P[ic] - P[ia], e2y = P[ic + 1] - P[ia + 1], e2z = P[ic + 2] - P[ia + 2];
+        const nx = e1y * e2z - e1z * e2y;
+        const ny = e1z * e2x - e1x * e2z;
+        const nz = e1x * e2y - e1y * e2x;
+        const nLen = Math.hypot(nx, ny, nz);
+        if (nLen < 1e-10) continue;
+        const nAxis = (ax.a === 0 ? nx : ax.a === 1 ? ny : nz) / nLen;
+        if (Math.abs(nAxis) < 0.25) continue;
+        const sign = nAxis > 0 ? 1 : -1;
+
+        const au = P[ia + ax.u], av = P[ia + ax.v];
+        const bu = P[ib + ax.u], bv = P[ib + ax.v];
+        const cu = P[ic + ax.u], cv = P[ic + ax.v];
+        const det = (bv - cv) * (au - cu) + (cu - bu) * (av - cv);
+        if (Math.abs(det) < 1e-12) continue;
+        const i0 = Math.max(0, Math.ceil((Math.min(au, bu, cu) - originU) / cell));
+        const i1 = Math.min(cols - 1, Math.floor((Math.max(au, bu, cu) - originU) / cell));
+        const j0 = Math.max(0, Math.ceil((Math.min(av, bv, cv) - originV) / cell));
+        const j1 = Math.min(rows - 1, Math.floor((Math.max(av, bv, cv) - originV) / cell));
+        const ac = P[ia + ax.a], bc = P[ib + ax.a], cc = P[ic + ax.a];
+        for (let j = j0; j <= j1; j++) {
+          const v = originV + j * cell;
+          const rowOff = j * cols;
+          for (let i = i0; i <= i1; i++) {
+            const u = originU + i * cell;
+            const w0 = ((bv - cv) * (u - cu) + (cu - bu) * (v - cv)) / det;
+            const w1 = ((cv - av) * (u - cu) + (au - cu) * (v - cv)) / det;
+            const w2 = 1 - w0 - w1;
+            if (w0 < -1e-6 || w1 < -1e-6 || w2 < -1e-6) continue;
+            const k = rowOff + i;
+            let list = hits[k];
+            if (!list) {
+              list = [];
+              hits[k] = list;
+            }
+            list.push({ c: w0 * ac + w1 * bc + w2 * cc, s: sign, p: pIdx });
+          }
+        }
+      }
     }
-    return gap;
-  });
-  let gap = Infinity;
-  for (let j = 1; j < g.rows - 1; j++) {
-    for (let i = 1; i < g.cols - 1; i++) {
-      const k = j * g.cols + i;
-      const area = Math.max(nodeGap[k], nodeGap[k - 1], nodeGap[k + 1], nodeGap[k - g.cols], nodeGap[k + g.cols]);
-      if (area < gap) gap = area;
+
+    const nodeGap = new Float32Array(n).fill(Infinity);
+    const nodeCoord = new Float32Array(n);
+    const nodePairA = new Int16Array(n).fill(-1);
+    const nodePairB = new Int16Array(n).fill(-1);
+
+    for (let idx = 0; idx < n; idx++) {
+      const h = hits[idx];
+      if (!h || h.length < 2) continue;
+      h.sort((p, q) => p.c - q.c);
+      let gap = Infinity;
+      let bestC = 0;
+      let pa = -1;
+      let pb = -1;
+      for (let k = 1; k < h.length; k++) {
+        const raw = h[k].c - h[k - 1].c;
+        const samePart = h[k].p === h[k - 1].p;
+        const sameSign = h[k].s === h[k - 1].s;
+        // On horizontal axes (X/Z), two back-to-back opposite-facing faces of the SAME closed solid
+        // (h[k-1].s < 0 && h[k].s > 0, e.g. the pointed apex of a spire, gable roof or rock fang) are
+        // strictly backface-culled against each other and cannot Z-fight. Every other pair — same-facing
+        // overlays, cross-part overlaps, narrow facing air gaps, and all vertical (Y) thicknesses — is checked.
+        if (ax.name !== 'Y' && samePart && h[k - 1].s < 0 && h[k].s > 0) continue;
+        let d = raw;
+        if (raw <= 0.02) {
+          // Shared edge/vertex inside the same part is ignored; distinct parts facing the same direction
+          // at <= 2 cm are genuine coplanar Z-fighting.
+          if (!samePart && sameSign) d = 0.001;
+          else continue;
+        }
+        if (d < gap) {
+          gap = d;
+          bestC = 0.5 * (h[k].c + h[k - 1].c);
+          pa = h[k - 1].p;
+          pb = h[k].p;
+        }
+      }
+      nodeGap[idx] = gap;
+      nodeCoord[idx] = bestC;
+      nodePairA[idx] = pa;
+      nodePairB[idx] = pb;
+    }
+
+    const worstList: SurfaceGapReport[] = [];
+    for (let j = 1; j < rows - 1; j++) {
+      const rowOff = j * cols;
+      for (let i = 1; i < cols - 1; i++) {
+        const k = rowOff + i;
+        const area = Math.max(nodeGap[k], nodeGap[k - 1], nodeGap[k + 1], nodeGap[k - cols], nodeGap[k + cols]);
+        if (area < 3.5 && process.env.GAP_DEBUG === '1') {
+          const at: [number, number, number] = [0, 0, 0];
+          at[ax.u] = originU + i * cell;
+          at[ax.v] = originV + j * cell;
+          at[ax.a] = nodeCoord[k];
+          worstList.push({
+            gap: area,
+            axis: ax.name,
+            at,
+            parts: [
+              nodePairA[k] >= 0 ? parts[nodePairA[k]].name : '',
+              nodePairB[k] >= 0 ? parts[nodePairB[k]].name : '',
+            ],
+          });
+        }
+        if (area < best.gap) {
+          const at: [number, number, number] = [0, 0, 0];
+          at[ax.u] = originU + i * cell;
+          at[ax.v] = originV + j * cell;
+          at[ax.a] = nodeCoord[k];
+          best = {
+            gap: area,
+            axis: ax.name,
+            at,
+            parts: [
+              nodePairA[k] >= 0 ? parts[nodePairA[k]].name : '',
+              nodePairB[k] >= 0 ? parts[nodePairB[k]].name : '',
+            ],
+          };
+        }
+      }
+    }
+    if (process.env.GAP_DEBUG === '1' && worstList.length > 0) {
+      worstList.sort((a, b) => a.gap - b.gap);
+      const shown: SurfaceGapReport[] = [];
+      for (const w of worstList) {
+        if (shown.some((s) => Math.hypot(s.at[0] - w.at[0], s.at[1] - w.at[1], s.at[2] - w.at[2]) < 12)) continue;
+        shown.push(w);
+        if (shown.length >= 10) break;
+      }
+      for (const s of shown) {
+        console.log(`    [gap ${s.axis}] ${s.gap.toFixed(3)} m @ (${s.at.map((v) => v.toFixed(1)).join(',')}) ${s.parts[0]} vs ${s.parts[1]}`);
+      }
     }
   }
-  return gap;
+
+  return best;
 }
 
 function buildLayers(model: SourceModel, cell: number): { metas: WalkLayerMeta[]; bin: Buffer } {
@@ -596,8 +748,13 @@ function main(): void {
       const glb = writeGlb(parts);
       writeFileSync(join(ASSET_DIR, file), glb);
       const floatBytes = parts.reduce((n, p) => n + p.positions.length * 4 * 2 + (p.colors ? p.colors.length * 4 : 0) + p.indices.length * 4, 0);
-      console.log(`  LOD${k}: ${tris} tris, ${(glb.byteLength / 1024).toFixed(1)} KB (float32 would be ${(floatBytes / 1024).toFixed(1)} KB)`);
-      return { file, triangles: tris, bytes: glb.byteLength };
+      const gapReport = minSurfaceGap3D(parts);
+      const gapVal = Number.isFinite(gapReport.gap) ? Number(gapReport.gap.toFixed(3)) : 999;
+      console.log(
+        `  LOD${k}: ${tris} tris, ${(glb.byteLength / 1024).toFixed(1)} KB (float32 ${(floatBytes / 1024).toFixed(1)} KB), ` +
+        `minGap ${gapVal.toFixed(2)} m [${gapReport.axis} @ (${gapReport.at.map((v) => v.toFixed(1)).join(',')}) ${gapReport.parts[0]} vs ${gapReport.parts[1]}]`,
+      );
+      return { file, triangles: tris, bytes: glb.byteLength, minSurfaceGap: gapVal };
     });
 
     const { metas, bin } = buildLayers(model, src.cell);
@@ -607,13 +764,13 @@ function main(): void {
 
     const all = model.lods.flat();
     const b = boundsOf(all);
-    const gap = minSurfaceGap(model.lods[model.lods.length - 1]);
-    console.log(`  bounds [${b.min.map((v) => v.toFixed(1))}] .. [${b.max.map((v) => v.toFixed(1))}], coarsest LOD min surface gap ${gap.toFixed(2)} m`);
+    const coarsestGap = lods[lods.length - 1].minSurfaceGap ?? 0;
+    console.log(`  bounds [${b.min.map((v) => v.toFixed(1))}] .. [${b.max.map((v) => v.toFixed(1))}], coarsest LOD min surface gap ${coarsestGap.toFixed(2)} m`);
     landmarks.push({
       id: src.id,
       boundsMin: b.min,
       boundsMax: b.max,
-      minSurfaceGap: Number(gap.toFixed(3)),
+      minSurfaceGap: coarsestGap,
       lods,
       walkFile,
       layers: metas,

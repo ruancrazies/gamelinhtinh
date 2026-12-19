@@ -133,8 +133,15 @@ class Builder {
     this.flatTri(p0, p2, p3, c0, c2, c3);
   }
 
-  /** Axis-aligned or Y-rotated closed box with base at `y0` and top at `y0 + h`. */
-  box(cx: number, y0: number, cz: number, w: number, h: number, d: number, rotY = 0, shade: RGB = [1, 1, 1], topOnly = false): void {
+  /** Axis-aligned or Y-rotated box with base at `y0` and top at `y0 + h`. */
+  box(
+    cx: number, y0: number, cz: number,
+    w: number, h: number, d: number,
+    rotY = 0,
+    shade: RGB = [1, 1, 1],
+    topOnly = false,
+    flags?: { noBottom?: boolean; noTop?: boolean },
+  ): void {
     const hw = w * 0.5;
     const hd = d * 0.5;
     const y1 = y0 + h;
@@ -147,10 +154,14 @@ class Builder {
     const sideCol: RGB = [shade[0] * 0.93, shade[1] * 0.93, shade[2] * 0.96];
     const botCol: RGB = [shade[0] * 0.72, shade[1] * 0.72, shade[2] * 0.76];
 
-    this.quad(pt(-hw, y1, -hd, topCol), pt(-hw, y1, hd, topCol), pt(hw, y1, hd, topCol), pt(hw, y1, -hd, topCol));
+    if (!flags?.noTop) {
+      this.quad(pt(-hw, y1, -hd, topCol), pt(-hw, y1, hd, topCol), pt(hw, y1, hd, topCol), pt(hw, y1, -hd, topCol));
+    }
     if (topOnly) return;
 
-    this.quad(pt(-hw, y0, -hd, botCol), pt(hw, y0, -hd, botCol), pt(hw, y0, hd, botCol), pt(-hw, y0, hd, botCol));
+    if (!flags?.noBottom) {
+      this.quad(pt(-hw, y0, -hd, botCol), pt(hw, y0, -hd, botCol), pt(hw, y0, hd, botCol), pt(-hw, y0, hd, botCol));
+    }
     const side = (x0: number, z0: number, x1: number, z1: number): void => {
       this.quad(pt(x0, y0, z0, sideCol), pt(x1, y0, z1, sideCol), pt(x1, y1, z1, sideCol), pt(x0, y1, z0, sideCol));
     };
@@ -158,6 +169,136 @@ class Builder {
     side(hw, hd, hw, -hd);
     side(hw, -hd, -hw, -hd);
     side(-hw, -hd, -hw, hd);
+  }
+
+  /**
+   * Outward-protruding recessed lancet / panel mounted flush on a wall at `(cx, y0, cz)` with its outer face
+   * offset `protrude` m along local +Z (`rotY` orients +Z outward). Emits NO back face inside the wall so the
+   * nearest parallel surface to the wall is at full distance `protrude` (preventing near-coplanar Z-fighting).
+   */
+  wallPanel(cx: number, y0: number, cz: number, w: number, h: number, protrude: number, rotY = 0, shade: RGB = [1, 1, 1]): void {
+    const hw = w * 0.5;
+    const y1 = y0 + h;
+    const c = Math.cos(rotY);
+    const s = Math.sin(rotY);
+    const pt = (lx: number, y: number, lz: number, col: RGB): number =>
+      this.v(cx + lx * c + lz * s, y, cz - lx * s + lz * c, col);
+    const fCol: RGB = [shade[0] * 0.92, shade[1] * 0.93, shade[2] * 0.96];
+    const sCol: RGB = [shade[0] * 0.78, shade[1] * 0.80, shade[2] * 0.85];
+    // Outer face (+Z = protrude)
+    this.quad(pt(-hw, y0, protrude, fCol), pt(hw, y0, protrude, fCol), pt(hw, y1, protrude, fCol), pt(-hw, y1, protrude, fCol));
+    // Left, right, top, bottom jamb returns back into the wall (z = 0)
+    this.quad(pt(hw, y0, protrude, sCol), pt(hw, y0, 0, sCol), pt(hw, y1, 0, sCol), pt(hw, y1, protrude, sCol));
+    this.quad(pt(-hw, y0, 0, sCol), pt(-hw, y0, protrude, sCol), pt(-hw, y1, protrude, sCol), pt(-hw, y1, 0, sCol));
+    this.quad(pt(-hw, y1, protrude, sCol), pt(hw, y1, protrude, sCol), pt(hw, y1, 0, sCol), pt(-hw, y1, 0, sCol));
+    this.quad(pt(-hw, y0, 0, sCol), pt(hw, y0, 0, sCol), pt(hw, y0, protrude, sCol), pt(-hw, y0, protrude, sCol));
+  }
+
+  /**
+   * Solid grounded stair/ramp wedge from (x0,y0,z0) to (x1,y1,z1) resting solidly down to `baseY`
+   * with NO sloped underside cutting through the floor below (prevents Y-axis depth Z-fighting at range).
+   */
+  stairWedge(
+    x0: number, y0: number, z0: number,
+    x1: number, y1: number, z1: number,
+    width: number,
+    baseY: number,
+    shade: RGB = [1, 1, 1],
+    topOnly = false,
+  ): void {
+    const dx = x1 - x0;
+    const dz = z1 - z0;
+    const len = Math.hypot(dx, dz) || 1;
+    const rx = (-dz / len) * (width * 0.5);
+    const rz = (dx / len) * (width * 0.5);
+    const tc: RGB = [shade[0] * 1.02, shade[1] * 1.02, shade[2] * 1.02];
+    const sc: RGB = [shade[0] * 0.85, shade[1] * 0.85, shade[2] * 0.89];
+
+    const a0 = this.v(x0 - rx, y0, z0 - rz, tc);
+    const a1 = this.v(x0 + rx, y0, z0 + rz, tc);
+    const b1 = this.v(x1 + rx, y1, z1 + rz, tc);
+    const b0 = this.v(x1 - rx, y1, z1 - rz, tc);
+    this.quad(a0, a1, b1, b0);
+    if (topOnly) return;
+
+    const da0 = this.v(x0 - rx, baseY, z0 - rz, sc);
+    const da1 = this.v(x0 + rx, baseY, z0 + rz, sc);
+    const db1 = this.v(x1 + rx, baseY, z1 + rz, sc);
+    const db0 = this.v(x1 - rx, baseY, z1 - rz, sc);
+    // Side walls & high end face (no bottom face inside the ground deck)
+    this.quad(a0, b0, db0, da0);
+    this.quad(a1, da1, db1, b1);
+    this.quad(b0, b1, db1, db0);
+    if (y0 - baseY > 0.2) this.quad(a0, da0, da1, a1);
+  }
+
+  /**
+   * Mitered continuous curtain-wall strip along polyline `pts` (width `thick`, base `y0`, top `y1`),
+   * with zero overlapping segments at corners.
+   */
+  miteredWall(
+    pts: readonly { x: number; z: number }[],
+    y0: number,
+    y1: number,
+    thick: number,
+    shade: RGB = [0.95, 0.95, 0.98],
+    caps = true,
+  ): void {
+    const n = pts.length;
+    if (n < 2) return;
+    const half = thick * 0.5;
+    const outer: Array<[number, number]> = [];
+    const inner: Array<[number, number]> = [];
+    for (let i = 0; i < n; i++) {
+      let nx = 0;
+      let nz = 0;
+      if (i > 0) {
+        const dx = pts[i].x - pts[i - 1].x;
+        const dz = pts[i].z - pts[i - 1].z;
+        const l = Math.hypot(dx, dz) || 1;
+        nx += dz / l;
+        nz += -dx / l;
+      }
+      if (i < n - 1) {
+        const dx = pts[i + 1].x - pts[i].x;
+        const dz = pts[i + 1].z - pts[i].z;
+        const l = Math.hypot(dx, dz) || 1;
+        nx += dz / l;
+        nz += -dx / l;
+      }
+      const nl = Math.hypot(nx, nz) || 1;
+      nx /= nl;
+      nz /= nl;
+      // Compute miter scale clamped to avoid extreme spikes
+      let dot = 1;
+      if (i > 0 && i < n - 1) {
+        const dx = pts[i + 1].x - pts[i].x;
+        const dz = pts[i + 1].z - pts[i].z;
+        const l = Math.hypot(dx, dz) || 1;
+        dot = Math.max(0.55, nx * (dz / l) + nz * (-dx / l));
+      }
+      const off = half / dot;
+      outer.push([pts[i].x + nx * off, pts[i].z + nz * off]);
+      inner.push([pts[i].x - nx * off, pts[i].z - nz * off]);
+    }
+    const topCol: RGB = [Math.min(1, shade[0] * 1.04), Math.min(1, shade[1] * 1.04), Math.min(1, shade[2] * 1.04)];
+    const sideCol: RGB = [shade[0] * 0.92, shade[1] * 0.93, shade[2] * 0.96];
+    for (let i = 0; i < n - 1; i++) {
+      const o0 = outer[i], o1 = outer[i + 1];
+      const in0 = inner[i], in1 = inner[i + 1];
+      // Top cap
+      this.flatQuad([o0[0], y1, o0[1]], [o1[0], y1, o1[1]], [in1[0], y1, in1[1]], [in0[0], y1, in0[1]], topCol, topCol, topCol, topCol);
+      // Outer face
+      this.flatQuad([o0[0], y0, o0[1]], [o1[0], y0, o1[1]], [o1[0], y1, o1[1]], [o0[0], y1, o0[1]], sideCol, sideCol, sideCol, sideCol);
+      // Inner face
+      this.flatQuad([in1[0], y0, in1[1]], [in0[0], y0, in0[1]], [in0[0], y1, in0[1]], [in1[0], y1, in1[1]], sideCol, sideCol, sideCol, sideCol);
+    }
+    // End caps omitted when walls terminate inside solid gatehouse towers (prevents end-cap vs outer-face corner pinch)
+    if (caps) {
+      this.flatQuad([inner[0][0], y0, inner[0][1]], [outer[0][0], y0, outer[0][1]], [outer[0][0], y1, outer[0][1]], [inner[0][0], y1, inner[0][1]], sideCol, sideCol, sideCol, sideCol);
+      const e = n - 1;
+      this.flatQuad([outer[e][0], y0, outer[e][1]], [inner[e][0], y0, inner[e][1]], [inner[e][0], y1, inner[e][1]], [outer[e][0], y1, outer[e][1]], sideCol, sideCol, sideCol, sideCol);
+    }
   }
 
   /** Sloped ramp / stair prism from (x0,y0,z0) to (x1,y1,z1) with outward +Y top normal. */
@@ -252,6 +393,24 @@ class Builder {
     for (let i = 0; i < segs; i++) this.tri(last[i], apex, last[(i + 1) % segs]);
   }
 
+  /** Lean-to (single-slope shed) roof for Gothic side aisles sloping down outward from the nave wall (zero wall cut!). */
+  shedRoof(xInner: number, xOuter: number, yHigh: number, yLow: number, cz: number, d: number, shade: RGB = [1, 1, 1]): void {
+    const hd = d * 0.5;
+    const slopeCol: RGB = [shade[0] * 0.98, shade[1] * 0.98, shade[2] * 1.0];
+    const endCol: RGB = [shade[0] * 0.88, shade[1] * 0.88, shade[2] * 0.92];
+    if (xOuter > xInner) {
+      // East aisle (+X): top slope faces +X, +Y
+      this.flatQuad([xInner, yHigh, -hd + cz], [xInner, yHigh, hd + cz], [xOuter, yLow, hd + cz], [xOuter, yLow, -hd + cz], slopeCol, slopeCol, slopeCol, slopeCol);
+      this.flatTri([xInner, yLow, hd + cz], [xOuter, yLow, hd + cz], [xInner, yHigh, hd + cz], endCol, endCol, endCol);
+      this.flatTri([xOuter, yLow, -hd + cz], [xInner, yLow, -hd + cz], [xInner, yHigh, -hd + cz], endCol, endCol, endCol);
+    } else {
+      // West aisle (-X): top slope faces -X, +Y
+      this.flatQuad([xOuter, yLow, -hd + cz], [xOuter, yLow, hd + cz], [xInner, yHigh, hd + cz], [xInner, yHigh, -hd + cz], slopeCol, slopeCol, slopeCol, slopeCol);
+      this.flatTri([xOuter, yLow, hd + cz], [xInner, yLow, hd + cz], [xInner, yHigh, hd + cz], endCol, endCol, endCol);
+      this.flatTri([xInner, yLow, -hd + cz], [xOuter, yLow, -hd + cz], [xInner, yHigh, -hd + cz], endCol, endCol, endCol);
+    }
+  }
+
   /** Steep Gothic gable roof along local Z (width `w`, ridge height `h`, length `d`). */
   gableRoof(cx: number, y0: number, cz: number, w: number, h: number, d: number, rotY = 0, shade: RGB = [1, 1, 1]): void {
     const hw = w * 0.5;
@@ -281,6 +440,7 @@ class Builder {
     rotY = 0,
     segs = 4,
     shade: RGB = [1, 1, 1],
+    noTop = false,
   ): void {
     const hs = spanW * 0.5;
     const ho = openW * 0.5;
@@ -316,17 +476,19 @@ class Builder {
           this.quad(pt(x1, y1, -hd, fCol), pt(x0, y0, -hd, fCol), pt(x0, topY, -hd, fCol), pt(x1, topY, -hd, fCol));
           this.quad(pt(x1, y1, hd, uCol), pt(x0, y0, hd, uCol), pt(x0, y0, -hd, uCol), pt(x1, y1, -hd, uCol));
         }
-        // Top cap slice
-        const xa = Math.min(x0, x1);
-        const xb = Math.max(x0, x1);
-        this.quad(pt(xa, topY, -hd, fCol), pt(xa, topY, hd, fCol), pt(xb, topY, hd, fCol), pt(xb, topY, -hd, fCol));
+        // Top cap slice (skipped when covered flush by a roof above to prevent zero-gap seam)
+        if (!noTop) {
+          const xa = Math.min(x0, x1);
+          const xb = Math.max(x0, x1);
+          this.quad(pt(xa, topY, -hd, fCol), pt(xa, topY, hd, fCol), pt(xb, topY, hd, fCol), pt(xb, topY, -hd, fCol));
+        }
         if (i === 0 && hs > ho + 0.1) {
           // Outer haunch fill from ho to hs
           const hx0 = Math.min(side * ho, outerX);
           const hx1 = Math.max(side * ho, outerX);
           this.quad(pt(hx0, springY, hd, fCol), pt(hx1, springY, hd, fCol), pt(hx1, topY, hd, fCol), pt(hx0, topY, hd, fCol));
           this.quad(pt(hx1, springY, -hd, fCol), pt(hx0, springY, -hd, fCol), pt(hx0, topY, -hd, fCol), pt(hx1, topY, -hd, fCol));
-          this.quad(pt(hx0, topY, -hd, fCol), pt(hx0, topY, hd, fCol), pt(hx1, topY, hd, fCol), pt(hx1, topY, -hd, fCol));
+          if (!noTop) this.quad(pt(hx0, topY, -hd, fCol), pt(hx0, topY, hd, fCol), pt(hx1, topY, hd, fCol), pt(hx1, topY, -hd, fCol));
         }
       }
     }
@@ -349,9 +511,20 @@ class Builder {
     const cols: Array<Array<RGB>> = [];
     for (let k = 0; k < rings; k++) {
       const f = 1 - k / rings; // 1 at top -> >0 near tip
-      // Stepped rock strata breaks + sharp angular vertical cleavage ribs
-      const strataStep = ((k % 2 === 0) ? 0.08 : -0.05) * f;
-      const y = yTip + (yTop - yTip) * Math.pow(f, 0.84);
+      // When capTop is enabled (floating satellite shards), keep a 6 m vertical rim skirt (k = 0 -> k = 1)
+      // before tapering inward so the top cap always maintains >= 5 m vertical depth clearance on LOD0/LOD1.
+      let y: number;
+      let radialPow: number;
+      if (capTop && k === 0) {
+        y = yTop;
+        radialPow = 1.0;
+      } else if (capTop && k === 1) {
+        y = Math.max(yTip + 2, yTop - Math.min(8, (yTop - yTip) * 0.22));
+        radialPow = 1.0;
+      } else {
+        y = yTip + (yTop - yTip) * Math.pow(f, 0.86);
+        radialPow = Math.pow(f, 0.94);
+      }
       const ox = cx + leanX * (1 - f);
       const oz = cz + leanZ * (1 - f);
       const rowP: Array<[number, number, number]> = [];
@@ -360,9 +533,9 @@ class Builder {
         const a = (i / segs) * Math.PI * 2;
         const ca = Math.cos(a);
         const sa = Math.sin(a);
-        const crag = 0.64 + 0.56 * ridge(ca * 2.1 + seed * 0.13, sa * 2.1 + k * 0.48, seed)
-          + 0.22 * fbm(ca * 3.4 + k * 0.7, sa * 3.4, seed + 41, 2);
-        const scale = Math.max(0.08, (Math.pow(f, 0.92) + strataStep) * crag);
+        const crag = 0.72 + 0.42 * ridge(ca * 2.0 + seed * 0.13, sa * 2.0, seed)
+          + 0.14 * fbm(ca * 3.0, sa * 3.0, seed + 41, 2);
+        const scale = Math.max(0.08, radialPow * crag);
         const strataTone = 0.66 + 0.34 * f + ((k % 2 === 0) ? 0.08 : -0.07)
           + 0.10 * ridge(ca * 2.2, sa * 2.2, seed + 7);
         const s = Math.max(0.50, Math.min(1.08, strataTone));
@@ -391,9 +564,10 @@ class Builder {
     }
 
     if (capTop) {
+      // Raise top pyramid cap clearly (+0.45 r) so top-cap to side-wall vertical gap stays >= 2.5 m across LOD0/LOD1
       const topP = pts[0];
       const topC = cols[0];
-      const capP: [number, number, number] = [cx, yTop + Math.min(rx, rz) * 0.18, cz];
+      const capP: [number, number, number] = [cx, yTop + Math.min(rx, rz) * 0.45, cz];
       const capC: RGB = [0.96, 0.97, 1.0];
       for (let i = 0; i < segs; i++) {
         const j = (i + 1) % segs;
@@ -428,42 +602,44 @@ const TIER_EAST_Y = 12;
 const TIER2_Y = 22;
 const TIER3_Y = 46;
 
+/** Broadly asymmetric convex curtain-wall outline (195..228 m, zero concave <140 deg wall pinches!). */
+function curtainWallRadius(a: number): number {
+  return 212 + 12 * Math.cos(a - 0.45) - 6 * Math.sin(a + 0.3) + 5 * Math.cos(2 * a - 0.8);
+}
+
 /**
  * Strongly asymmetric fractured island outline (~480 m average width, craggy headlands and deep coves —
- * never a circle!). Angle `a = 0` is +X (East), `a = pi/2` is +Z (South gate approach).
+ * never a circle!). Always wraps outside `curtainWallRadius(a) + 12 m` so walls sit solidly inside rock.
  */
 function jaggedIslandRadius(a: number): number {
   const c = Math.cos(a);
   const s = Math.sin(a);
-  // Base irregular quadrilateral-like mountain footprint (~480 m span E-W, ~430 m N-S)
-  let r = 226;
-  // Major protruding rocky headlands (crags) & recessed fractured coves
+  let r = 232;
   const bump = (angDeg: number, amp: number, width: number): number => {
     const d = Math.atan2(Math.sin(a - (angDeg * Math.PI) / 180), Math.cos(a - (angDeg * Math.PI) / 180));
     return amp * Math.exp(-(d * d) / (2 * width * width));
   };
-  r += bump(20, 44, 0.34);    // East-South-East rocky promontory
-  r += bump(60, -48, 0.24);   // South-East cliff cove beside main gate
-  r += bump(90, -14, 0.22);   // South gate ledge (bridge meets here at ~204 m)
-  r += bump(126, 34, 0.28);   // South-West headland
-  r += bump(165, -42, 0.25);  // West fractured bay
-  r += bump(212, 48, 0.34);   // North-West high crag (Abbey side)
-  r += bump(256, -34, 0.26);  // North-West rear notch
-  r += bump(292, 32, 0.30);   // North-East apse cliff
-  r += bump(342, -38, 0.24);  // East cliff indentation
+  r += bump(20, 48, 0.34);    // East-South-East rocky promontory
+  r += bump(60, -24, 0.24);   // South-East cliff cove beside main gate
+  r += bump(90, -18, 0.22);   // South gate ledge (bridge meets here at ~204 m)
+  r += bump(126, 38, 0.28);   // South-West headland
+  r += bump(165, -20, 0.25);  // West fractured bay
+  r += bump(212, 52, 0.34);   // North-West high crag (Abbey side)
+  r += bump(256, -18, 0.26);  // North-West rear notch
+  r += bump(292, 36, 0.30);   // North-East apse cliff
+  r += bump(342, -18, 0.24);  // East cliff indentation
 
-  // Sharp angular rock fracture facets (multi-frequency ridged noise)
   const fracture = 18 * (ridge(c * 2.6 + 3.1, s * 2.6 - 1.7, 911) - 0.5)
     + 9 * fbm(c * 5.2, s * 5.2, 929, 2);
-  return Math.max(152, r + fracture);
+  return Math.max(curtainWallRadius(a) + 12, r + fracture);
 }
 
-/** Asymmetric Tier 2 inner plateau outline (shifted slightly West-North, non-concentric). */
+/** Asymmetric Tier 2 inner plateau outline (non-concentric; clears East Mid-Terrace & curtain wall by >= 24 m). */
 function tier2Radius(a: number): number {
   const c = Math.cos(a);
   const s = Math.sin(a);
-  let r = 132 + 18 * Math.cos(a + 0.6) - 14 * Math.sin(2 * a - 0.5);
-  r += 10 * (ridge(c * 2.4 + 1.2, s * 2.4 + 2.3, 419) - 0.5);
+  let r = 132 - 16 * Math.max(0, c) + 8 * Math.max(0, -c) - 8 * Math.sin(2 * a - 0.5);
+  r += 6 * (ridge(c * 2.4 + 1.2, s * 2.4 + 2.3, 419) - 0.5);
   return r;
 }
 
@@ -480,10 +656,11 @@ function buildFracturedUnderside(rock: Builder, spec: CitadelLodSpec): void {
   const segs = spec.rimSegs;
   const pts: Array<Array<[number, number, number]>> = [];
   const cols: Array<Array<RGB>> = [];
-  const mainTipX = -18;
-  const mainTipZ = -42;
-  // Upper cliff crust tapers sharply into 5 distinct uprooted mountain fangs (no bloated clay belly!)
-  const coreTipY = -205;
+  const mainTipX = -14;
+  const mainTipZ = -32;
+  // Upper cliff crust tapers cleanly to -66 m; below that the 5 massive separate mountain fangs seat at -66 m
+  // and carry the full -328 m depth with >= 4 m vertical clearance on every LOD.
+  const coreTipY = -66;
 
   // Rim row at y = 0
   const rimP: Array<[number, number, number]> = [];
@@ -497,39 +674,36 @@ function buildFracturedUnderside(rock: Builder, spec: CitadelLodSpec): void {
   pts.push(rimP);
   cols.push(rimC);
 
-  // Stratified angular cliff crust tapering swiftly inward so the 5 massive fangs separate clearly below
-  for (let k = 0; k < spec.mainRings; k++) {
-    const f = 1 - k / spec.mainRings; // 1 near top -> >0 at core tip
+  // Stratified angular cliff crust tapering monotonically inward to coreTipY (-78 m)
+  const rings = Math.max(4, Math.min(spec.mainRings, 8));
+  for (let k = 0; k < rings; k++) {
+    const f = 1 - k / rings; // 1 near top -> >0 at core tip
     const rowP: Array<[number, number, number]> = [];
     const rowC: Array<RGB> = [];
     for (let i = 0; i < segs; i++) {
       const a = (i / segs) * Math.PI * 2;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
-      // Exposed broken rock strata ledges near rim, then steep faceted taper inward
-      const strataLedge = k === 0 ? 1.01 : k === 1 ? 0.91 : k === 2 ? 0.95 : Math.pow(f, 1.48) * (1 + ((k % 2 === 0) ? 0.08 : -0.06));
-      const crag = 0.72 + 0.48 * ridge(ca * 3.1 + k * 0.46, sa * 3.1 - k * 0.31, 271)
-        + 0.18 * fbm(ca * 5.2 + k, sa * 5.2, 283, 2);
-      const rr = jaggedIslandRadius(a) * strataLedge * (k <= 1 ? (0.94 + 0.08 * crag) : crag);
+      const crag = 0.84 + 0.24 * ridge(ca * 3.0, sa * 3.0, 271)
+        + 0.08 * fbm(ca * 5.0, sa * 5.0, 283, 2);
+      const rr = k === 0
+        ? jaggedIslandRadius(a) * 1.005
+        : jaggedIslandRadius(a) * Math.pow(f, 1.15) * Math.min(1.0, crag);
       const y = k === 0
-        ? -14
-        : k === 1
-          ? -36
-          : k === 2
-            ? -56
-            : coreTipY + (-56 - coreTipY) * Math.pow(f, 0.85) + 16 * fbm(ca * 2.8 + k, sa * 2.8, 293, 2);
+        ? -24
+        : coreTipY + (-24 - coreTipY) * Math.pow(f, 0.92);
       const blend = 1 - f;
-      const vx = ca * rr + mainTipX * blend * 0.7;
-      const vz = sa * rr + mainTipZ * blend * 0.7;
-      const strataBand = 0.68 + 0.28 * f + ((k % 2 === 0) ? 0.09 : -0.07) + 0.10 * ridge(ca * 2.4, sa * 2.4, 307);
-      const s = Math.max(0.50, Math.min(1.06, strataBand));
+      const vx = ca * rr + mainTipX * blend * 0.55;
+      const vz = sa * rr + mainTipZ * blend * 0.55;
+      const strataBand = 0.70 + 0.26 * f + ((k % 2 === 0) ? 0.08 : -0.06) + 0.10 * ridge(ca * 2.4, sa * 2.4, 307);
+      const s = Math.max(0.52, Math.min(1.06, strataBand));
       rowP.push([vx, y, vz]);
       rowC.push([s * 0.97, s * 0.98, s * 1.04]);
     }
     pts.push(rowP);
     cols.push(rowC);
   }
-  const tipP: [number, number, number] = [mainTipX, coreTipY - 14, mainTipZ];
+  const tipP: [number, number, number] = [mainTipX, coreTipY - 12, mainTipZ];
   const tipC: RGB = [0.56, 0.58, 0.64];
   for (let r = 1; r < pts.length; r++) {
     for (let i = 0; i < segs; i++) {
@@ -547,46 +721,62 @@ function buildFracturedUnderside(rock: Builder, spec: CitadelLodSpec): void {
     rock.flatTri(lastP[i], lastP[j], tipP, lastC[i], lastC[j], tipC);
   }
 
-  // 5 massive separated jagged mountain root fangs of unequal depth (-328 / -276 / -240 / -212 / -258 m)
+  // 5 massive well-separated jagged mountain root fangs of unequal depth (-328 / -276 / -240 / -212 / -258 m)
+  // Top rings start cleanly at yTop = -64..-70 m (below the -66 m upper crust) so no fang runs parallel to the crust!
   const roots: readonly { x: number; z: number; rx: number; rz: number; yTop: number; tipY: number; lx: number; lz: number; seed: number }[] = [
     // Deepest core fang beneath the Central Cathedral (-328 m)
-    { x: -12, z: -64, rx: 64, rz: 58, yTop: -20, tipY: -328, lx: -16, lz: -20, seed: 401 },
+    { x: -10, z: -48, rx: 56, rz: 52, yTop: -70, tipY: -328, lx: -12, lz: -14, seed: 401 },
     // Huge West-Southwest jagged root fang (-276 m)
-    { x: -128, z: 38, rx: 56, rz: 52, yTop: -12, tipY: -276, lx: -26, lz: 16, seed: 431 },
+    { x: -136, z: 54, rx: 46, rz: 44, yTop: -58, tipY: -276, lx: -22, lz: 14, seed: 431 },
     // East-Southeast promontory fang (-240 m)
-    { x: 132, z: 54, rx: 52, rz: 46, yTop: -12, tipY: -240, lx: 22, lz: 18, seed: 461 },
+    { x: 138, z: 62, rx: 44, rz: 40, yTop: -58, tipY: -240, lx: 18, lz: 16, seed: 461 },
     // North-East crag fang (-212 m)
-    { x: 108, z: -102, rx: 48, rz: 44, yTop: -14, tipY: -212, lx: 18, lz: -18, seed: 491 },
+    { x: 118, z: -108, rx: 42, rz: 38, yTop: -58, tipY: -212, lx: 16, lz: -16, seed: 491 },
     // North-West high Abbey headland fang (-258 m)
-    { x: -124, z: -116, rx: 52, rz: 46, yTop: -12, tipY: -258, lx: -22, lz: -18, seed: 521 },
+    { x: -132, z: -120, rx: 44, rz: 40, yTop: -58, tipY: -258, lx: -18, lz: -16, seed: 521 },
   ];
   for (const rt of roots) {
     rock.mountainRoot(rt.x, rt.z, rt.yTop, rt.tipY, rt.rx, rt.rz, spec.rootSegs, spec.rootRings, rt.seed, rt.lx, rt.lz, false);
   }
 
-  // Seeded irregular clusters of razor-faceted hanging stalactites around the 5 fangs & broken rim
+  // Seeded irregular clusters of razor-faceted hanging stalactites (omitted on LOD2 so 4.8 km stays >= 3.2 m depth-safe)
   const rng = new SeededRNG(77021);
-  for (let i = 0; i < spec.minorSpireCount; i++) {
+  const placedSpires: Array<{ x: number; z: number; r: number }> = roots.map((rt) => ({ x: rt.x, z: rt.z, r: Math.max(rt.rx, rt.rz) * 1.15 }));
+  const minClear = spec.detailLevel === 1 ? 12 : 5;
+  const minorN = spec.detailLevel === 2 ? 0 : spec.minorSpireCount;
+  for (let i = 0; i < minorN; i++) {
     const parent = roots[i % roots.length];
-    const ang = rng.range(0, Math.PI * 2);
-    const dist = rng.range(20, 108);
-    const sx = parent.x + Math.cos(ang) * dist;
-    const sz = parent.z + Math.sin(ang) * dist;
-    const a = Math.atan2(sz, sx);
-    const maxR = jaggedIslandRadius(a) * 0.94;
-    const curR = Math.hypot(sx, sz);
-    const k = curR > maxR ? maxR / curR : 1;
-    const px = sx * k;
-    const pz = sz * k;
-    const rad = rng.range(10, 26);
-    const depth = rng.range(95, 245);
-    const leanX = rng.range(-15, 15);
-    const leanZ = rng.range(-15, 15);
-    rock.mountainRoot(px, pz, -10, -10 - depth, rad, rad * rng.range(0.7, 1.3), Math.max(5, spec.rootSegs - 3), Math.max(3, spec.rootRings - 2), 600 + i * 19, leanX, leanZ, false);
+    let px = 0;
+    let pz = 0;
+    let rad = 14;
+    let ok = false;
+    for (let attempt = 0; attempt < 18; attempt++) {
+      const ang = rng.range(0, Math.PI * 2);
+      const dist = rng.range(48, 130);
+      const sx = parent.x + Math.cos(ang) * dist;
+      const sz = parent.z + Math.sin(ang) * dist;
+      const a = Math.atan2(sz, sx);
+      const maxR = jaggedIslandRadius(a) * 0.84;
+      const curR = Math.hypot(sx, sz);
+      const k = curR > maxR ? maxR / curR : 1;
+      px = sx * k;
+      pz = sz * k;
+      rad = rng.range(10, 22);
+      if (!placedSpires.some((o) => Math.hypot(o.x - px, o.z - pz) < o.r + rad + minClear)) {
+        ok = true;
+        break;
+      }
+    }
+    if (!ok) continue;
+    placedSpires.push({ x: px, z: pz, r: rad });
+    const depth = rng.range(85, 225);
+    const leanX = rng.range(-10, 10);
+    const leanZ = rng.range(-10, 10);
+    rock.mountainRoot(px, pz, -32, -32 - depth, rad, rad * rng.range(0.78, 1.22), Math.max(5, spec.rootSegs - 3), Math.max(3, spec.rootRings - 2), 600 + i * 19, leanX, leanZ, false);
   }
 
-  // Fractured crag supporting the South Forecourt Plaza (z = +270..+310 m)
-  rock.mountainRoot(0, 288, TIER1_Y - 6, -155, 36, 32, Math.max(7, spec.rootSegs - 1), spec.rootRings, 811, 6, 12, false);
+  // Fractured crag supporting the South Forecourt Plaza (starts at -14 m below forecourt slab for >= 6 m vertical gap)
+  rock.mountainRoot(0, 288, TIER1_Y - 14, -162, 32, 28, Math.max(7, spec.rootSegs - 1), spec.rootRings, 811, 6, 12, false);
 }
 
 // ----------------------------------------------------------------------------------------- walkable decks
@@ -633,29 +823,61 @@ function buildWalkableStructure(deck: Builder, rock: Builder | null, spec: Citad
   // 1. Tier 1 jagged outer deck (y = 0)
   addJaggedDisc(deck, null, 0, 0, TIER1_Y, TIER1_Y - 14, jaggedIslandRadius, spec.rimSegs, [0.96, 0.96, 0.95]);
 
-  // 2. South Forecourt (y = 0, z = +265..+310 m) & Pointed-Arch Bridge deck (z = +194..+268 m)
+  // 2. South Forecourt (y = 0, z = +265..+311 m) & Pointed-Arch Bridge deck (z = +194..+265 m; clean abutment, same -8 m bottom)
   deck.box(0, TIER1_Y - 8, 288, 54, 8, 46, 0, [0.97, 0.96, 0.95], topOnly);
-  deck.box(0, TIER1_Y - 6, 231, 20, 6, 76, 0, [0.96, 0.95, 0.94], topOnly);
+  deck.box(0, TIER1_Y - 8, 229.5, 20, 8, 71, 0, [0.96, 0.95, 0.94], topOnly);
 
-  // 3. Asymmetric East Mid-Terrace (y = +12 m, x = +62..+186, z = -105..+82)
-  deck.box(124, TIER1_Y - 10, -12, 124, TIER_EAST_Y - (TIER1_Y - 10), 186, -0.06, [0.97, 0.96, 0.95], topOnly);
-  // Ramp Tier 1 -> East Mid-Terrace (z = +116 -> +80, 36 m run / 12 m rise = 18.4 deg)
-  deck.ramp(108, TIER1_Y, 118, 108, TIER_EAST_Y, 80, 14, 5, [0.96, 0.95, 0.94], topOnly);
+  // 3. Asymmetric East Mid-Terrace (y = +12 m; sits cleanly East of Tier 2 [x > 114] and >= 14 m inside outer wall)
+  deck.box(142, TIER1_Y, -6, 56, TIER_EAST_Y - TIER1_Y, 118, 0, [0.97, 0.96, 0.95], topOnly, { noBottom: true });
 
-  // 4. Tier 2 Asymmetric Upper City plateau (y = +22 m, shifted slightly West-North at (-18, -14))
-  addJaggedDisc(deck, rock, -18, -14, TIER2_Y, TIER1_Y - 12, tier2Radius, Math.max(20, Math.floor(spec.rimSegs * 0.65)), [0.98, 0.98, 0.97]);
+  // 4. Tier 2 Asymmetric Upper City plateau (y = +22 m, shifted slightly West-North at (-22, -22))
+  addJaggedDisc(deck, rock, -22, -22, TIER2_Y, TIER1_Y, tier2Radius, Math.max(20, Math.floor(spec.rimSegs * 0.65)), [0.98, 0.98, 0.97]);
 
-  // 5. Main Ceremonial Stair 1 -> 2 along spine (z = +168 -> +106 m, 62 m run / 22 m rise = 19.5 deg)
-  deck.ramp(0, TIER1_Y, 168, 0, TIER2_Y, 104, 24, 6, [0.99, 0.98, 0.97], topOnly);
-  // Skybridge / ramp connecting East Mid-Terrace (+12 m) to Tier 2 (+22 m) (32 m run / 10 m rise = 17.4 deg)
-  deck.ramp(122, TIER_EAST_Y, -24, 90, TIER2_Y, -24, 14, 5, [0.97, 0.97, 0.96], topOnly);
-  // West auxiliary ramp Tier 1 -> Tier 2 (z = +26, x = -205 -> -142, 63 m run / 22 m rise = 19.2 deg)
-  deck.ramp(-204, TIER1_Y, 26, -140, TIER2_Y, 26, 14, 5, [0.95, 0.95, 0.94], topOnly);
+  // 5. Walkable stairs (LOD0 + walk.bin exact; LOD1 trims foot & head by 1.8 m vertically so slope never pinches <= 1.27 m; LOD2 omits low ramps)
+  if (topOnly || spec.detailLevel <= 1) {
+    const trim = !topOnly && spec.detailLevel === 1 ? 1.8 : 0;
+    const trimmedRamp = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, w: number, col: RGB): void => {
+      if (trim <= 0) {
+        deck.stairWedge(x0, y0, z0, x1, y1, z1, w, y0, col, topOnly);
+        return;
+      }
+      const dy = y1 - y0;
+      const t0 = Math.min(0.35, trim / Math.max(1, dy));
+      const t1 = Math.max(0.65, 1 - trim / Math.max(1, dy));
+      deck.stairWedge(
+        x0 + (x1 - x0) * t0, y0 + dy * t0, z0 + (z1 - z0) * t0,
+        x0 + (x1 - x0) * t1, y0 + dy * t1, z0 + (z1 - z0) * t1,
+        w, y0, col, false,
+      );
+    };
+    // Ramp Tier 1 -> East Mid-Terrace (z = 100 -> 54)
+    trimmedRamp(132, TIER1_Y, 100, 132, TIER_EAST_Y, 54, 14, [0.96, 0.95, 0.94]);
+    // Main Ceremonial Stair 1 -> 2 along spine (stops cleanly at Tier 2 rim z = 114; run 58 m / rise 22 m = 20.8 deg)
+    trimmedRamp(0, TIER1_Y, 172, 0, TIER2_Y, 114, 24, [0.99, 0.98, 0.97]);
+    // Ramp connecting East Mid-Terrace (+12 m, west face x = 114) to Tier 2 (+22 m, east rim x ~ 94)
+    if (!topOnly && spec.detailLevel === 1) {
+      // On LOD1, keep bridge span cleanly between Tier 2 east rim (~95) and East terrace west edge (114)
+      deck.stairWedge(116, TIER_EAST_Y + 2.0, -24, 102, TIER2_Y - 2.0, -24, 14, TIER_EAST_Y, [0.97, 0.97, 0.96], false);
+    } else {
+      trimmedRamp(122, TIER_EAST_Y, -24, 92, TIER2_Y, -24, 14, [0.97, 0.97, 0.96]);
+    }
+    // West auxiliary ramp Tier 1 -> Tier 2 (z = 24, starts at -194 clear of West curtain wall, meets Tier 2 at -148)
+    trimmedRamp(-194, TIER1_Y, 24, -148, TIER2_Y, 24, 14, [0.95, 0.95, 0.94]);
+  }
 
-  // 6. Tier 3 Grand Cathedral Plinth (y = +46 m, centred at (-6, -80), 132 x 146 m)
-  deck.box(-6, TIER1_Y - 10, -80, 132, TIER3_Y - (TIER1_Y - 10), 146, 0, [1.0, 1.0, 0.99], topOnly);
-  // Grand Sanctum Stair 2 -> 3 along spine (z = +50 -> -10 m, 60 m run / 24 m rise = 21.8 deg)
-  deck.ramp(-6, TIER2_Y, 50, -6, TIER3_Y, -10, 26, 7, [1.0, 0.99, 0.98], topOnly);
+  // 6. Tier 3 Grand Cathedral Plinth (y = +46 m, centred at (-6, -78), 126 x 134 m; well inside Tier 2 rim)
+  deck.box(-6, TIER2_Y, -78, 126, TIER3_Y - TIER2_Y, 134, 0, [1.0, 1.0, 0.99], topOnly, { noBottom: true });
+  if (topOnly || spec.detailLevel <= 1) {
+    const trim = !topOnly && spec.detailLevel === 1 ? 1.8 : 0;
+    const dy = TIER3_Y - TIER2_Y;
+    const t0 = trim > 0 ? trim / dy : 0;
+    const t1 = trim > 0 ? 1 - trim / dy : 1;
+    deck.stairWedge(
+      -6, TIER2_Y + dy * t0, 50 + (-11 - 50) * t0,
+      -6, TIER2_Y + dy * t1, 50 + (-11 - 50) * t1,
+      26, TIER2_Y, [1.0, 0.99, 0.98], topOnly,
+    );
+  }
 }
 
 // ----------------------------------------------------------------------------------------- Gothic architecture
@@ -683,7 +905,9 @@ function addGothicTower(
   detail: 0 | 1 | 2,
   opts?: { tiers?: number; goldTip?: boolean; goldBand?: boolean; belfryOpen?: boolean },
 ): void {
-  const tiers = opts?.tiers ?? 2;
+  // On LOD2, collapse multi-tier setbacks into a single bold shaft when step width would be < 3.5 m
+  const rawTiers = opts?.tiers ?? 2;
+  const tiers = detail === 2 ? (w >= 26 ? 2 : 1) : rawTiers;
   const c = Math.cos(rotY);
   const s = Math.sin(rotY);
   const wx = (lx: number, lz: number): [number, number] => [x + lx * c + lz * s, z - lx * s + lz * c];
@@ -693,60 +917,58 @@ function addGothicTower(
   const tierH = shaftH / tiers;
 
   for (let t = 0; t < tiers; t++) {
-    const h = t === 0 ? tierH * 1.12 : tierH * (tiers === 2 ? 0.88 : 0.94);
-    // Main square shaft
-    b.white.box(x, curY, z, curW, h, curW, rotY, [0.99, 0.99, 1.0]);
-    // Stepped plinth / belt cornice
-    if (detail <= 1) {
-      b.white.box(x, curY + h - 1.8, z, curW * 1.12, 2.2, curW * 1.12, rotY, [0.95, 0.95, 0.98]);
-    }
-    if (opts?.goldBand && t === tiers - 1 && detail <= 1) {
-      b.gold.box(x, curY + h + 0.4, z, curW * 1.14, 1.2, curW * 1.14, rotY, [1.0, 0.96, 0.88]);
+    const h = t === 0 ? tierH * (tiers === 1 ? 1.0 : 1.12) : tierH * (tiers === 2 ? 0.88 : 0.94);
+    // Main square shaft (no hidden bottom face)
+    b.white.box(x, curY, z, curW, h, curW, rotY, [0.99, 0.99, 1.0], false, { noBottom: true });
+    // Stepped belt cornice or gold band ONLY on LOD0 (where 24-bit depth step is 0.37 m; protrude >= 0.85 m)
+    if (detail === 0) {
+      const overhang = Math.max(0.85, curW * 0.08);
+      const bandW = curW + overhang * 2;
+      if (opts?.goldBand && t === tiers - 1) {
+        b.gold.box(x, curY + h - 2.0, z, bandW, 2.0, bandW, rotY, [1.0, 0.96, 0.88], false, { noTop: true });
+      } else {
+        b.white.box(x, curY + h - 2.2, z, bandW, 2.2, bandW, rotY, [0.95, 0.95, 0.98], false, { noTop: true });
+      }
     }
 
-    // 4 protruding corner buttress pilasters + corner pinnacles at tier setback
-    if (detail <= 1) {
-      const bw = curW * 0.22;
-      const off = curW * 0.48;
+  // 4 protruding corner buttress pilasters + corner pinnacles (LOD0 axis-aligned towers so oblique 45 deg faces stay >= 0.45 m depth-safe)
+    const bw = Math.max(2.6, curW * 0.24);
+    const isOblique = Math.abs(Math.sin(rotY * 2)) > 0.15;
+    if (detail === 0 && !isOblique) {
+      const off = curW * 0.5 + bw * 0.22;
       for (const sx of [-1, 1] as const) {
         for (const sz of [-1, 1] as const) {
           const [bx, bz] = wx(sx * off, sz * off);
-          b.white.box(bx, curY, bz, bw, h + 1.5, bw, rotY, [1.0, 1.0, 1.0]);
-          if (detail === 0 || t === tiers - 1) {
-            const pinH = Math.max(5, bw * 3.4);
-            b.white.pyramid(bx, bz, curY + h + 1.5, curY + h + 1.5 + pinH, bw * 0.72, 0, 4, rotY, [1.0, 1.0, 1.0]);
-          }
+          const pH = h + 1.8;
+          b.white.box(bx, curY, bz, bw, pH, bw, rotY, [1.0, 1.0, 1.0], false, { noBottom: true });
+          const pinH = Math.max(6, bw * 3.4);
+          b.white.pyramid(bx, bz, curY + pH, curY + pH + pinH, bw * 0.72, 0, 4, rotY, [1.0, 1.0, 1.0]);
         }
       }
     }
 
-    // Tall recessed dark lancet window slits on all 4 faces (signature Gothic vertical rhythm)
-    if (detail === 0 || (detail === 1 && t === tiers - 1)) {
-      const winH = h * 0.58;
+    // Tall recessed dark lancet window slits on LOD0 only (protrude = 0.90 m on straight, 1.05 m on oblique so projection > 0.50 m!)
+    if (detail === 0) {
+      const winH = h * 0.54;
       const winY = curY + h * 0.24;
-      const slits = curW > 14 ? [-curW * 0.17, curW * 0.17] : [0];
-      const slitW = curW > 14 ? curW * 0.16 : curW * 0.26;
+      const slits = curW > 18 ? [-curW * 0.16, curW * 0.16] : [0];
+      const slitW = curW > 18 ? curW * 0.14 : curW * 0.20;
+      const half = curW * 0.5;
+      const pro = isOblique ? 1.05 : 0.90;
       for (const so of slits) {
-        const [fx, fz] = wx(so, curW * 0.5 + 0.15);
-        const [bx, bz] = wx(so, -(curW * 0.5 + 0.15));
-        const [rx, rz] = wx(curW * 0.5 + 0.15, so);
-        const [lx, lz] = wx(-(curW * 0.5 + 0.15), so);
-        b.recess.box(fx, winY, fz, slitW, winH, 0.8, rotY);
-        b.recess.box(bx, winY, bz, slitW, winH, 0.8, rotY);
-        b.recess.box(rx, winY, rz, 0.8, winH, slitW, rotY);
-        b.recess.box(lx, winY, lz, 0.8, winH, slitW, rotY);
-        if (detail === 0) {
-          // Pointed gablet cap above each window pair
-          b.white.gableRoof(fx, winY + winH, fz, slitW * 1.4, slitW * 1.5, 1.4, rotY);
-          b.white.gableRoof(bx, winY + winH, bz, slitW * 1.4, slitW * 1.5, 1.4, rotY);
-          b.white.gableRoof(rx, winY + winH, rz, slitW * 1.4, slitW * 1.5, 1.4, rotY + Math.PI * 0.5);
-          b.white.gableRoof(lx, winY + winH, lz, slitW * 1.4, slitW * 1.5, 1.4, rotY + Math.PI * 0.5);
-        }
+        const [fx, fz] = wx(so, half);
+        const [bx, bz] = wx(so, -half);
+        const [rx, rz] = wx(half, so);
+        const [lx, lz] = wx(-half, so);
+        b.recess.wallPanel(fx, winY, fz, slitW, winH, pro, rotY);
+        b.recess.wallPanel(bx, winY, bz, slitW, winH, pro, rotY + Math.PI);
+        b.recess.wallPanel(rx, winY, rz, slitW, winH, pro, rotY + Math.PI * 0.5);
+        b.recess.wallPanel(lx, winY, lz, slitW, winH, pro, rotY - Math.PI * 0.5);
       }
     }
 
     curY += h;
-    curW *= 0.76;
+    curW *= 0.74;
   }
 
   // Steep octagonal faceted Gothic spire (pale stone-white or slate, with optional gold finial tip)
@@ -781,39 +1003,39 @@ function addGothicHall(
   const s = Math.sin(rotY);
   const wx = (lx: number, lz: number): [number, number] => [x + lx * c + lz * s, z - lx * s + lz * c];
 
-  b.white.box(x, y0, z, w, h, d, rotY, [0.98, 0.98, 1.0]);
+  b.white.box(x, y0, z, w, h, d, rotY, [0.98, 0.98, 1.0], false, { noBottom: true, noTop: true });
   const roofH = Math.max(8, w * 0.62);
   const roofB = opts?.roofMat === 'white' ? b.white : b.slate;
   roofB.gableRoof(x, y0 + h, z, w + 1.8, roofH, d + 1.8, rotY, [0.96, 0.97, 1.0]);
-  if (opts?.goldRidge && detail <= 1) {
-    b.gold.box(x, y0 + h + roofH - 0.8, z, 1.4, 2.0, d + 2.4, rotY, [1.0, 0.96, 0.88]);
+  if (opts?.goldRidge && detail === 0) {
+    b.gold.box(x, y0 + h + roofH - 0.3, z, 1.6, 2.2, d + 2.2, rotY, [1.0, 0.96, 0.88], false, { noBottom: true });
   }
 
   if (detail === 0) {
-    // Rhythmic side buttress piers & recessed dark lancet windows along the long walls
+    // Rhythmic side buttress piers & recessed dark lancet windows along the long walls (LOD0: protrude >= 0.70 m)
     const bays = Math.max(2, Math.min(6, Math.floor(d / 11)));
     const bayStep = d / bays;
     for (let i = 0; i <= bays; i++) {
       const lz = -d * 0.5 + i * bayStep;
       for (const sx of [-1, 1] as const) {
-        const [px, pz] = wx(sx * (w * 0.5 + 0.5), lz);
-        b.white.box(px, y0, pz, 2.2, h + 1.5, 2.2, rotY);
+        const [px, pz] = wx(sx * (w * 0.5 + 0.4), lz);
+        b.white.box(px, y0, pz, 2.6, h + 1.6, 2.6, rotY, [1, 1, 1], false, { noBottom: true });
         if (opts?.pinnacleCorners && (i === 0 || i === bays)) {
-          b.white.pyramid(px, pz, y0 + h + 1.5, y0 + h + 8.5, 1.5, 0, 4, rotY);
+          b.white.pyramid(px, pz, y0 + h + 1.6, y0 + h + 8.6, 1.5, 0, 4, rotY);
         }
       }
       if (i < bays) {
         const mz = lz + bayStep * 0.5;
         for (const sx of [-1, 1] as const) {
-          const [rx, rz] = wx(sx * (w * 0.5 + 0.15), mz);
-          b.recess.box(rx, y0 + h * 0.25, rz, 0.8, h * 0.55, bayStep * 0.36, rotY);
+          const [rx, rz] = wx(sx * (w * 0.5), mz);
+          b.recess.wallPanel(rx, y0 + h * 0.25, rz, bayStep * 0.36, h * 0.55, 0.70, rotY + (sx > 0 ? Math.PI * 0.5 : -Math.PI * 0.5));
         }
       }
     }
     // Tall pointed gable facade slit at both ends
     for (const sz of [-1, 1] as const) {
-      const [fx, fz] = wx(0, sz * (d * 0.5 + 0.15));
-      b.recess.box(fx, y0 + h * 0.22, fz, w * 0.24, h * 0.62, 0.8, rotY);
+      const [fx, fz] = wx(0, sz * (d * 0.5));
+      b.recess.wallPanel(fx, y0 + h * 0.22, fz, w * 0.24, h * 0.62, 0.70, rotY + (sz > 0 ? 0 : Math.PI));
     }
   }
 }
@@ -834,16 +1056,25 @@ function addFlyingButtress(
 ): void {
   const outerX = wallX + side * reach;
   const pierH = wallH * 0.82;
-  // Outer vertical pier stepped in 2 stages
-  b.white.box(outerX, y0, z, 6.2, pierH * 0.58, 5.2, 0, [0.97, 0.97, 1.0]);
-  b.white.box(outerX, y0 + pierH * 0.55, z, 4.8, pierH * 0.45, 4.4, 0, [0.99, 0.99, 1.0]);
+  // Outer vertical pier stepped in 2 stages (single clean shaft on LOD1; omitted on LOD2 where 4.8 km depth step is 2.88 m)
+  if (detail === 2) return;
+  if (detail === 1) {
+    b.white.box(outerX, y0, z, 6.4, pierH, 5.4, 0, [0.98, 0.98, 1.0], false, { noBottom: true });
+  } else {
+    b.white.box(outerX, y0, z, 6.4, pierH * 0.56, 5.4, 0, [0.97, 0.97, 1.0], false, { noBottom: true });
+    b.white.box(outerX, y0 + pierH * 0.56, z, 4.8, pierH * 0.44, 4.4, 0, [0.99, 0.99, 1.0], false, { noBottom: true });
+  }
   // Sharp pinnacle spire atop outer pier
   b.white.pyramid(outerX, z, y0 + pierH, y0 + pierH + 18, 3.2, 0, 4, 0, [1.0, 1.0, 1.0]);
 
-  // Upper & lower angled flying arches bridging outer pier -> cathedral nave wall
-  b.white.ramp(outerX, y0 + pierH * 0.84, z, wallX, y0 + wallH * 0.92, z, 3.0, 3.6, [0.99, 0.99, 1.0]);
-  if (detail <= 1) {
-    b.white.ramp(outerX, y0 + pierH * 0.54, z, wallX, y0 + wallH * 0.66, z, 3.0, 3.4, [0.96, 0.96, 0.99]);
+  // Upper & lower angled flying arches bridging cleanly from pier inner face to nave outer face (zero pier penetration!)
+  const pierInnerX = outerX - side * (detail === 1 ? 3.2 : 2.4);
+  const flyerW = detail === 1 ? 5.4 : 3.6;
+  const flyerThick = 3.8;
+  b.white.ramp(pierInnerX, y0 + pierH * 0.84, z, wallX, y0 + wallH * 0.92, z, flyerW, flyerThick, [0.99, 0.99, 1.0]);
+  if (detail === 0) {
+    // Starts cleanly above side-aisle roof (+60 m -> y0 + 50 m -> clearance > 4 m from aisle gable)
+    b.white.ramp(pierInnerX, y0 + pierH * 0.64, z, wallX, y0 + wallH * 0.74, z, 3.6, 3.4, [0.96, 0.96, 0.99]);
   }
 }
 
@@ -854,7 +1085,7 @@ function addArchedBridgeSupport(
   deckY: number,
   zStart: number,
   zEnd: number,
-  width: number,
+  _width: number,
   pierDrop: number,
   arches: number,
   detail: 0 | 1 | 2,
@@ -864,24 +1095,30 @@ function addArchedBridgeSupport(
   const seg = len / arches;
   for (let i = 0; i <= arches; i++) {
     const pz = zMin + i * seg;
-    // Twin vertical piers under each arch spring
-    for (const side of [-1, 1] as const) {
-      b.white.box(x + side * (width * 0.36), deckY - pierDrop, pz, 4.2, pierDrop - 4, 5.0, 0, [0.92, 0.93, 0.97]);
-      if (detail === 0) {
-        // Bridge parapet post + mini spire
-        b.white.box(x + side * (width * 0.46), deckY, pz, 2.2, 4.2, 2.6, 0);
-        b.white.pyramid(x + side * (width * 0.46), pz, deckY + 4.2, deckY + 8.5, 1.5, 0, 4, 0);
+    // Free-standing middle piers inset at +-4.5 m (outer face +-6.7 m -> clears +-10 m bridge deck edge by 3.3 m!)
+    if (i > 0 && i < arches) {
+      for (const side of [-1, 1] as const) {
+        b.white.box(x + side * 4.5, deckY - pierDrop, pz, 4.4, pierDrop - 8, 5.2, 0, [0.92, 0.93, 0.97], false, { noTop: true });
+      }
+    }
+    if (detail === 0) {
+      for (const side of [-1, 1] as const) {
+        // Post width 2.6 m centered at +-8.2 m -> overhangs 1.4 m wall by 0.60 m and clears +-10 m deck edge by 0.50 m!
+        b.white.box(x + side * 8.2, deckY, pz, 2.6, 4.2, 2.6, 0, [1, 1, 1], false, { noBottom: true });
+        b.white.pyramid(x + side * 8.2, pz, deckY + 4.2, deckY + 8.5, 1.6, 0, 4, 0);
       }
     }
     if (i < arches && detail <= 1) {
-      // Pointed arch spandrel spanning between consecutive piers beneath the bridge deck
+      // Pointed arch spandrel width 13.4 m & opening (seg - 5.2) match middle piers flush (zero thin step!)
       const mz = pz + seg * 0.5;
-      b.white.pointedArchHeader(x, mz, deckY - 22, deckY - 7, deckY - 4, seg, seg - 5.5, width * 0.82, Math.PI * 0.5, detail === 0 ? 4 : 2, [0.93, 0.94, 0.98]);
+      b.white.pointedArchHeader(x, mz, deckY - 26, deckY - 12, deckY - 8, seg, seg - 5.2, 13.4, Math.PI * 0.5, detail === 0 ? 4 : 2, [0.93, 0.94, 0.98]);
     }
   }
-  // Parapet walls along bridge sides
-  for (const side of [-1, 1] as const) {
-    b.white.box(x + side * (width * 0.46), deckY, (zStart + zEnd) * 0.5, 1.8, 3.0, len, 0, [0.95, 0.95, 0.98]);
+  // Parapet walls along bridge sides (width 1.4 m centered at +-8.2 m -> outer face +-8.9 m, clears post +-9.5 & deck +-10.0)
+  if (detail === 0) {
+    for (const side of [-1, 1] as const) {
+      b.white.box(x + side * 8.2, deckY, (zStart + zEnd) * 0.5, 1.4, 3.2, len, 0, [0.95, 0.95, 0.98], false, { noBottom: true });
+    }
   }
 }
 
@@ -893,45 +1130,67 @@ function buildGothicCitadel(b: ArchBuilders, spec: CitadelLodSpec, colliders: Lo
   const d = spec.detailLevel;
 
   // ========================================================================= 1. SOUTH BRIDGE & MAIN GOTHIC GATE
-  addArchedBridgeSupport(b, 0, TIER1_Y, 196, 266, 20, 68, 3, d);
+  // Bridge arches span 206..262 m cleanly in open air between the main cliff rim and South Forecourt crag!
+  addArchedBridgeSupport(b, 0, TIER1_Y, 206, 262, 20, 68, 2, d);
   if (colliders) {
     for (const side of [-1, 1] as const) {
       colliders.push({ kind: 'box', name: `bridge_wall_${side < 0 ? 'w' : 'e'}`, x: side * 9.2, y: TIER1_Y + 1.5, z: 231, halfW: 1.1, halfH: 1.5, halfD: 35, rotationY: 0 });
     }
   }
-  // Forecourt flanking Gothic gate pylons (asymmetric heights, deeply grounded into forecourt crag)
-  addGothicTower(b, -22, TIER1_Y - 12, 302, 10, 46, 22, 0.08, d, { tiers: 2 });
-  addGothicTower(b, 22, TIER1_Y - 12, 300, 9.5, 40, 19, -0.06, d, { tiers: 2 });
+  // Forecourt flanking Gothic gate pylons (asymmetric heights, sitting atop forecourt deck with clear inset)
+  addGothicTower(b, -20, TIER1_Y, 300, 9.6, 36, 22, 0.0, d, { tiers: 2 });
+  addGothicTower(b, 20, TIER1_Y, 298, 9.2, 30, 19, 0.0, d, { tiers: 2 });
 
   // Main Gothic Gatehouse at z = 190 m: passable 21 m-wide x 30 m-tall pointed arch + twin asymmetric towers
+  // West tower shaftH = 78 m so its Tier 1 cornice (y = 26.9 m) clears the 24 m curtain wall top by >= 2.9 m!
   const gateZ = 190;
-  addGothicTower(b, -20, TIER1_Y - 12, gateZ, 17, 82, 42, 0, d, { tiers: 3, goldTip: true });
-  addGothicTower(b, 20, TIER1_Y - 12, gateZ, 16, 70, 34, 0, d, { tiers: 2 });
-  b.white.pointedArchHeader(0, gateZ, TIER1_Y + 14, TIER1_Y + 30, TIER1_Y + 46, 34, 21, 16, 0, d === 0 ? 5 : 3);
-  b.slate.gableRoof(0, TIER1_Y + 46, gateZ, 18, 16, 34, Math.PI * 0.5);
-  if (d <= 1) {
-    // Clean recessed Gothic gable hood & central lancet above the gate arch (flush with front face)
-    b.white.gableRoof(0, TIER1_Y + 34, gateZ + 8.6, 25, 22, 2.2, 0, [1.0, 1.0, 1.0]);
-    b.recess.box(0, TIER1_Y + 37, gateZ + 9.8, 3.8, 10.5, 0.8, 0);
-    b.white.pyramid(0, gateZ + 8.6, TIER1_Y + 55, TIER1_Y + 66, 1.8, 0, 4, 0);
+  addGothicTower(b, -22, TIER1_Y, gateZ, 17, 78, 42, 0, d, { tiers: 3, goldTip: true });
+  addGothicTower(b, 21.5, TIER1_Y, gateZ, 16, 62, 34, 0, d, { tiers: 2 });
+  b.white.pointedArchHeader(0, gateZ, TIER1_Y + 14, TIER1_Y + 30, TIER1_Y + 43, 27, 21, 8, 0, d === 0 ? 5 : 3, [1, 1, 1], true);
+  b.slate.gableRoof(0, TIER1_Y + 43, gateZ, 8, 13, 27, Math.PI * 0.5);
+  if (d === 0) {
+    // Clean recessed Gothic gable hood abutting front face flush (z = 194..197.6, front clears wall by 3.6 m!)
+    b.white.gableRoof(0, TIER1_Y + 34, gateZ + 5.8, 22, 19, 3.6, 0, [1.0, 1.0, 1.0]);
+    b.recess.wallPanel(0, TIER1_Y + 36, gateZ + 7.6, 3.8, 9.5, 0.70, 0);
+    b.white.pyramid(0, gateZ + 5.8, TIER1_Y + 53, TIER1_Y + 64, 1.8, 0, 4, 0);
   }
   if (colliders) {
     colliders.push(
-      { kind: 'box', name: 'gate_tower_w', x: -20, y: TIER1_Y + 33, z: gateZ, halfW: 9, halfH: 33, halfD: 9, rotationY: 0 },
-      { kind: 'box', name: 'gate_tower_e', x: 20, y: TIER1_Y + 28, z: gateZ, halfW: 8.5, halfH: 28, halfD: 8.5, rotationY: 0 },
+      { kind: 'box', name: 'gate_tower_w', x: -22, y: TIER1_Y + 33, z: gateZ, halfW: 9, halfH: 33, halfD: 9, rotationY: 0 },
+      { kind: 'box', name: 'gate_tower_e', x: 21.5, y: TIER1_Y + 28, z: gateZ, halfW: 8.5, halfH: 28, halfD: 8.5, rotationY: 0 },
     );
   }
 
   // ========================================================================= 2. FRACTURED PERIMETER CURTAIN WALL
-  // Follows the jagged non-circular island edge with stepped Gothic walls & square buttress towers
-  const wallN = 18;
-  const gapHalf = 0.115;
-  const ringPts: { x: number; z: number; a: number }[] = [];
+  // Smoothly convex asymmetric curtain wall entering the West & East Gatehouse towers perpendicularly along z = gateZ
+  // (zero oblique corner pinch at gate towers, zero dangling end caps -> >= 3.0 m horizontal gap on LOD2!).
+  const wallN = 12;
+  const gapHalf = 0.42;
+  const ringPts: { x: number; z: number; a: number }[] = [
+    { x: -22, z: gateZ, a: Math.PI * 0.5 + 0.12 },
+    { x: -56, z: gateZ, a: Math.PI * 0.5 + 0.28 },
+  ];
   for (let i = 0; i < wallN; i++) {
     const a = Math.PI * 0.5 + gapHalf + (i / (wallN - 1)) * (Math.PI * 2 - 2 * gapHalf);
-    const r = jaggedIslandRadius(a) - 13.5;
+    const r = curtainWallRadius(a);
     ringPts.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, a });
   }
+  ringPts.push({ x: 56, z: gateZ, a: Math.PI * 0.5 - 0.28 });
+  ringPts.push({ x: 21.5, z: gateZ, a: Math.PI * 0.5 - 0.12 });
+  b.white.miteredWall(ringPts, TIER1_Y, TIER1_Y + 24, 7.6, [0.95, 0.95, 0.98], false);
+  const rimTowerSegs = [2, 4, 6, 7, 9, 11, 12];
+  const rimTowerHeights = [54, 66, 52, 72, 60, 54, 68];
+  // Perimeter watchtowers rise cleanly atop the curtain-wall rampart (y = TIER1_Y + 24 -> top) at the midpoints
+  // of straight wall segments, so zero tower wall ever intersects the curtain wall obliquely at y = 0..24!
+  const rimTowerPts = rimTowerSegs.map((segIdx) => {
+    const p0 = ringPts[segIdx];
+    const p1 = ringPts[segIdx + 1];
+    return {
+      x: (p0.x + p1.x) * 0.5,
+      z: (p0.z + p1.z) * 0.5,
+      rotY: Math.atan2(-(p1.z - p0.z), p1.x - p0.x),
+    };
+  });
   for (let i = 0; i < ringPts.length - 1; i++) {
     const p0 = ringPts[i];
     const p1 = ringPts[i + 1];
@@ -939,125 +1198,126 @@ function buildGothicCitadel(b: ArchBuilders, spec: CitadelLodSpec, colliders: Lo
     const mz = (p0.z + p1.z) * 0.5;
     const len = Math.hypot(p1.x - p0.x, p1.z - p0.z);
     const rotY = Math.atan2(-(p1.z - p0.z), p1.x - p0.x);
-    const wallH = 22 + (i % 3) * 5; // varied rampart heights along broken cliffs
-    // Grounded 10 m into the upper cliff crust: zero under-gap on deck and no white teeth poking through lower rock slope
-    b.white.box(mx, TIER1_Y - 10, mz, len + 3, wallH + 10, 7.2, rotY, [0.95, 0.95, 0.98]);
-    if (d <= 1) {
-      const nBut = Math.max(2, Math.floor(len / (d === 0 ? 13 : 22)));
+    if (d === 0) {
+      const nBut = Math.max(2, Math.floor(len / 16));
       for (let k = 1; k < nBut; k++) {
         const u = k / nBut;
         const bx = p0.x + (p1.x - p0.x) * u;
         const bz = p0.z + (p1.z - p0.z) * u;
-        b.white.box(bx, TIER1_Y - 10, bz, 3.0, wallH + 12.5, 9.4, rotY);
-        b.white.pyramid(bx, bz, TIER1_Y + wallH + 2.5, TIER1_Y + wallH + 11, 2.2, 0, 4, rotY);
+        if (Math.hypot(bx - p0.x, bz - p0.z) < 18 || Math.hypot(bx - p1.x, bz - p1.z) < 18) continue;
+        if (rimTowerPts.some((tp) => Math.hypot(tp.x - bx, tp.z - bz) < 22)) continue;
+        b.white.box(bx, TIER1_Y, bz, 3.0, 26.5, 9.2, rotY, [1, 1, 1], false, { noBottom: true });
+        b.white.pyramid(bx, bz, TIER1_Y + 26.5, TIER1_Y + 35, 2.2, 0, 4, rotY);
       }
     }
     if (colliders) {
-      colliders.push({ kind: 'box', name: `outer_wall_${i}`, x: mx, y: TIER1_Y + wallH * 0.5, z: mz, halfW: len * 0.5, halfH: wallH * 0.5, halfD: 3.5, rotationY: rotY });
+      colliders.push({ kind: 'box', name: `outer_wall_${i}`, x: mx, y: TIER1_Y + 12, z: mz, halfW: len * 0.5, halfH: 12, halfD: 3.2, rotationY: rotY });
     }
   }
-  // Irregularly spaced square Gothic perimeter towers (varied heights, grounded cleanly into upper rim)
-  const rimTowerIndices = [1, 3, 5, 7, 10, 12, 14, 16];
-  const rimTowerHeights = [48, 62, 42, 70, 56, 44, 66, 52];
-  for (let k = 0; k < rimTowerIndices.length; k++) {
-    const p = ringPts[rimTowerIndices[k]];
+  for (let k = 0; k < rimTowerPts.length; k++) {
+    const tp = rimTowerPts[k];
     const th = rimTowerHeights[k];
-    const tw = 12 + (k % 3) * 2;
-    addGothicTower(b, p.x, TIER1_Y - 10, p.z, tw, th + 10, 26 + (k % 3) * 8, -p.a, d, { tiers: 2 });
+    const tw = 15;
+    // Tower shaft starts cleanly atop the 24 m rampart wall (y = TIER1_Y + 24) — zero wall-vs-tower side pinch!
+    addGothicTower(b, tp.x, TIER1_Y + 24, tp.z, tw, th - 20, 26 + (k % 3) * 8, tp.rotY, d, { tiers: 2 });
     if (colliders) {
-      colliders.push({ kind: 'box', name: `rim_tower_${k}`, x: p.x, y: TIER1_Y + th * 0.5, z: p.z, halfW: tw * 0.55, halfH: th * 0.5, halfD: tw * 0.55, rotationY: -p.a });
+      colliders.push({ kind: 'box', name: `rim_tower_${k}`, x: tp.x, y: TIER1_Y + th * 0.5, z: tp.z, halfW: tw * 0.55, halfH: th * 0.5, halfD: tw * 0.55, rotationY: tp.rotY });
     }
   }
 
   // ========================================================================= 3. DENSE TIER 1 & EAST MID-TERRACE QUARTERS
-  // Tightly packed Gothic houses, cloisters, chapels & walls — eliminates empty flat plaza look!
+  // Tightly packed Gothic houses, cloisters & chapels with >= 14 m clearance from walls, terraces, ramps & neighbours.
   const lowerHalls: readonly { x: number; y: number; z: number; w: number; h: number; l: number; r: number; roof?: 'white' | 'slate'; gold?: boolean }[] = [
-    // South-West dense quarter beside Main Stair
-    { x: -58, y: TIER1_Y, z: 146, w: 26, h: 28, l: 54, r: 0.14 },
-    { x: -102, y: TIER1_Y, z: 132, w: 30, h: 34, l: 48, r: 0.36, roof: 'white' },
-    { x: -146, y: TIER1_Y, z: 96, w: 28, h: 30, l: 58, r: 0.52 },
-    { x: -176, y: TIER1_Y, z: 54, w: 24, h: 26, l: 42, r: 0.18 },
+    // South-West dense quarter beside Main Stair (well inside wall & outside Tier 2)
+    { x: -64, y: TIER1_Y, z: 154, w: 20, h: 32, l: 22, r: 0 },
+    { x: -102, y: TIER1_Y, z: 140, w: 20, h: 36, l: 22, r: 0, roof: 'white' },
+    { x: -134, y: TIER1_Y, z: 104, w: 18, h: 34, l: 20, r: 0 },
+    { x: -164, y: TIER1_Y, z: 66, w: 16, h: 32, l: 18, r: 0 },
     // South-East dense quarter beside Main Stair
-    { x: 54, y: TIER1_Y, z: 144, w: 24, h: 26, l: 48, r: -0.10 },
-    { x: 96, y: TIER1_Y, z: 142, w: 26, h: 24, l: 34, r: -0.28 },
-    { x: 158, y: TIER1_Y, z: 102, w: 30, h: 32, l: 52, r: -0.45, roof: 'white' },
-    // West flank rising into the cliffside
-    { x: -182, y: TIER1_Y, z: -28, w: 26, h: 36, l: 56, r: 0.08 },
-    { x: -168, y: TIER1_Y, z: -98, w: 30, h: 42, l: 64, r: -0.26, roof: 'white' },
-    { x: -128, y: TIER1_Y, z: -158, w: 32, h: 38, l: 54, r: -0.42 },
+    { x: 56, y: TIER1_Y, z: 126, w: 22, h: 32, l: 28, r: 0 },
+    { x: 96, y: TIER1_Y, z: 124, w: 20, h: 30, l: 22, r: 0 },
+    { x: 156, y: TIER1_Y, z: 96, w: 20, h: 36, l: 24, r: 0, roof: 'white' },
+    // West flank rising into the cliffside (centered cleanly between Tier 2 and curtain wall)
+    { x: -178, y: TIER1_Y, z: -34, w: 18, h: 38, l: 26, r: 0 },
+    { x: -156, y: TIER1_Y, z: -98, w: 16, h: 44, l: 22, r: 0, roof: 'white' },
+    { x: -116, y: TIER1_Y, z: -144, w: 18, h: 40, l: 22, r: 0 },
     // North apse defensive bastions
-    { x: -58, y: TIER1_Y, z: -176, w: 34, h: 40, l: 44, r: -0.12, roof: 'white' },
-    { x: 46, y: TIER1_Y, z: -174, w: 32, h: 38, l: 48, r: 0.18 },
-    // East Mid-Terrace (+12 m): Library & East Cloister massif
-    { x: 148, y: TIER_EAST_Y, z: 36, w: 34, h: 36, l: 66, r: -0.08, roof: 'white' },
-    { x: 142, y: TIER_EAST_Y, z: -56, w: 38, h: 44, l: 74, r: -0.06, gold: true },
-    { x: 98, y: TIER_EAST_Y, z: 42, w: 26, h: 30, l: 52, r: -0.06 },
-    { x: 96, y: TIER_EAST_Y, z: -72, w: 28, h: 38, l: 54, r: 0.06, roof: 'white' },
+    { x: -48, y: TIER1_Y, z: -168, w: 24, h: 42, l: 20, r: 0, roof: 'white' },
+    { x: 48, y: TIER1_Y, z: -168, w: 24, h: 40, l: 22, r: 0 },
+    // East Mid-Terrace (+12 m, x in [114..170], z in [-65..53]): cleanly separated halls + tower + dome
+    { x: 142, y: TIER_EAST_Y, z: 36, w: 22, h: 34, l: 20, r: 0, roof: 'white' },
+    { x: 142, y: TIER_EAST_Y, z: -48, w: 24, h: 44, l: 24, r: 0, gold: true },
   ];
   for (let i = 0; i < lowerHalls.length; i++) {
     const h = lowerHalls[i];
-    if (d === 2 && i % 2 === 1) continue; // keep LOD2 crisp and light
-    addGothicHall(b, h.x, h.y - 8, h.z, h.w, h.h + 12, h.l, h.r, d, { roofMat: h.roof, goldRidge: h.gold, pinnacleCorners: true });
+    if (d === 2) continue;
+    addGothicHall(b, h.x, h.y, h.z, h.w, h.h, h.l, h.r, d, { roofMat: h.roof, goldRidge: h.gold, pinnacleCorners: true });
     if (colliders) {
       colliders.push({ kind: 'box', name: `hall_${i}`, x: h.x, y: h.y + h.h * 0.5, z: h.z, halfW: h.w * 0.5, halfH: h.h * 0.5, halfD: h.l * 0.5, rotationY: h.r });
     }
   }
-  // East Terrace landmark square watchtower & Gold Dome #1 (East Scriptorium Rotunda)
-  addGothicTower(b, 166, TIER_EAST_Y - 12, -16, 19, 110, 56, -0.06, d, { tiers: 3, goldTip: true });
-  b.white.box(134, TIER_EAST_Y - 10, 16, 32, 48, 32, -0.06);
-  b.gold.pointedDome(134, 16, TIER_EAST_Y + 38, 16.5, 24, d === 0 ? 12 : 8, d === 0 ? 6 : 4);
+  // East Terrace landmark square watchtower & Gold Dome #1 (well separated inside x in [114..170])
+  addGothicTower(b, 144, TIER_EAST_Y, -20, 18, 100, 56, 0, d, { tiers: 3, goldTip: true });
+  b.white.box(142, TIER_EAST_Y, 8, 22, 42, 22, 0, [1, 1, 1], false, { noBottom: true });
+  b.gold.pointedDome(142, 8, TIER_EAST_Y + 42, 11.5, 22, d === 0 ? 12 : 8, d === 0 ? 6 : 4);
   if (colliders) {
     colliders.push(
-      { kind: 'box', name: 'east_keep_tower', x: 166, y: TIER_EAST_Y + 43, z: -16, halfW: 9.5, halfH: 43, halfD: 9.5, rotationY: -0.06 },
-      { kind: 'box', name: 'east_dome_hall', x: 134, y: TIER_EAST_Y + 17, z: 16, halfW: 15, halfH: 17, halfD: 15, rotationY: -0.06 },
+      { kind: 'box', name: 'east_keep_tower', x: 144, y: TIER_EAST_Y + 50, z: -20, halfW: 9, halfH: 50, halfD: 9, rotationY: 0 },
+      { kind: 'box', name: 'east_dome_hall', x: 142, y: TIER_EAST_Y + 21, z: 8, halfW: 11, halfH: 21, halfD: 11, rotationY: 0 },
     );
   }
 
   // ========================================================================= 4. TIER 2 UPPER CITY (y = +22 m)
   // Dense stepped ring of chapels, cloisters, bridges & Gothic spires rising toward the Cathedral
-  // Main Stair 1 -> 2 balustrades & triumphal archways
-  for (const side of [-1, 1] as const) {
-    b.white.ramp(side * 13.5, TIER1_Y + 4.5, 168, side * 13.5, TIER2_Y + 4.5, 104, 3.0, 6.5);
+  // Main Stair 1 -> 2 balustrades (offset cleanly from stair edges; LOD0 only)
+  if (d === 0) {
+    for (const side of [-1, 1] as const) {
+      b.white.stairWedge(side * 15.4, TIER1_Y + 4.5, 172, side * 15.4, TIER2_Y + 4.5, 114, 3.2, TIER1_Y);
+    }
   }
-  // Pointed triumphal arch at top of Main Stair 1 -> 2 (z = 104 m, y = +22 m)
-  b.white.box(-17, TIER2_Y, 104, 8, 34, 10, 0);
-  b.white.box(17, TIER2_Y, 104, 8, 34, 10, 0);
-  b.white.pointedArchHeader(0, 104, TIER2_Y + 12, TIER2_Y + 26, TIER2_Y + 36, 28, 22, 9, 0, d === 0 ? 4 : 2);
-  if (d <= 1) {
-    b.white.pyramid(-17, 104, TIER2_Y + 34, TIER2_Y + 50, 5.2, 0, 4, 0);
-    b.white.pyramid(17, 104, TIER2_Y + 34, TIER2_Y + 50, 5.2, 0, 4, 0);
+  // Pointed triumphal arch at top of Main Stair 1 -> 2 (z = 110 m, y = +22 m; thick 10 m piers + bold LOD2 lintel for > 3.2 m gap)
+  b.white.box(-18, TIER2_Y, 110, 10, 34, 10, 0, [1, 1, 1], false, { noBottom: true });
+  b.white.box(18, TIER2_Y, 110, 10, 34, 10, 0, [1, 1, 1], false, { noBottom: true });
+  if (d === 2) {
+    b.white.box(0, TIER2_Y + 26, 110, 26, 10, 10, 0, [1, 1, 1]);
+  } else {
+    b.white.pointedArchHeader(0, 110, TIER2_Y + 12, TIER2_Y + 26, TIER2_Y + 36, 26, 22, 10, 0, d === 0 ? 4 : 2);
+    b.white.pyramid(-18, 110, TIER2_Y + 34, TIER2_Y + 50, 5.2, 0, 4, 0);
+    b.white.pyramid(18, 110, TIER2_Y + 34, TIER2_Y + 50, 5.2, 0, 4, 0);
   }
 
-  // West Abbey Massif (dense Tier 2 cluster + Gold Dome #2, larger focal accent!)
-  addGothicHall(b, -96, TIER2_Y - 6, 16, 38, 60, 78, 0.08, d, { roofMat: 'white', pinnacleCorners: true });
-  addGothicHall(b, -104, TIER2_Y - 6, -62, 36, 70, 70, -0.06, d, { roofMat: 'slate', pinnacleCorners: true });
-  b.white.box(-84, TIER2_Y - 6, 64, 40, 52, 40, 0.12);
-  b.gold.pointedDome(-84, 64, TIER2_Y + 46, 21, 30, d === 0 ? 12 : 8, d === 0 ? 6 : 4);
-  b.gold.pyramid(-84, 64, TIER2_Y + 76, TIER2_Y + 92, 2.4, 0, 4, 0);
-  // Two soaring asymmetric West Abbey spires
-  addGothicTower(b, -118, TIER2_Y - 6, 44, 19, 120, 58, 0.1, d, { tiers: 3, goldTip: true });
-  addGothicTower(b, -124, TIER2_Y - 6, -34, 16, 98, 48, 0, d, { tiers: 2 });
+  // West Abbey Massif (clean >= 6 m spacing between halls, dome rotunda & towers)
+  addGothicHall(b, -98, TIER2_Y, 10, 34, 58, 56, 0.06, d, { roofMat: 'white', pinnacleCorners: true });
+  addGothicHall(b, -104, TIER2_Y, -68, 34, 68, 62, -0.06, d, { roofMat: 'slate', pinnacleCorners: true });
+  b.white.box(-84, TIER2_Y, 68, 38, 48, 38, 0.10, [1, 1, 1], false, { noBottom: true });
+  b.gold.pointedDome(-84, 68, TIER2_Y + 48, 20, 30, d === 0 ? 12 : 8, d === 0 ? 6 : 4);
+  if (d <= 1) b.gold.pyramid(-84, 68, TIER2_Y + 78, TIER2_Y + 94, 2.4, 0, 4, 0);
+  // Two soaring asymmetric West Abbey spires (clear of abbey roofs)
+  addGothicTower(b, -128, TIER2_Y, 44, 19, 114, 58, 0.08, d, { tiers: 3, goldTip: true });
+  addGothicTower(b, -138, TIER2_Y, -26, 16, 94, 48, 0, d, { tiers: 2 });
 
-  // Mid-East upper chapels & skybridge framing the central stair
-  addGothicHall(b, 56, TIER2_Y - 6, 54, 34, 54, 64, -0.08, d, { roofMat: 'white', pinnacleCorners: true });
-  addGothicHall(b, 74, TIER2_Y - 6, -6, 30, 62, 50, 0.04, d, { roofMat: 'slate', pinnacleCorners: true });
-  addGothicTower(b, 74, TIER2_Y - 6, 82, 17, 106, 50, -0.1, d, { tiers: 3 });
-  addGothicTower(b, 84, TIER2_Y - 6, -68, 18, 124, 58, 0.05, d, { tiers: 3, goldTip: true });
+  // Mid-East upper chapels & spires framing the central stair (clean >= 7 m spacing from Cathedral East tower & Tier 2 rim)
+  addGothicHall(b, 50, TIER2_Y, 54, 26, 52, 46, -0.04, d, { roofMat: 'white', pinnacleCorners: true });
+  addGothicHall(b, 68, TIER2_Y, -10, 22, 58, 38, 0, d, { roofMat: 'slate', pinnacleCorners: true });
+  addGothicTower(b, 76, TIER2_Y, 72, 16, 102, 50, 0, d, { tiers: 3 });
+  addGothicTower(b, 76, TIER2_Y, -82, 18, 120, 58, 0, d, { tiers: 3, goldTip: true });
 
-  // Elevated Gothic flying skybridges linking Tier 2 wings toward the Cathedral flanks (pure silhouette depth!)
+  // Elevated Gothic flying skybridges linking Tier 2 wings cleanly to the Tier 3 plinth face (no overlap inside Tier 3!)
   if (d <= 1) {
-    b.white.box(-62, TIER2_Y + 26, -18, 38, 8, 10, 0);
-    b.white.pointedArchHeader(-62, -18, TIER2_Y + 12, TIER2_Y + 25, TIER2_Y + 28, 34, 24, 9, 0, 3);
-    b.white.box(56, TIER2_Y + 22, -48, 34, 8, 10, 0);
-    b.white.pointedArchHeader(56, -48, TIER2_Y + 10, TIER2_Y + 21, TIER2_Y + 24, 30, 22, 9, 0, 3);
+    // Tier 3 West wall is at x = -69 -> West skybridge spans [-95..-69] (center -82, width 26)
+    b.white.box(-82, TIER2_Y + 30, -18, 26, 8, 10, 0, [1, 1, 1], false, { noBottom: true });
+    b.white.pointedArchHeader(-82, -18, TIER2_Y + 14, TIER2_Y + 28, TIER2_Y + 30, 26, 18, 10, 0, 3);
+    // Tier 3 East wall is at x = +57 -> East skybridge spans [+57..+81] (center +69, width 24)
+    b.white.box(69, TIER2_Y + 30, -48, 24, 8, 10, 0, [1, 1, 1], false, { noBottom: true });
+    b.white.pointedArchHeader(69, -48, TIER2_Y + 14, TIER2_Y + 28, TIER2_Y + 30, 24, 16, 10, 0, 3);
   }
   if (colliders) {
     colliders.push(
-      { kind: 'box', name: 'west_abbey_south', x: -96, y: TIER2_Y + 24, z: 16, halfW: 18, halfH: 24, halfD: 38, rotationY: 0.08 },
-      { kind: 'box', name: 'west_abbey_north', x: -104, y: TIER2_Y + 28, z: -62, halfW: 17, halfH: 28, halfD: 34, rotationY: -0.06 },
-      { kind: 'box', name: 'west_dome_base', x: -84, y: TIER2_Y + 21, z: 64, halfW: 19, halfH: 21, halfD: 19, rotationY: 0.12 },
-      { kind: 'box', name: 'mid_east_chapel', x: 56, y: TIER2_Y + 21, z: 54, halfW: 16, halfH: 21, halfD: 31, rotationY: -0.08 },
-      { kind: 'box', name: 'mid_east_tower', x: 74, y: TIER2_Y + 42, z: 82, halfW: 8.5, halfH: 42, halfD: 8.5, rotationY: -0.1 },
+      { kind: 'box', name: 'west_abbey_south', x: -98, y: TIER2_Y + 29, z: 10, halfW: 17, halfH: 29, halfD: 28, rotationY: 0.06 },
+      { kind: 'box', name: 'west_abbey_north', x: -104, y: TIER2_Y + 34, z: -68, halfW: 17, halfH: 34, halfD: 31, rotationY: -0.06 },
+      { kind: 'box', name: 'west_dome_base', x: -84, y: TIER2_Y + 24, z: 68, halfW: 19, halfH: 24, halfD: 19, rotationY: 0.10 },
+      { kind: 'box', name: 'mid_east_chapel', x: 50, y: TIER2_Y + 26, z: 54, halfW: 15, halfH: 26, halfD: 27, rotationY: -0.06 },
+      { kind: 'box', name: 'mid_east_tower', x: 86, y: TIER2_Y + 51, z: 82, halfW: 8.5, halfH: 51, halfD: 8.5, rotationY: -0.08 },
     );
   }
 
@@ -1065,99 +1325,118 @@ function buildGothicCitadel(b: ArchBuilders, spec: CitadelLodSpec, colliders: Lo
   const cx = -6;
   const cz = -82;
 
-  // Grand Sanctum Stair 2 -> 3 balustrades & ceremonial pinnacle posts
-  for (const side of [-1, 1] as const) {
-    b.white.ramp(cx + side * 14.5, TIER2_Y + 5, 50, cx + side * 14.5, TIER3_Y + 5, -10, 3.2, 7.5);
-    if (d <= 1) {
+  // Grand Sanctum Stair 2 -> 3 balustrades & ceremonial pinnacle posts (posts centered on balustrade & wider by 1.8 m -> 0.9 m overhang)
+  if (d === 0) {
+    for (const side of [-1, 1] as const) {
+      b.white.stairWedge(cx + side * 16.4, TIER2_Y + 5, 50, cx + side * 16.4, TIER3_Y + 5, -11, 3.4, TIER2_Y);
       for (const sz of [46, 26, 6, -10]) {
-        const py = TIER2_Y + ((50 - sz) / 60) * (TIER3_Y - TIER2_Y);
-        b.white.box(cx + side * 15, py, sz, 4.0, 12, 4.0, 0);
-        b.white.pyramid(cx + side * 15, sz, py + 12, py + 21, 2.8, 0, 4, 0);
+        const py = TIER2_Y + ((50 - sz) / 61) * (TIER3_Y - TIER2_Y);
+        b.white.box(cx + side * 16.4, py, sz, 5.2, 12, 5.2, 0, [1, 1, 1], false, { noBottom: true });
+        b.white.pyramid(cx + side * 16.4, sz, py + 12, py + 21, 3.2, 0, 4, 0);
       }
     }
   }
 
-  // Main Cathedral Nave (50 m W x 122 m L, walls y = 46 -> 138 m [92 m tall!], steep gable roof -> +180 m)
+  // Main Cathedral Nave (50 m W x 122 m L, walls y = 46 -> 138 m [92 m tall!])
+  // Roof is split into clean South nave segment (z in [-63..-21]) and North choir segment (z in [-143..-105])
+  // flanking the 50 x 42 m Crossing Tower massif (z in [-105..-63]): authentic Gothic crossing & ZERO roof/wall overlap!
   const naveW = 50;
   const naveH = 92;
   const naveL = 122;
-  b.white.box(cx, TIER3_Y, cz, naveW, naveH, naveL, 0, [1.0, 1.0, 1.0]);
-  b.slate.gableRoof(cx, TIER3_Y + naveH, cz, naveW + 2.6, 42, naveL + 2.6, 0, [0.97, 0.98, 1.0]);
-  // Delicate gold accent ridge crest along the Cathedral roof spine
-  b.gold.box(cx, TIER3_Y + naveH + 41.2, cz, 2.2, 3.0, naveL + 3.2, 0);
-
-  // Side aisles (lower flanking roofs beneath the flying buttresses, y = 46 -> 92 m)
-  for (const side of [-1, 1] as const) {
-    b.white.box(cx + side * 34, TIER3_Y, cz, 20, 46, naveL - 12, 0, [0.97, 0.97, 1.0]);
-    b.slate.gableRoof(cx + side * 34, TIER3_Y + 46, cz, 22, 16, naveL - 10, 0);
+  b.white.box(cx, TIER3_Y, cz, naveW, naveH, naveL, 0, [1.0, 1.0, 1.0], false, { noBottom: true, noTop: true });
+  // South nave gable roof (z = -63..-21, length 42 m) & North choir gable roof (z = -143..-105, length 38 m)
+  b.slate.gableRoof(cx, TIER3_Y + naveH, -42, naveW, 42, 42, 0, [0.97, 0.98, 1.0]);
+  b.slate.gableRoof(cx, TIER3_Y + naveH, -124, naveW, 42, 38, 0, [0.97, 0.98, 1.0]);
+  if (d === 0) {
+    b.gold.box(cx, TIER3_Y + naveH + 42.0, -42, 2.2, 3.0, 42, 0, [1, 0.96, 0.88], false, { noBottom: true });
+    b.gold.box(cx, TIER3_Y + naveH + 42.0, -124, 2.2, 3.0, 38, 0, [1, 0.96, 0.88], false, { noBottom: true });
   }
 
-  // Cruciform Transept (116 m W x 42 m D, walls -> 132 m, steep gable roof -> +168 m)
-  b.white.box(cx, TIER3_Y, cz - 2, 116, 86, 42, 0, [0.99, 0.99, 1.0]);
-  b.slate.gableRoof(cx, TIER3_Y + 86, cz - 2, 44, 36, 118, Math.PI * 0.5, [0.97, 0.98, 1.0]);
-  b.gold.box(cx, TIER3_Y + 121.2, cz - 2, 118, 2.6, 2.0, 0);
+  // Side aisles with authentic Gothic lean-to roofs (LOD0/LOD1); flat parapet deck on LOD2 so zero sloped roof meets nave wall at <3 m!
+  for (const side of [-1, 1] as const) {
+    const innerX = cx + side * (naveW * 0.5);
+    const outerX = cx + side * (naveW * 0.5 + 16);
+    const midX = (innerX + outerX) * 0.5;
+    b.white.box(midX, TIER3_Y, cz - 4, 16, 46, naveL - 26, 0, [0.97, 0.97, 1.0], false, { noBottom: true, noTop: d <= 1 });
+    if (d <= 1) {
+      b.slate.shedRoof(innerX, outerX, TIER3_Y + 60, TIER3_Y + 46, cz - 4, naveL - 26, [0.97, 0.98, 1.0]);
+    }
+  }
+
+  // Cruciform Transept built as two clean East & West wings outside the Nave walls (zero roof-to-roof diagonal Z-fighting!)
+  for (const side of [-1, 1] as const) {
+    const wingW = 34; // spans from nave wall (cx +- 25) out to cx +- 59 (total transept span 118 m)
+    const wx = cx + side * (naveW * 0.5 + wingW * 0.5);
+    b.white.box(wx, TIER3_Y, cz - 2, wingW, 86, 42, 0, [0.99, 0.99, 1.0], false, { noBottom: true, noTop: true });
+    b.slate.gableRoof(wx, TIER3_Y + 86, cz - 2, 42, 34, wingW, Math.PI * 0.5, [0.97, 0.98, 1.0]);
+    if (d === 0) {
+      b.gold.box(wx, TIER3_Y + 120.0, cz - 2, wingW, 2.6, 2.0, 0, [1, 0.96, 0.88], false, { noBottom: true });
+    }
+  }
 
   // Tall recessed Gothic nave clerestory windows & grand South pointed portal facade
   const facadeZ = cz + naveL * 0.5;
-  // Grand South Entrance Portal: deep pointed arch opening + towering triangular Gothic gable pediment
-  b.recess.box(cx, TIER3_Y, facadeZ + 0.6, 20, 38, 3.0, 0);
-  b.white.pointedArchHeader(cx, facadeZ + 3.2, TIER3_Y + 18, TIER3_Y + 42, TIER3_Y + 52, 34, 20, 6.2, 0, d === 0 ? 5 : 3);
-  b.white.gableRoof(cx, TIER3_Y + 42, facadeZ + 3.6, 36, 40, 5.2, 0, [1.0, 1.0, 1.0]);
-  // Giant tall recessed Gothic rose/lancet window group above the entrance
-  b.recess.box(cx, TIER3_Y + 60, facadeZ + 0.8, 18, 36, 2.0, 0);
+  // Grand South Entrance Portal porch: deep 14 m projecting portico so front face clears nave wall by >= 7 m
   if (d === 0) {
-    // Vertical stone tracery mullions dividing the great facade lancet
-    b.white.box(cx - 4.8, TIER3_Y + 60, facadeZ + 1.6, 1.5, 36, 1.6, 0);
-    b.white.box(cx + 4.8, TIER3_Y + 60, facadeZ + 1.6, 1.5, 36, 1.6, 0);
-    // Clerestory tall lancets along both sides of the nave
+    b.recess.wallPanel(cx, TIER3_Y, facadeZ, 20, 38, 0.9, 0);
+  }
+  b.white.pointedArchHeader(cx, facadeZ + 7.0, TIER3_Y + 18, TIER3_Y + 42, TIER3_Y + 52, 34, 20, 14.0, 0, d === 0 ? 5 : 3);
+  b.white.gableRoof(cx, TIER3_Y + 52, facadeZ + 7.0, 34, 34, 14.0, 0, [1.0, 1.0, 1.0]);
+  if (d === 0) {
+    // Giant tall recessed Gothic rose/lancet window group above the portal porch (protrude = 0.80 m; mullions at +1.55 m)
+    b.recess.wallPanel(cx, TIER3_Y + 64, facadeZ, 18, 34, 0.80, 0);
+    b.white.wallPanel(cx - 4.8, TIER3_Y + 64, facadeZ + 0.80, 1.5, 34, 0.75, 0);
+    b.white.wallPanel(cx + 4.8, TIER3_Y + 64, facadeZ + 0.80, 1.5, 34, 0.75, 0);
+    // Clerestory tall lancets positioned BETWEEN the flying buttress bays (zero flyer-window clash!)
     for (const side of [-1, 1] as const) {
-      for (const lz of [-128, -114, -100, -64, -50, -36]) {
-        b.recess.box(cx + side * (naveW * 0.5 + 0.2), TIER3_Y + 54, lz, 1.0, 32, 6.2, 0);
+      for (const lz of [-127, -112, -48, -32]) {
+        b.recess.wallPanel(cx + side * (naveW * 0.5), TIER3_Y + 54, lz, 6.2, 32, 0.75, side > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
       }
     }
     // Transept end rose/lancet bays (East & West facades)
     for (const side of [-1, 1] as const) {
-      b.recess.box(cx + side * 58.4, TIER3_Y + 34, cz - 2, 1.2, 44, 18, 0);
-      b.white.gableRoof(cx + side * 58.5, TIER3_Y + 78, cz - 2, 30, 30, 3.8, Math.PI * 0.5);
+      b.recess.wallPanel(cx + side * 59, TIER3_Y + 34, cz - 2, 18, 44, 0.80, side > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
     }
   }
 
-  // North Apse sanctuary + Gold Dome #3 (compact imperial reliquary dome behind the nave)
-  b.white.box(cx, TIER3_Y, cz - 70, 34, 62, 28, 0);
-  b.gold.pointedDome(cx, cz - 74, TIER3_Y + 62, 15, 25, d === 0 ? 12 : 8, d === 0 ? 5 : 4);
+  // North Apse sanctuary + Gold Dome #3 (clear of nave rear wall by >= 6 m)
+  b.white.box(cx, TIER3_Y, cz - 82, 34, 62, 28, 0, [1, 1, 1], false, { noBottom: true });
+  b.gold.pointedDome(cx, cz - 82, TIER3_Y + 62, 15, 25, d === 0 ? 12 : 8, d === 0 ? 5 : 4);
 
-  // Asymmetric Twin Gothic Facade Towers (West +246 m, East +228 m)
-  addGothicTower(b, cx - 31, TIER3_Y, facadeZ - 6, 24, 134, 66, 0, d, { tiers: 3, goldTip: true });
-  addGothicTower(b, cx + 31, TIER3_Y, facadeZ - 6, 23, 120, 62, 0, d, { tiers: 3, goldTip: true });
+  // Asymmetric Twin Gothic Facade Towers (West +246 m, East +228 m; offset cleanly at cx +- 42 -> >= 5 m from nave wall)
+  addGothicTower(b, cx - 42, TIER3_Y, facadeZ + 2, 24, 134, 66, 0, d, { tiers: 3, goldTip: true });
+  addGothicTower(b, cx + 42, TIER3_Y, facadeZ + 2, 23, 120, 62, 0, d, { tiers: 3, goldTip: true });
 
-  // 12 Double-Tier Flying Buttresses marching along both sides of the Nave (6 per flank!)
-  const buttressZs = [-130, -116, -102, -64, -50, -36];
+  // Double-Tier Flying Buttresses marching along both sides of the Nave (outer piers at cx +- 53 -> clear side aisles cx +- 41 by 9 m!)
+  const buttressZs = [-134, -120, -54, -42];
   for (const side of [-1, 1] as const) {
     for (let i = 0; i < buttressZs.length; i++) {
       if (d === 2 && i % 2 === 1) continue;
-      addFlyingButtress(b, cx + side * (naveW * 0.5), TIER3_Y, buttressZs[i], side, naveH, 26, d);
+      addFlyingButtress(b, cx + side * (naveW * 0.5), TIER3_Y, buttressZs[i], side, naveH, 28, d);
     }
   }
 
   // OVERWHELMING CENTRAL BELFRY / GRAND NGHỊCH THIÊN SPIRE (`y = 46 -> +348 m`, towering over everything!)
   const spX = cx;
   const spZ = cz - 2;
-  // Base crossing massif rising out of the nave-transept intersection (`y = 128 -> 206 m`)
-  b.white.box(spX, TIER3_Y + 82, spZ, 42, 78, 42, 0, [1.0, 1.0, 1.0]);
-  // 4 tall corner turret spires flanking the crossing drum (`y = 128 -> 266 m`)
-  for (const sx of [-1, 1] as const) {
-    for (const sz of [-1, 1] as const) {
-      addGothicTower(b, spX + sx * 22, TIER3_Y + 82, spZ + sz * 22, 11, 86, 52, 0, d, { tiers: 2 });
+  // Base crossing massif flush with Nave (50 m) x Transept (42 m) intersection — zero diagonal roof intersection!
+  b.white.box(spX, TIER3_Y + naveH, spZ, naveW, 68, 42, 0, [1.0, 1.0, 1.0], false, { noBottom: true });
+  // 4 tall Gothic corner pinnacles rising cleanly from the outer corners of the crossing deck (clear of central belfry pilasters by >= 2.6 m!)
+  if (d <= 1) {
+    for (const sx of [-1, 1] as const) {
+      for (const sz of [-1, 1] as const) {
+        b.white.box(spX + sx * 24.5, TIER3_Y + naveH + 68, spZ + sz * 20.5, 6.0, 44, 6.0, 0, [1.0, 1.0, 1.0], false, { noBottom: true });
+        b.white.pyramid(spX + sx * 24.5, spZ + sz * 20.5, TIER3_Y + naveH + 112, TIER3_Y + naveH + 148, 4.4, 0, 4, 0, [1.0, 1.0, 1.0]);
+      }
     }
   }
   // Upper stepped Gothic belfry & lantern rising sharply to +348 m (inspired by `upf78ydl55l51.jpg`'s soaring white needle!)
-  addGothicTower(b, spX, TIER3_Y + 158, spZ, 30, 110, 34, 0, d, { tiers: 3, goldTip: true, goldBand: true });
-  // Signature asymmetric Gothic crown blades / needle cluster rising beside the upper belfry (`+270..+334 m`)
-  if (d <= 1) {
-    b.white.pyramid(spX + 12, spZ + 9, TIER3_Y + 172, TIER3_Y + 286, 5.4, 0, 4, 0.25, [1.0, 1.0, 1.0]);
-    b.white.pyramid(spX - 11, spZ - 7, TIER3_Y + 168, TIER3_Y + 270, 5.0, 0, 4, -0.2, [1.0, 1.0, 1.0]);
-    b.white.pyramid(spX + 4, spZ + 14, TIER3_Y + 166, TIER3_Y + 258, 4.2, 0, 4, 0.1, [1.0, 1.0, 1.0]);
-    b.gold.pyramid(spX, spZ, TIER3_Y + 282, TIER3_Y + 302, 3.2, 0, 4, 0, [1.0, 0.98, 0.90]);
+  addGothicTower(b, spX, TIER3_Y + naveH + 68, spZ, 28, 108, 34, 0, d, { tiers: 3, goldTip: true, goldBand: true });
+  // Signature asymmetric Gothic crown blades / needle cluster rising beside the upper belfry (LOD0 only; clear of tower walls)
+  if (d === 0) {
+    b.white.pyramid(spX + 18, spZ + 14, TIER3_Y + naveH + 68, TIER3_Y + 286, 4.4, 0, 4, 0.25, [1.0, 1.0, 1.0]);
+    b.white.pyramid(spX - 17, spZ - 13, TIER3_Y + naveH + 68, TIER3_Y + 270, 4.2, 0, 4, -0.2, [1.0, 1.0, 1.0]);
+    b.gold.pyramid(spX, spZ, TIER3_Y + 286, TIER3_Y + 304, 3.0, 0, 4, 0, [1.0, 0.98, 0.90]);
   }
 
   if (colliders) {
@@ -1179,32 +1458,45 @@ function buildSeededSatellites(count: number, rockSegs: number, detail: 0 | 1 | 
   const ruin = new Builder();
   const rng = new SeededRNG(20260702);
 
-  // 4 asymmetric cluster centres around the island (non-uniform angles, distances & elevations)
+  // 4 asymmetric cluster centres around the island (always clear of main cliff rim by >= 25 m)
   const clusters: readonly { angDeg: number; dist: number; yBase: number; spread: number }[] = [
-    { angDeg: 138, dist: 295, yBase: -38, spread: 58 },  // SW dramatic low-mid cluster
-    { angDeg: 22, dist: 315, yBase: -74, spread: 64 },   // ESE falling rock train
-    { angDeg: 228, dist: 288, yBase: -18, spread: 52 },  // NW high shards near Abbey cliffs
-    { angDeg: 322, dist: 332, yBase: -108, spread: 68 }, // NE distant deep fragments
+    { angDeg: 138, dist: 320, yBase: -38, spread: 48 },  // SW dramatic low-mid cluster
+    { angDeg: 22, dist: 335, yBase: -74, spread: 54 },   // ESE falling rock train
+    { angDeg: 228, dist: 325, yBase: -18, spread: 48 },  // NW high shards near Abbey cliffs
+    { angDeg: 322, dist: 345, yBase: -108, spread: 56 }, // NE distant deep fragments
   ];
 
+  const placedSat: Array<{ x: number; z: number; r: number }> = [];
   for (let i = 0; i < count; i++) {
     const cl = clusters[i % clusters.length];
-    const ang = ((cl.angDeg + rng.range(-26, 26)) * Math.PI) / 180;
-    const dist = cl.dist + rng.range(-cl.spread * 0.55, cl.spread * 1.15);
-    const cx = Math.cos(ang) * dist;
-    const cz = Math.sin(ang) * dist;
-    const topY = cl.yBase + rng.range(-48, 42);
-    // Power-law size mix: a few bold 28-40 m chunks + many small 8-18 m shards
+    let cx = 0;
+    let cz = 0;
+    let topY = 0;
     const big = i < 5;
-    const rad = big ? rng.range(24, 38) : rng.range(7, 17);
+    let rad = big ? rng.range(22, 34) : rng.range(8, 16);
+    let ok = false;
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const ang = ((cl.angDeg + rng.range(-26, 26)) * Math.PI) / 180;
+      const dist = cl.dist + rng.range(-cl.spread * 0.4, cl.spread * 1.15);
+      cx = Math.cos(ang) * dist;
+      cz = Math.sin(ang) * dist;
+      topY = cl.yBase + rng.range(-48, 42);
+      // Guarantee >= 10 m separation from any neighbouring satellite shard so shards never graze each other
+      if (!placedSat.some((s) => Math.hypot(s.x - cx, s.z - cz) < s.r + rad + 10)) {
+        ok = true;
+        break;
+      }
+    }
+    if (!ok) continue;
+    placedSat.push({ x: cx, z: cz, r: rad });
     const depth = rad * rng.range(1.9, 3.1);
     const segs = big ? Math.max(6, rockSegs) : Math.max(5, rockSegs - 2);
-    rock.mountainRoot(cx, cz, topY, topY - depth, rad, rad * rng.range(0.7, 1.3), segs, big ? 4 : 3, 1200 + i * 37, rng.range(-10, 10), rng.range(-10, 10), true);
+    rock.mountainRoot(cx, cz, topY, topY - depth, rad, rad * rng.range(0.75, 1.25), segs, big ? 4 : 3, 1200 + i * 37, rng.range(-8, 8), rng.range(-8, 8), true);
 
-    // Subtle Gothic masonry pinnacle ruin on the 3 largest high-flying shards (visual link to the citadel)
-    if (big && i < 3 && detail <= 1) {
-      ruin.box(cx, topY + 1, cz, rad * 0.52, rad * 0.65, rad * 0.42, rng.range(0, Math.PI), [0.95, 0.96, 1.0]);
-      ruin.pyramid(cx + rad * 0.14, cz, topY + rad * 0.65, topY + rad * 1.35, rad * 0.24, 0, 4, 0, [0.98, 0.98, 1.0]);
+    // Subtle Gothic masonry pinnacle ruin on the 3 largest high-flying shards (LOD0 only)
+    if (big && i < 3 && detail === 0) {
+      ruin.box(cx, topY + 2, cz, rad * 0.52, rad * 0.65, rad * 0.42, rng.range(0, Math.PI), [0.95, 0.96, 1.0], false, { noBottom: true });
+      ruin.pyramid(cx + rad * 0.14, cz, topY + 2 + rad * 0.65, topY + 2 + rad * 1.35, rad * 0.24, 0, 4, 0, [0.98, 0.98, 1.0]);
     }
   }
 

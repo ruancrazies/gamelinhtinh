@@ -31,7 +31,7 @@ import {
   ISLAND_SPEED_MIN,
   islandPose,
 } from '../src/shared/floatingIsland.ts';
-import { PHASE6_TEST_PLATFORM } from '../src/shared/meshLandmarkCatalog.ts';
+import { MESH_LANDMARK_CATALOG, PHASE6_TEST_PLATFORM } from '../src/shared/meshLandmarkCatalog.ts';
 import { landmarkToWorld, meshLandmarks, worldColliders, worldToLandmark, type LandmarkPose } from '../src/shared/meshLandmarks.ts';
 import { getTerrainHeight, getWalkableSurfaceHeight } from '../src/shared/terrainMath.ts';
 import {
@@ -320,16 +320,28 @@ console.log('10. determinism');
   check(a.x === b.x && a.y === b.y && a.z === b.z && a.x === upFinal.x && a.y === upFinal.y, 'identical runs', `(${a.x}, ${a.y}, ${a.z})`);
 }
 
-// 11. Precision budget ---------------------------------------------------------------------------------------------------
+// 11. Precision budget (every landmark in MESH_LANDMARK_CATALOG, every LOD k) --------------------------------------------
 console.log('11. precision');
 {
-  const near = 0.6; // camera.near in main.ts
+  const near = 0.6; // camera.near in main.ts (unchanged)
   const depthStep = (z: number): number => (z * z) / (near * 2 ** 24); // 24-bit depth, standard perspective
-  const lodMax = P.lodDistances[P.lodDistances.length - 1];
-  const radius = Math.hypot(...asset.boundsMax.map((v, i) => v - asset.boundsMin[i])) / 2;
-  const meshFar = lodMax + radius;
-  check(depthStep(meshFar) < asset.minSurfaceGap, 'mesh LODs free of Z-fighting',
-    `depth step ${depthStep(meshFar).toFixed(3)} m at ${meshFar.toFixed(0)} m (last mesh LOD) < min surface gap ${asset.minSurfaceGap} m; beyond it a one-quad imposter (depth step at 6.5 km would be ${depthStep(6500).toFixed(2)} m)`);
+  const manifestAll = readLandmarkManifest(DEFAULT_LANDMARK_DIR);
+  for (const entry of MESH_LANDMARK_CATALOG) {
+    const a = manifestAll.landmarks.find((l) => l.id === entry.id);
+    check(Boolean(a), `${entry.id} present in manifest`, a ? `${a.lods.length} LODs` : 'missing');
+    if (!a) continue;
+    const radius = Math.hypot(...a.boundsMax.map((v, i) => v - a.boundsMin[i])) / 2;
+    check(entry.lodDistances.length >= a.lods.length, `${entry.id} lodDistances cover all LODs`,
+      `${entry.lodDistances.length} >= ${a.lods.length}`);
+    for (let k = 0; k < a.lods.length; k++) {
+      const lod = a.lods[k];
+      const gap = lod.minSurfaceGap ?? (k === a.lods.length - 1 ? a.minSurfaceGap : NaN);
+      const meshFar = entry.lodDistances[k] + radius;
+      const step = depthStep(meshFar);
+      check(Number.isFinite(gap) && step < gap, `${entry.id} LOD${k} free of Z-fighting`,
+        `depth step ${step.toFixed(3)} m at ${meshFar.toFixed(0)} m (lodDist ${entry.lodDistances[k]} + r ${radius.toFixed(0)} m) < minSurfaceGap ${gap.toFixed(3)} m`);
+    }
+  }
   const ulp = (v: number): number => {
     const f = new Float32Array([v]);
     const u = new Uint32Array(f.buffer);

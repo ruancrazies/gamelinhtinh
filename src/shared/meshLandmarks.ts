@@ -76,6 +76,8 @@ export interface MeshLandmarkLod {
   readonly file: string;
   readonly triangles: number;
   readonly bytes: number;
+  /** Smallest 3D (X/Y/Z) gap between distinct overlapping surfaces in this LOD, for per-LOD depth-precision checks. */
+  readonly minSurfaceGap?: number;
 }
 
 /** Asset-derived data for one landmark (`public/data/landmarks/manifest.json`). */
@@ -83,7 +85,7 @@ export interface MeshLandmarkAsset {
   readonly id: string;
   readonly boundsMin: readonly [number, number, number];
   readonly boundsMax: readonly [number, number, number];
-  /** Smallest vertical gap between two distinct surfaces of the coarsest mesh LOD, for the depth-precision check. */
+  /** Smallest 3D gap between two distinct surfaces of the coarsest mesh LOD, for the depth-precision check. */
   readonly minSurfaceGap: number;
   readonly lods: readonly MeshLandmarkLod[];
   readonly walkFile: string | null;
