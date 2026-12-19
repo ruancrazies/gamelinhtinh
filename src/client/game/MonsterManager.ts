@@ -7,7 +7,8 @@
  */
 import * as THREE from 'three';
 import type { ColliderGrid } from '@shared/collision';
-import { applyDamage, computeDamage, isHit, type DamageResult, type HitReaction } from '@shared/combat';
+import { applyDamage, computeDamage, DEFAULT_BODY_HEIGHT, isHit, MELEE_VERTICAL_REACH, verticalGap, type DamageResult, type HitReaction } from '@shared/combat';
+import { isWorldSolid } from '@shared/walkPhysics';
 import {
   BOSS_TIER,
   dotOf,
@@ -26,13 +27,13 @@ import {
   type MonsterSkillDef,
   type SkillShape,
 } from '@shared/gameData';
-import { applyDefToMonsters, damageReduction, monsterStatsAtLevel, type MonsterLevelStats } from '@shared/leveling';
+import { applyDefToMonsters, damageReduction, monsterExpReward, monsterStatsAtLevel, type MonsterLevelStats } from '@shared/leveling';
 import { getWalkableSurfaceHeight } from '@shared/terrainMath';
 import { getHubMask, getRegionAt } from '@shared/worldTerrain';
 import { getWalkableWaterDepth, getWaterSurfaceHeight, MAX_WADE_DEPTH } from '@shared/worldWater';
 import { isInTown } from '@shared/worldTowns';
 import { MonsterBody } from './MonsterBody';
-import type { Combatant, CombatantSource } from './CombatWorld';
+import type { Combatant, CombatantSource, DamageSource } from './CombatWorld';
 import type { CombatFx } from './CombatFx';
 import type { NpcTarget } from './NpcManager';
 
@@ -121,6 +122,7 @@ export class Monster implements Combatant {
   buffLeft = 0;
   invulnLeft = 0;
   revived = false;
+  expAwarded = false;
   usedRage = false;
   telegraph: THREE.Mesh | null = null;
   readonly plate: HTMLDivElement;
@@ -192,7 +194,9 @@ interface Projectile {
   x: number;
   y: number;
   z: number;
+  /** Unit 3D direction: monsters aim at the player's chest, up a ledge or down from a cliff. */
   dx: number;
+  dy: number;
   dz: number;
   speed: number;
   left: number;
@@ -256,7 +260,7 @@ export class MonsterManager implements CombatantSource {
     return elementMultiplier((t as Monster).def, element);
   }
 
-  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number): { result: DamageResult } {
+  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number, source: DamageSource = 'environment'): { result: DamageResult } {
     const m = t as Monster;
     if (!m.alive) return { result: { damage: 0, hp: m.vitals.hp, killed: false } };
     if (m.invulnLeft > 0) {
@@ -273,7 +277,7 @@ export class MonsterManager implements CombatantSource {
       m.vz = dirZ * push;
     }
     if (result.killed) {
-      this.kill(m);
+      this.kill(m, source === 'player');
       return { result };
     }
     // Hit reactions: big monsters ignore small ones; a stun/knockdown cancels the current wind-up (counterplay).
@@ -286,14 +290,14 @@ export class MonsterManager implements CombatantSource {
     return { result };
   }
 
-  applyDot(t: Combatant, damage: number, now: number): DamageResult {
+  applyDot(t: Combatant, damage: number, now: number, source: DamageSource = 'environment'): DamageResult {
     const m = t as Monster;
     if (!m.alive || m.invulnLeft > 0) return { damage: 0, hp: m.vitals.hp, killed: false };
     const result = applyDamage(m.vitals, damage);
     m.lastHitAt = now;
     m.flash = Math.max(m.flash, 0.5);
     this.provoke(m);
-    if (result.killed) this.kill(m);
+    if (result.killed) this.kill(m, source === 'player');
     return result;
   }
 
@@ -315,7 +319,8 @@ export class MonsterManager implements CombatantSource {
     }
   }
 
-  private kill(m: Monster): void {
+  private kill(m: Monster, playerOwnedKill = false): void {
+    if (!m.alive) return;
     // "Tái sinh từ tro": come back once.
     const rebirth = m.def.skills.map((id) => MONSTER_SKILLS.get(id)).find((s) => s && s.kind === 'Hồi máu' && /hồi sinh/i.test(s.effect));
     if (rebirth && !m.revived) {
@@ -338,7 +343,9 @@ export class MonsterManager implements CombatantSource {
       }
     }
     const loot = m.summoned ? [] : rollDrops(m.def.dropTable, this.rand);
-    this.events.onKill(m, loot, m.summoned ? 0 : m.stats.exp);
+    const exp = playerOwnedKill && !m.expAwarded ? monsterExpReward(m.def.id, m.level) : 0;
+    if (exp > 0) m.expAwarded = true;
+    this.events.onKill(m, loot, exp);
   }
 
   private setState(m: Monster, state: State, duration: number): void {
@@ -692,6 +699,15 @@ export class MonsterManager implements CombatantSource {
     this.execute(m, s, target);
   }
 
+  /** Monster body as an attack origin, with heights so melee respects the multi-layer world. */
+  private attackOrigin(m: Monster): { x: number; z: number; y: number; height: number } {
+    return { x: m.x, z: m.z, y: m.y, height: m.body.height };
+  }
+
+  private playerBody(target: MonsterTarget): { id: string; x: number; z: number; y: number; height: number; radius: number; alive: boolean } {
+    return { id: 'player', x: target.x, z: target.z, y: target.y, height: DEFAULT_BODY_HEIGHT, radius: target.radius, alive: target.alive };
+  }
+
   private damageOf(m: Monster, s: MonsterSkillDef): number {
     return computeDamage({ base: m.stats.atk * Math.max(0, s.damageMult), bonuses: [m.buffDamage] });
   }
@@ -724,7 +740,7 @@ export class MonsterManager implements CombatantSource {
         const arc = m.shape.arc ?? Math.PI * 0.55;
         const range = s.range + m.radius;
         this.fx.spawnSlash(new THREE.Vector3(m.x, m.y + Math.min(2, m.body.height * 0.5), m.z), m.yaw, range, arc, color);
-        if (isHit({ x: m.x, z: m.z }, m.yaw, { range, arc }, { id: 'player', x: target.x, z: target.z, radius: target.radius, alive: target.alive })) {
+        if (isHit(this.attackOrigin(m), m.yaw, { range, arc }, this.playerBody(target))) {
           this.hitPlayer(m, s, target, damage, m.x, m.z);
         }
         this.setState(m, 'recover', 0.55);
@@ -744,7 +760,7 @@ export class MonsterManager implements CombatantSource {
           // cone breath / gust
           const arc = m.shape.arc;
           this.fx.spawnSlash(new THREE.Vector3(m.x, m.y + 0.6, m.z), m.yaw, s.range + m.radius, arc, color);
-          if (isHit({ x: m.x, z: m.z }, m.yaw, { range: s.range + m.radius, arc }, { id: 'player', x: target.x, z: target.z, radius: target.radius, alive: target.alive })) {
+          if (isHit(this.attackOrigin(m), m.yaw, { range: s.range + m.radius, arc }, this.playerBody(target))) {
             this.hitPlayer(m, s, target, damage, m.x, m.z);
           }
         } else {
@@ -753,8 +769,14 @@ export class MonsterManager implements CombatantSource {
           for (let i = 0; i < points; i++) {
             const cx = s.range > 0 ? m.aimX + (i ? (this.rand() - 0.5) * r * 3 : 0) : m.x;
             const cz = s.range > 0 ? m.aimZ + (i ? (this.rand() - 0.5) * r * 3 : 0) : m.z;
-            this.fx.spawnSlash(new THREE.Vector3(cx, getWalkableSurfaceHeight(cx, cz, this.seed) + 0.3, cz), 0, r + (s.range > 0 ? 0 : m.radius), Math.PI * 2, color);
-            if (Math.hypot(target.x - cx, target.z - cz) <= r + target.radius + (s.range > 0 ? 0 : m.radius)) {
+            // A ground area hits what stands near that ground (not a player on a platform above it)
+            const areaY = s.range > 0 ? getWalkableSurfaceHeight(cx, cz, this.seed) : m.y;
+            this.fx.spawnSlash(new THREE.Vector3(cx, areaY + 0.3, cz), 0, r + (s.range > 0 ? 0 : m.radius), Math.PI * 2, color);
+            const areaH = s.range > 0 ? 0.5 : m.body.height;
+            if (
+              Math.hypot(target.x - cx, target.z - cz) <= r + target.radius + (s.range > 0 ? 0 : m.radius) &&
+              verticalGap(areaY, areaH, target.y, DEFAULT_BODY_HEIGHT) <= MELEE_VERTICAL_REACH
+            ) {
               this.hitPlayer(m, s, target, damage, cx, cz);
               break;
             }
@@ -832,7 +854,11 @@ export class MonsterManager implements CombatantSource {
     this.moveBy(m, Math.sin(m.yaw) * speed * dt, Math.cos(m.yaw) * speed * dt);
     m.walkPhase += dt * 20;
     m.body.animate(dt, m.walkPhase, 1, 0);
-    if (!m.hitDone && Math.hypot(target.x - m.x, target.z - m.z) < m.radius + target.radius + 0.8) {
+    if (
+      !m.hitDone &&
+      Math.hypot(target.x - m.x, target.z - m.z) < m.radius + target.radius + 0.8 &&
+      verticalGap(m.y, m.body.height, target.y, DEFAULT_BODY_HEIGHT) <= MELEE_VERTICAL_REACH
+    ) {
       m.hitDone = true;
       this.hitPlayer(m, s, target, this.damageOf(m, s), m.x, m.z);
     }
@@ -842,6 +868,9 @@ export class MonsterManager implements CombatantSource {
   private fireProjectile(m: Monster, s: MonsterSkillDef, target: MonsterTarget, damage: number, spread: number): void {
     const y = m.y + Math.min(m.body.height * 0.6, 3);
     const a = Math.atan2(target.x - m.x, target.z - m.z) + spread;
+    // Aim in 3D at the player's chest: shots climb to a player on high ground and dive at one below
+    const h = Math.max(0.5, Math.hypot(target.x - m.x, target.z - m.z) - m.radius);
+    const pitch = Math.atan2(target.y + DEFAULT_BODY_HEIGHT * 0.6 - y, h);
     const r = 0.22 + Math.min(1, m.def.tier * 0.06);
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(r, 10, 8),
@@ -855,8 +884,9 @@ export class MonsterManager implements CombatantSource {
       x: m.x + Math.sin(a) * m.radius,
       y,
       z: m.z + Math.cos(a) * m.radius,
-      dx: Math.sin(a),
-      dz: Math.cos(a),
+      dx: Math.sin(a) * Math.cos(pitch),
+      dy: Math.sin(pitch),
+      dz: Math.cos(a) * Math.cos(pitch),
       speed,
       left: Math.max(10, s.range + 4) / speed,
       damage,
@@ -875,13 +905,17 @@ export class MonsterManager implements CombatantSource {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       p.x += p.dx * p.speed * dt;
+      p.y += p.dy * p.speed * dt;
       p.z += p.dz * p.speed * dt;
       p.left -= dt;
       p.mesh.position.set(p.x, p.y, p.z);
-      const ground = getWalkableSurfaceHeight(p.x, p.z, this.seed);
-      const hitPlayer = Math.hypot(target.x - p.x, target.z - p.z) < target.radius + 0.5 && Math.abs(target.y + 1 - p.y) < 2.5;
-      if (hitPlayer || p.left <= 0 || ground > p.y) {
-        const inSplash = p.splash > 0 && Math.hypot(target.x - p.x, target.z - p.z) <= p.splash + target.radius;
+      // Player body: a vertical capsule from the feet to the head
+      const top = target.y + DEFAULT_BODY_HEIGHT;
+      const gapY = p.y < target.y ? target.y - p.y : p.y > top ? p.y - top : 0;
+      const hitPlayer = Math.hypot(Math.hypot(target.x - p.x, target.z - p.z), gapY) < target.radius + 0.5;
+      // Terrain and mesh-landmark bodies stop a shot (no hitting a player through a floating platform)
+      if (hitPlayer || p.left <= 0 || isWorldSolid(p.x, p.y, p.z, this.seed)) {
+        const inSplash = p.splash > 0 && Math.hypot(Math.hypot(target.x - p.x, target.z - p.z), gapY) <= p.splash + target.radius;
         if (hitPlayer || inSplash) {
           const fake = { x: p.x - p.dx, z: p.z - p.dz };
           this.hitPlayerFromProjectile(p, target, fake.x, fake.z);

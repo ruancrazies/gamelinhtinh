@@ -99,20 +99,72 @@ export interface CombatTarget {
   /** Body radius (m). */
   radius: number;
   alive: boolean;
+  /** Feet height (m). When both attacker and target give it, hits also respect height (multi-layer world). */
+  y?: number;
+  /** Body height (m); `DEFAULT_BODY_HEIGHT` when missing. */
+  height?: number;
 }
 
-/** Cone test: is `target` inside the attack's range and arc from `origin` facing `yaw`? */
+/** Where an attack comes from. `y` / `height` turn on the vertical rules. */
+export interface AttackOrigin {
+  x: number;
+  z: number;
+  y?: number;
+  height?: number;
+}
+
+/** Body height assumed for a combatant that does not say (a standing human). */
+export const DEFAULT_BODY_HEIGHT = 1.75;
+/** Melee / area reach beyond the vertical overlap of the two bodies (m): a step or a curb, not a cliff. */
+export const MELEE_VERTICAL_REACH = 0.8;
+
+/** Vertical gap between two bodies' spans [y, y + height] (0 when they overlap). */
+export function verticalGap(aY: number, aH: number, bY: number, bH: number): number {
+  return Math.max(0, bY - (aY + aH), aY - (bY + bH));
+}
+
+/** Point a ranged attack aims at: the target's chest. */
+export function chestOf(t: CombatTarget): { x: number; y: number; z: number } {
+  return { x: t.x, y: (t.y ?? 0) + (t.height ?? DEFAULT_BODY_HEIGHT) * 0.6, z: t.z };
+}
+
+/**
+ * Cone test: is `target` inside the attack's range and arc from `origin` facing `yaw`?
+ *
+ * With heights on both sides:
+ *  - a melee / area attack (no `pitch`) only lands when the bodies' vertical spans are within `verticalReach`
+ *    (default `MELEE_VERTICAL_REACH`) — a monster on the ground cannot slash a player standing on a floating platform;
+ *  - an aimed cone (`pitch` set, e.g. a flame stream) is a 3D cone: the target's chest must also lie within
+ *    `arc / 2` of the aim pitch, and the range is the 3D distance.
+ */
 export function isHit(
-  origin: { x: number; z: number },
+  origin: AttackOrigin,
   yaw: number,
-  atk: Pick<AttackDef, 'range' | 'arc'>,
+  atk: Pick<AttackDef, 'range' | 'arc'> & { pitch?: number; verticalReach?: number },
   target: CombatTarget,
 ): boolean {
   if (!target.alive) return false;
   const dx = target.x - origin.x;
   const dz = target.z - origin.z;
   const dist = Math.hypot(dx, dz);
-  if (dist - target.radius > atk.range) return false;
+  const vertical = origin.y !== undefined && target.y !== undefined;
+  let reachDist = dist;
+  if (vertical) {
+    const oh = origin.height ?? DEFAULT_BODY_HEIGHT;
+    const th = target.height ?? DEFAULT_BODY_HEIGHT;
+    if (atk.pitch === undefined) {
+      if (verticalGap(origin.y!, oh, target.y!, th) > (atk.verticalReach ?? MELEE_VERTICAL_REACH)) return false;
+    } else {
+      const muzzleY = origin.y! + oh * 0.75;
+      const chestY = target.y! + th * 0.6;
+      const dy = chestY - muzzleY;
+      reachDist = Math.hypot(dist, dy);
+      const elev = Math.atan2(dy, dist);
+      const bodyHalfV = reachDist > th * 0.5 ? Math.asin(Math.min(1, (th * 0.5) / reachDist)) : Math.PI;
+      if (Math.abs(elev - atk.pitch) > atk.arc * 0.5 + bodyHalfV) return false;
+    }
+  }
+  if (reachDist - target.radius > atk.range) return false;
   if (dist < 0.0001) return true;
   const fx = Math.sin(yaw);
   const fz = Math.cos(yaw);
@@ -123,15 +175,22 @@ export function isHit(
   return angle <= atk.arc * 0.5 + bodyHalfAngle;
 }
 
+/** 3D distance between two combat positions when both have heights, else the horizontal one. */
+function combatDistance(origin: AttackOrigin, t: CombatTarget): number {
+  const h = Math.hypot(t.x - origin.x, t.z - origin.z);
+  if (origin.y === undefined || t.y === undefined) return h;
+  return Math.hypot(h, t.y - origin.y);
+}
+
 /** All targets hit by an attack, nearest first. */
 export function findHits(
-  origin: { x: number; z: number },
+  origin: AttackOrigin,
   yaw: number,
-  atk: Pick<AttackDef, 'range' | 'arc'>,
+  atk: Pick<AttackDef, 'range' | 'arc'> & { pitch?: number; verticalReach?: number },
   targets: readonly CombatTarget[],
 ): CombatTarget[] {
   const hits = targets.filter((t) => isHit(origin, yaw, atk, t));
-  hits.sort((a, b) => Math.hypot(a.x - origin.x, a.z - origin.z) - Math.hypot(b.x - origin.x, b.z - origin.z));
+  hits.sort((a, b) => combatDistance(origin, a) - combatDistance(origin, b));
   return hits;
 }
 

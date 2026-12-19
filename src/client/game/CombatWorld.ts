@@ -4,6 +4,8 @@
  */
 import type { CombatTarget, DamageResult, HitReaction } from '@shared/combat';
 
+export type DamageSource = 'player' | 'environment';
+
 export interface Combatant extends CombatTarget {
   y: number;
   /** Body height (m): where damage numbers and effects appear. */
@@ -16,8 +18,8 @@ export interface Combatant extends CombatTarget {
 export interface CombatantSource {
   readonly combatants: readonly Combatant[];
   owns(t: Combatant): boolean;
-  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number): { result: DamageResult };
-  applyDot(t: Combatant, damage: number, now: number): DamageResult;
+  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number, source?: DamageSource): { result: DamageResult };
+  applyDot(t: Combatant, damage: number, now: number, source?: DamageSource): DamageResult;
   /** Weakness / resistance multiplier for an element ('' or 'pure' = physical). */
   elementMult?(t: Combatant, element: string): number;
 }
@@ -40,12 +42,12 @@ export class CombatWorld {
     return s;
   }
 
-  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number): { result: DamageResult } {
-    return this.sourceOf(t).applyHit(t, damage, reaction, dirX, dirZ, knockback, now);
+  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number, source: DamageSource = 'environment'): { result: DamageResult } {
+    return this.sourceOf(t).applyHit(t, damage, reaction, dirX, dirZ, knockback, now, source);
   }
 
-  applyDot(t: Combatant, damage: number, now: number): DamageResult {
-    return this.sourceOf(t).applyDot(t, damage, now);
+  applyDot(t: Combatant, damage: number, now: number, source: DamageSource = 'environment'): DamageResult {
+    return this.sourceOf(t).applyDot(t, damage, now, source);
   }
 
   elementMult(t: Combatant, element: string): number {

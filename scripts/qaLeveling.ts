@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { elementMultiplier, GAME_DATA, MONSTERS } from '../src/shared/gameData.ts';
 import { BASIC_COMBO, computeDamage } from '../src/shared/combat.ts';
-import { addExp, damageReduction, expToNext, MAX_LEVEL, monsterExpReward, monsterStatsAtLevel, scaleWeaponDamage, statsAtLevel, type PlayerProgress } from '../src/shared/leveling.ts';
+import { addExp, damageReduction, expLevelModifier, expToNext, levelUpRestore, MAX_LEVEL, monsterExpReward, monsterStatsAtLevel, scaleWeaponDamage, statsAtLevel, type PlayerProgress } from '../src/shared/leveling.ts';
+import { parsePlayerProgress, serializePlayerProgress } from '../src/shared/playerProgress.ts';
 import { SPELL_BOOK, SPELL_POWER, spellDamage, spellDamageAtAttack } from '../src/shared/spells.ts';
 
 let passed = 0;
@@ -25,6 +26,11 @@ test('Player stat and EXP curves match workbook acceptance rows', () => {
 test('Damage reduction follows the workbook formula', () => {
   assert.ok(Math.abs(damageReduction(10, 1) - 0.02) < 1e-12);
   assert.ok(Math.abs(damageReduction(16079, 1000) - 0.3965717104) < 1e-9);
+});
+
+test('EXP level modifier remains neutral and level-up restoration is enabled', () => {
+  assert.equal(expLevelModifier(1, 1000), 1.0);
+  assert.equal(levelUpRestore, true);
 });
 
 test('Level 1 preserves weapon and spell baselines; both scale with ATK', () => {
@@ -68,18 +74,44 @@ test('All supported monster species and level ranges produce valid values', () =
   }
 });
 
-test('Experience preserves overflow, supports multiple levels, and caps at max', () => {
-  const progress: PlayerProgress = { level: 1, exp: 0, bonusMpFromItems: 0 };
+test('Experience carries overflow across multiple levels', () => {
+  const progress: PlayerProgress = { level: 1, exp: 0 };
   const result = addExp(progress, expToNext(1) + expToNext(2) + 5);
   assert.equal(progress.level, 3);
   assert.equal(progress.exp, 5);
   assert.deepEqual(result.levels, [2, 3]);
-  const capped: PlayerProgress = { level: MAX_LEVEL - 1, exp: 0, bonusMpFromItems: 0 };
+});
+
+test('Experience stops at level 1000 and discards progress overflow', () => {
+  const capped: PlayerProgress = { level: MAX_LEVEL - 1, exp: 0 };
   const final = addExp(capped, expToNext(MAX_LEVEL - 1) + 999);
   assert.equal(capped.level, MAX_LEVEL);
   assert.equal(capped.exp, 0);
   assert.equal(final.gainedLevels, 1);
   assert.equal(addExp(capped, 50).acceptedExp, 0);
+});
+
+test('Versioned progress save round-trips level EXP and lifetime Inventory EXP', () => {
+  const progress: PlayerProgress = { level: 42, exp: expToNext(42) - 11 };
+  const parsed = parsePlayerProgress(serializePlayerProgress(progress, 987654));
+  assert.deepEqual(parsed, { version: 1, progress, lifetimeExp: 987654 });
+});
+
+test('Progress save rejects corrupt or missing fields and clamps out-of-range values', () => {
+  assert.equal(parsePlayerProgress('not-json'), null);
+  assert.equal(parsePlayerProgress('{"version":1,"level":4}'), null);
+  assert.equal(parsePlayerProgress('{"version":8,"level":4,"exp":0}'), null);
+  assert.equal(parsePlayerProgress('{"version":1,"level":"4","exp":0}'), null);
+  assert.deepEqual(parsePlayerProgress('{"version":1,"level":5000,"exp":999999999,"lifetimeExp":-9}'), {
+    version: 1,
+    progress: { level: MAX_LEVEL, exp: 0 },
+    lifetimeExp: 0,
+  });
+  assert.deepEqual(parsePlayerProgress('{"version":1,"level":-25,"exp":-10}'), {
+    version: 1,
+    progress: { level: 1, exp: 0 },
+    lifetimeExp: 0,
+  });
 });
 
 console.log('\nReference TTK: representative species per tier; monster level is clamped to the species range around player level.');

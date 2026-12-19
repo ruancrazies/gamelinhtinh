@@ -5,7 +5,6 @@ export interface PlayerProgress {
   level: number;
   /** Experience accumulated toward the next level. */
   exp: number;
-  bonusMpFromItems: number;
 }
 
 export interface PlayerLevelStats { maxHp: number; maxMp: number; atk: number; def: number; damageReduction: number }
@@ -16,6 +15,8 @@ export const LEVELING: LevelingConfig = GAME_DATA.leveling;
 export const MAX_LEVEL = LEVELING.maxLevel;
 /** Optional tuning hook for testing monster DEF mitigation. */
 export const applyDefToMonsters = false;
+/** Refill HP and MP after a level-up. */
+export const levelUpRestore = true;
 
 const boundedLevel = (level: number): number => Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number.isFinite(level) ? level : 1)));
 const curve = (c: { base: number; linear: number; quadratic: number }, level: number): number => {
@@ -30,6 +31,11 @@ const additiveCurve = (c: { base: number; linear: number; quadratic: number }, l
 export function expToNext(level: number): number {
   const l = boundedLevel(level);
   return Math.max(1, Math.round(LEVELING.exp.base * l ** LEVELING.exp.exponent));
+}
+
+/** Placeholder for future level-gap tuning; current EXP balance uses a neutral modifier. */
+export function expLevelModifier(_playerLevel: number, _monsterLevel: number): number {
+  return 1.0;
 }
 
 export function damageReduction(def: number, level: number): number {
@@ -50,6 +56,15 @@ export function statsAtLevel(level: number, bonusMpFromItems = 0): PlayerLevelSt
   };
 }
 
+export function normalizePlayerProgress(progress: Partial<PlayerProgress>): PlayerProgress {
+  const level = boundedLevel(progress.level ?? 1);
+  const maxExp = Math.max(0, expToNext(level) - 1);
+  const exp = level >= MAX_LEVEL
+    ? 0
+    : Math.min(maxExp, Math.max(0, Math.floor(Number.isFinite(progress.exp) ? progress.exp! : 0)));
+  return { level, exp };
+}
+
 /** Keeps a weapon's current Lv1 tuning while scaling its damage with player ATK. */
 export function scaleWeaponDamage(baseDamage: number, level: number): number {
   return baseDamage * (statsAtLevel(level).atk / LEVELING.atk.base);
@@ -60,7 +75,6 @@ export function addExp(state: PlayerProgress, amount: number): LevelUpResult {
   const levels: number[] = [];
   state.level = boundedLevel(state.level);
   state.exp = Math.max(0, Number.isFinite(state.exp) ? state.exp : 0);
-  state.bonusMpFromItems = Math.max(0, Number.isFinite(state.bonusMpFromItems) ? state.bonusMpFromItems : 0);
   const acceptedExp = Math.max(0, Math.floor(Number.isFinite(amount) ? amount : 0));
   if (state.level >= MAX_LEVEL || acceptedExp <= 0) {
     if (state.level >= MAX_LEVEL) state.exp = 0;

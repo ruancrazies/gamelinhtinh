@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { MANA, SPELL_BOOK, SpellCaster, spellDamage, stepProjectile, targetsInRadius, type CastEvent, type ProjectileState } from '../src/shared/spells.ts';
-import type { CombatTarget } from '../src/shared/combat.ts';
+import { isHit, type CombatTarget } from '../src/shared/combat.ts';
 
 let passed = 0;
 function test(name: string, fn: () => void): void {
@@ -178,6 +178,40 @@ test('Projectile ignores dead targets and misses off-axis targets', () => {
 test('Splash radius picks up neighbours by body surface', () => {
   const list = [target(0, 0), target(1.9, 0), target(3.5, 0)];
   assert.equal(targetsInRadius(0, 0, 1.7, list).length, 2);
+});
+
+// --- 3D combat (multi-layer world) ---
+const body3 = (x: number, y: number, z: number): CombatTarget => ({ id: 'b', x, y, z, height: 1.75, radius: 0.4, alive: true });
+const proj3 = (y: number, dirY: number): ProjectileState => {
+  const h = Math.sqrt(1 - dirY * dirY);
+  return { x: 0, y, z: 0, dirX: 0, dirY, dirZ: h, speed: 17, traveled: 0, range: 28, radius: 0.35 };
+};
+
+test('A shot aimed down from a ledge hits a body below; a level shot passes over its head', () => {
+  const t = body3(0, 0, 12); // chest at 1.05 m, shooter's hand 8 m higher
+  const dy = 1.05 - 9.3;
+  const dirY = dy / Math.hypot(12, dy);
+  const down = stepProjectile(proj3(9.3, dirY), 2, [t], () => false);
+  assert.equal(down.hit, t);
+  const level = stepProjectile(proj3(9.3, 0), 2, [t], () => false);
+  assert.equal(level.hit, null);
+});
+
+test('Splash measured in 3D: a blast on a platform does not reach a body 8 m below', () => {
+  const below = body3(0, 0, 0);
+  assert.equal(targetsInRadius(0, 0, 1.7, [below], 9).length, 0);
+  assert.equal(targetsInRadius(0, 0, 1.7, [below], 1).length, 1);
+});
+
+test('Melee needs the bodies to overlap in height; an aimed cone follows its pitch', () => {
+  const ground = body3(0, 0, 0);
+  const ledge = body3(0, 8, 1.5);
+  assert.equal(isHit(ground, 0, { range: 2.6, arc: Math.PI * 0.75 }, ledge), false);
+  assert.equal(isHit(ground, 0, { range: 2.6, arc: Math.PI * 0.75 }, body3(0, 0.4, 1.5)), true);
+  const far = body3(0, 0, 5);
+  const fromLedge = body3(0, 4, 0);
+  assert.equal(isHit(fromLedge, 0, { range: 7, arc: Math.PI * 0.3, pitch: 0 }, far), false);
+  assert.equal(isHit(fromLedge, 0, { range: 7, arc: Math.PI * 0.3, pitch: -0.7 }, far), true);
 });
 
 console.log(`\n${passed} tests passed`);

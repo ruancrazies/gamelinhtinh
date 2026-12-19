@@ -12,7 +12,7 @@ import { isDeepWater } from '@shared/worldWater';
 import { NATION_COLORS, TOWNS, townWaypoints } from '@shared/worldTowns';
 import { townLife, type AnimalKind, type Farm, type JobKind } from '@shared/worldTownLife';
 import type { WorldSite } from '@shared/worldSites';
-import type { Combatant, CombatantSource } from './CombatWorld';
+import type { Combatant, CombatantSource, DamageSource } from './CombatWorld';
 import { HUB_ROLES, NpcManager, type NpcRole, type NpcTarget } from './NpcManager';
 import { JOB_TITLE, TownBrain } from './NpcLife';
 
@@ -226,12 +226,12 @@ export class TownPopulation implements CombatantSource {
     return false;
   }
 
-  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number): { result: DamageResult } {
-    return this.managerOf(t).applyHit(t, damage, reaction, dirX, dirZ, knockback, now);
+  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number, source: DamageSource = 'environment'): { result: DamageResult } {
+    return this.managerOf(t).applyHit(t, damage, reaction, dirX, dirZ, knockback, now, source);
   }
 
-  applyDot(t: Combatant, damage: number, now: number): DamageResult {
-    return this.managerOf(t).applyDot(t, damage, now);
+  applyDot(t: Combatant, damage: number, now: number, source: DamageSource = 'environment'): DamageResult {
+    return this.managerOf(t).applyDot(t, damage, now, source);
   }
 
   private createTown(t: WorldSite): NpcManager {

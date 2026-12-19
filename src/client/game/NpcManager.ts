@@ -10,7 +10,7 @@ import { getWalkableSurfaceHeight } from '@shared/terrainMath';
 import { isDeepWater } from '@shared/worldWater';
 import { applyDamage, computeDamage, isHit, NPC_ATTACK, type CombatTarget, type DamageResult, type HitReaction } from '@shared/combat';
 import { Humanoid, type HumanoidColors } from './Humanoid';
-import type { Combatant, CombatantSource } from './CombatWorld';
+import type { Combatant, CombatantSource, DamageSource } from './CombatWorld';
 import type { JobKind } from '@shared/worldTownLife';
 import type { BrainHost, TownBrain } from './NpcLife';
 
@@ -280,6 +280,7 @@ export class NpcManager implements CombatantSource {
     dirZ: number,
     knockback: number,
     now: number,
+    _source: DamageSource = 'environment',
   ): HitInfo {
     const npc = target as Npc;
     npc.humanoid.resetPose();
@@ -320,7 +321,7 @@ export class NpcManager implements CombatantSource {
    * Damage that does NOT play a hit reaction (burning, flame-stream ticks). The NPC still turns hostile
    * and dies normally, but it is not stun-locked by every tick.
    */
-  applyDot(target: Combatant, damage: number, now: number): DamageResult {
+  applyDot(target: Combatant, damage: number, now: number, _source: DamageSource = 'environment'): DamageResult {
     const npc = target as Npc;
     const result = applyDamage(npc.vitals, damage);
     npc.lastHitAt = now;
@@ -557,10 +558,10 @@ export class NpcManager implements CombatantSource {
         npc.attackCd = NPC_ATTACK.cooldown;
         const d = Math.max(dist, 0.0001);
         const hit = isHit(
-          { x: npc.x, z: npc.z },
+          { x: npc.x, z: npc.z, y: npc.y, height: npc.role.height },
           npc.yaw,
           NPC_ATTACK,
-          { id: 'player', x: target.x, z: target.z, radius: target.radius, alive: target.alive },
+          { id: 'player', x: target.x, z: target.z, y: target.y, radius: target.radius, alive: target.alive },
         );
         if (hit) {
           target.receiveHit(computeDamage({ base: npc.role.attack }), dx / d, dz / d);

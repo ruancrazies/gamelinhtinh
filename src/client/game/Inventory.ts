@@ -42,6 +42,11 @@ export class Inventory {
     this.changed();
   }
 
+  restoreLifetimeExp(total: number): void {
+    this.exp = Math.max(this.exp, 0, Math.floor(Number.isFinite(total) ? total : 0));
+    this.changed();
+  }
+
   /** Removes and returns every item that drops on death; items marked "Không" stay. */
   takeDroppable(): LootRoll[] {
     const out: LootRoll[] = [];

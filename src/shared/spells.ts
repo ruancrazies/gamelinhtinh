@@ -11,7 +11,7 @@
  *   small_scale   — chiêu quy mô nhỏ (phun lửa...)     (hold-to-cast, mana drained per second)
  */
 import type { CombatTarget, HitReaction } from './combat.ts';
-import { computeDamage } from './combat.ts';
+import { computeDamage, DEFAULT_BODY_HEIGHT } from './combat.ts';
 import type { ElementType } from './types.ts';
 import { GAME_DATA } from './gameData.ts';
 
@@ -355,8 +355,11 @@ export class SpellCaster {
 export interface ProjectileState {
   x: number;
   z: number;
+  /** Horizontal part of the direction. With `y` / `dirY` the shot flies in 3D (aimed up or down). */
   dirX: number;
   dirZ: number;
+  y?: number;
+  dirY?: number;
   speed: number;
   traveled: number;
   range: number;
@@ -375,14 +378,26 @@ export interface ProjectileStep {
 const SUBSTEP = 0.4;
 
 /**
+ * Distance from a projectile point to a target's body: a vertical capsule [y, y + height] when both have heights,
+ * else the horizontal distance to the body axis.
+ */
+export function distanceToBody(x: number, y: number | undefined, z: number, t: CombatTarget): number {
+  const h = Math.hypot(t.x - x, t.z - z);
+  if (y === undefined || t.y === undefined) return h;
+  const top = t.y + (t.height ?? DEFAULT_BODY_HEIGHT);
+  const dy = y < t.y ? t.y - y : y > top ? y - top : 0;
+  return Math.hypot(h, dy);
+}
+
+/**
  * Moves a projectile forward by `dt`, sub-stepped so fast bolts cannot tunnel through targets.
- * `isBlocked(x, z)` lets the caller plug in world collision.
+ * `isBlocked(x, z, y)` lets the caller plug in world collision (y is undefined for a flat 2D shot).
  */
 export function stepProjectile(
   p: ProjectileState,
   dt: number,
   targets: readonly CombatTarget[],
-  isBlocked: (x: number, z: number) => boolean,
+  isBlocked: (x: number, z: number, y?: number) => boolean,
 ): ProjectileStep {
   const total = Math.min(p.speed * dt, p.range - p.traveled);
   const n = Math.max(1, Math.ceil(total / SUBSTEP));
@@ -390,25 +405,27 @@ export function stepProjectile(
   for (let i = 0; i < n; i++) {
     p.x += p.dirX * step;
     p.z += p.dirZ * step;
+    if (p.y !== undefined) p.y += (p.dirY ?? 0) * step;
     p.traveled += step;
 
     let best: CombatTarget | null = null;
     let bestD = Infinity;
     for (const t of targets) {
       if (!t.alive) continue;
-      const d = Math.hypot(t.x - p.x, t.z - p.z);
+      // The capsule surface: a centre distance <= radius sums means contact
+      const d = distanceToBody(p.x, p.y, p.z, t);
       if (d <= t.radius + p.radius && d < bestD) {
         best = t;
         bestD = d;
       }
     }
     if (best) return { hit: best, blocked: false, expired: false };
-    if (isBlocked(p.x, p.z)) return { hit: null, blocked: true, expired: false };
+    if (isBlocked(p.x, p.z, p.y)) return { hit: null, blocked: true, expired: false };
   }
   return { hit: null, blocked: false, expired: p.traveled >= p.range - 1e-6 };
 }
 
-/** Targets within `radius` of (x, z), measured to their body surface. */
-export function targetsInRadius(x: number, z: number, radius: number, targets: readonly CombatTarget[]): CombatTarget[] {
-  return targets.filter((t) => t.alive && Math.hypot(t.x - x, t.z - z) - t.radius <= radius);
+/** Targets within `radius` of (x, z) — or of (x, y, z) when `y` is given — measured to their body surface. */
+export function targetsInRadius(x: number, z: number, radius: number, targets: readonly CombatTarget[], y?: number): CombatTarget[] {
+  return targets.filter((t) => t.alive && distanceToBody(x, y, z, t) - t.radius <= radius);
 }

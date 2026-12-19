@@ -6,6 +6,8 @@
 import * as THREE from 'three';
 import type { ColliderGrid } from '@shared/collision';
 import { computeDamage, findHits, type CombatTarget } from '@shared/combat';
+import { MUZZLE_FORWARD, MUZZLE_HEIGHT, type AimSolution } from '@shared/aiming';
+import { isWorldSolid, segmentClear } from '@shared/walkPhysics';
 import {
   spellDamageAtAttack,
   SPELL_POWER,
@@ -25,7 +27,12 @@ export interface CastContext {
   y: number;
   z: number;
   yaw: number;
+  /** Look pitch (rad, positive = up): tilts free shots and the flame cone. */
+  pitch?: number;
+  /** 3D aim solved at cast time (`@shared/aiming`); projectiles fly along it. */
+  aim?: AimSolution | null;
 }
+
 
 interface Particle {
   mesh: THREE.Mesh;
@@ -55,7 +62,6 @@ interface Flash {
 interface LiveProjectile {
   spell: SpellDef;
   state: ProjectileState;
-  y: number;
   group: THREE.Group;
   mats: THREE.MeshBasicMaterial[];
   trailAcc: number;
@@ -99,6 +105,11 @@ export class SpellSystem {
   private handFlame = false;
   private emitAcc = 0;
   private flameAcc = 0;
+  private readonly aimMarker: THREE.Mesh;
+  /** Set by `showAim`; a frame without it hides the reticle (left play mode, dead...). */
+  private aimFresh = false;
+  /** World seed for terrain / landmark solidity (projectiles and line of sight). */
+  worldSeed = 0;
 
   constructor(
     private readonly npcs: CombatWorld,
@@ -137,6 +148,28 @@ export class SpellSystem {
       });
     }
     this.group.add(this.handLight);
+
+    // Lock-on reticle: a ring that faces the camera on the targeted body
+    const ring = new THREE.RingGeometry(0.34, 0.42, 32);
+    this.aimMarker = new THREE.Mesh(
+      ring,
+      new THREE.MeshBasicMaterial({ color: 0xffe28a, transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    this.aimMarker.renderOrder = 999;
+    this.aimMarker.visible = false;
+    this.aimMarker.frustumCulled = false;
+    this.group.add(this.aimMarker);
+  }
+
+  /** Shows the lock-on reticle on the aim point (null hides it). */
+  showAim(point: THREE.Vector3 | null, camera: THREE.Camera, now: number): void {
+    this.aimMarker.visible = point !== null;
+    this.aimFresh = true;
+    if (!point) return;
+    this.aimMarker.position.copy(point);
+    this.aimMarker.quaternion.copy(camera.quaternion);
+    const d = camera.position.distanceTo(point);
+    this.aimMarker.scale.setScalar(Math.max(1, d / 14) * (1 + 0.08 * Math.sin(now * 6)));
   }
 
   /** True while a flame stream is being sprayed (the player controller locks facing to the camera). */
@@ -198,6 +231,8 @@ export class SpellSystem {
 
   update(dt: number, now: number, ctx: CastContext): void {
     this.now = now;
+    if (!this.aimFresh) this.aimMarker.visible = false;
+    this.aimFresh = false;
     this.updateProjectiles(dt);
     this.updateBurning(dt);
     this.emitStreamParticles(dt, ctx);
@@ -212,7 +247,7 @@ export class SpellSystem {
 
   private damageNpc(npc: Combatant, spell: SpellDef, mult: number, dirX: number, dirZ: number, knockMult: number): void {
     const dmg = spellDamageAtAttack(spell, this.attackPower(), npc.reduction, mult * this.npcs.elementMult(npc, spell.element));
-    const { result } = this.npcs.applyHit(npc, dmg, spell.reaction, dirX, dirZ, spell.knockback * knockMult, this.now);
+    const { result } = this.npcs.applyHit(npc, dmg, spell.reaction, dirX, dirZ, spell.knockback * knockMult, this.now, 'player');
     this.stats.hits++;
     this.stats.totalDamage += result.damage;
     const at = new THREE.Vector3(npc.x, npc.y + npc.height + 0.1, npc.z);
@@ -268,7 +303,7 @@ export class SpellSystem {
       while (b.acc >= BURN_TICK) {
         b.acc -= BURN_TICK;
         const dmg = computeDamage({ base: b.dps * BURN_TICK, reduction: npc.reduction, elementMult: this.npcs.elementMult(npc, 'Hoa') });
-        const res = this.npcs.applyDot(npc, dmg, this.now);
+        const res = this.npcs.applyDot(npc, dmg, this.now, 'player');
         this.stats.totalDamage += res.damage;
         const at = new THREE.Vector3(npc.x, npc.y + npc.height + 0.1, npc.z);
         this.fx.spawnText(String(res.damage), at, 'normal');
@@ -287,22 +322,22 @@ export class SpellSystem {
   // World blocking
   // -------------------------------------------------------------------------------------------
 
-  private blockedAt(x: number, z: number, y: number): boolean {
+  /** Colliders only (buildings, walls, pillars), at height y. */
+  readonly colliderAt = (x: number, y: number, z: number): boolean => {
     const p = { x, y, z };
     this.colliders.resolveHorizontal(p, 0.12, 0.2);
     return Math.abs(p.x - x) + Math.abs(p.z - z) > 1e-4;
+  };
+
+  /** Colliders, terrain and mesh-landmark bodies. */
+  private blockedAt(x: number, z: number, y: number): boolean {
+    return this.colliderAt(x, y, z) || isWorldSolid(x, y, z, this.worldSeed);
   }
 
+  /** Line of sight from the caster's hand to the target's chest (3D: over a ledge, under a platform...). */
   private lineBlocked(ctx: CastContext, t: CombatTarget): boolean {
-    const dx = t.x - ctx.x;
-    const dz = t.z - ctx.z;
-    const d = Math.hypot(dx, dz);
-    const n = Math.max(1, Math.floor(d / 0.8));
-    for (let i = 1; i < n; i++) {
-      const k = i / n;
-      if (this.blockedAt(ctx.x + dx * k, ctx.z + dz * k, ctx.y + 1.2)) return true;
-    }
-    return false;
+    const npc = t as Combatant;
+    return !segmentClear(ctx.x, ctx.y + MUZZLE_HEIGHT, ctx.z, npc.x, npc.y + npc.height * 0.6, npc.z, this.worldSeed, this.colliderAt, 0.8);
   }
 
   // -------------------------------------------------------------------------------------------
@@ -311,13 +346,20 @@ export class SpellSystem {
 
   private spawnProjectile(spell: SpellDef, ctx: CastContext): void {
     const def = spell.projectile!;
-    const dirX = Math.sin(ctx.yaw);
-    const dirZ = Math.cos(ctx.yaw);
-    const y = ctx.y + 1.3;
+    // Leaves the hand along the solved 3D aim (towards a locked target, or the look direction)
+    const fx = Math.sin(ctx.yaw);
+    const fz = Math.cos(ctx.yaw);
+    const pitch = ctx.pitch ?? 0;
+    const dirX = ctx.aim ? ctx.aim.dirX : fx * Math.cos(pitch);
+    const dirY = ctx.aim ? ctx.aim.dirY : Math.sin(pitch);
+    const dirZ = ctx.aim ? ctx.aim.dirZ : fz * Math.cos(pitch);
+    const y = ctx.y + MUZZLE_HEIGHT;
     const state: ProjectileState = {
-      x: ctx.x + dirX * 0.8,
-      z: ctx.z + dirZ * 0.8,
+      x: ctx.x + fx * MUZZLE_FORWARD,
+      y,
+      z: ctx.z + fz * MUZZLE_FORWARD,
       dirX,
+      dirY,
       dirZ,
       speed: def.speed,
       traveled: 0,
@@ -352,11 +394,11 @@ export class SpellSystem {
       glow.scale.set(0.13, 1.7, 0.13);
       glow.rotation.x = Math.PI / 2;
       group.add(core, glow);
-      group.rotation.y = ctx.yaw;
+      group.rotation.set(-Math.asin(Math.max(-1, Math.min(1, dirY))), Math.atan2(dirX, dirZ), 0, 'YXZ');
     }
     group.position.set(state.x, y, state.z);
     this.group.add(group);
-    this.projectiles.push({ spell, state, y, group, mats, trailAcc: 0 });
+    this.projectiles.push({ spell, state, group, mats, trailAcc: 0 });
 
     // Muzzle burst.
     const [hot, cold] = this.palette(spell);
@@ -370,8 +412,9 @@ export class SpellSystem {
   private updateProjectiles(dt: number): void {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
-      const step = stepProjectile(p.state, dt, this.npcs.npcs, (x, z) => this.blockedAt(x, z, p.y));
-      p.group.position.set(p.state.x, p.y, p.state.z);
+      const step = stepProjectile(p.state, dt, this.npcs.npcs, (x, z, y) => this.blockedAt(x, z, y ?? 0));
+      const py = p.state.y ?? 0;
+      p.group.position.set(p.state.x, py, p.state.z);
 
       // Trail.
       const [hot, cold] = this.palette(p.spell);
@@ -380,7 +423,7 @@ export class SpellSystem {
         p.trailAcc -= 1;
         this.emit(
           p.state.x - p.state.dirX * Math.random() * 0.6 + (Math.random() - 0.5) * 0.15,
-          p.y + (Math.random() - 0.5) * 0.15,
+          py - (p.state.dirY ?? 0) * Math.random() * 0.6 + (Math.random() - 0.5) * 0.15,
           p.state.z - p.state.dirZ * Math.random() * 0.6 + (Math.random() - 0.5) * 0.15,
           (Math.random() - 0.5) * 0.6,
           (Math.random() - 0.5) * 0.6 + (p.spell.form === 'orb' ? 0.5 : 0),
@@ -399,7 +442,7 @@ export class SpellSystem {
         this.projectiles.splice(i, 1);
       } else if (step.expired) {
         for (let k = 0; k < 5; k++) {
-          this.emit(p.state.x, p.y, p.state.z, (Math.random() - 0.5) * 2, Math.random() * 1.2, (Math.random() - 0.5) * 2, 0.3, 0.25, 0.05, hot, cold);
+          this.emit(p.state.x, py, p.state.z, (Math.random() - 0.5) * 2, Math.random() * 1.2, (Math.random() - 0.5) * 2, 0.3, 0.25, 0.05, hot, cold);
         }
         this.removeProjectileMesh(p);
         this.projectiles.splice(i, 1);
@@ -412,6 +455,7 @@ export class SpellSystem {
     const def = spell.projectile!;
     // Pull the impact point slightly back so it does not sit inside a wall.
     const ix = state.x - state.dirX * 0.15;
+    const iy = (state.y ?? 0) - (state.dirY ?? 0) * 0.15;
     const iz = state.z - state.dirZ * 0.15;
     const [hot, cold] = this.palette(spell);
 
@@ -419,13 +463,13 @@ export class SpellSystem {
     for (let k = 0; k < burst; k++) {
       const a = Math.random() * Math.PI * 2;
       const s = 1.5 + Math.random() * (def.splashRadius > 0 ? 4.5 : 3);
-      this.emit(ix, p.y, iz, Math.cos(a) * s, 0.5 + Math.random() * 2.5, Math.sin(a) * s, 0.35 + Math.random() * 0.25, 0.3, 0.05, hot, cold, 1.5);
+      this.emit(ix, iy, iz, Math.cos(a) * s, 0.5 + Math.random() * 2.5, Math.sin(a) * s, 0.35 + Math.random() * 0.25, 0.3, 0.05, hot, cold, 1.5);
     }
-    this.spawnFlash(ix, p.y, iz, def.splashRadius > 0 ? def.splashRadius : 0.8, spell.color);
+    this.spawnFlash(ix, iy, iz, def.splashRadius > 0 ? def.splashRadius : 0.8, spell.color);
 
     if (direct) this.damageNpc(direct, spell, 1, state.dirX, state.dirZ, 1);
     if (def.splashRadius > 0) {
-      for (const t of targetsInRadius(ix, iz, def.splashRadius, this.npcs.npcs)) {
+      for (const t of targetsInRadius(ix, iz, def.splashRadius, this.npcs.npcs, iy)) {
         if (t === direct) continue;
         const npc = t as Combatant;
         let dx = npc.x - ix;
@@ -458,7 +502,10 @@ export class SpellSystem {
     const pulse = this.pulseTimer >= st.pulseInterval;
     if (pulse) this.pulseTimer -= st.pulseInterval;
 
-    const hits = findHits({ x: ctx.x, z: ctx.z }, ctx.yaw, st, this.npcs.npcs).filter((t) => !this.lineBlocked(ctx, t));
+    // 3D cone along the look pitch: from a ledge the flame reaches down, but not through the ledge
+    const hits = findHits({ x: ctx.x, y: ctx.y, z: ctx.z, height: 1.75 }, ctx.yaw, { ...st, pitch: ctx.pitch ?? 0 }, this.npcs.npcs).filter(
+      (t) => !this.lineBlocked(ctx, t),
+    );
     for (const t of hits) {
       const npc = t as Combatant;
       const dx = npc.x - ctx.x;
@@ -466,8 +513,8 @@ export class SpellSystem {
       const d = Math.hypot(dx, dz) || 1;
       const dmg = spellDamageAtAttack(spell, this.attackPower(), npc.reduction, this.npcs.elementMult(npc, spell.element));
       const res = pulse
-        ? this.npcs.applyHit(npc, dmg, spell.reaction, dx / d, dz / d, spell.knockback, this.now).result
-        : this.npcs.applyDot(npc, dmg, this.now);
+        ? this.npcs.applyHit(npc, dmg, spell.reaction, dx / d, dz / d, spell.knockback, this.now, 'player').result
+        : this.npcs.applyDot(npc, dmg, this.now, 'player');
       if (pulse) this.stats.hits++;
       this.stats.totalDamage += res.damage;
       this.streamAcc.set(npc, (this.streamAcc.get(npc) ?? 0) + res.damage);
@@ -497,14 +544,15 @@ export class SpellSystem {
       this.emitAcc -= 1;
       const life = 0.4 + Math.random() * 0.14;
       const a = ctx.yaw + (Math.random() - 0.5) * spell.stream.arc * 0.8;
+      const pa = (ctx.pitch ?? 0) + (Math.random() - 0.5) * spell.stream.arc * 0.5;
       const speed = ((spell.stream.range + 0.5) / life) * (0.8 + Math.random() * 0.22);
       const p = this.emit(
         ox,
         oy,
         oz,
-        Math.sin(a) * speed,
-        (Math.random() - 0.4) * 1.2,
-        Math.cos(a) * speed,
+        Math.sin(a) * Math.cos(pa) * speed,
+        Math.sin(pa) * speed + (Math.random() - 0.4) * 1.2,
+        Math.cos(a) * Math.cos(pa) * speed,
         life,
         0.16,
         0.75,
