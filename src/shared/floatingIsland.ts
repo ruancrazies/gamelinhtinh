@@ -9,15 +9,16 @@
  *    position, velocity, and acceleration are continuous everywhere) whose radii sum inside
  *    `TERRAIN_BOUNDS` with a wide safety margin and whose tangential speeds are bounded in
  *    `[ISLAND_SPEED_MIN, ISLAND_SPEED_MAX]` for every seed and every timestamp.
- *  - Vertical altitude `y` rides over a multi-kilometre `C²`-smooth terrain envelope:
- *    1) Each node on a world-aligned lattice (`ISLAND_TERRAIN_SMOOTH_STEP = 2560 m`) takes the
- *       peak elevation within radius `ISLAND_ENVELOPE_RADIUS = 3072 m` (clamped at `SEA_LEVEL`),
- *       so the island starts rising kilometres before reaching a mountain range.
- *    2) A separable 3x3 binomial filter smooths the peak lattice, then a 4x4 uniform cubic
- *       B-spline evaluates a `C²` reference surface everywhere.
+ *  - Vertical altitude `y` rides over a slope-limited conical `C²` terrain envelope:
+ *    1) Each node on a world-aligned lattice (`ISLAND_TERRAIN_SMOOTH_STEP = 1536 m`) evaluates
+ *       `E(p) = max_{|q - p| <= R} (ground(q) - k * |q - p|)` (`k = 0.115 m/m`, `R = 8192 m`,
+ *       clamped at `SEA_LEVEL`), preserving peak heights while guaranteeing a Lipschitz spatial
+ *       slope so the island starts rising kilometres before tall peaks without inflating plains.
+ *    2) A 4x4 uniform cubic B-spline turns the conical lattice into a `C²` reference surface.
  *    This keeps vertical speed `|vy| <= 1.0 m/s` and vertical acceleration `|ay| <= 0.02 m/s²`
- *    at all times, stays inside `[900, 1500] m` over plains/ocean, may temporarily exceed
- *    `1500 m` above valleys while clearing mountain ranges, and NEVER drops below `900 m`.
+ *    at all times, centres median clearance in `1100–1200 m` with `>= 80%` of time inside
+ *    `[900, 1500] m`, may temporarily exceed `1500 m` over valleys while clearing mountain ranges,
+ *    and NEVER drops below `900 m`.
  *  - `rotationY` turns slowly and continuously (`C^∞`), without wrapping discontinuities.
  */
 import { SeededRNG } from './rng.ts';
@@ -61,11 +62,17 @@ export const ISLAND_BOUNDARY_MARGIN = 4000;
 export const ISLAND_ROTATION_SPEED = 0.0032;
 
 /** World-aligned lattice spacing (m) for the C² terrain envelope (exact multiple of 32 m macro step). */
-export const ISLAND_TERRAIN_SMOOTH_STEP = 2560;
-/** Radius (m) around each lattice node searched for the local peak elevation (3.072 km). */
-export const ISLAND_ENVELOPE_RADIUS = 3072;
-/** Sampling spacing (m) inside each node's peak-search disc (exact multiple of 32 m macro step). */
-const ENVELOPE_SAMPLE_STEP = 128;
+export const ISLAND_TERRAIN_SMOOTH_STEP = 1536;
+/** Slope limit (m/m) of the conical terrain envelope: guarantees |vy| <= k * v_h + |wave'| <= 1.0 m/s. */
+export const ISLAND_ENVELOPE_SLOPE = 0.115;
+/** Search radius (m) of the conical envelope: 1000 m peak / 0.115 ~= 8.7 km (clamped to 8192 m). */
+export const ISLAND_ENVELOPE_RADIUS = 8192;
+/** Sampling spacing (m) inside the conical envelope search disc (exact multiple of 32 m macro step). */
+const ENVELOPE_SAMPLE_STEP = 256;
+/** Base clearance above the smoothed conical envelope (m), tuned for 1100-1200 m median & >= 900 m floor. */
+const ISLAND_ENVELOPE_CLEARANCE = 1105;
+/** Gentle altitude wave half-amplitude (m, <= 0.035 m/s vertical contribution). */
+const ISLAND_ALT_WAVE_AMP = 50;
 
 // Four incommensurate epicycle radii (sum = 16919 m <= halfSpan - margin = 19040 m).
 const EPICYCLE_RADII = [9200, 5317, 1789, 613] as const;
@@ -142,7 +149,6 @@ function bsplineWeights(t: number): readonly [number, number, number, number] {
 let envCacheSeed = NaN;
 let envCacheBaked = false;
 const rawPeakCache = new Map<string, number>();
-const smoothNodeCache = new Map<string, number>();
 
 function ensureEnvCache(seed: number): void {
   const baked = terrainData.isActive;
@@ -150,7 +156,6 @@ function ensureEnvCache(seed: number): void {
   envCacheSeed = seed;
   envCacheBaked = baked;
   rawPeakCache.clear();
-  smoothNodeCache.clear();
 }
 
 function sampleRawTerrain(wx: number, wz: number, seed: number): number {
@@ -162,7 +167,12 @@ function sampleRawTerrain(wx: number, wz: number, seed: number): number {
   return h > SEA_LEVEL ? h : SEA_LEVEL;
 }
 
-/** Peak elevation inside the disc of radius `ISLAND_ENVELOPE_RADIUS` centred at lattice node `(ix, iz)`. */
+/**
+ * Slope-limited conical envelope at lattice node `(ix, iz)`:
+ *   E(p) = max_{|q - p| <= R} (ground(q) - ISLAND_ENVELOPE_SLOPE * |q - p|)
+ * Preserves sharp peak heights while guaranteeing a Lipschitz spatial slope <= `ISLAND_ENVELOPE_SLOPE`,
+ * so the island rises early before tall peaks without inflating plains/foothills.
+ */
 function rawPeakNode(ix: number, iz: number, seed: number): number {
   const key = `${ix},${iz}`;
   const hit = rawPeakCache.get(key);
@@ -172,41 +182,24 @@ function rawPeakNode(ix: number, iz: number, seed: number): number {
   const cz = iz * ISLAND_TERRAIN_SMOOTH_STEP;
   const r = ISLAND_ENVELOPE_RADIUS;
   const r2 = r * r;
-  let peak = SEA_LEVEL;
+  const slope = ISLAND_ENVELOPE_SLOPE;
+  let env = sampleRawTerrain(cx, cz, seed);
   for (let dz = -r; dz <= r; dz += ENVELOPE_SAMPLE_STEP) {
     const rem = r2 - dz * dz;
     const maxDx = Math.floor(Math.sqrt(rem) / ENVELOPE_SAMPLE_STEP) * ENVELOPE_SAMPLE_STEP;
     for (let dx = -maxDx; dx <= maxDx; dx += ENVELOPE_SAMPLE_STEP) {
-      const h = sampleRawTerrain(cx + dx, cz + dz, seed);
-      if (h > peak) peak = h;
+      const dist = Math.hypot(dx, dz);
+      const h = sampleRawTerrain(cx + dx, cz + dz, seed) - slope * dist;
+      if (h > env) env = h;
     }
   }
-  rawPeakCache.set(key, peak);
-  return peak;
-}
-
-/** One separable 3x3 binomial pass (`[1, 2, 1]/4` per axis) over the peak lattice for gentle slopes. */
-function smoothedEnvelopeNode(ix: number, iz: number, seed: number): number {
-  const key = `${ix},${iz}`;
-  const hit = smoothNodeCache.get(key);
-  if (hit !== undefined) return hit;
-
-  const w = [0.25, 0.5, 0.25] as const;
-  let sum = 0;
-  for (let dz = -1; dz <= 1; dz++) {
-    let row = 0;
-    for (let dx = -1; dx <= 1; dx++) {
-      row += w[dx + 1] * rawPeakNode(ix + dx, iz + dz, seed);
-    }
-    sum += w[dz + 1] * row;
-  }
-  smoothNodeCache.set(key, sum);
-  return sum;
+  rawPeakCache.set(key, env);
+  return env;
 }
 
 /**
  * C²-continuous multi-kilometre terrain envelope elevation at `(x, z)` via 4x4 tensor-product
- * uniform cubic B-spline over the smoothed peak lattice.
+ * uniform cubic B-spline over the local-peak lattice.
  */
 export function smoothGroundElevation(x: number, z: number, seed: number): number {
   ensureEnvCache(seed);
@@ -223,7 +216,7 @@ export function smoothGroundElevation(x: number, z: number, seed: number): numbe
     const rowW = wz[dz + 1];
     let rowSum = 0;
     for (let dx = -1; dx <= 2; dx++) {
-      rowSum += wx[dx + 1] * smoothedEnvelopeNode(ix0 + dx, iz0 + dz, seed);
+      rowSum += wx[dx + 1] * rawPeakNode(ix0 + dx, iz0 + dz, seed);
     }
     sum += rowW * rowSum;
   }
@@ -248,11 +241,10 @@ export function islandPose(seed: number, worldTimeSeconds: number): IslandPose {
     z += r * Math.sin(a);
   }
 
-  const altMid = (ISLAND_ALTITUDE_MIN + ISLAND_ALTITUDE_MAX) * 0.5;
-  const altHalf = (ISLAND_ALTITUDE_MAX - ISLAND_ALTITUDE_MIN) * 0.5;
-  // Gentle altitude wave (<= 0.06 m/s vertical contribution) keeping plains/ocean within [900, 1500] m.
-  const altWave = altHalf * (0.24 * Math.sin(ALT_WAVE_W1 * t + p.phiY1) + 0.1 * Math.sin(ALT_WAVE_W2 * t + p.phiY2));
-  const y = smoothGroundElevation(x, z, seed) + altMid + altWave;
+  // Gentle altitude wave (<= 0.04 m/s vertical contribution) keeping median clearance in 1100-1200 m
+  // and >= 80% of 24 h inside [900, 1500] m while never dropping below 900 m over peaks.
+  const altWave = ISLAND_ALT_WAVE_AMP * (0.68 * Math.sin(ALT_WAVE_W1 * t + p.phiY1) + 0.32 * Math.sin(ALT_WAVE_W2 * t + p.phiY2));
+  const y = smoothGroundElevation(x, z, seed) + ISLAND_ENVELOPE_CLEARANCE + altWave;
 
   const rotationY = p.rot0 + p.rotDir * (ISLAND_ROTATION_SPEED * t) + ROT_WAVE_AMP * Math.sin(ROT_WAVE_W * t + p.phiRot);
 

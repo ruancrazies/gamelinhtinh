@@ -443,6 +443,9 @@ console.log('14. Phase 7A: 24-hour trajectory bounds, altitude, |vy|/|ay| & smoo
   let peakAyVal = 0;
   const absVySamples: number[] = [];
   const absAySamples: number[] = [];
+  const clearSurfaceSamples: number[] = [];
+  let inBandSurface = 0;
+  let inBandTerrain = 0;
 
   let prev = islandPose(seed, 0);
   let prevVx = 0;
@@ -464,6 +467,9 @@ console.log('14. Phase 7A: 24-hour trajectory bounds, altitude, |vy|/|ay| & smoo
     if (gTerrain > maxGroundBelow) maxGroundBelow = gTerrain;
     const cT = p.y - gTerrain;
     const cS = p.y - gSurface;
+    clearSurfaceSamples.push(cS);
+    if (cS >= ISLAND_ALTITUDE_MIN && cS <= ISLAND_ALTITUDE_MAX) inBandSurface++;
+    if (cT >= ISLAND_ALTITUDE_MIN && cT <= ISLAND_ALTITUDE_MAX) inBandTerrain++;
     if (cT < minClearTerrain) minClearTerrain = cT;
     if (cT > maxClearTerrain) maxClearTerrain = cT;
     if (cS < minClearSurface) minClearSurface = cS;
@@ -515,12 +521,18 @@ console.log('14. Phase 7A: 24-hour trajectory bounds, altitude, |vy|/|ay| & smoo
     sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))];
   absVySamples.sort((a, b) => a - b);
   absAySamples.sort((a, b) => a - b);
+  clearSurfaceSamples.sort((a, b) => a - b);
   const vyMed = percentile(absVySamples, 0.5);
   const vyP99 = percentile(absVySamples, 0.99);
   const vyMax = absVySamples[absVySamples.length - 1];
   const ayMed = percentile(absAySamples, 0.5);
   const ayP99 = percentile(absAySamples, 0.99);
   const ayMax = absAySamples[absAySamples.length - 1];
+  const clrP10 = percentile(clearSurfaceSamples, 0.1);
+  const clrMed = percentile(clearSurfaceSamples, 0.5);
+  const clrP90 = percentile(clearSurfaceSamples, 0.9);
+  const pctInBandSurface = (inBandSurface / clearSurfaceSamples.length) * 100;
+  const pctInBandTerrain = (inBandTerrain / clearSurfaceSamples.length) * 100;
 
   // Fine 60 Hz continuity & vertical kinematics check around both peak climb and peak descent
   const peakSlopeTime = Math.abs(peakClimbVy) >= Math.abs(peakDescendVy) ? peakClimbTime : peakDescendTime;
@@ -556,9 +568,10 @@ console.log('14. Phase 7A: 24-hour trajectory bounds, altitude, |vy|/|ay| & smoo
     `min distance to world edge = ${minMargin.toFixed(1)} m (required >= ${ISLAND_BOUNDARY_MARGIN} m)`,
   );
   check(
-    minClearTerrain >= ISLAND_ALTITUDE_MIN && minClearSurface >= ISLAND_ALTITUDE_MIN,
-    'altitude floor >= 900 m over 24 h (may exceed 1500 m over valleys near mountains)',
-    `above terrain [${minClearTerrain.toFixed(1)}, ${maxClearTerrain.toFixed(1)}] m, above land/sea [${minClearSurface.toFixed(1)}, ${maxClearSurface.toFixed(1)}] m (min >= ${ISLAND_ALTITUDE_MIN} m, nominal ${ISLAND_ALTITUDE_MIN}-${ISLAND_ALTITUDE_MAX} m; highest terrain crossed ${maxGroundBelow.toFixed(1)} m)`,
+    minClearTerrain >= ISLAND_ALTITUDE_MIN && minClearSurface >= ISLAND_ALTITUDE_MIN &&
+    clrMed >= 1100 && clrMed <= 1200 && pctInBandSurface >= 80 && pctInBandTerrain >= 80,
+    'altitude distribution over 24 h (min >= 900 m, median 1100-1200 m, >= 80% in 900-1500 m)',
+    `p10/med/p90 = ${clrP10.toFixed(1)} / ${clrMed.toFixed(1)} / ${clrP90.toFixed(1)} m, in [900,1500] m = ${pctInBandSurface.toFixed(1)}% (vs terrain ${pctInBandTerrain.toFixed(1)}%); range terrain [${minClearTerrain.toFixed(1)}, ${maxClearTerrain.toFixed(1)}] m, land/sea [${minClearSurface.toFixed(1)}, ${maxClearSurface.toFixed(1)}] m (highest peak ${maxGroundBelow.toFixed(1)} m)`,
   );
   check(
     vyMax <= ISLAND_MAX_VERTICAL_SPEED && fineMaxVy <= ISLAND_MAX_VERTICAL_SPEED &&
