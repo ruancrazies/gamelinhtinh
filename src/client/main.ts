@@ -60,7 +60,7 @@ import { freezeWorldTime, isWorldTimeFrozen, setWorldTime, worldTime } from '@sh
 import { FLOATING_ISLAND_ID, islandPose } from '@shared/floatingIsland';
 import { RegionBanner, WorldMapUI } from './ui/WorldMapUI';
 import { ProgressDebugPanel, ProgressHud } from './ui/ProgressUI';
-import { SHOT_BOOKMARKS, getShotBookmark, resolveShotPose, type ShotBookmark } from './qa/shotBookmarks';
+import { SHOT_BOOKMARKS, getShotBookmark, resolveShotPose, resolveShotXZ, type ShotBookmark } from './qa/shotBookmarks';
 import { getGpuInfo, measureFramePerformance } from './qa/perfProbe';
 
 type CameraMode = 'orbit' | 'fly' | 'play';
@@ -249,25 +249,36 @@ tileLoader.onTileLoaded((tx, tz) => {
   materialPatcher.patchObject(regionLandmarks.group);
   materialPatcher.patchObject(townsAndRoads.group);
 });
-// --- Phase 6: mesh landmarks with multi-layer walking. `?ml=test` (or `?ml=<id>,...`) adds catalog entries that are
-// off by default; with the test platform the player's first spawn is at the foot of its ramp.
+// --- Phase 6/7D: mesh landmarks with multi-layer walking. Nghịch Thiên thành & 15 ambient clouds are ON by default;
+// `?island=0` disables the floating island (0 walk/collider/cloud/shadow cost), `?skyClouds=0` disables ambient clouds,
+// and `?island=0&skyClouds=0` restores exact pre-Phase-7 rendering & GPU baseline.
 const meshLandmarkStreamer = new MeshLandmarkStreamer(renderer, materialPatcher, colliderGrid, foliageAssets, sky.cloudColorUniforms);
 scene.add(meshLandmarkStreamer.group);
+const disableIsland = urlParams.get('island') === '0';
+const disableSkyClouds = urlParams.get('skyClouds') === '0';
 const urlMeshLandmarks = (urlParams.get('ml') ?? '')
   .split(',')
   .filter(Boolean)
   .map((id) => (id === 'test' ? PHASE6_TEST_PLATFORM.id : id === 'citadel' ? NGHICH_THIEN_CITADEL.id : id));
 const meshLandmarkTestSpawn = urlMeshLandmarks.includes(PHASE6_TEST_PLATFORM.id) ? { x: 0, z: 0, yaw: 0 } : null;
 {
-  const ids = [...new Set([...MESH_LANDMARK_CATALOG.filter((e) => e.enabledByDefault).map((e) => e.id), ...urlMeshLandmarks])];
+  const defaultIds = MESH_LANDMARK_CATALOG.filter(
+    (e) => e.enabledByDefault && !(disableIsland && e.id === NGHICH_THIEN_CITADEL.id),
+  ).map((e) => e.id);
+  const ids = [...new Set([...defaultIds, ...urlMeshLandmarks])];
   await meshLandmarkStreamer.init(ids.filter((id) => catalogEntry(id)), seed);
+  if (disableIsland && !disableSkyClouds && !meshLandmarkStreamer.manaCloud) {
+    meshLandmarkStreamer.initStandaloneSkyClouds();
+  }
   if (meshLandmarkStreamer.manaCloud) {
     if (urlParams.get('cloudRune') === '0') meshLandmarkStreamer.manaCloud.runeFlashEnabled = false;
-    if (urlParams.get('skyClouds') === '0') {
+    if (disableSkyClouds) {
       meshLandmarkStreamer.debugMask.ambientClouds = false;
       meshLandmarkStreamer.manaCloud.ambientCloudsEnabled = false;
     }
     post.setManaCloud(meshLandmarkStreamer.manaCloud);
+  } else {
+    post.setManaCloud(null);
   }
   if (meshLandmarkTestSpawn) {
     const p = PHASE6_TEST_PLATFORM;
@@ -442,6 +453,8 @@ function setCameraMode(mode: CameraMode): void {
   vitalsBox.style.display = mode === 'play' ? 'flex' : 'none';
   progressHud.setVisible(mode === 'play');
   slotsBox.style.display = mode === 'play' ? 'flex' : 'none';
+  shotWrap.style.display = mode === 'play' ? 'none' : 'inline-flex';
+  animPreview.style.display = mode === 'play' ? 'none' : 'inline-block';
   if (mode !== 'play') player.releaseAllSpells();
 
   if (mode === 'play') {
@@ -830,10 +843,21 @@ async function jumpToShot(
   const shot = typeof shotOrId === 'string' ? getShotBookmark(shotOrId) : shotOrId;
   if (!shot) return false;
 
-  // Preload all 4 m tiles covering the shot camera and look-at target before resolving pose / building chunks
+  // Phase 7D: fixed-time moving-island bookmarks (`S2`, `S2_eye`) freeze worldClock at `shot.islandTimeSeconds`
+  // before resolving island-relative camera/target coordinates so every capture is 100% deterministic.
+  if (shot.islandTimeSeconds !== undefined) {
+    freezeWorldTime(true);
+    setWorldTime(shot.islandTimeSeconds);
+    if (meshLandmarks.dynamicCount > 0) {
+      meshLandmarks.updateDynamic(seed, shot.islandTimeSeconds, colliderGrid, true);
+    }
+  }
+
+  // Compute horizontal XZ without touching 4 m terrain tiles, then preload tiles before final Y resolve
+  const xz = resolveShotXZ(shot, seed);
   await Promise.all([
-    tileLoader.ensureTilesInRadius(shot.position.x, shot.position.z, 2800),
-    tileLoader.ensureTilesInRadius(shot.target.x, shot.target.z, 600),
+    tileLoader.ensureTilesInRadius(xz.camX, xz.camZ, 2800),
+    tileLoader.ensureTilesInRadius(xz.tgtX, xz.tgtZ, 600),
   ]);
   colliderGrid.addColliders(buildWorldColliders(seed, true));
   regionLandmarks.syncLoadedTiles();
@@ -860,24 +884,30 @@ async function jumpToShot(
   focusTarget.set(pose.target[0], pose.target[1], pose.target[2]);
 
   // Load every terrain chunk within VISIBLE (2700 m) and build nearby towns synchronously
+  const shotTime = shot.islandTimeSeconds ?? (opts?.freeze ? shot.fixedClockSeconds : clock.elapsedTime);
   terrain.warm(camera.position, 2700);
   farHorizon.update(camera.position);
   groundClutter.forceRebuild(camera.position);
   biomeProps.forceRebuild(camera.position);
-  foliageAssets.windUniforms.uWindTime.value = opts?.freeze ? shot.fixedClockSeconds : clock.elapsedTime;
+  foliageAssets.windUniforms.uWindTime.value = shotTime;
   foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
-  townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), opts?.freeze ? shot.fixedClockSeconds : clock.elapsedTime);
+  townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), shotTime);
   updateHubVisibility();
   npcs.updateVisibility(camera.position);
   vegAndProps.updateShadowCulling(camera.position);
   regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
+  meshLandmarkStreamer.update(camera.position, shotTime, sky.keyLightDir, sky.nightFactor);
+  while (meshLandmarkStreamer.isLoading()) {
+    await new Promise((r) => setTimeout(r, 20));
+    meshLandmarkStreamer.update(camera.position, shotTime, sky.keyLightDir, sky.nightFactor);
+  }
   materialPatcher.patchObject(scene);
   sunCascade.updateFrustums();
   sunCascade.update();
 
-  if (opts?.freeze) {
+  if (opts?.freeze || shot.islandTimeSeconds !== undefined) {
     qaFreeze = true;
-    qaFixedTime = shot.fixedClockSeconds;
+    qaFixedTime = shotTime;
     // Snap region atmosphere immediately (dt=10 -> lerp factor k=1)
     updateRegionAtmosphere(10, qaFixedTime);
     sky.update(qaFixedTime, focusTarget, camera.position);
@@ -887,6 +917,7 @@ async function jumpToShot(
     foliageAssets.windUniforms.uWindTime.value = qaFixedTime;
     foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
     water.update(qaFixedTime, sky, scene);
+    meshLandmarkStreamer.update(camera.position, qaFixedTime, sky.keyLightDir, sky.nightFactor);
     if (hubGroup.visible) {
       landmarks.update(qaFixedTime, sky.nightFactor);
       vegAndProps.update(qaFixedTime, sky.nightFactor, camera.position, activeSpillLightLimit());
@@ -934,7 +965,10 @@ async function jumpToShot(
   },
   island: {
     pose: (t?: number) => (t !== undefined ? islandPose(seed, t) : (meshLandmarks.poseOf(FLOATING_ISLAND_ID) ?? islandPose(seed, worldTime()))),
-    freeze: (on: boolean) => { freezeWorldTime(on); },
+    freeze: (on: boolean) => {
+      freezeWorldTime(on);
+      if (!on) qaFreeze = false;
+    },
     setTime: (t: number) => {
       setWorldTime(t);
       qaFixedTime = t;

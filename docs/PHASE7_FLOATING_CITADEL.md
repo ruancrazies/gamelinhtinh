@@ -259,6 +259,30 @@ So sánh A/B trên cùng 3 góc máy cố định ở `t = 72.135 s` (độ cao 
 
 ---
 
+### Phần 7D — Tích hợp mặc định, Bảo mật bản đồ/UI, Bookmark S2/S2_eye & Chấm điểm SCORECARD (2026-12-20, chờ duyệt)
+
+#### 1. Kết quả kiểm tra tiêu chí 7D
+
+| Hạng mục | Kết quả | Đạt? |
+| :--- | :--- | :---: |
+| Bật đảo & 15 mây thường mặc định (`enabledByDefault: true`) | Đã bật `NGHICH_THIEN_CITADEL.enabledByDefault = true` trong [`src/shared/meshLandmarkCatalog.ts`](../src/shared/meshLandmarkCatalog.ts). Khi mở game mặc định không kèm tham số URL: đảo tự chạy (`level = cloud_shell`, `0` tris thành khi ở ngoài vỏ mây), 15 đám mây tích thường trôi theo gió trời | ĐẠT |
+| Cờ tắt `?island=0` và `?skyClouds=0` (đối chiếu trước Pha 7) | Kiểm chứng trực tiếp bằng [`scripts/qaPhase7DShots.ts`](../scripts/qaPhase7DShots.ts) trên Chrome GPU thật: `?island=0&skyClouds=0` trả `island.stats() = null`, `island.cloudState() = null`, `ManaCloudShell` không khởi tạo (`post.setManaCloud(null)`), `uHasCloud = 0`, `uIslandShadowOrigin.w = 0`, **`cloudPassMs = 0,000 ms`** — hình ảnh và GPU giống hệt trước Giai đoạn 7. Cờ `?island=0` riêng tắt hoàn toàn đảo nhưng vẫn giữ 15 mây trời thường độc lập (`initStandaloneSkyClouds()`). Đã cập nhật `--no-ml` trong [`scripts/qaPerfProtocol.ts`](../scripts/qaPerfProtocol.ts) sang `&island=0&skyClouds=0` | ĐẠT |
+| Mini-map, bản đồ `M`, debug overlay & tooltip người chơi thường | Rà soát toàn bộ [`MiniMap.ts`](../src/client/ui/MiniMap.ts), [`WorldMapUI.ts`](../src/client/ui/WorldMapUI.ts), `RegionBanner`, `ProgressDebugPanel` (phím `H`), `worldSites.ts` và HUD trong [`main.ts`](../src/client/main.ts): **không có biểu tượng đảo, không có mây riêng hay bất kỳ dấu hiệu nào lộ vị trí đảo**. Ở chế độ chơi (`camMode === 'play'`), thanh nút bookmark QA (`S2`, `S2_eye`) và `animPreview` tự ẩn hoàn toàn (`visibleQaS2ButtonsInPlay = 0`), không để lộ tooltip tên Nghịch Thiên thành cho người chơi thường. Công cụ debug `__HUB_CITY__.island` chỉ tồn tại trên console nhà phát triển (`teleportOnto`, `freeze`, `setTime`, `pose`, `stats`, `cloudState`, `setCloudRuneFlash`, `setAmbientClouds`, `setDebugMask`) | ĐẠT |
+| Bookmark `S2` (mặt đất bình minh) & `S2_eye` (Mắt bão) cố định thời gian | Cập nhật [`src/client/qa/shotBookmarks.ts`](../src/client/qa/shotBookmarks.ts) và `jumpToShot()` trong [`main.ts`](../src/client/main.ts): hỗ trợ `islandTimeSeconds` (`S2_FIXED_ISLAND_TIME = 80160 s`), tự gọi `freezeWorldTime(true)` + `setWorldTime(80160)`, tải tile địa hình 4 m trước khi phân giải cao độ, và chờ tải xong `LOD0` khi nhảy vào `S2_eye`. Đã sửa `island.freeze(false)` tự tắt kèm `qaFreeze` để đảo tiếp tục bay mượt khi mở khóa thời gian | ĐẠT |
+| Đi bộ trên đảo đang bay (trình duyệt thật + headless) | Trên Chrome GPU thật (`qaPhase7DShots.ts` mục 3): mở khóa thời gian sau `teleportOnto(0, 285)` trong `4,81 s`, đảo bay `29,51 m`, nhân vật di chuyển theo `29,19 m`, sai lệch độ cao tương đối mặt đảo **`0,0000 m`** (`0 mm`), `LOD0` hiện đầy đủ. Trên headless (`qa:world` mục 16–21): đứng 60 s lệch `0,0000 mm`, nhảy liên tục 20 lần `20/20` thành công | ĐẠT |
+| Chấm điểm `SCORECARD.md` cho `S2` | Đã chấm đầy đủ 8 tiêu chí trong [`docs/SCORECARD.md`](SCORECARD.md) Mục 5: **trung bình `4,13 / 5`**, không tiêu chí nào `< 3,5`; cả 3 tiêu chí nghiệm thu của Giai đoạn 7 đều đạt **`≥ 4/5`** (Tiêu chí 2 Khí quyển: **`4,3`**, Tiêu chí 3 Ánh sáng/bóng/rim: **`4,3`**, Tiêu chí 8 Chi tiết vật thể: **`4,2`**) | ĐẠT |
+| Ngân sách & kiểm tra tự động toàn bộ | `npm run qa:world`, `npm run qa:spells`, `npm run qa:data`, `npm run build`, `qaPhase7DShots.ts` và `qaPerfCloud.ts` (`cit_cloud30` Medium `0,505 ms ≤ 1,5 ms`, High `1,204 ms ≤ 2,5 ms`; `cit_near` Medium `8,895 ms ≤ 14 ms`) đều đạt 100% | ĐẠT |
+
+#### 2. Ảnh nghiệm thu `S2` & `S2_eye` (trước vs sau Giai đoạn 7, `1920×1080`, tier High)
+
+| Trước — Baseline Pha 0 (`docs/baseline/S2.png`) | Sau — `S2` mặt đất bình minh (`docs/phase7_shots/S2_ground.png`) | Sau — `S2_eye` trong Mắt bão (`docs/phase7_shots/S2_eye.png`) |
+| :---: | :---: | :---: |
+| ![Baseline S2](baseline/S2.png) | ![S2 mặt đất 7D](phase7_shots/S2_ground.png) | ![S2 Mắt bão 7D](phase7_shots/S2_eye.png) |
+
+*(Tóm tắt điểm `S2` trong [`docs/SCORECARD.md`](SCORECARD.md): `1. Bầu trời 4,5` · `2. Khí quyển 4,3` · `3. Ánh sáng/bóng/rim 4,3` · `4. Mặt đất 3,9` · `5. Cây bụi/clutter 3,6` · `6. Phát sáng 4,0` · `7. Quang học 4,2` · `8. Chi tiết vật thể 4,2` — **Trung bình `4,13 / 5`**.)*
+
+---
+
 ### Phần 7C rev4 — Hoàn thiện hình mây, 15 mây trời toàn bầu trời, khử nhiễu & sạch viền công trình (2026-12-20)
 
 #### 1. Kết quả kiểm tra tiêu chí 7C rev4
@@ -408,10 +432,9 @@ Chạy bằng [`scripts/qaPerfCloud.ts`](../scripts/qaPerfCloud.ts) (lưu JSON t
 
 ## Việc còn tồn
 
-- Phần **7C rev3** đã hoàn thành (hình dáng mây tích 26 thùy hòa mượt bỏ 2 tai & quả cầu rời, tán xạ 4 octave + tắt quầng bloom trưa, blue-noise `64×64` + joint bilateral upsample hết lưới đan, sửa nhòe đáy mây khi nhìn thẳng từ dưới lên, thêm 6 đám mây tích thường trôi theo gió trời dùng chung renderer với cờ tắt `?skyClouds=0`, đo GPU timer query `EXT_disjoint_timer_query_webgl2` xen kẽ A/B/A/B đạt toàn bộ ngân sách & phân rã chi tiết trong mắt bão, nâng cấp cửa sổ vòm nhọn 2 tâm & hoa hồng 12 nan đá nổi, chụp đối chiếu rev2 vs rev3), **đang chờ chủ dự án duyệt 7C rev3** trước khi sang **7D**.
-- **Phạm vi 7D (đã điều chỉnh theo quyết định vỏ mây ma lực):** bật đảo mặc định (`enabledByDefault: true`), thêm cờ tắt `?island=0` để so hiệu năng, hoàn thiện công cụ debug `__HUB_CITY__.island`, đặt bookmark camera `S2` cố định thời gian và chấm điểm `SCORECARD.md`. **Bỏ kế hoạch hiện biểu tượng đảo theo thời gian thực trên mini-map và bản đồ `M`** (không hiện hoặc chỉ hiện như một đám mây thường).
-- Chưa có cơ chế gameplay để người chơi tự lên đảo (chỉ có lệnh debug `__HUB_CITY__.island.teleportOnto()`).
-- Quái và NPC trên đảo ngoài phạm vi Giai đoạn 7.
+- Toàn bộ Giai đoạn 7 (**7A → 7B rev2 → 7C rev4 → 7D**) đã hoàn thành đầy đủ (bật mặc định đảo + 15 mây tích thường, cờ tắt `?island=0` & `?skyClouds=0`, bảo mật bản đồ/UI, bookmark cố định thời gian `S2` & `S2_eye`, chấm điểm `SCORECARD.md` đạt `4,13 / 5`, toàn bộ bộ kiểm thử headless & trình duyệt GPU thật đạt 100%), **đang chờ chủ dự án duyệt nghiệm thu Giai đoạn 7**.
+- Chưa có cơ chế gameplay chính thức để người chơi tự lên/xuống đảo (hiện chỉ dùng lệnh debug `__HUB_CITY__.island.teleportOnto()` trên console nhà phát triển).
+- Sát thương rơi từ độ cao `≥ 900 m`, quy tắc vùng cấm bay (nếu có) và bố trí quái/NPC trên đảo nằm ngoài phạm vi Giai đoạn 7, chờ chủ dự án chốt ở mục dưới.
 
 ---
 

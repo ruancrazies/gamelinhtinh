@@ -254,7 +254,7 @@ async function main() {
   const water = process.argv.includes('--water');
   const landmark = process.argv.includes('--landmark');
   const citadel = process.argv.includes('--citadel');
-  const mlParam = process.argv.includes('--no-ml') ? '' : citadel ? '&ml=citadel' : landmark ? '&ml=test' : '';
+  const mlParam = process.argv.includes('--no-ml') ? '&island=0&skyClouds=0' : citadel ? '&ml=citadel' : landmark ? '&ml=test' : '';
   const allSpots = citadel ? buildCitadelSpots() : landmark ? LANDMARK_SPOTS : water ? WATER_SPOTS : stage4 ? STAGE4_SPOTS : stage3 ? STAGE3_SPOTS : stage2 ? STAGE2_SPOTS : PROTOCOL_SPOTS;
   const outDir = resolve(outArg ?? (citadel ? `docs/phase7_shots/perf_${mlParam ? 'with_island' : 'no_island'}` : landmark ? `docs/phase6_shots/${mlParam ? 'with_ml' : 'no_ml'}` : water ? 'docs/phase5_shots' : `docs/phase4a_stage${stage4 ? 4 : stage3 ? 3 : stage2 ? 2 : 1}_shots`));
   mkdirSync(outDir, { recursive: true });

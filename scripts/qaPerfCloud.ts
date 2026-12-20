@@ -144,11 +144,11 @@ async function main(): Promise<void> {
   try {
     const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
     page.on('pageerror', (e) => console.error('[pageerror]', e));
-    await page.goto(`${server.url}/?ml=citadel&tier=medium&tod=golden_hour&freeze=1&hud=0`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${server.url}/?tier=medium&tod=golden_hour&freeze=1&hud=0`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => Boolean((window as unknown as { __HUB_CITY__?: { isReady?: () => boolean } }).__HUB_CITY__?.isReady?.()), undefined, { timeout: 90000 });
 
     const gpu = await page.evaluate(() => (window as unknown as Record<string, any>).__HUB_CITY__.getGpuInfo());
-    console.log(`=== Phase 7C rev3 Interleaved A/B/A/B GPU Timer-Query Profiling ===`);
+    console.log(`=== Phase 7 Interleaved A/B/A/B GPU Timer-Query Profiling ===`);
     console.log(`GPU: ${gpu.renderer}`);
 
     const setSpot = async (tier: 'medium' | 'high', spot: { cam: [number, number, number]; tgt: [number, number, number]; fov: number; tod: string }) => {

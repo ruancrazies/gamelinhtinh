@@ -46,8 +46,8 @@ export const NGHICH_THIEN_CITADEL: MeshLandmarkEntry = {
   lodDistances: [680, 1150],
   imposterMaxDistance: 0,
   imposterTile: 96,
-  // Stays off by default (`?ml=citadel` enables it); Phase 7D turns it on.
-  enabledByDefault: false,
+  // Phase 7D: enabled by default in the live game; `?island=0` disables it cleanly (0 GPU/draw cost).
+  enabledByDefault: true,
 };
 
 export const MESH_LANDMARK_CATALOG: readonly MeshLandmarkEntry[] = [PHASE6_TEST_PLATFORM, NGHICH_THIEN_CITADEL];

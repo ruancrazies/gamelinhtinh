@@ -63,6 +63,9 @@ export class MeshLandmarkStreamer {
   readonly group = new THREE.Group();
   private readonly live: LiveLandmark[] = [];
   private readonly loader = new GLTFLoader();
+  /** Standalone ambient sky cumulus renderer used only when `?island=0` is set while sky clouds remain enabled. */
+  private standaloneCloud: ManaCloudShell | null = null;
+  private readonly dummyIslandPos = new THREE.Vector3(0, -1e6, 0);
   /** QA-only component isolation flags for EXT_disjoint_timer_query_webgl2 breakdown profiling. */
   public debugMask = {
     mesh: true,
@@ -83,9 +86,24 @@ export class MeshLandmarkStreamer {
     this.group.name = 'MeshLandmarks';
   }
 
-  /** Returns the active volumetric Mana Cloud Shell (if `nghich_thien_citadel` is loaded) for `RenderPipeline`. */
+  /** Returns the active volumetric Mana Cloud Shell (island + ambient clouds, or standalone ambient clouds) for `RenderPipeline`. */
   get manaCloud(): ManaCloudShell | null {
-    return this.live.find((l) => l.manaCloud)?.manaCloud ?? null;
+    return this.live.find((l) => l.manaCloud)?.manaCloud ?? this.standaloneCloud;
+  }
+
+  /** Enables the 15 wind-drifting ambient cumulus clouds without loading the floating island (used for `?island=0` alone). */
+  initStandaloneSkyClouds(): void {
+    if (this.manaCloud) return;
+    const skyCols = this.skyCloudColors ?? {
+      lit: { value: new THREE.Color(0xfff4e0) },
+      lowLit: { value: new THREE.Color(0xffe0b8) },
+      shadow: { value: new THREE.Color(0x7688a8) },
+    };
+    const cloud = new ManaCloudShell(this.patcher.aerialUniforms, skyCols);
+    cloud.islandCloudVisible = false;
+    cloud.ambientCloudsEnabled = true;
+    this.group.add(cloud.lowTierMesh);
+    this.standaloneCloud = cloud;
   }
 
   /** Returns the latest camera/cloud shell transition state for QA inspection. */
@@ -333,6 +351,11 @@ export class MeshLandmarkStreamer {
         const unloadDist = (l.entry.lodDistances[k] ?? 1200) * 2;
         if (l.lods[k] && d > unloadDist) this.unloadLod(l, k);
       }
+    }
+    if (this.standaloneCloud) {
+      this.standaloneCloud.islandCloudVisible = false;
+      this.standaloneCloud.ambientCloudsEnabled = this.debugMask.ambientClouds;
+      this.standaloneCloud.update(camera, this.dummyIslandPos, 0, timeSeconds, nightFactor);
     }
     if (!hasIslandShadow) {
       this.patcher.csmUniforms.uIslandShadowOrigin.value.w = 0;

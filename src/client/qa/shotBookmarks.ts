@@ -7,15 +7,20 @@
  * airborne landmarks (S2 Nghịch Thiên thành) use a fixed `absolute` world altitude (1100 m).
  */
 import { DEFAULT_SEED } from '@shared/constants';
+import { islandPose } from '@shared/floatingIsland';
+import { landmarkToWorld } from '@shared/meshLandmarks';
 import type { RegionId } from '@shared/regions';
 import { getTerrainHeight } from '@shared/terrainMath';
 import { SEA_LEVEL } from '@shared/worldTerrain';
 import { V2_SHOT_ANCHORS } from '@shared/worldShapeV2';
 
-export type ShotId = 'S1' | 'S1_19' | 'S2' | 'S3';
+export type ShotId = 'S1' | 'S1_19' | 'S2' | 'S2_eye' | 'S3';
 export type ShotHeightMode = 'groundOffset' | 'waterOffset' | 'absolute';
 export type ShotTimeOfDay = 'golden_hour' | 'noon' | 'sunset' | 'twilight' | 'dusk' | 'dawn';
 export type ShotQualityTier = 'low' | 'medium' | 'high';
+
+/** Fixed deterministic worldTime (seconds) used by `S2` & `S2_eye` bookmarks so Nghịch Thiên thành sits above Thiết Sơn `[4]` foothills seen from open Thảo Nguyên `[11]` at median clearance (~1,177 m). */
+export const S2_FIXED_ISLAND_TIME = 80160;
 
 export interface ShotPointSpec {
   x: number;
@@ -59,6 +64,15 @@ export interface ShotBookmark {
   qualityTier: ShotQualityTier;
   /** Fixed simulation clock (seconds) used when QA determinism freeze is active. */
   fixedClockSeconds: number;
+  /**
+   * Optional fixed `worldTime()` (seconds) for moving-island bookmarks (`S2`, `S2_eye`).
+   * Jumping to this bookmark freezes `worldClock` at this exact instant so the shot is 100% repeatable.
+   */
+  islandTimeSeconds?: number;
+  /** Optional camera position in island-local space (used when `islandTimeSeconds` is set, e.g. `S2_eye`). */
+  islandLocalPosition?: readonly [number, number, number];
+  /** Optional look-at target in island-local space (used when `islandTimeSeconds` is set, e.g. `S2`, `S2_eye`). */
+  islandLocalTarget?: readonly [number, number, number];
   /** Optional flag for secondary comparison shots (not scored in SCORECARD.md). */
   isSecondary?: boolean;
   provisionalLandmark?: ProvisionalLandmarkSpec;
@@ -128,39 +142,59 @@ export const SHOT_BOOKMARKS: readonly ShotBookmark[] = [
   },
   {
     id: 'S2',
-    label: 'S2 — Nghịch Thiên Thành (Bình minh)',
+    label: 'S2 — Nghịch Thiên Thành (Bình minh — mặt đất)',
     description:
-      'Nhìn từ xa (~2,03 km) lúc bình minh (preset `dawn` thật từ Pha 2A) về vị trí đảo bay Nghịch Thiên thành tại cao độ tuyệt đối cố định y = 1100 m với bầu trời thoáng xung quanh.',
-    region: '1',
+      'Góc mặt đất cố định thời điểm (t = 80160 s, freezeWorldTime) từ Thảo Nguyên Huyết Nguyệt [11] nhìn qua dãy núi Thiết Sơn [4] lúc bình minh: thấy đám mây ma lực che phủ Nghịch Thiên thành (cao ~1.177 m trên đỉnh núi) hòa cùng các đám mây tích thường trên bầu trời, tiền cảnh cỏ bụi/sỏi PBR và nhiều lớp núi xa có khí quyển phân tầng.',
+    region: '11',
     position: {
-      x: V2_SHOT_ANCHORS.s2Cam.x,
-      z: V2_SHOT_ANCHORS.s2Cam.z,
+      x: 8050,
+      z: -1920,
       heightMode: 'groundOffset',
-      heightOffset: V2_SHOT_ANCHORS.s2Cam.groundOffset,
+      heightOffset: 4.5,
     },
     target: {
-      x: V2_SHOT_ANCHORS.s2Island.x,
-      z: V2_SHOT_ANCHORS.s2Island.z,
+      x: 7748,
+      z: -4255,
       heightMode: 'absolute',
-      heightOffset: V2_SHOT_ANCHORS.s2Island.absY,
+      heightOffset: 1500,
     },
-    fov: 48,
+    islandTimeSeconds: S2_FIXED_ISLAND_TIME,
+    islandLocalTarget: [0, -340, 0],
+    fov: 50,
     timeOfDay: 'dawn',
     fallbackTimeOfDay: 'dawn',
     seed: DEFAULT_SEED,
     qualityTier: 'high',
-    fixedClockSeconds: 0,
-    provisionalLandmark: {
-      name: 'Nghịch Thiên Thành (đảo bay — dự kiến Pha 7)',
-      region: '5',
-      centerX: V2_SHOT_ANCHORS.s2Island.x,
-      centerZ: V2_SHOT_ANCHORS.s2Island.z,
-      heightOffsetFromGround: 750.0,
-      fixedAbsoluteY: V2_SHOT_ANCHORS.s2Island.absY,
-      approxWidthMeters: 400,
-      approxHeightMeters: 250,
-      note: 'Cao độ tuyệt đối cố định y = 1100 m trên thung lũng [5]/[4] (~345 m nền -> thoáng ~755 m bầu trời); khoảng cách camera S2 ~2,03 km nên toàn bộ khối đảo 400 m nằm gọn trong khung hình.',
+    fixedClockSeconds: S2_FIXED_ISLAND_TIME,
+  },
+  {
+    id: 'S2_eye',
+    label: 'S2_eye — Nghịch Thiên Thành (Trong Mắt bão)',
+    description:
+      'Góc bên trong Mắt bão cố định cùng thời điểm (t = 80160 s, freezeWorldTime) lúc nắng vàng (`golden_hour`): lộ toàn cảnh thành Gothic trắng–vàng từ cầu lớn, Cổng Chính hoa hồng 12 nan, thác chảy ngược tới trọn đỉnh Tháp Chuông & vòng rune, bao quanh bởi tường mây bão 360° dưới bầu trời mở.',
+    region: '4',
+    position: {
+      x: 7748,
+      z: -4255,
+      heightMode: 'absolute',
+      heightOffset: 1795,
     },
+    target: {
+      x: 7748,
+      z: -4255,
+      heightMode: 'absolute',
+      heightOffset: 1840,
+    },
+    islandTimeSeconds: S2_FIXED_ISLAND_TIME,
+    islandLocalPosition: [180, 74, 305],
+    islandLocalTarget: [0, 122, -25],
+    fov: 56,
+    timeOfDay: 'golden_hour',
+    fallbackTimeOfDay: 'golden_hour',
+    seed: DEFAULT_SEED,
+    qualityTier: 'high',
+    fixedClockSeconds: S2_FIXED_ISLAND_TIME,
+    isSecondary: true,
   },
   {
     id: 'S3',
@@ -214,23 +248,77 @@ export function resolvePointY(pt: ShotPointSpec, seed: number): { y: number; gro
   return { y: groundY + pt.heightOffset, groundY };
 }
 
+/** Computes camera and target horizontal XZ without touching 4 m terrain tiles (safe to call before tile preload). */
+export function resolveShotXZ(
+  shot: ShotBookmark,
+  seed = shot.seed,
+): { camX: number; camZ: number; tgtX: number; tgtZ: number } {
+  const iPose = shot.islandTimeSeconds !== undefined ? islandPose(seed, shot.islandTimeSeconds) : null;
+  let camX = shot.position.x;
+  let camZ = shot.position.z;
+  if (iPose && shot.islandLocalPosition) {
+    const w = landmarkToWorld(iPose, shot.islandLocalPosition[0], shot.islandLocalPosition[1], shot.islandLocalPosition[2]);
+    camX = w.x;
+    camZ = w.z;
+  }
+  let tgtX = shot.target.x;
+  let tgtZ = shot.target.z;
+  if (iPose && shot.islandLocalTarget) {
+    const w = landmarkToWorld(iPose, shot.islandLocalTarget[0], shot.islandLocalTarget[1], shot.islandLocalTarget[2]);
+    tgtX = w.x;
+    tgtZ = w.z;
+  }
+  return { camX, camZ, tgtX, tgtZ };
+}
+
 export function resolveShotPose(shot: ShotBookmark, seed = shot.seed): ResolvedShotPose {
-  const cam = resolvePointY(shot.position, seed);
-  const tgt = resolvePointY(shot.target, seed);
-  const dx = shot.target.x - shot.position.x;
-  const dy = tgt.y - cam.y;
-  const dz = shot.target.z - shot.position.z;
+  const iPose = shot.islandTimeSeconds !== undefined ? islandPose(seed, shot.islandTimeSeconds) : null;
+  let camX = shot.position.x;
+  let camY: number;
+  let camZ = shot.position.z;
+  let camGroundY: number;
+  if (iPose && shot.islandLocalPosition) {
+    const w = landmarkToWorld(iPose, shot.islandLocalPosition[0], shot.islandLocalPosition[1], shot.islandLocalPosition[2]);
+    camX = w.x;
+    camY = w.y;
+    camZ = w.z;
+    camGroundY = getTerrainHeight(camX, camZ, seed);
+  } else {
+    const cam = resolvePointY(shot.position, seed);
+    camY = cam.y;
+    camGroundY = cam.groundY;
+  }
+
+  let tgtX = shot.target.x;
+  let tgtY: number;
+  let tgtZ = shot.target.z;
+  let tgtGroundY: number;
+  if (iPose && shot.islandLocalTarget) {
+    const w = landmarkToWorld(iPose, shot.islandLocalTarget[0], shot.islandLocalTarget[1], shot.islandLocalTarget[2]);
+    tgtX = w.x;
+    tgtY = w.y;
+    tgtZ = w.z;
+    tgtGroundY = getTerrainHeight(tgtX, tgtZ, seed);
+  } else {
+    const tgt = resolvePointY(shot.target, seed);
+    tgtY = tgt.y;
+    tgtGroundY = tgt.groundY;
+  }
+
+  const dx = tgtX - camX;
+  const dy = tgtY - camY;
+  const dz = tgtZ - camZ;
   const dist = Math.hypot(dx, dy, dz) || 1;
   const horiz = Math.hypot(dx, dz) || 1;
   const pitchDeg = (Math.atan2(dy, horiz) * 180) / Math.PI;
   return {
-    position: [shot.position.x, cam.y, shot.position.z],
-    target: [shot.target.x, tgt.y, shot.target.z],
+    position: [camX, camY, camZ],
+    target: [tgtX, tgtY, tgtZ],
     lookDirection: [dx / dist, dy / dist, dz / dist],
     distance: dist,
     pitchDeg,
-    cameraGroundY: cam.groundY,
-    targetGroundY: tgt.groundY,
-    cameraDepthBelowWater: SEA_LEVEL - cam.y,
+    cameraGroundY: camGroundY,
+    targetGroundY: tgtGroundY,
+    cameraDepthBelowWater: SEA_LEVEL - camY,
   };
 }

@@ -6,7 +6,8 @@ Thang điểm 8 tiêu chí từ Mục 2.3 của [`docs/KE_HOACH_DO_HOA_VA_DIA_DI
 - **Quyết định S1 đã chốt:** **Vùng `[11]` Thảo Nguyên Huyết Nguyệt** là shot **`S1`** chính (camera hạ xuống `groundOffset = 2 m` nhìn dọc con đường ở trung cảnh về Làng Trại Chiến Mã và hai tầng núi Thiết Sơn `[4]`, không bị cột đá che núi). Shot `S1_19` (Sa Mạc Cát Đỏ `[19]`) giữ lại làm shot phụ tham khảo, **không chấm điểm**.
 - **Trạng thái hiện tại:**
   - **`S1`:** Đã có ảnh tham chiếu [`docs/reference.png`](reference.png) (dùng làm chuẩn tâm trạng/ánh sáng chạng vạng sau hoàng hôn, **không** lấy vật thể hiện đại). Điểm Pha 2A & Pha 2B đã cập nhật ở Mục 4 (đã duyệt mốc `phase2b-complete`).
-  - **`S2` & `S3`:** **`PROVISIONAL` (tạm tính)** — chờ ảnh tham chiếu ở Pha 7–8.
+  - **`S2` (Nghịch Thiên thành):** **Đã chấm điểm chính thức Giai đoạn 7D** (xem Mục 5 bên dưới — gồm góc mặt đất `S2` thấy vỏ mây ma lực hòa cùng mây thường và góc đối chứng `S2_eye` bên trong Mắt bão; đạt trung bình **`4.13 / 5`**, mọi tiêu chí `≥ 3.5`, và các tiêu chí nghiệm thu 2, 3, 8 đều `≥ 4.0`).
+  - **`S3`:** **`PROVISIONAL` (tạm tính)** — chờ ảnh tham chiếu ở Pha 8.
 - **Nguyên tắc chấm điểm:** Chấm **chất lượng thị giác và ánh sáng** (bầu trời, khí quyển, hướng sáng, bóng đổ, vật liệu mặt đất, cây bụi tiền cảnh, phát sáng tràn, quang học máy ảnh, chi tiết vật thể), **KHÔNG đưa vật thể hiện đại** từ ảnh tham chiếu vào thế giới Aurelia.
 
 ---
@@ -77,3 +78,25 @@ Thang điểm 8 tiêu chí từ Mục 2.3 của [`docs/KE_HOACH_DO_HOA_VA_DIA_DI
 | **6** | Phát sáng & ánh sáng tràn | 1.0 | *2A* | **3.8** | Cửa sổ + đèn lồng Aurelia + pool `PointLight` hoạt động cho mọi thị trấn & Hub; chờ bề mặt đất PBR bắt sáng hạt sỏi (Pha 3) để đạt ≥ 4.0. |
 | **7** | Quang học máy ảnh | 1.5 | *2A* | **4.0** | Neutral tone mapping, SMAA, bloom ngưỡng vật lý, Light DOF (tự tắt ở `play`), film grain & vignette tinh tế. |
 | **8** | Chi tiết vật thể | 1.5 | *—* | *Chưa đổi (Pha 6–8)* | Kiến trúc khối cơ bản cũ. |
+
+---
+
+## 5. Bảng chấm điểm chính thức `S2` — Nghịch Thiên Thành (Giai đoạn 7D, `1920×1080`, tier High)
+
+> **Bối cảnh thiết kế đã chốt:** Từ Giai đoạn 7C rev2, người chơi ngoài trời **không thấy công trình** mà chỉ thấy một **đám mây tích ma lực lớn** hòa cùng 15 đám mây tích thường trên bầu trời (`S2`). Toàn bộ Nghịch Thiên thành Gothic trắng–vàng lộ diện bên trong **Mắt bão** (`S2_eye`). Hai bookmark đều cố định tại cùng thời điểm `worldTime = 80160 s` (`freezeWorldTime(true)`).
+
+| Baseline Pha 0 (`docs/baseline/S2.png`) | Giai đoạn 7D — `S2` mặt đất bình minh (`docs/phase7_shots/S2_ground.png`) | Giai đoạn 7D — `S2_eye` trong Mắt bão (`docs/phase7_shots/S2_eye.png`) |
+| :---: | :---: | :---: |
+| ![Baseline S2](baseline/S2.png) | ![S2 mặt đất 7D](phase7_shots/S2_ground.png) | ![S2 Mắt bão 7D](phase7_shots/S2_eye.png) |
+
+| # | Tiêu chí | Baseline Pha 0 | **Pha 7D (`S2` + `S2_eye`)** | Đạt nghiệm thu? | Lý do chấm điểm chi tiết |
+| :---: | :--- | :---: | :---: | :---: | :--- |
+| **1** | **Bầu trời & dải màu** | 2.0 | **4.5** | ĐẠT | Bầu trời bình minh Rayleigh/Mie chuyển mượt từ xanh coban đỉnh trời xuống tím oải hương và hồng cam chân trời, kết hợp vệt mây cirrus mượt cùng 5 đám mây tích 3D thể tích (mây đảo + 4 mây trời thường) cùng tông hồng đào–xanh tím; không banding, không quầng giả. |
+| **2** | **Khí quyển / độ sâu lớp** | 1.5 | **4.3** | **ĐẠT (`≥ 4`)** | `S2` tách rõ 4 lớp chiều sâu từ cột đá tiền cảnh, sườn núi Thiết Sơn `[4]` phủ sương hồng vàng bình minh, dãy núi xa tím nhạt tới khối mây tích 3D hòa khí quyển ở cao độ `~1.177 m`. Trong `S2_eye`, tường mây bão 360° ôm trọn rìa đảo tách bạch khỏi bầu trời mở trên đỉnh. |
+| **3** | **Hướng sáng, bóng, rim** | 1.0 | **4.3** | **ĐẠT (`≥ 4`)** | Ánh sáng bình minh nghiêng thấp bên trái khắc rõ sườn sáng hồng cam và mặt khuất xanh tím trên cả đỉnh núi lẫn 5 đám mây (tán xạ 4 octave + viền ngược sáng). Trong `S2_eye`, nắng xiên tạo bóng đổ CSM sắc nét trên mặt đá trắng, có GTAO tiếp xúc không chảy viền và ánh sáng hắt trời lên các mặt tối. |
+| **4** | **Vật liệu mặt đất** | 1.0 | **3.9** | ĐẠT | Sườn núi đá PBR triplanar ở `S2` và khối đá vôi trắng ashlar / ngói phiến / vàng chạm / đá tầng trim sheet trong `S2_eye` đọc rõ vân vật liệu không lộ lặp gạch. Chấm `3.9` vì ở góc ngước lên của `S2` diện tích mặt đất cận cảnh ít lộ sỏi chi tiết gần. |
+| **5** | **Cây bụi & clutter tiền cảnh** | 1.0 | **3.6** | ĐẠT | `S2` có dải đá nhọn đặc trưng Thảo Nguyên `[11]` ở mép dưới, còn `S2_eye` có cây phong/sồi và cỏ dương xỉ Giai đoạn 4 điểm xuyết các sân bậc thang. Chấm `3.6` vì `S2` ngước cao nên thảm cỏ/bụi mặt đất gần ít chiếm khung hình. |
+| **6** | **Phát sáng & ánh sáng tràn** | 0.0 | **4.0** | ĐẠT | `S2_eye` thể hiện dải rune xanh lam phát sáng có ngưỡng bloom dịu trên Tháp Chuông, vòng rune quay quanh đỉnh, vệt ánh sáng thác chảy ngược và mái vòm vàng bắt nắng, hoàn toàn không cháy lóa. Ban đêm ngoài vỏ mây có thêm nhịp lóe rune lõi rất nhẹ. |
+| **7** | **Quang học máy ảnh** | 1.5 | **4.2** | ĐẠT | `NeutralToneMapping`, SMAA sạch răng cưa trên toàn bộ chóp nhọn Gothic ở `S2_eye`, 9-tap bilateral sau GTAO sạch hoàn toàn hạt nhiễu lẫn viền xám quanh công trình qua sương, bloom kiểm soát và vignette tinh tế. |
+| **8** | **Chi tiết vật thể** | 0.0 | **4.2** | **ĐẠT (`≥ 4`)** | `S2` giấu kín thành đúng thiết kế bằng mây tích 3D đa chỏm xơ tự nhiên sánh vai mây thường; `S2_eye` phô diễn trọn khối Nghịch Thiên thành Gothic trắng–vàng `53.306` tris: Tháp Chuông chóp thánh giá, cửa sổ vòm nhọn 2 tâm, hoa hồng 12 nan đá nổi, trụ chống bay, mái vòm vàng, thác ngược và đá vệ tinh. Còn dư địa tăng họa tiết chạm khắc ở Pha 9–10 nên dừng ở `4.2`. |
+| — | **Trung bình `S2` (7D)** | **1.00 / 5** | **4.13 / 5** | **ĐẠT (`≥ 4.0`, không mục `< 3`)** | **Tất cả tiêu chí nghiệm thu của Giai đoạn 7 (tiêu chí 2: `4.3`, tiêu chí 3: `4.3`, tiêu chí 8: `4.2`) đều vượt ngưỡng `≥ 4/5`.** |

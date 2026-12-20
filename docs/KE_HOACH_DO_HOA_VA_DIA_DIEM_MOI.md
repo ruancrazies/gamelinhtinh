@@ -5,9 +5,9 @@ Phạm vi: nâng đồ họa web lên mức photorealistic, tạo địa hình �
 
 > Tài liệu kế hoạch gốc đã được cập nhật theo các quyết định đã duyệt từ Giai đoạn 0, 1A và 1B (`WORLD_SCALE = 7.68`, quần đảo `46.08 × 46.08 km` gồm 7 khối đất liền `~972 km²`, dữ liệu địa hình Option C `8 m` tiles / `32 m` macro, và đo hiệu năng thực tế trong [`docs/PERF_BASELINE.md`](PERF_BASELINE.md)).
 
-## Trạng thái (cập nhật 2026-12-19)
+## Trạng thái (cập nhật 2026-12-20)
 
-**Đã xong Giai đoạn 0 → 6. Đang làm Giai đoạn 7 (Nghịch Thiên thành — đã duyệt 7A, 7B rev2 & phần mắt bão 7C rev2; đã xong 7C rev3 chỉnh dáng mây, mây thường trôi gió, cửa sổ Gothic và đo GPU timer query đang chờ duyệt trước khi vào 7D).** Bảng chi tiết theo pha: [`docs/REBUILD_BLUEPRINT.md`](REBUILD_BLUEPRINT.md), mục 8.
+**Đã xong Giai đoạn 0 → 7 (Giai đoạn 7 — Nghịch Thiên thành đã hoàn tất đầy đủ 7A → 7B → 7C rev4 → 7D, bật mặc định trong game với vỏ mây ma lực + 15 mây trời thường, bookmark `S2`/`S2_eye` và điểm SCORECARD `4.13 / 5`, đang chờ chủ dự án duyệt nghiệm thu Giai đoạn 7 trước khi sang Giai đoạn 8).** Bảng chi tiết theo pha: [`docs/REBUILD_BLUEPRINT.md`](REBUILD_BLUEPRINT.md), mục 8.
 
 | Giai đoạn | Trạng thái | Tài liệu / bằng chứng |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ Phạm vi: nâng đồ họa web lên mức photorealistic, tạo địa hình �
 | 4 — Thực vật, đá, clutter | Xong (4A Stage 1–4) | [`PHASE4A_STAGE2.md`](PHASE4A_STAGE2.md), [`PHASE4A_STAGE3.md`](PHASE4A_STAGE3.md), [`PHASE4A_STAGE4.md`](PHASE4A_STAGE4.md); tồn đọng chuyển sang [`PHASE4B_NOTES.md`](PHASE4B_NOTES.md) |
 | 5 — Nước mặt | Xong | [`PHASE5_WATER.md`](PHASE5_WATER.md), `docs/phase5_shots/` |
 | 6 — Hạ tầng "địa điểm mesh" | Xong | [`PHASE6_MESH_LANDMARKS.md`](PHASE6_MESH_LANDMARKS.md), `scripts/qaMultiLayer.ts` trong `qa:world` |
-| **7 — Nghịch Thiên thành** | **Đang làm (7A, 7B & mắt bão 7C rev2 đã duyệt; 7C rev3 chờ duyệt)** | [`PHASE7_FLOATING_CITADEL.md`](PHASE7_FLOATING_CITADEL.md), `docs/phase7_shots/`, `scripts/qaMultiLayer.ts` |
+| **7 — Nghịch Thiên thành** | **Hoàn thành 7A–7D (chờ duyệt nghiệm thu)** | [`PHASE7_FLOATING_CITADEL.md`](PHASE7_FLOATING_CITADEL.md), [`SCORECARD.md`](SCORECARD.md) (mục 5, `S2 = 4.13 / 5`), `docs/phase7_shots/`, `scripts/qaMultiLayer.ts` |
 | 8 — Cung điện đáy biển | Chưa làm | — |
 | 9 — Tối ưu, tier, QA tổng | Chưa làm | — |
 | 10 — Xuất sang UE5/Unity | Chưa làm | — |
