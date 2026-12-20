@@ -27,7 +27,7 @@ import { QualityManager, type QualityProfile, type QualityTier } from '../core/Q
 import { GtaoContactPass } from './GtaoContactPass';
 import { FilmOpticsPass, LightDofPass } from './CameraOpticsPass';
 import type { WaterSceneGrab } from './WaterSceneGrab';
-import type { ManaCloudShell } from '../world/ManaCloudShell';
+import { CLOUD_BILATERAL_UPSAMPLE_GLSL, type ManaCloudShell } from '../world/ManaCloudShell';
 
 export type ToneMappingMode = 'agx' | 'neutral';
 
@@ -53,6 +53,8 @@ class SceneDepthRenderPass extends Pass {
   private readonly fsQuad: FullScreenQuad;
   public sanitizerEnabled = true;
   public manaCloud: ManaCloudShell | null = null;
+  /** When `gtaoPass` is active, defer cloud compositing into `GtaoContactPass` AFTER opaque contact AO! */
+  public gtaoPassRef: GtaoContactPass | null = null;
   private lastCloudTex: THREE.Texture | null = null;
 
   constructor(scene: THREE.Scene, camera: THREE.PerspectiveCamera, sceneRt: THREE.WebGLRenderTarget, private readonly waterGrab: WaterSceneGrab) {
@@ -61,50 +63,6 @@ class SceneDepthRenderPass extends Pass {
     this.camera = camera;
     this.sceneRt = sceneRt;
     this.needsSwap = true;
-    const cloudUpsampleGlsl = /* glsl */ `
-      float linearizeZ(float d, float n, float f) {
-        if (d >= 0.99999) return f;
-        float z = d * 2.0 - 1.0;
-        return (2.0 * n * f) / max(1e-4, f + n - z * (f - n));
-      }
-
-      // 5-tap joint depth- & transmittance-aware bilateral upsample from half-res cloudRt:
-      //  - Eliminates blue-noise grain and half-res woven-grid artifacts smoothly;
-      //  - Rejects foreground/background depth discontinuities (zero cloud halo bleed over spires!);
-      //  - Preserves crisp wispy cloud edges via transmittance similarity weight; zero temporal ghosting.
-      vec4 sampleCloudBilateral(vec2 uv) {
-        vec4 c0 = texture2D(tCloud, uv);
-        // Fast skip for completely empty sky pixels outside every cloud bounding box
-        if (c0.a > 0.999 && dot(c0.rgb, c0.rgb) < 1e-7) {
-          vec4 ca = texture2D(tCloud, uv + vec2(uCloudTexelSize.x, 0.0));
-          vec4 cb = texture2D(tCloud, uv - vec2(uCloudTexelSize.x, 0.0));
-          if (ca.a > 0.999 && cb.a > 0.999) return c0;
-        }
-        float z0 = linearizeZ(texture2D(tDepth, uv).r, uCameraNear, uCameraFar);
-        float zScale = max(14.0, z0 * 0.075);
-
-        vec4 acc = c0 * 1.4;
-        float wSum = 1.4;
-        vec2 o0 = vec2( uCloudTexelSize.x * 0.72,  uCloudTexelSize.y * 0.36);
-        vec2 o1 = vec2(-uCloudTexelSize.x * 0.36,  uCloudTexelSize.y * 0.72);
-        vec2 o2 = vec2(-uCloudTexelSize.x * 0.72, -uCloudTexelSize.y * 0.36);
-        vec2 o3 = vec2( uCloudTexelSize.x * 0.36, -uCloudTexelSize.y * 0.72);
-
-        vec2 offs[4];
-        offs[0] = o0; offs[1] = o1; offs[2] = o2; offs[3] = o3;
-        for (int i = 0; i < 4; i++) {
-          vec2 suv = clamp(uv + offs[i], vec2(0.001), vec2(0.999));
-          vec4 cs = texture2D(tCloud, suv);
-          float zs = linearizeZ(texture2D(tDepth, suv).r, uCameraNear, uCameraFar);
-          float wd = exp(-abs(z0 - zs) / zScale);
-          float wa = exp(-abs(c0.a - cs.a) * 5.5);
-          float w = wd * wa;
-          acc += cs * w;
-          wSum += w;
-        }
-        return acc / wSum;
-      }
-    `;
 
     const makeBaseUniforms = () => ({
       ...THREE.UniformsUtils.clone(CopyShader.uniforms),
@@ -129,11 +87,11 @@ class SceneDepthRenderPass extends Pass {
         uniform float uCameraFar;
         uniform float uHasCloud;
         varying vec2 vUv;
-        ${cloudUpsampleGlsl}
+        ${CLOUD_BILATERAL_UPSAMPLE_GLSL}
         void main() {
           vec4 c = texture2D(tDiffuse, vUv);
           if (uHasCloud > 0.5) {
-            vec4 cl = sampleCloudBilateral(vUv);
+            vec4 cl = sampleCloudBilateral9(tCloud, tDepth, vUv, uCloudTexelSize, uCameraNear, uCameraFar);
             c.rgb = c.rgb * cl.a + cl.rgb;
           }
           // Sanitize any NaN/Inf pixel from any scene shader before GTAO/DOF/UnrealBloomPass!
@@ -158,11 +116,11 @@ class SceneDepthRenderPass extends Pass {
         uniform float uCameraFar;
         uniform float uHasCloud;
         varying vec2 vUv;
-        ${cloudUpsampleGlsl}
+        ${CLOUD_BILATERAL_UPSAMPLE_GLSL}
         void main() {
           vec4 c = texture2D(tDiffuse, vUv);
           if (uHasCloud > 0.5) {
-            vec4 cl = sampleCloudBilateral(vUv);
+            vec4 cl = sampleCloudBilateral9(tCloud, tDepth, vUv, uCloudTexelSize, uCameraNear, uCameraFar);
             c.rgb = c.rgb * cl.a + cl.rgb;
           }
           gl_FragColor = vec4(c.rgb, c.a * opacity);
@@ -208,15 +166,26 @@ class SceneDepthRenderPass extends Pass {
     const mat = this.sanitizerEnabled ? this.sanitizeMat : this.plainMat;
     this.fsQuad.material = mat;
     mat.uniforms.tDiffuse.value = this.sceneRt.texture;
-    mat.uniforms.tCloud.value = this.lastCloudTex;
     mat.uniforms.tDepth.value = this.sceneRt.depthTexture;
     mat.uniforms.uCameraNear.value = this.camera.near;
     mat.uniforms.uCameraFar.value = this.camera.far;
+
+    const deferToGtao = Boolean(this.gtaoPassRef?.enabled);
     if (this.lastCloudTex && this.manaCloud) {
       const sz = this.manaCloud.renderTargetSize;
-      mat.uniforms.uCloudTexelSize.value.set(1 / sz.width, 1 / sz.height);
-      mat.uniforms.uHasCloud.value = 1.0;
+      if (deferToGtao) {
+        this.gtaoPassRef!.setCloudOverlay(this.lastCloudTex, 1 / sz.width, 1 / sz.height);
+        mat.uniforms.tCloud.value = null;
+        mat.uniforms.uHasCloud.value = 0.0;
+      } else {
+        this.gtaoPassRef?.setCloudOverlay(null);
+        mat.uniforms.tCloud.value = this.lastCloudTex;
+        mat.uniforms.uCloudTexelSize.value.set(1 / sz.width, 1 / sz.height);
+        mat.uniforms.uHasCloud.value = 1.0;
+      }
     } else {
+      this.gtaoPassRef?.setCloudOverlay(null);
+      mat.uniforms.tCloud.value = null;
       mat.uniforms.uHasCloud.value = 0.0;
     }
     if (this.renderToScreen) {
@@ -501,12 +470,13 @@ export class RenderPipeline {
     this.manaCloud?.setQualityTier(profile.tier);
     this.composer.addPass(this.scenePass);
 
-    // 2. Half-res GTAO contact shadows (reads sceneRt.depthTexture)
+    // 2. Half-res GTAO contact shadows (reads sceneRt.depthTexture; also composites volumetric clouds AFTER opaque AO!)
     this.gtaoPass = new GtaoContactPass(this.camera, this.depthTexture, rtW, rtH, {
       dirs: Math.max(1, profile.gtaoDirs),
       steps: Math.max(1, profile.gtaoSteps),
       maxDist: Math.max(80, profile.gtaoMaxDist),
     });
+    this.scenePass.gtaoPassRef = this.gtaoPass;
     this.composer.addPass(this.gtaoPass);
 
     // 3. Light optical DOF in HDR (reads sceneRt.depthTexture; High non-play shots only)

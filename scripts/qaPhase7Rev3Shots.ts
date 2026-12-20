@@ -97,6 +97,8 @@ async function main(): Promise<void> {
   mkdirSync(OUT_DIR, { recursive: true });
   loadBakedTerrainNode();
 
+  const isRev4 = process.argv.includes('--rev4');
+  const pfx = isRev4 ? '7c4_' : '7c3_';
   const filter = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   const want = (name: string): boolean => filter.length === 0 || filter.some((f) => name.includes(f));
 
@@ -168,39 +170,38 @@ async function main(): Promise<void> {
       return [w.x, w.y, w.z];
     };
 
-    // 1..4. Ground views (noon, dawn, sunset, night) — EXACT same camera as 7c2 for side-by-side comparison + nearby ambient clouds!
+    // 1..4. Ground views (noon, dawn, sunset, night) — EXACT same camera as 7c2/7c3 for side-by-side comparison!
     const groundCam: [number, number, number] = [spot.camX, spot.camY + 3.0, spot.camZ];
     const groundTgt: [number, number, number] = [pMed.x + 180, pMed.y - 260, pMed.z - 120];
-    if (want('ground_noon')) await capture('7c3_ground_noon.png', spot.t, 'noon', groundCam, groundTgt, 56);
-    if (want('ground_dawn')) await capture('7c3_ground_dawn.png', spot.t, 'dawn', groundCam, groundTgt, 56);
-    if (want('ground_sunset')) await capture('7c3_ground_sunset.png', spot.t, 'sunset', groundCam, groundTgt, 56);
+    if (want('ground_noon')) await capture(`${pfx}ground_noon.png`, spot.t, 'noon', groundCam, groundTgt, 56);
+    if (want('ground_dawn')) await capture(`${pfx}ground_dawn.png`, spot.t, 'dawn', groundCam, groundTgt, 56);
+    if (want('ground_sunset')) await capture(`${pfx}ground_sunset.png`, spot.t, 'sunset', groundCam, groundTgt, 56);
     if (want('ground_night')) {
       const nightTgt: [number, number, number] = [pNight.x + 180, pNight.y - 260, pNight.z - 120];
-      await capture('7c3_ground_night.png', tNight, 'dusk', groundCam, nightTgt, 56);
+      await capture(`${pfx}ground_night.png`, tNight, 'dusk', groundCam, nightTgt, 56);
     }
 
-    // 5..7. Far 2 km, 4 km, 6 km (EXACT same cameras as 7c2 for side-by-side comparison + ambient clouds!)
-    if (want('far_2km')) await capture('7c3_far_2km.png', spot.t, 'golden_hour', localW(pMed, 1180, -320, 1620), localW(pMed, 0, 20, 0), 50);
-    if (want('far_4km')) await capture('7c3_far_4km.png', spot.t, 'golden_hour', localW(pMed, 2360, -560, 3240), localW(pMed, 0, 20, 0), 50);
-    if (want('far_6km')) await capture('7c3_far_6km.png', spot.t, 'golden_hour', localW(pMed, 3540, -720, 4860), localW(pMed, 0, 20, 0), 50);
+    // 5..7. Far 2 km, 4 km, 6 km (EXACT same cameras as 7c2/7c3!)
+    if (want('far_2km')) await capture(`${pfx}far_2km.png`, spot.t, 'golden_hour', localW(pMed, 1180, -320, 1620), localW(pMed, 0, 20, 0), 50);
+    if (want('far_4km')) await capture(`${pfx}far_4km.png`, spot.t, 'golden_hour', localW(pMed, 2360, -560, 3240), localW(pMed, 0, 20, 0), 50);
+    if (want('far_6km')) await capture(`${pfx}far_6km.png`, spot.t, 'golden_hour', localW(pMed, 3540, -720, 4860), localW(pMed, 0, 20, 0), 50);
 
-    // 8. Straight up from underneath (wider fov=68 so both structured island cloud belly + drifting ambient cumulus cloud appear!)
+    // 8. Straight up from underneath (wider fov=68)
     if (want('underneath')) {
       const gUnder = getTerrainHeight(pMed.x + 40, pMed.z + 60, DEFAULT_SEED);
-      await capture('7c3_ground_underneath.png', spot.t, 'noon', [pMed.x + 40, gUnder + 2.5, pMed.z + 60], [pMed.x - 60, pMed.y, pMed.z - 40], 68);
+      await capture(`${pfx}ground_underneath.png`, spot.t, 'noon', [pMed.x + 40, gUnder + 2.5, pMed.z + 60], [pMed.x - 60, pMed.y, pMed.z - 40], 68);
     }
 
-    // 9. Entry frame 4 emerging (verifies ZERO woven-grid artifacts & clean depth-aware bilateral upsample around spires!)
+    // 9. Entry frame 4 emerging (verifies zero blue-noise grain & zero GTAO mist-edge grey halo!)
     if (want('entry_4')) {
       const dirX = 0.52;
       const dirZ = 0.854;
-      // Step cleanly inside first so hysteresis enters identically to live flight
-      await capture('7c3_entry_4_emerging.png', spot.t, 'golden_hour', localW(pMed, dirX * 406, 72, dirZ * 406), localW(pMed, -12, 92, -32), 52);
+      await capture(`${pfx}entry_4_emerging.png`, spot.t, 'golden_hour', localW(pMed, dirX * 406, 72, dirZ * 406), localW(pMed, -12, 92, -32), 52);
     }
 
-    // 10. Inside Gate & Cathedral close-up (verifies sharp pointed Gothic ogive arches & 12-spoke cathedral rose windows!)
-    if (want('inside_gate')) {
-      await capture('7c3_inside_gate.png', spot.t, 'golden_hour', localW(pMed, 0, 5.5, 292), localW(pMed, 0, 92, -45), 52);
+    // 10. Inside Gate & Cathedral close-up (rev3 only unless explicitly filtered)
+    if (!isRev4 && want('inside_gate')) {
+      await capture(`${pfx}inside_gate.png`, spot.t, 'golden_hour', localW(pMed, 0, 5.5, 292), localW(pMed, 0, 92, -45), 52);
     }
 
     console.log('Phase 7C rev3 screenshot capture complete.');

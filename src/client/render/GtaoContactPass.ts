@@ -12,6 +12,7 @@
  */
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
+import { CLOUD_BILATERAL_UPSAMPLE_GLSL } from '../world/ManaCloudShell';
 
 const FULLSCREEN_VERT = /* glsl */ `
   varying vec2 vUv;
@@ -209,18 +210,45 @@ const COMPOSITE_FRAG = /* glsl */ `
 
   uniform sampler2D tDiffuse;
   uniform sampler2D tAo;
+  uniform sampler2D tDepth;
+  uniform sampler2D tCloud;
+  uniform vec2 uCloudTexelSize;
+  uniform float uCameraNear;
+  uniform float uCameraFar;
+  uniform float uMaxDist;
+  uniform float uHasCloud;
   uniform vec3 uAoTint;
   varying vec2 vUv;
 
+  ${CLOUD_BILATERAL_UPSAMPLE_GLSL}
+
   void main() {
     vec4 base = texture2D(tDiffuse, vUv);
-    float ao = texture2D(tAo, vUv).r;
+    vec2 aoSample = texture2D(tAo, vUv).rg;
+    float rawD = texture2D(tDepth, vUv).r;
+    float ao = aoSample.r;
+    // Strict full-res sky & depth-edge rejection prevents half-res building GTAO from leaking a dark grey halo onto sky or spires!
+    if (rawD >= 0.99985) {
+      ao = 1.0;
+    } else {
+      float linZ = cloudLinearizeZ(rawD, uCameraNear, uCameraFar);
+      float aoZ = aoSample.g * uMaxDist;
+      float zEdge = smoothstep(max(6.0, linZ * 0.08), max(16.0, linZ * 0.22), abs(linZ - aoZ));
+      ao = mix(ao, 1.0, zEdge);
+    }
     // Preserve bright HDR emissives (lit windows, lamps, sun) untouched by AO
     float luma = dot(base.rgb, vec3(0.2126, 0.7152, 0.0722));
     float emissiveProtect = smoothstep(0.95, 1.8, luma);
     float finalAo = mix(ao, 1.0, emissiveProtect);
     vec3 aoFactor = mix(uAoTint, vec3(1.0), finalAo);
-    gl_FragColor = vec4(base.rgb * aoFactor, base.a);
+    vec3 col = base.rgb * aoFactor;
+
+    // Composite volumetric cloud / mist AFTER opaque contact AO so background building AO never darkens foreground mist!
+    if (uHasCloud > 0.5) {
+      vec4 cl = sampleCloudBilateral9(tCloud, tDepth, vUv, uCloudTexelSize, uCameraNear, uCameraFar);
+      col = col * cl.a + cl.rgb;
+    }
+    gl_FragColor = vec4(col, base.a);
   }
 `;
 
@@ -300,6 +328,13 @@ export class GtaoContactPass extends Pass {
       uniforms: {
         tDiffuse: { value: null },
         tAo: { value: this.blurRt.texture },
+        tDepth: { value: depthTexture },
+        tCloud: { value: null },
+        uCloudTexelSize: { value: new THREE.Vector2(1 / 960, 1 / 540) },
+        uCameraNear: { value: camera.near },
+        uCameraFar: { value: camera.far },
+        uMaxDist: { value: opts?.maxDist ?? 360 },
+        uHasCloud: { value: 0.0 },
         uAoTint: { value: new THREE.Color(0x161426) },
       },
       vertexShader: FULLSCREEN_VERT,
@@ -313,12 +348,20 @@ export class GtaoContactPass extends Pass {
 
   public setDepthTexture(depthTexture: THREE.DepthTexture): void {
     this.gtaoMat.uniforms.tDepth.value = depthTexture;
+    this.compMat.uniforms.tDepth.value = depthTexture;
+  }
+
+  public setCloudOverlay(cloudTex: THREE.Texture | null, texelW = 1 / 960, texelH = 1 / 540): void {
+    this.compMat.uniforms.tCloud.value = cloudTex;
+    this.compMat.uniforms.uHasCloud.value = cloudTex ? 1.0 : 0.0;
+    (this.compMat.uniforms.uCloudTexelSize.value as THREE.Vector2).set(texelW, texelH);
   }
 
   public setParams(dirs: number, steps: number, maxDist: number): void {
     this.gtaoMat.uniforms.uDirs.value = dirs;
     this.gtaoMat.uniforms.uSteps.value = steps;
     this.gtaoMat.uniforms.uMaxDist.value = maxDist;
+    this.compMat.uniforms.uMaxDist.value = maxDist;
   }
 
   public setUnderwater(underwater: boolean): void {
@@ -356,8 +399,10 @@ export class GtaoContactPass extends Pass {
     renderer.setRenderTarget(this.blurRt);
     this.fsQuad.render(renderer);
 
-    // 3. Full-res HDR composite
+    // 3. Full-res HDR composite (opaque contact AO + optional post-AO 9-tap bilateral cloud composite!)
     this.compMat.uniforms.tDiffuse.value = readBuffer.texture;
+    this.compMat.uniforms.uCameraNear.value = this.camera.near;
+    this.compMat.uniforms.uCameraFar.value = this.camera.far;
     this.fsQuad.material = this.compMat;
     if (this.renderToScreen) {
       renderer.setRenderTarget(null);

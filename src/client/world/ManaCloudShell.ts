@@ -1,29 +1,28 @@
 /**
- * Phase 7C rev3 — Volumetric 3D Mana Cloud Shell & Shared Wind-Drifting Cumulus Sky Renderer.
+ * Phase 7C rev4 — Volumetric 3D Mana Cloud Shell & Shared Wind-Drifting Cumulus Sky Renderer.
  *
- * Architecture:
- *  - Encapsulates Nghịch Thiên thành inside a single colossal (~1.16 km wide x ~780 m tall)
- *    asymmetric Cumulus Congestus cloud that rides with the floating island (NOT drifting with sky wind).
- *  - Renders 6 smaller ambient Cumulus clouds (varied sizes 280–580 m, varied shapes/seeds/altitudes)
- *    using the EXACT SAME volumetric shader, 3D textures, lighting & bilateral upsample pass, drifting
- *    continuously with `SkyAtmosphere`'s exact wind vector (`-normalize(0.95, 0.31)` at `20 m/s`).
- *  - Precomputes a compact `64 x 40 x 64` hardware-trilinear 3D SDF volume (`uSdfVolume`, 640 KB, L2-cached):
- *      - `R`: 26-lobe smoothly-fused asymmetric Cumulus Congestus macro SDF (wide flat turbulent base,
- *             cascading stepped shelves, single dominant convective crown — zero separate balls / twin ears!)
- *      - `G`: 360-degree "Eye of the Storm" amphitheater cloud wall + boiling cloud floor SDF
- *      - `B`: 18-lobe ambient fair-weather/congestus cumulus macro SDF (shared by the 6 wind clouds)
- *      - `A`: Normalized vertical cloud height fraction `hFrac` (0 at condensation base, 1 at crown)
- *  - Lighting: 4-octave Wrenninge/Schneider multi-scattering approximation (keeps lobe cores softly warm-lit
- *    instead of dark spheres at sunset!), Beer-Powder crevice highlight, dual-lobe Henyey-Greenstein phase,
- *    bloom-safe noon radiance calibration (zero glowing white halo around clouds at noon!), live `SkyAtmosphere`
- *    cloud colors, exact `applyAerialPerspective`, and subtle toggleable nighttime arcane rune shimmer inside
- *    the island cloud core.
- *  - Image quality: `64 x 64` procedural tileable Blue-Noise ray jitter (eliminates periodic IGN grid
- *    pattern!) + adaptive empty-space stride + front-to-back radiative transfer blending for overlapping
- *    clouds in a single half-res HDR target, upsampled via depth- & transmittance-aware joint bilateral
- *    filtering in `RenderPipeline.ts` (zero grid pattern, zero spire bleed, zero motion ghosting!).
+ * Key properties:
+ *  - Encapsulates Nghịch Thiên thành inside a wide flat-bottomed asymmetric Cumulus Congestus cloud
+ *    (~1.34 km wide x ~760 m tall — genuinely wider than tall, flat darker base, uneven billowing summits,
+ *    zero "two eyes" hollows) that moves with the floating island (NOT drifting with sky wind).
+ *  - Renders 14 seeded whole-sky ambient Cumulus clouds (sizes spanning 220 m to 1.22 km, including 3 huge
+ *    cumulus congestus clouds comparable to the island cloud so the island is NOT the only huge cloud!)
+ *    across 3 distinct baked cloud shape archetypes (`R`, `B`, `A` channels of `uSdfVolume` — 0 extra VRAM!),
+ *    all using the EXACT SAME volumetric shader, textures, multi-scattering lighting & bilateral upsample pass,
+ *    drifting continuously with `SkyAtmosphere`'s sky wind (`-normalize(0.95, 0.31)` with altitude wind shear).
+ *  - Lighting:
+ *      - Noon tonal parity: sunlit crowns and sun-facing faces of BOTH the island cloud and ambient clouds
+ *        gleam bright natural white (`<= 1.00` HDR, zero white bloom halo!), while only the flat underside
+ *        (`hFrac < 0.24`) and shaded back flanks turn cool blue-grey.
+ *      - Sunset & dawn contrast: dramatic warm coral-peach-gold sunlit crowns & sun-facing rims contrasting
+ *        sharply against pure cool indigo-violet-grey shadowed undersides (zero muddy brown!), plus backlit
+ *        golden silver lining when looking toward the sun.
+ *  - Clean upsampling (`CLOUD_BILATERAL_UPSAMPLE_GLSL`): 9-tap depth- & transmittance-aware joint bilateral
+ *    filter removes blue-noise grain smoothly with zero temporal ghosting and zero spire halo bleed;
+ *    composited AFTER `GtaoContactPass` so background building AO never darkens foreground cloud mist.
  */
 import * as THREE from 'three';
+import { DEFAULT_SEED } from '@shared/constants';
 import { MANA_CLOUD_CENTER_Y, MANA_CLOUD_HALF_EXTENTS } from '@shared/citadelLayout';
 import type { QualityTier } from '../core/QualityManager';
 import { AERIAL_PERSPECTIVE_GLSL, type SharedAerialUniforms } from '../render/SceneMaterialPatcher';
@@ -34,6 +33,73 @@ export interface CloudSkyBindings {
   readonly shadow: { value: THREE.Color };
 }
 
+/**
+ * Shared 9-tap joint depth- & transmittance-aware bilateral upsample GLSL snippet used by both
+ * `GtaoContactPass` (when GTAO is active — compositing clouds AFTER opaque contact AO!) and
+ * `SceneDepthRenderPass` (fallback when GTAO is disabled).
+ *
+ * Eliminates half-res blue-noise grain smoothly with ZERO motion ghosting and ZERO foreground spire bleed!
+ */
+export const CLOUD_BILATERAL_UPSAMPLE_GLSL = /* glsl */ `
+float cloudLinearizeZ(float d, float n, float f) {
+  if (d >= 0.99999) return f;
+  float z = d * 2.0 - 1.0;
+  return (2.0 * n * f) / max(1e-4, f + n - z * (f - n));
+}
+
+vec4 sampleCloudBilateral9(
+  sampler2D tCloud,
+  sampler2D tDepth,
+  vec2 uv,
+  vec2 texel,
+  float camNear,
+  float camFar
+) {
+  vec4 c0 = texture2D(tCloud, uv);
+  // Fast skip for clear sky / geometry pixels strictly outside every cloud bounding box
+  if (c0.a > 0.999 && dot(c0.rgb, c0.rgb) < 1e-7) {
+    vec4 cx = texture2D(tCloud, uv + vec2(texel.x * 1.4, 0.0));
+    vec4 cy = texture2D(tCloud, uv + vec2(0.0, texel.y * 1.4));
+    vec4 cx2 = texture2D(tCloud, uv - vec2(texel.x * 1.4, 0.0));
+    vec4 cy2 = texture2D(tCloud, uv - vec2(0.0, texel.y * 1.4));
+    if (cx.a > 0.999 && cy.a > 0.999 && cx2.a > 0.999 && cy2.a > 0.999) return c0;
+  }
+
+  float z0 = cloudLinearizeZ(texture2D(tDepth, uv).r, camNear, camFar);
+  bool isSky = z0 >= camFar * 0.95;
+  float zScale = max(10.0, z0 * 0.045);
+  float alphaSharp = isSky ? 1.35 : 4.2;
+
+  // 9-tap rotated 2-ring kernel averages out half-res blue-noise completely on wispy sky edges
+  // while strict depth-edge rejection keeps building/spire silhouettes razor-sharp!
+  vec2 offs[8];
+  offs[0] = vec2( 0.92,  0.32);
+  offs[1] = vec2(-0.32,  0.92);
+  offs[2] = vec2(-0.92, -0.32);
+  offs[3] = vec2( 0.32, -0.92);
+  offs[4] = vec2( 1.55, -0.78);
+  offs[5] = vec2( 0.78,  1.55);
+  offs[6] = vec2(-1.55,  0.78);
+  offs[7] = vec2(-0.78, -1.55);
+
+  float cWeight = isSky ? 1.15 : 1.65;
+  vec4 acc = c0 * cWeight;
+  float wSum = cWeight;
+  for (int i = 0; i < 8; i++) {
+    vec2 suv = clamp(uv + offs[i] * texel, vec2(0.001), vec2(0.999));
+    vec4 cs = texture2D(tCloud, suv);
+    float zs = cloudLinearizeZ(texture2D(tDepth, suv).r, camNear, camFar);
+    float wd = exp(-abs(z0 - zs) / zScale);
+    float wa = exp(-abs(c0.a - cs.a) * alphaSharp);
+    float wr = i < 4 ? (isSky ? 1.00 : 0.90) : (isSky ? 0.65 : 0.48);
+    float w = wd * wa * wr;
+    acc += cs * w;
+    wSum += w;
+  }
+  return acc / wSum;
+}
+`;
+
 // ------------------------------------------------------------------------------- deterministic 3D noise helpers
 
 function hash3(ix: number, iy: number, iz: number, seed: number): number {
@@ -42,7 +108,6 @@ function hash3(ix: number, iy: number, iz: number, seed: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
 }
 
-/** Tileable 3D cellular Worley F1 (inverted: 1 at cell centres, 0 at cell boundaries -> cumulus billows!). */
 function worley3Tile(x: number, y: number, z: number, period: number, seed: number): number {
   const gx = x * period;
   const gy = y * period;
@@ -116,13 +181,7 @@ function fbm3Tile(x: number, y: number, z: number, baseP: number, octaves: numbe
   return sum / norm;
 }
 
-/**
- * Generates a tileable 64^3 RGBA 3D Perlin-Worley volumetric cloud noise texture ONCE at init (1 MB VRAM):
- *   R: Low-frequency Perlin-Worley cumulus billowing (macro envelope & deep canyons)
- *   G: Mid-frequency multi-octave Worley FBM (0.625 / 0.25 / 0.125 cauliflower puffs)
- *   B: High-frequency Worley FBM (fine ragged wispy edge erosion & underside cellular pockets)
- *   A: Smooth low-frequency turbulent curl warp
- */
+/** Tileable 64^3 RGBA 3D Perlin-Worley volumetric cloud noise texture (1 MB VRAM). */
 function generateCumulusVolume3D(): THREE.Data3DTexture {
   const N = 64;
   const data = new Uint8Array(N * N * N * 4);
@@ -139,7 +198,6 @@ function generateCumulusVolume3D(): THREE.Data3DTexture {
         const w8 = worley3Tile(fx, fy, fz, 8, 307);
         const w16 = worley3Tile(fx, fy, fz, 16, 409);
 
-        // Schneider Perlin-Worley remap: remap(perlin, 0, 1, wFbm, 1) -> rich cumulus puffs!
         const wFbmLow = w4 * 0.625 + w8 * 0.25 + w16 * 0.125;
         const perlinWorley = Math.max(0, Math.min(1, wFbmLow + perlin * (1 - wFbmLow * 0.68)));
         const midWorley = w8 * 0.65 + w16 * 0.35;
@@ -167,16 +225,11 @@ function generateCumulusVolume3D(): THREE.Data3DTexture {
   return tex;
 }
 
-/**
- * Generates a genuine tileable 64x64 isotropic Blue-Noise texture ONCE at startup (4 KB VRAM).
- * Uses toroidal Gaussian-energy iterative rank-swapping (Void-and-Cluster style) so jitter has
- * ZERO 2x2 diagonal screen-door grid patterns when upsampled from half-resolution!
- */
+/** Genuine tileable 64x64 isotropic Blue-Noise texture (4 KB VRAM). */
 function generateBlueNoise64(): THREE.DataTexture {
   const N = 64;
   const total = N * N;
   const vals = new Float32Array(total);
-  // Seeded deterministic PRNG (Mulberry32)
   let s = 0x9e3779b9;
   const rand = (): number => {
     s = (s + 0x6d2b79f5) | 0;
@@ -185,7 +238,6 @@ function generateBlueNoise64(): THREE.DataTexture {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
   for (let i = 0; i < total; i++) vals[i] = (i + 0.5) / total;
-  // Fisher-Yates shuffle
   for (let i = total - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
     const tmp = vals[i];
@@ -193,11 +245,9 @@ function generateBlueNoise64(): THREE.DataTexture {
     vals[j] = tmp;
   }
 
-  // 2 passes of toroidal local high-pass repulsion (pushes similar values apart -> genuine blue spectrum!)
   const tmp = new Float32Array(total);
   const blur = new Float32Array(total);
   for (let iter = 0; iter < 6; iter++) {
-    // 5x5 toroidal box blur approximation of low-frequency energy
     for (let y = 0; y < N; y++) {
       for (let x = 0; x < N; x++) {
         let sum = 0;
@@ -210,7 +260,6 @@ function generateBlueNoise64(): THREE.DataTexture {
         blur[y * N + x] = sum / 25;
       }
     }
-    // Subtract low-frequency bias and re-normalize to uniform [0..1] rank distribution
     for (let i = 0; i < total; i++) {
       tmp[i] = vals[i] - blur[i] * 0.72 + (rand() - 0.5) * 0.015;
     }
@@ -240,77 +289,97 @@ function generateBlueNoise64(): THREE.DataTexture {
   return tex;
 }
 
+// ------------------------------------------------------------------------------- 3 distinct baked cumulus archetypes
+
 /**
- * 26 multi-scale fused cumulus puffs defining the giant Nghịch Thiên Cumulus Congestus cloud:
- *   - 9 broad flattened condensation-deck lobes (unified flat-bottomed cloud blanket ~1.16 km wide)
- *   - 9 cascading mid-altitude billowing shoulders
- *   - 8 multi-scale convective crown puffs rising to ONE dominant asymmetric peak (ZERO twin ears / isolated balls!)
+ * Archetype A (`R` channel — Island Cumulus Congestus & large ambient storm clouds):
+ *   - Wide, unmistakably flat-bottomed horizontal cumulus deck (~1.42 km wide vs ~670 m tall -> ~2.1:1 wider than tall!)
+ *   - Sculpted multi-turret asymmetric cumulus congestus skyline (offset main turret + distinct secondary east turret
+ *     + stepped flanking shelves -> NOT a symmetric triangle, NOT round, ZERO "two eyes" hollows!)
  */
-const ISLAND_CONGESTUS_PUFFS: readonly [number, number, number, number, number][] = [
-  // [cx, cy, cz, radius, ySquash]
-  // 1. Unified broad flat-bottomed condensation deck
-  [ -10, -150,  -15, 315, 1.55],
-  [ 220, -165,   95, 255, 1.60],
-  [-235, -160,  110, 250, 1.58],
-  [ 195, -170, -185, 245, 1.62],
-  [-205, -155, -165, 265, 1.55],
-  [  20, -165,  225, 235, 1.62],
-  [ -35, -170, -245, 225, 1.62],
-  [ 320, -185,  -30, 195, 1.72],
-  [-325, -180,  -15, 195, 1.72],
-  // 2. Cascading mid-altitude cumulus shoulders (bridge base smoothly into upper body!)
-  [ -25,  -15,  -20, 275, 1.18],
-  [ 165,  -35,   75, 215, 1.24],
-  [-175,  -20,   55, 215, 1.20],
-  [ 140,  -45, -135, 200, 1.25],
-  [-155,  -15, -130, 215, 1.18],
-  [  15,  -45,  160, 190, 1.28],
-  [ 260,  -85,  130, 150, 1.38],
-  [-265,  -75,  125, 145, 1.35],
-  [ -90,   65,  -75, 225, 1.05],
-  // 3. Asymmetric single dominant convective crown + smaller cascading flank turrets (NO twin ears!)
-  [ -55,  150,  -55, 220, 0.96],
-  [  75,   95,  -25, 175, 1.04],
-  [-145,   95,   15, 160, 1.06],
-  [  15,  110,   65, 155, 1.06],
-  [ -75,  245,  -65, 170, 0.94], // Dominant single convective summit (covers +362 m Belfry spire!)
-  [ -20,  215,  -20, 130, 0.98], // Asymmetric billowing shoulder off main summit
-  [-120,  185,  -95, 120, 1.02], // Trailing secondary cauliflower head
-  [  45,  165,  -85, 110, 1.05], // Lower cascading east turret
+const ARCHETYPE_A_PUFFS: readonly [number, number, number, number, number][] = [
+  // 1. Broad wide flat-bottomed horizontal condensation deck (wider along X than Z, clearly wider than tall!)
+  [ -20, -170,   -5, 345, 1.92],
+  [ 300, -185,   55, 290, 1.96],
+  [-315, -180,   75, 290, 1.96],
+  [ 265, -190, -195, 270, 2.00],
+  [-270, -180, -185, 285, 1.98],
+  [  20, -185,  245, 250, 2.02],
+  [ -35, -190, -255, 240, 2.02],
+  [ 495, -200,  -15, 235, 2.12], // Long east horizontal shelf apron -> unmistakable wide cumulus silhouette!
+  [-485, -195,   25, 230, 2.12], // Long west horizontal shelf apron
+  [ 160, -195,  305, 200, 2.08],
+  // 2. Stepped mid-altitude horizontal cloud shoulders (broad billowing bank, zero concave pits!)
+  [ -60,  -45,  -25, 280, 1.42],
+  [ 225,  -55,   35, 245, 1.46],
+  [-255,  -60,   45, 235, 1.48],
+  [ 160,  -75, -155, 215, 1.50],
+  [-195,  -50, -145, 225, 1.44],
+  [  10,  -70,  165, 205, 1.54],
+  [ 385, -110,   55, 180, 1.68],
+  [-375, -105,   75, 175, 1.68],
+  // 3. Asymmetric multi-turret cumulus congestus crowns (3 uneven stepped towers, NOT a single smooth pyramid!)
+  [ -95,   95,  -45, 235, 1.12], // Broad solid west-center main tower trunk (encloses cathedral spire!)
+  [ -85,  215,  -55, 190, 1.04], // Tallest asymmetric main cauliflower turret (reaches +395 m)
+  [ -15,  140,   20, 170, 1.18], // Smooth front-south cumulus bulge (zero eye pits!)
+  [ 220,   80,   15, 185, 1.16], // Distinct secondary east turret (breaks triangular symmetry!)
+  [ 265,  165,  -10, 145, 1.08], // Secondary east upper cauliflower crown!
+  [-295,   35,   45, 165, 1.24], // Lower west stepped turret
+  [ 390,  -15,  -35, 150, 1.34], // Low trailing east shoulder puff
+  [-190,  115,  -85, 140, 1.14], // North-west stepped buttress puff
 ];
 
 /**
- * 18 multi-scale fused puffs for the ambient wind-drifting sky cumulus clouds (same cloud family,
- * natural broad fair-weather/congestus silhouette with flat darker condensation base + ragged billowing crown).
+ * Archetype B (`B` channel — Wide Elongated Cumulus Mediocris / Shelf Cloud):
+ *   - Much wider along X than Z, lower flat profile with 3 staggered uneven cumulus humps across its span!
  */
-const AMBIENT_CUMULUS_PUFFS: readonly [number, number, number, number, number][] = [
-  // Broad flat base shelf (normalized to the same [-740..740] box, then scaled per ambient cloud!)
-  [   0, -165,    0, 315, 1.62],
-  [ 230, -180,   75, 240, 1.68],
-  [-240, -175,   65, 235, 1.68],
-  [ 160, -185, -175, 220, 1.72],
-  [-185, -175, -155, 230, 1.68],
-  [  35, -185,  205, 210, 1.72],
-  [-320, -195,  -40, 175, 1.78],
-  [ 315, -195,  -55, 170, 1.78],
-  // Billowing mid-tier shoulders
-  [ -20,  -30,  -10, 265, 1.18],
-  [ 155,  -55,   45, 200, 1.28],
-  [-165,  -45,   35, 195, 1.24],
-  [  95,  -60, -125, 185, 1.30],
-  [-115,  -40, -110, 195, 1.24],
-  // Asymmetric main cumulus head + secondary stepped puff
-  [ -45,  105,  -35, 215, 1.00],
-  [  95,   55,   15, 160, 1.08],
-  [-135,   45,   -5, 145, 1.10],
-  [ -65,  195,  -45, 155, 0.96],
-  [  20,  155,  -15, 120, 1.04],
+const ARCHETYPE_B_PUFFS: readonly [number, number, number, number, number][] = [
+  [   0, -175,    0, 320, 1.85],
+  [ 320, -190,   40, 250, 1.92],
+  [-335, -185,  -30, 245, 1.92],
+  [ 480, -210,  -25, 185, 2.05],
+  [-470, -205,   45, 180, 2.05],
+  [ 125, -190,  195, 210, 1.95],
+  [-140, -190, -190, 215, 1.95],
+  [  60,  -55,   15, 255, 1.38],
+  [ 255,  -80,   10, 195, 1.48],
+  [-220,  -65,  -20, 205, 1.45],
+  [ 115,   55,   20, 185, 1.18], // Right-offset main dome
+  [-175,   35,  -15, 160, 1.22], // Left-offset secondary dome
+  [ 295,    5,   25, 135, 1.32], // Far-right shoulder puff
+  [ 145,  145,   10, 130, 1.10], // Uneven crest peak
+  [ -35,   95,  -30, 140, 1.18], // Mid-bridge puff
 ];
 
 /**
- * Precomputes the static multi-scale Cumulus Congestus SDF (`R`), Eye-of-the-Storm amphitheater
- * cloud wall SDF (`G`), Ambient Cumulus SDF (`B`), and vertical height fraction (`A`) into a compact
- * `64 x 40 x 64` hardware-trilinear 3D texture (640 KB VRAM, fits cleanly in GPU L2 cache).
+ * Archetype C (`A` channel — Asymmetric Leaning Cumulus Tower with Long Trailing Tail):
+ *   - Dramatic wind-sheared cumulus congestus: steep towering front column on one side, long flat low tail on the other!
+ */
+const ARCHETYPE_C_PUFFS: readonly [number, number, number, number, number][] = [
+  [ -95, -165,  -15, 310, 1.75],
+  [ 180, -185,   55, 260, 1.85],
+  [ 395, -205,   80, 215, 1.98], // Long trailing downwind shelf tail
+  [-320, -185,  -45, 235, 1.82],
+  [ -50, -185,  220, 210, 1.90],
+  [ -80, -185, -230, 215, 1.90],
+  [-120,  -20,  -20, 275, 1.24],
+  [ 105,  -65,   35, 225, 1.42],
+  [ 290, -115,   60, 175, 1.60],
+  [-145,  110,  -30, 225, 1.05], // Steep leaning front tower
+  [ -15,   55,   20, 185, 1.20],
+  [-175,  225,  -40, 175, 0.98], // Towering front crown
+  [ -75,  180,  -10, 145, 1.06],
+  [  90,   10,   45, 145, 1.32],
+  [-265,   65,  -55, 145, 1.22],
+];
+
+/**
+ * Precomputes 4 SDF channels into a compact `64 x 40 x 64` L2-cached 3D texture (640 KB VRAM):
+ *   R: Archetype A (Island Cumulus Congestus & huge sky congestus)
+ *   G: Eye-of-the-Storm 360-degree towering amphitheater cloud wall + boiling cloud floor
+ *   B: Archetype B (Wide elongated multi-hump cumulus shelf)
+ *   A: Archetype C (Asymmetric leaning wind-sheared cumulus tower with trailing tail)
+ * (`hFrac` is computed in 1 ALU instruction in the shader -> frees channel A for a 3rd cloud species!)
  */
 function generateBakedCloudSdf3D(): THREE.Data3DTexture {
   const NX = 64;
@@ -327,6 +396,20 @@ function generateBakedCloudSdf3D(): THREE.Data3DTexture {
     return b * (1 - h) + a * h - k * h * (1 - h);
   };
 
+  const evalPuffs = (
+    puffs: readonly [number, number, number, number, number][],
+    px: number, py: number, pz: number,
+    kBase: number, kTop: number,
+    splitIdx: number,
+  ): number => {
+    let d = 1e5;
+    for (let i = 0; i < puffs.length; i++) {
+      const [lx, ly, lz, lr, ys] = puffs[i];
+      d = sminCpu(d, Math.hypot(px - lx, (py - ly) * ys, pz - lz) - lr, i < splitIdx ? kBase : kTop);
+    }
+    return d;
+  };
+
   let ptr = 0;
   for (let iz = 0; iz < NZ; iz++) {
     const pz = ((iz + 0.5) / NZ * 2 - 1) * bz;
@@ -336,27 +419,21 @@ function generateBakedCloudSdf3D(): THREE.Data3DTexture {
       const uy = (iy + 0.5) / NY;
       const wallBot = (-345.0 - py) * 1.25;
       const floorTop = (py + 68.0) * 1.35;
-      const hFrac = Math.max(0, Math.min(1, (py + 335.0) / 685.0));
       for (let ix = 0; ix < NX; ix++) {
         const px = ((ix + 0.5) / NX * 2 - 1) * bx;
         const ux = (ix + 0.5) / NX;
 
-        // Baked low-frequency macro atmospheric carving (breaks any remaining spherical symmetry!)
-        const macroN = fbm3Tile(ux, uy, uz, 3, 2, 701) - 0.5;
-        const baseUndul = (worley3Tile(ux, 0.25, uz, 4, 811) - 0.5) * 44.0;
-        const baseCutIsland = (-332.0 + baseUndul - py) * 1.32;
-        const baseCutAmb = (-338.0 - baseUndul * 0.85 - py) * 1.32;
+        const macroN = fbm3Tile(ux, uy, uz, 3, 2, 709) - 0.5;
+        const baseUndul = (worley3Tile(ux, 0.25, uz, 4, 821) - 0.5) * 26.0;
+        const baseCutA = (-316.0 + baseUndul - py) * 1.55;
+        const baseCutB = (-320.0 - baseUndul * 0.85 - py) * 1.55;
+        const baseCutC = (-318.0 + baseUndul * 0.70 - py) * 1.55;
 
-        // 1. Island Cumulus Congestus (26 smoothly fused multi-scale puffs)
-        let dCloud = 1e5;
-        for (let i = 0; i < ISLAND_CONGESTUS_PUFFS.length; i++) {
-          const [lx, ly, lz, lr, ys] = ISLAND_CONGESTUS_PUFFS[i];
-          const kBlend = i < 9 ? 130.0 : i < 18 ? 108.0 : 92.0;
-          dCloud = sminCpu(dCloud, Math.hypot(px - lx, (py - ly) * ys, pz - lz) - lr, kBlend);
-        }
-        dCloud = Math.max(dCloud + macroN * 64.0, baseCutIsland);
+        const dA = Math.max(evalPuffs(ARCHETYPE_A_PUFFS, px, py, pz, 124.0, 80.0, 10) + macroN * 52.0, baseCutA);
+        const dB = Math.max(evalPuffs(ARCHETYPE_B_PUFFS, px, py, pz, 132.0, 88.0, 7) - macroN * 54.0, baseCutB);
+        const dC = Math.max(evalPuffs(ARCHETYPE_C_PUFFS, px, py, pz, 128.0, 84.0, 6) + macroN * 56.0, baseCutC);
 
-        // 2. 360-degree Eye-of-the-Storm towering cloud wall + boiling cloud floor SDF
+        // Eye-of-the-Storm 360-degree towering amphitheater cloud wall + boiling cloud floor
         const rH = Math.hypot(px, pz);
         const ang = Math.atan2(pz, px);
         const rimHeight = 258.0 + 44.0 * Math.sin(ang * 3.0 + 0.6) + 26.0 * Math.cos(ang * 5.0 - 1.1);
@@ -366,19 +443,10 @@ function generateBakedCloudSdf3D(): THREE.Data3DTexture {
         const floorSdf = Math.max(rH - 645.0, Math.max(floorTop, wallBot));
         const dEye = sminCpu(wallSdf, floorSdf, 62.0) + macroN * 48.0;
 
-        // 3. Ambient wind-drifting cumulus cloud (18 smoothly fused puffs)
-        let dAmb = 1e5;
-        for (let i = 0; i < AMBIENT_CUMULUS_PUFFS.length; i++) {
-          const [lx, ly, lz, lr, ys] = AMBIENT_CUMULUS_PUFFS[i];
-          const kBlend = i < 8 ? 132.0 : 102.0;
-          dAmb = sminCpu(dAmb, Math.hypot(px - lx, (py - ly) * ys, pz - lz) - lr, kBlend);
-        }
-        dAmb = Math.max(dAmb - macroN * 58.0, baseCutAmb);
-
-        data[ptr++] = Math.max(0, Math.min(255, Math.round((dCloud / 760.0 + 0.5) * 255)));
+        data[ptr++] = Math.max(0, Math.min(255, Math.round((dA / 760.0 + 0.5) * 255)));
         data[ptr++] = Math.max(0, Math.min(255, Math.round((dEye / 760.0 + 0.5) * 255)));
-        data[ptr++] = Math.max(0, Math.min(255, Math.round((dAmb / 760.0 + 0.5) * 255)));
-        data[ptr++] = Math.round(hFrac * 255);
+        data[ptr++] = Math.max(0, Math.min(255, Math.round((dB / 760.0 + 0.5) * 255)));
+        data[ptr++] = Math.max(0, Math.min(255, Math.round((dC / 760.0 + 0.5) * 255)));
       }
     }
   }
@@ -415,10 +483,11 @@ uniform mat4 uInvProj;
 
 uniform vec3 uCloudPos;
 uniform vec2 uCloudRot; // (cosY, sinY)
-uniform vec3 uCloudScale; // (1,1,1) for island; smaller varied scales for ambient cumulus clouds
-uniform vec3 uNoiseOffset; // distinct per-cloud 3D noise offset so every cloud has unique billowing!
+uniform vec3 uCloudScale; // (1,1,1) for island; varied scales (including negative X flip!) for ambient clouds
+uniform vec3 uNoiseOffset;
+uniform float uArchetype; // 0 = A (island / large congestus), 1 = B (wide shelf), 2 = C (leaning tower)
 uniform float uIsAmbient; // 0 = island cloud shell, 1 = wind-drifting ambient cumulus cloud
-uniform float uOpacityFade; // smooth fade near toroidal field boundary / island exclusion zone
+uniform float uOpacityFade;
 uniform float uTime;
 uniform float uEyeOpen; // 0 = solid exterior cumulus, 1 = hollow eye-of-the-storm interior (island only)
 uniform float uWallClose; // 0..1 peak inside transition wall to ensure opaque seamless handoff
@@ -472,59 +541,53 @@ vec4 sampleSdfTex(vec3 p) {
 }
 
 float evalSdfFromTex(vec4 sd) {
-  float baseSdf = uIsAmbient > 0.5 ? sd.b : mix(sd.r, sd.g, uEyeOpen);
-  return (baseSdf - 0.5) * 760.0;
+  float ch = uArchetype < 0.5 ? sd.r : (uArchetype < 1.5 ? sd.b : sd.a);
+  if (uIsAmbient < 0.5 && uEyeOpen > 0.001) {
+    ch = mix(sd.r, sd.g, uEyeOpen);
+  }
+  return (ch - 0.5) * 760.0;
 }
 
-// Fast single-tap macro density used for directional sun optical-depth estimate
 float sampleCloudCheap(vec3 p, vec3 drift) {
   vec4 sd = sampleSdfTex(p);
   float sdf = evalSdfFromTex(sd);
   if (sdf > 190.0) return 0.0;
-  vec4 nBase = texture(uVolume, p * 0.00125 + drift + uNoiseOffset);
-  float macroBillow = (nBase.r - 0.44) * 265.0 + (nBase.g - 0.5) * 78.0;
+  vec4 nBase = texture(uVolume, p * 0.00120 + drift + uNoiseOffset);
+  float macroBillow = (nBase.r - 0.44) * 255.0 + (nBase.g - 0.5) * 76.0;
   float shape = clamp(-(sdf - macroBillow) / 148.0, 0.0, 1.0);
-  return shape * shape * 0.038;
+  return shape * shape * 0.036;
 }
 
-// High-detail cumulus density with Schneider height-varying wispy remap erosion (fluffy tops + structured underside!)
 float sampleCloudDensity(vec3 p, vec3 drift, out float hFrac, out float rawSdf, out float billowShade) {
   vec4 sd = sampleSdfTex(p);
-  hFrac = sd.a;
+  hFrac = clamp((p.y + 336.0) * 0.00145, 0.0, 1.0);
   rawSdf = evalSdfFromTex(sd);
   billowShade = 0.5;
   if (rawSdf > 195.0) return 0.0;
 
-  // Curl-warped macro Perlin-Worley shape carves deep irregular cumulus canyons & wispy aprons
-  vec4 nBase = texture(uVolume, p * 0.00125 + drift + uNoiseOffset);
-  float macroBillow = (nBase.r - 0.44) * 265.0 + (nBase.g - 0.5) * 82.0;
-  float shape = clamp(-(rawSdf - macroBillow) / 150.0, 0.0, 1.0);
+  vec4 nBase = texture(uVolume, p * 0.00120 + drift + uNoiseOffset);
+  float macroBillow = (nBase.r - 0.44) * 255.0 + (nBase.g - 0.5) * 76.0;
+  float shape = clamp(-(rawSdf - macroBillow) / 148.0, 0.0, 1.0);
   if (shape <= 0.004) return 0.0;
 
-  // Height-dependent detail topology (threejs-volumetric-clouds contract):
-  //   - Bottom underside (hFrac < 0.25): sculpted multi-scale cumulus belly billows & crevices!
-  //   - Upper crown (hFrac > 0.35): puffy multi-scale fractured cauliflower billows -> ragged wispy edges!
   float detNoise = nBase.g * 0.58 + nBase.b * 0.42;
   if (uHighDetail > 0.5) {
-    vec3 curlShift = vec3(nBase.a - 0.5, (nBase.r - 0.5) * 0.4, 0.5 - nBase.a) * mix(0.16, 0.09, hFrac);
-    vec4 nDet = texture(uVolume, p * 0.0032 + drift * 2.0 + uNoiseOffset * 1.7 + curlShift);
+    vec3 curlShift = vec3(nBase.a - 0.5, (nBase.r - 0.5) * 0.4, 0.5 - nBase.a) * mix(0.15, 0.09, hFrac);
+    vec4 nDet = texture(uVolume, p * 0.00315 + drift * 2.0 + uNoiseOffset * 1.7 + curlShift);
     detNoise = mix(nBase.g * 0.55 + nBase.b * 0.45, nDet.g * 0.56 + nDet.b * 0.44, 0.72);
   }
-  // Sculpted cumulus underside mammatus/billow pocket index (120 m + 45 m cellular clouds — zero flat grey slab!)
   billowShade = clamp(smoothstep(0.22, 0.78, nBase.g * 0.48 + detNoise * 0.52), 0.0, 1.0);
 
   float bottomMod = 1.0 - mix(nBase.g, detNoise, 0.55);
   float topMod = detNoise * detNoise * 0.85 + (1.0 - detNoise) * 0.32;
-  float detailMod = mix(bottomMod, topMod, smoothstep(0.08, 0.34, hFrac));
+  float detailMod = mix(bottomMod, topMod, smoothstep(0.08, 0.32, hFrac));
 
-  // Strong wispy erosion strictly along the outer shell while keeping interior dense & volumetric!
-  float edgeMask = 1.0 - smoothstep(0.10, 0.78, shape);
+  float edgeMask = 1.0 - smoothstep(0.10, 0.76, shape);
   float erodeFloor = detailMod * (0.28 + 0.58 * edgeMask);
   float eroded = remapClamp(shape, erodeFloor, 1.0);
 
-  // Modulate bottom condensation height by macro billowing so underside shows clear 3D depth pockets from below!
-  float hUndul = clamp(hFrac + (nBase.r - 0.48) * 0.18 + (nBase.g - 0.5) * 0.10, 0.0, 1.0);
-  float vProfile = smoothstep(0.0, 0.11, hUndul) * mix(0.88, 1.12, smoothstep(0.12, 0.68, hFrac));
+  float hUndul = clamp(hFrac + (nBase.r - 0.48) * 0.16 + (nBase.g - 0.5) * 0.09, 0.0, 1.0);
+  float vProfile = smoothstep(0.0, 0.10, hUndul) * mix(0.90, 1.12, smoothstep(0.12, 0.65, hFrac));
   return eroded * eroded * vProfile * 0.042 * uOpacityFade;
 }
 
@@ -559,8 +622,6 @@ void main() {
   float worldToLocalRate = length(rdLU);
   vec3 rdL = rdLU / max(worldToLocalRate, 1e-6);
 
-  // Tighten exterior vertical box bounds to actual occupied cumulus Y-band [-365..+415]
-  // so looking straight up from underneath packs 6–8 dense steps right across the cloud underside!
   vec3 bMin = BOX_MIN;
   vec3 bMax = BOX_CENTER + BOX_HALF;
   if (uEyeOpen < 0.01) {
@@ -576,7 +637,6 @@ void main() {
     return;
   }
 
-  // Clip ray against opaque scene geometry (mountains in front of cloud, or citadel towers inside the eye!)
   if (uUseSceneDepth > 0.5) {
     vec2 screenUv = gl_FragCoord.xy / uViewportSize;
     float maxDistWorld = sceneRayDistance(screenUv);
@@ -625,29 +685,47 @@ void main() {
   float marchLen = tEnd - tStart;
   int steps = int(uSteps);
   float baseStep = marchLen / float(steps);
-  // Convert local step size to physical meters so scaled ambient clouds keep realistic optical thickness!
-  float avgScale = (uCloudScale.x + uCloudScale.y + uCloudScale.z) * 0.33333;
+  vec3 absScale = abs(uCloudScale);
+  float avgScale = (absScale.x + absScale.y + absScale.z) * 0.33333;
 
-  // Genuine tileable 64x64 Blue-Noise jitter (zero 2x2 IGN woven-grid pattern!)
+  // Smooth IGN + 64x64 Blue-Noise jitter (silky-clean inside transition mist & wispy sky edges!)
   float bn = texture(uBlueNoise, gl_FragCoord.xy / 64.0).r;
-  float t = tStart + baseStep * bn;
+  float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  float jitter = mix(bn, ign, 0.35 + 0.55 * uWallClose);
+  float jitterAmp = mix(0.85, 0.35, uWallClose);
+  float t = tStart + baseStep * (jitter * jitterAmp + 0.5 * (1.0 - jitterAmp));
 
   vec3 sunDirW = normalize(uAerialSunDir);
   vec3 sunDirL = normalize(dirToLocalUnnorm(sunDirW));
   float cosTheta = dot(rayDirW, sunDirW);
 
-  // Match SkyAtmosphere.ts live cloud colors across noon, dawn, golden_hour, sunset, twilight & dusk!
-  // Calibrated cleanly BELOW UnrealBloomPass threshold (1.04) at noon so zero glowing white halo forms around sunlit clouds!
+  // Unified physical cloud lighting across ALL times of day (identical tonal balance between island & ambient clouds!):
+  //  - Noon: luminous crisp sunlit white tops & flanks (<= 1.00 HDR bloom-safe!) with clean luminous silver-grey flat base
+  //  - Sunset / Dawn: vivid warm coral-orange-pink sunlit crowns & flanks contrasting cleanly against pure cool blue-violet-grey undersides!
   float expScale = uAerialSkyExposure;
   float sunElev = max(sunDirW.y, 0.0);
-  float noonDamp = mix(1.12, 0.78, smoothstep(0.32, 0.82, sunElev));
-  vec3 sunLightCol = mix(uCloudLitColor, uCloudLowLitColor, smoothstep(0.48, 0.06, sunElev)) * expScale * 0.96 * noonDamp;
-  vec3 topAmbCol = mix(uCloudLitColor, uAerialZenithColor, 0.30) * expScale * 0.56 * noonDamp;
-  vec3 botAmbCol = mix(uCloudShadowColor, uAerialHorizonColor, 0.16) * expScale * 0.42;
-  vec3 bounceCol = uAerialHorizonColor * expScale * 0.24 * (1.0 - smoothstep(0.40, 0.85, sunElev));
+  float lowSun = 1.0 - smoothstep(0.08, 0.48, sunElev);
+  float noonDamp = mix(1.48, 0.92, smoothstep(0.26, 0.80, sunElev));
+
+  // Warm vivid coral-peach sunlight at sunset/dawn; crisp pure daylight white at noon
+  vec3 sunsetBoost = mix(uCloudLowLitColor, vec3(1.0, 0.56, 0.36) * max(0.55, length(uCloudLowLitColor)), lowSun * 0.42);
+  vec3 sunLightCol = mix(uCloudLitColor, sunsetBoost, lowSun * 0.78) * expScale * 0.98 * noonDamp;
+
+  // Pure COOL twilight blue-violet-grey shadow ambient (ZERO muddy brown at sunset; bright luminous silver-blue at noon!)
+  float shLuma = max(0.18, dot(uCloudShadowColor, vec3(0.299, 0.587, 0.114)));
+  vec3 twilightCool = vec3(0.46, 0.52, 0.86) * shLuma * 1.48;
+  vec3 coolShadowBase = mix(
+    mix(uCloudShadowColor, uAerialZenithColor * 0.88 + vec3(0.16), 0.28),
+    mix(uCloudShadowColor, twilightCool, 0.62),
+    lowSun
+  ) * expScale;
+
+  vec3 topAmbCol = mix(uCloudLitColor, uAerialZenithColor, 0.18) * expScale * mix(0.68, 0.76, 1.0 - lowSun);
+  vec3 botAmbCol = coolShadowBase * mix(0.76, 0.88, 1.0 - lowSun);
+  vec3 deepScatterCol = mix(topAmbCol * 1.02, mix(coolShadowBase * 1.15, sunLightCol * 0.82, 0.38), lowSun);
 
   vec3 drift = vec3(uTime * 0.00075, -uTime * 0.00135, uTime * 0.00055);
-  float sunFwd = pow(max(cosTheta, 1e-4), 7.0);
+  float sunFwd = pow(max(cosTheta, 1e-4), 5.5);
 
   // Very subtle intermittent muffled arcane rune pulse deep inside the island cloud core ONLY at night
   float runePulse = 0.0;
@@ -670,59 +748,72 @@ void main() {
     float billowShade;
     float dens = sampleCloudDensity(p, drift, hFrac, rawSdf, billowShade);
     if (dens > 0.00025) {
-      // 2 compact directional sun samples (near local puff + mid-range cloud column) — NO radial dark-ball occlusion!
+      // Nearly scale-invariant optical depth so equal-sized island & ambient clouds share IDENTICAL tonal balance!
+      float sizeFactor = mix(0.90, 1.00, clamp(avgScale, 0.2, 1.0));
       float dSun1 = sampleCloudCheap(p + sunDirL * 72.0, drift);
       float dSun2 = sampleCloudCheap(p + sunDirL * 185.0, drift);
-      // Flat underside self-shadowing modulated by multi-scale cumulus base pockets (sculpts dark bellies & luminous crevices!)
-      float baseShade = (1.0 - smoothstep(0.0, 0.38, hFrac)) * mix(1.95, 0.48, billowShade);
-      float lightTau = (dSun1 * 78.0 + dSun2 * 115.0) * mix(0.68, 1.0, avgScale) + baseShade;
+      // Directional sun-facing bias on the outer cloud envelope: strongly lights sun-facing flanks at sunset/dawn!
+      float sunSideBias = dot(normalize(p + vec3(0.0, 75.0, 0.0) + 1e-4), sunDirL);
+      float sunFacing = smoothstep(-0.30, 0.52, sunSideBias);
 
-      // 4-octave Wrenninge / Schneider multi-scattering approximation (keeps lobe cores softly luminous, never dark spheres!)
-      float msLight = 0.0;
+      // Keep underside darkening tightly on the flat condensation base (hFrac < 0.22) so upper 80% gleams bright sunlit!
+      float flatBaseMask = 1.0 - smoothstep(0.0, 0.22, hFrac);
+      float baseShade = flatBaseMask * mix(0.92, 0.28, billowShade);
+      float lightTau = (dSun1 * 52.0 + dSun2 * 78.0) * sizeFactor + baseShade;
+
+      // 4-octave multi-scattering split into direct warm sun-octaves (0,1) + luminous internal multiple-scatter (2,3)
+      float directScatter = 0.0;
+      float deepScatter = 0.0;
       float amp = 1.0;
       float ext = 1.0;
       float ecc = 1.0;
       for (int oct = 0; oct < 4; oct++) {
-        float pOct = mix(hgPhase(cosTheta, 0.70 * ecc), hgPhase(cosTheta, -0.22 * ecc), 0.32);
-        msLight += amp * exp(-lightTau * ext) * (0.48 + 3.4 * pOct);
-        amp *= 0.54;
-        ext *= 0.42;
+        float pOct = mix(hgPhase(cosTheta, 0.72 * ecc), hgPhase(cosTheta, -0.22 * ecc), 0.30);
+        float term = amp * exp(-lightTau * ext) * (0.50 + 3.4 * pOct);
+        if (oct < 2) directScatter += term;
+        else deepScatter += term;
+        amp *= 0.58;
+        ext *= 0.36;
         ecc *= 0.55;
       }
 
-      // Schneider Beer-Powder crevice highlight (sculpts bright cauliflower ridges & shaded underside pockets!)
-      float localExt = dens * baseStep * (0.55 + 0.45 * avgScale);
+      // Schneider Beer-Powder ridge highlight
+      float localExt = dens * baseStep * (0.62 + 0.38 * avgScale);
       accumLocalTau += localExt;
-      float powder = 1.0 - 0.50 * exp(-localExt * 3.8);
-      float powderMix = mix(1.0, 0.65 + 0.55 * powder, 1.0 - max(cosTheta, 0.0) * 0.65);
+      float powder = 1.0 - 0.44 * exp(-localExt * 3.6);
+      float powderMix = mix(1.0, 0.72 + 0.46 * powder, 1.0 - max(cosTheta, 0.0) * 0.65);
 
-      // Vertical sky-ambient + flat-base darkening + crisp sculpted cumulus underside pocket relief!
-      float undersideDark = smoothstep(0.0, 0.42, hFrac);
-      vec3 ambCol = mix(botAmbCol * (0.52 + 0.48 * undersideDark) + bounceCol * (1.0 - undersideDark), topAmbCol, smoothstep(0.16, 0.86, hFrac));
-      float underRelief = mix(0.62 + 0.78 * billowShade, 1.0, undersideDark);
-      float pocketContrast = mix(0.78 + 0.40 * exp(-accumLocalTau * 1.4), 1.0, undersideDark);
+      // Clean luminous silver-grey flat base at noon / cool blue-violet shadow underside at sunset & dawn
+      float aboveBase = smoothstep(0.0, 0.24, hFrac);
+      vec3 ambCol = mix(botAmbCol * (0.80 + 0.20 * aboveBase), topAmbCol, smoothstep(0.10, 0.62, hFrac));
+      // Sculpted cumulus underside pocket relief strictly on the flat bottom!
+      float underRelief = mix(0.76 + 0.48 * billowShade, 1.0, aboveBase);
+      float pocketContrast = mix(0.88 + 0.24 * exp(-accumLocalTau * 1.4), 1.0, aboveBase);
       ambCol *= underRelief * pocketContrast;
 
-      vec3 direct = sunLightCol * msLight * powderMix * (0.48 + 0.52 * undersideDark) * mix(0.68 + 0.64 * billowShade, 1.0, undersideDark);
-      vec3 sampleCol = ambCol + direct;
+      // Direct warm sunlight dominates sunlit tops & sun-facing sides; luminous multi-scatter prevents dark noon bellies!
+      float litGate = mix(0.68 + 0.32 * aboveBase, 0.30 + 0.70 * max(aboveBase * 0.78, sunFacing), lowSun);
+      vec3 direct = sunLightCol * directScatter * powderMix * litGate * mix(0.78 + 0.44 * billowShade, 1.0, aboveBase);
+      vec3 deep = mix(deepScatterCol, sunLightCol * 0.90, sunFacing * (1.0 - flatBaseMask * 0.65)) * deepScatter * 0.76;
+      vec3 sampleCol = ambCol + direct + deep;
 
-      // Controlled backlit silver-lining strictly when looking near the sun (zero noon halo away from sun!)
-      sampleCol += uAerialSunGlowColor * expScale * sunFwd * exp(-lightTau * 0.95) * mix(0.55, 0.20, smoothstep(0.45, 0.85, sunElev));
+      // Crisp backlit golden-coral silver lining when looking toward the sun (vibrant at sunset/dawn, subtle at noon!)
+      vec3 rimCol = mix(sunsetBoost, uAerialSunGlowColor, 0.52) * expScale;
+      sampleCol += rimCol * sunFwd * exp(-lightTau * 0.78) * mix(0.22, 1.05, lowSun);
 
-      // Subtle muffled nighttime arcane rune flash deep inside the island cloud core (never reveals mesh!)
+      // Subtle muffled nighttime arcane rune flash deep inside the island cloud core
       if (runePulse > 0.001) {
         float coreD = length((p - vec3(0.0, -90.0, 0.0)) * vec3(1.0, 1.25, 1.0)) / 270.0;
         float coreMask = exp(-coreD * coreD * 1.85);
         sampleCol += vec3(0.20, 0.70, 1.0) * coreMask * runePulse;
       }
 
-      // Clamp soft sunlit radiance slightly under bloom threshold when away from direct sun disc -> ZERO noon white aura!
-      float maxLuma = mix(1.00, 1.22, sunFwd);
+      // Bloom-safe noon ceiling (strictly <= 1.00 away from sun -> ZERO white bloom halo at noon!)
+      float maxLuma = mix(mix(1.00, 1.18, lowSun), 1.28, sunFwd);
       float luma = max(sampleCol.r, max(sampleCol.g, sampleCol.b));
       if (luma > maxLuma) sampleCol *= maxLuma / luma;
 
-      // Energy-conserving analytical step integration
-      float stepT = exp(-localExt * 1.48);
+      float stepT = exp(-localExt * 1.46);
       float w = transmittance * (1.0 - stepT);
       accumLight += sampleCol * w;
       weightedDist += t * w;
@@ -734,14 +825,13 @@ void main() {
       }
       t += baseStep;
     } else {
-      // Adaptive empty-space skip: advance 1.5x faster in outer empty margins so steps pack densely inside the cloud!
       t += baseStep * (rawSdf > 180.0 ? 1.55 : 1.0);
     }
   }
 
   // Smooth opaque mist cushion strictly in the middle of the shell transition band (island cloud only!)
   if (uIsAmbient < 0.5 && uWallClose > 0.001) {
-    vec3 mistCol = mix(botAmbCol, topAmbCol + sunLightCol * 0.55, 0.58);
+    vec3 mistCol = mix(botAmbCol, topAmbCol + sunLightCol * 0.52, 0.62);
     float veil = clamp(uWallClose * 0.996, 0.0, 0.996);
     accumLight = mistCol * veil + accumLight * (1.0 - veil);
     transmittance *= (1.0 - veil);
@@ -749,7 +839,6 @@ void main() {
 
   float opacity = 1.0 - transmittance;
   if (opacity > 0.002 && uAerialEnabled > 0.5) {
-    // Apply exact scene aerial perspective at the cloud's mean optical depth so it sinks into far haze like terrain!
     float avgDistLocal = weightSum > 1e-4 ? (weightedDist / weightSum) : tStart;
     vec3 meanWorldPos = localToWorld(roL + rdL * avgDistLocal);
     vec3 unpremul = accumLight / max(opacity, 1e-4);
@@ -765,29 +854,97 @@ void main() {
 const SKY_WIND_LEN = Math.hypot(0.95, 0.31);
 const SKY_WIND_DIR_X = -0.95 / SKY_WIND_LEN;
 const SKY_WIND_DIR_Z = -0.31 / SKY_WIND_LEN;
-const SKY_WIND_SPEED_MPS = 20.0;
-const AMBIENT_TILE_SPAN = 7200; // 7.2 km toroidal field centered around camera
+const AMBIENT_TILE_SPAN = 11200; // 11.2 km seeded whole-sky toroidal field (NOT pinned to the island!)
 
 interface AmbientCloudSpec {
   readonly baseX: number;
   readonly baseZ: number;
-  readonly altOffset: number;
+  readonly altAbs: number;
   readonly sx: number;
   readonly sy: number;
   readonly sz: number;
+  readonly flipX: number;
   readonly rotY: number;
+  readonly archetype: 0 | 1 | 2;
+  readonly windSpeed: number;
   readonly seed: [number, number, number];
 }
 
-/** 6 varied normal Cumulus clouds sharing the exact same volumetric renderer and drifting with sky wind. */
-const AMBIENT_CLOUD_SLOTS: readonly AmbientCloudSpec[] = [
-  { baseX:  1850, baseZ: -1150, altOffset:   95, sx: 0.44, sy: 0.36, sz: 0.40, rotY: 0.42, seed: [0.17, 0.31, 0.53] },
-  { baseX: -1950, baseZ: -1450, altOffset:  -65, sx: 0.34, sy: 0.30, sz: 0.38, rotY: 1.58, seed: [0.63, 0.11, 0.81] },
-  { baseX:  2350, baseZ:  1650, altOffset:  140, sx: 0.48, sy: 0.38, sz: 0.44, rotY: 2.34, seed: [0.29, 0.74, 0.19] },
-  { baseX: -2250, baseZ:  1850, altOffset:  -95, sx: 0.30, sy: 0.26, sz: 0.32, rotY: 3.71, seed: [0.85, 0.42, 0.67] },
-  { baseX:   350, baseZ: -2550, altOffset:   40, sx: 0.38, sy: 0.32, sz: 0.35, rotY: 4.92, seed: [0.47, 0.88, 0.23] },
-  { baseX: -1150, baseZ:   250, altOffset:  125, sx: 0.28, sy: 0.24, sz: 0.30, rotY: 5.45, seed: [0.09, 0.56, 0.91] },
-];
+/**
+ * Generates 15 deterministic seeded whole-sky ambient Cumulus clouds spanning 220 m to 1.32 km wide,
+ * distributed across the entire 11.2 km toroidal sky field (NOT placed relative to the island!),
+ * including 4 colossal cumulus congestus clouds (~0.98–1.32 km, one wider than the island cloud!)
+ * so the island cloud is genuinely NOT the single largest cloud in the sky!
+ */
+function buildSeededAmbientCloudField(seed: number): AmbientCloudSpec[] {
+  let s = (seed ^ 0x7c4c100d) | 0;
+  const rand = (): number => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  // Size tiers across the 15 clouds: 4 huge (0.95-1.32 km), 5 medium-large (550-850 m), 6 small-mid (220-480 m)
+  const sizeTiers: readonly [number, number][] = [
+    [0.98, 0.86], // ~1.39 km wide colossal cumulus congestus (WIDER than the island cloud!)
+    [0.86, 0.74], // ~1.22 km wide giant cumulus shelf
+    [0.78, 0.78], // ~1.11 km wide towering congestus
+    [0.70, 0.62], // ~995 m wide large cumulus bank
+    [0.60, 0.52], // ~850 m wide
+    [0.54, 0.46], // ~765 m wide
+    [0.48, 0.44], // ~680 m wide
+    [0.44, 0.36], // ~625 m wide
+    [0.39, 0.36], // ~555 m wide
+    [0.34, 0.30], // ~480 m wide
+    [0.30, 0.27], // ~425 m wide
+    [0.26, 0.24], // ~370 m wide
+    [0.23, 0.21], // ~325 m wide
+    [0.20, 0.19], // ~284 m wide
+    [0.17, 0.16], // ~240 m wide
+  ];
+
+  // Stratified 4x4 jittered grid (picking 14 cells) guarantees natural whole-sky distribution without clumps or overlaps!
+  const out: AmbientCloudSpec[] = [];
+  const cells: Array<[number, number]> = [];
+  for (let gy = 0; gy < 4; gy++) {
+    for (let gx = 0; gx < 4; gx++) cells.push([gx, gy]);
+  }
+  for (let i = cells.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = cells[i];
+    cells[i] = cells[j];
+    cells[j] = tmp;
+  }
+
+  const cellSize = AMBIENT_TILE_SPAN / 4;
+  for (let i = 0; i < sizeTiers.length; i++) {
+    const [gx, gy] = cells[i];
+    const [sHoriz, sVert] = sizeTiers[i];
+    const baseX = (gx + 0.18 + rand() * 0.64) * cellSize - AMBIENT_TILE_SPAN * 0.5;
+    const baseZ = (gy + 0.18 + rand() * 0.64) * cellSize - AMBIENT_TILE_SPAN * 0.5;
+    const stretch = 0.86 + rand() * 0.28;
+    const altAbs = 1080 + rand() * 480; // 1080..1560 m realistic cumulus deck
+    const archetype = (i % 3) as 0 | 1 | 2;
+    const windSpeed = 16.5 + ((altAbs - 1080) / 480) * 7.5; // realistic gentle altitude wind shear (16.5..24 m/s)
+    out.push({
+      baseX,
+      baseZ,
+      altAbs,
+      sx: sHoriz * stretch,
+      sy: sVert * (0.90 + rand() * 0.20),
+      sz: sHoriz / Math.sqrt(stretch),
+      flipX: rand() > 0.5 ? 1 : -1,
+      rotY: rand() * Math.PI * 2,
+      archetype,
+      windSpeed,
+      seed: [rand(), rand(), rand()],
+    });
+  }
+  return out;
+}
+
+const AMBIENT_CLOUD_SLOTS: readonly AmbientCloudSpec[] = buildSeededAmbientCloudField(DEFAULT_SEED);
 
 interface AmbientCloudInstance {
   readonly spec: AmbientCloudSpec;
@@ -798,20 +955,13 @@ interface AmbientCloudInstance {
 }
 
 export class ManaCloudShell {
-  /** Whether the camera is currently inside the Eye of the Storm and the citadel should be drawn. */
   public citadelRevealed = false;
-  /** True when the floating island landmark is active and the cloud shell should be rendered. */
   public active = false;
-  /** Optional debug/URL toggle for subtle nighttime internal rune gleam. */
   public runeFlashEnabled = true;
-  /** Optional debug/URL toggle for the 6 wind-drifting ambient cumulus clouds (`?skyClouds=0`). */
   public ambientCloudsEnabled = true;
-  /** Optional debug toggle to isolate ONLY the island cloud mesh during GPU profiling. */
   public islandCloudVisible = true;
 
-  /** Offscreen scene containing the island cloud box + 6 ambient cumulus boxes (front-to-back radiative transfer). */
   public readonly cloudScene = new THREE.Scene();
-  /** Direct-scene mesh fallback used ONLY on `Low` tier when `EffectComposer` is bypassed. */
   public readonly lowTierMesh: THREE.Mesh;
 
   private readonly volumeTex: THREE.Data3DTexture;
@@ -844,7 +994,11 @@ export class ManaCloudShell {
     );
     this.boxGeo.translate(0, MANA_CLOUD_CENTER_Y, 0);
 
-    const makeSharedUniforms = (isAmbient: boolean, seed: [number, number, number]): Record<string, THREE.IUniform> => ({
+    const makeSharedUniforms = (
+      isAmbient: boolean,
+      archetype: 0 | 1 | 2,
+      seed: [number, number, number],
+    ): Record<string, THREE.IUniform> => ({
       uVolume: { value: this.volumeTex },
       uSdfVolume: { value: this.sdfTex },
       uBlueNoise: { value: this.blueNoiseTex },
@@ -858,6 +1012,7 @@ export class ManaCloudShell {
       uCloudRot: { value: new THREE.Vector2(1, 0) },
       uCloudScale: { value: new THREE.Vector3(1, 1, 1) },
       uNoiseOffset: { value: new THREE.Vector3(seed[0], seed[1], seed[2]) },
+      uArchetype: { value: archetype },
       uIsAmbient: { value: isAmbient ? 1.0 : 0.0 },
       uOpacityFade: { value: 1.0 },
       uTime: { value: 0 },
@@ -870,7 +1025,6 @@ export class ManaCloudShell {
       uCloudLitColor: skyCloudColors.lit,
       uCloudLowLitColor: skyCloudColors.lowLit,
       uCloudShadowColor: skyCloudColors.shadow,
-      // Bind ALL aerial uniforms by reference (O(1) live sync!)
       uAerialEnabled: aerialUniforms.uAerialEnabled,
       uAerialSunDir: aerialUniforms.uAerialSunDir,
       uAerialHorizonColor: aerialUniforms.uAerialHorizonColor,
@@ -902,9 +1056,6 @@ export class ManaCloudShell {
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`;
 
-    // Front-to-back radiative transfer blending inside `cloudRt` (buffer starts cleared to rgb=0, a=1):
-    //   outRGB = srcRGB * dstA + dstRGB * 1
-    //   outA   = srcA   * dstA + dstA   * 0
     const makeRtMat = (u: Record<string, THREE.IUniform>): THREE.ShaderMaterial =>
       new THREE.ShaderMaterial({
         glslVersion: THREE.GLSL3,
@@ -924,18 +1075,20 @@ export class ManaCloudShell {
         blendDstAlpha: THREE.SrcAlphaFactor,
       });
 
-    this.uniforms = makeSharedUniforms(false, [0, 0, 0]);
+    this.uniforms = makeSharedUniforms(false, 0, [0, 0, 0]);
     this.highMat = makeRtMat(this.uniforms);
     this.cloudMesh = new THREE.Mesh(this.boxGeo, this.highMat);
     this.cloudMesh.name = 'ManaCloudShell_VolumeBox';
-    this.cloudMesh.frustumCulled = true; // frustum-cull when behind camera!
+    this.cloudMesh.frustumCulled = true;
     this.cloudScene.add(this.cloudMesh);
 
-    // 6 smaller wind-drifting ambient cumulus clouds sharing the exact same shader, textures & RT!
+    // 14 seeded whole-sky ambient cumulus clouds across 3 archetypes & sizes 220 m .. 1.22 km!
     for (let i = 0; i < AMBIENT_CLOUD_SLOTS.length; i++) {
       const spec = AMBIENT_CLOUD_SLOTS[i];
-      const u = makeSharedUniforms(true, spec.seed);
-      u.uCloudScale.value.set(spec.sx, spec.sy, spec.sz);
+      const u = makeSharedUniforms(true, spec.archetype, spec.seed);
+      // Note: mesh scale stays strictly positive so BackSide winding is never inverted;
+      // uCloudScale.x carries flipX to mirror cloud shapes cleanly in shader local space!
+      u.uCloudScale.value.set(spec.sx * spec.flipX, spec.sy, spec.sz);
       u.uCloudRot.value.set(Math.cos(spec.rotY), Math.sin(spec.rotY));
       const mat = makeRtMat(u);
       const mesh = new THREE.Mesh(this.boxGeo, mat);
@@ -947,7 +1100,6 @@ export class ManaCloudShell {
       this.ambientInstances.push({ spec, mesh, mat, uniforms: u, worldPos: new THREE.Vector3() });
     }
 
-    // Lightweight Low-tier direct-scene fallback (premultiplied-alpha blending directly onto canvas)
     const lowUniforms = { ...this.uniforms, uUseSceneDepth: { value: 0.0 }, uSteps: { value: 10 }, uHighDetail: { value: 0.0 } };
     this.lowMat = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
@@ -983,7 +1135,7 @@ export class ManaCloudShell {
       this.uniforms.uSteps.value = 20;
       this.uniforms.uHighDetail.value = 1.0;
       for (const a of this.ambientInstances) {
-        a.uniforms.uSteps.value = 14;
+        a.uniforms.uSteps.value = a.spec.sx > 0.65 ? 16 : 12;
         a.uniforms.uHighDetail.value = 1.0;
       }
       this.lowTierMesh.visible = false;
@@ -992,7 +1144,7 @@ export class ManaCloudShell {
       this.uniforms.uSteps.value = 14;
       this.uniforms.uHighDetail.value = 0.0;
       for (const a of this.ambientInstances) {
-        a.uniforms.uSteps.value = 10;
+        a.uniforms.uSteps.value = a.spec.sx > 0.65 ? 12 : 9;
         a.uniforms.uHighDetail.value = 0.0;
       }
       this.lowTierMesh.visible = false;
@@ -1004,10 +1156,6 @@ export class ManaCloudShell {
     }
   }
 
-  /**
-   * Updates island cloud transform, 6 wind-drifting ambient cumulus clouds, and camera-driven
-   * Eye-of-the-Storm hysteresis. Evaluated strictly on `cameraPos` (not player position).
-   */
   public update(
     cameraPos: THREE.Vector3,
     islandPos: THREE.Vector3,
@@ -1033,7 +1181,6 @@ export class ManaCloudShell {
     this.uniforms.uNightFactor.value = nightFactor;
     this.uniforms.uRuneFlashEnabled.value = this.runeFlashEnabled ? 1.0 : 0.0;
 
-    // Transform camera into landmark-local coordinates
     const rx = cameraPos.x - islandPos.x;
     const ry = cameraPos.y - islandPos.y;
     const rz = cameraPos.z - islandPos.z;
@@ -1048,7 +1195,6 @@ export class ManaCloudShell {
     else if (ry > 340) nV = (ry - 340) / 185.0;
     const dEntry = Math.hypot(nH, nV);
 
-    // Camera-driven hysteresis strictly inside the densest opaque cloud wall band (0.82 enter / 0.88 exit)
     if (!this.citadelRevealed && dEntry < 0.82) {
       this.citadelRevealed = true;
     } else if (this.citadelRevealed && dEntry > 0.88) {
@@ -1061,12 +1207,9 @@ export class ManaCloudShell {
 
     this.uniforms.uEyeOpen.value = eyeOpen;
     this.uniforms.uWallClose.value = wallClose;
-    // Disable frustum culling when camera is inside or near the island cloud box
     this.cloudMesh.frustumCulled = dEntry > 1.85;
 
-    // Update the 6 wind-drifting ambient cumulus clouds (wrapped toroidally around camera XZ)
-    const windDx = SKY_WIND_DIR_X * SKY_WIND_SPEED_MPS * worldTimeSeconds;
-    const windDz = SKY_WIND_DIR_Z * SKY_WIND_SPEED_MPS * worldTimeSeconds;
+    // Update the 14 seeded whole-sky ambient cumulus clouds (independent toroidal sky field, NOT pinned to island!)
     const halfTile = AMBIENT_TILE_SPAN * 0.5;
     const wrapAround = (raw: number, center: number): number => {
       const d = ((raw - center + halfTile) % AMBIENT_TILE_SPAN + AMBIENT_TILE_SPAN) % AMBIENT_TILE_SPAN - halfTile;
@@ -1079,24 +1222,24 @@ export class ManaCloudShell {
       sortEntries.push({ mesh: this.cloudMesh, distSq: cameraPos.distanceToSquared(islandPos) });
     }
 
-    const baseAlt = Math.max(1060, islandPos.y + 40);
     for (const inst of this.ambientInstances) {
       if (!showAmbient) {
         inst.mesh.visible = false;
         continue;
       }
+      const windDx = SKY_WIND_DIR_X * inst.spec.windSpeed * worldTimeSeconds;
+      const windDz = SKY_WIND_DIR_Z * inst.spec.windSpeed * worldTimeSeconds;
       const wx = wrapAround(inst.spec.baseX + windDx, cameraPos.x);
       const wz = wrapAround(inst.spec.baseZ + windDz, cameraPos.z);
-      const wy = baseAlt + inst.spec.altOffset;
+      const wy = inst.spec.altAbs;
       inst.worldPos.set(wx, wy, wz);
 
-      // Smooth fade at toroidal tile boundary (> 2.9 km) and exclusion zone around the giant island cloud (< 1.15 km)
-      const camDx = wx - cameraPos.x;
-      const camDz = wz - cameraPos.z;
-      const camEdge = Math.max(Math.abs(camDx), Math.abs(camDz));
-      const tileFade = 1 - THREE.MathUtils.smoothstep(camEdge, halfTile - 750, halfTile - 120);
+      // Smooth fade at toroidal tile boundary (> 5.6 km) and clearance zone around the island cloud
+      const camEdge = Math.max(Math.abs(wx - cameraPos.x), Math.abs(wz - cameraPos.z));
+      const tileFade = 1 - THREE.MathUtils.smoothstep(camEdge, halfTile - 1100, halfTile - 200);
       const islDist = Math.hypot(wx - islandPos.x, wz - islandPos.z);
-      const islClear = THREE.MathUtils.smoothstep(islDist, 920, 1280);
+      const minClear = 820 + Math.max(inst.spec.sx, inst.spec.sz) * 620;
+      const islClear = this.islandCloudVisible ? THREE.MathUtils.smoothstep(islDist, minClear, minClear + 450) : 1.0;
       const opacityFade = tileFade * islClear;
 
       if (opacityFade < 0.02) {
@@ -1112,7 +1255,8 @@ export class ManaCloudShell {
       inst.uniforms.uOpacityFade.value = opacityFade;
 
       const dSq = cameraPos.distanceToSquared(inst.worldPos);
-      inst.mesh.frustumCulled = dSq > 600 * 600;
+      const boxRad = Math.max(inst.spec.sx, inst.spec.sz) * 900;
+      inst.mesh.frustumCulled = dSq > boxRad * boxRad;
       sortEntries.push({ mesh: inst.mesh, distSq: dSq });
     }
 
@@ -1125,7 +1269,6 @@ export class ManaCloudShell {
     return { revealed: this.citadelRevealed, dEntry, eyeOpen, wallClose };
   }
 
-  /** Renders all volumetric clouds into the shared half-res HDR target using `sceneDepthTex` for exact occlusion. */
   public renderToTarget(
     renderer: THREE.WebGLRenderer,
     camera: THREE.PerspectiveCamera,
@@ -1159,7 +1302,7 @@ export class ManaCloudShell {
       u.uCameraFar.value = camera.far;
       u.uInvProj.value.copy(camera.projectionMatrixInverse);
     };
-    syncCam(this.uniforms);
+    if (this.cloudMesh.visible) syncCam(this.uniforms);
     for (const a of this.ambientInstances) {
       if (a.mesh.visible) syncCam(a.uniforms);
     }
@@ -1172,8 +1315,8 @@ export class ManaCloudShell {
 
     renderer.setRenderTarget(this.cloudRt);
     renderer.autoClear = false;
-    renderer.sortObjects = true; // honor our exact front-to-back renderOrder!
-    renderer.setClearColor(0x000000, 1.0); // (inscatter=0, transmittance=1 -> 100% transparent!)
+    renderer.sortObjects = true;
+    renderer.setClearColor(0x000000, 1.0);
     renderer.clearColor();
     renderer.render(this.cloudScene, camera);
 

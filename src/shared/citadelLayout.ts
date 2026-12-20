@@ -134,24 +134,25 @@ export const CITADEL_GARDEN_ZONES: readonly IslandGardenZone[] = [
  *  - 10 asymmetric sculpted cumulus lobes (5 broad flat-bottomed base pillows + 5 towering cauliflower domes)
  *    shared identically by the volumetric raymarcher (`ManaCloudShell.ts`) and the ground shadow (`SceneMaterialPatcher.ts`).
  */
-export const MANA_CLOUD_CENTER_Y = 20;
-export const MANA_CLOUD_HALF_EXTENTS: readonly [number, number, number] = [740, 460, 740];
+export const MANA_CLOUD_CENTER_Y = 25;
+export const MANA_CLOUD_HALF_EXTENTS: readonly [number, number, number] = [820, 460, 820];
 
 /**
  * 10 primary macro cumulus footprint lobes shared with the ground shadow projector (`SceneMaterialPatcher.ts`).
- * `ManaCloudShell.ts` expands these into a 26-lobe fused Cumulus Congestus volume baked into a 64x40x64 3D SDF.
+ * `ManaCloudShell.ts` expands these into a wide flat-bottomed 26-lobe Cumulus Congestus volume (`~1.34 km` wide
+ * x `~760 m` tall — genuinely wider than tall, flat base, uneven stepped summits) baked into a `64x40x64` 3D SDF.
  */
 export const MANA_CLOUD_LOBES: readonly [number, number, number, number][] = [
-  // Unified wide flat-bottomed cumulus deck (~1.16 km wide, no twin ears or isolated balls!)
-  [ -15, -145,  -10, 355],
-  [ 265, -175,  125, 285],
-  [-275, -165,  155, 280],
-  [ 225, -175, -220, 265],
-  [-235, -160, -195, 295],
-  [  25, -170,  265, 255],
-  // Cascading asymmetric cumulus congestus body & single dominant convective crown
-  [ -35,   85,  -35, 295],
-  [ 165,   25,   55, 225],
-  [-180,   40,   20, 220],
-  [ -65,  245,  -55, 210],
+  // Unified wide flat-bottomed cumulus deck (~1.34 km wide, clearly wider than tall!)
+  [ -20, -155,  -15, 365],
+  [ 320, -180,  110, 295],
+  [-325, -175,  135, 290],
+  [ 255, -185, -245, 275],
+  [-270, -170, -210, 305],
+  [  35, -180,  295, 265],
+  // Cascading asymmetric cumulus congestus body & uneven multi-summit crown (NO round sphere / NO twin eye pits!)
+  [ -45,   80,  -35, 295],
+  [ 215,   15,   45, 235],
+  [-210,   35,   25, 230],
+  [ -85,  240,  -55, 215],
 ];

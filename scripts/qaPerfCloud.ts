@@ -21,7 +21,7 @@ import { islandPose } from '../src/shared/floatingIsland.ts';
 import { landmarkToWorld } from '../src/shared/meshLandmarks.ts';
 import { loadBakedTerrainNode } from './terrainNodeLoader.ts';
 
-const OUT_JSON = resolve('docs/phase7_shots/perf_cloud_rev3.json');
+const OUT_JSON = resolve(process.argv.includes('--rev4') ? 'docs/phase7_shots/perf_cloud_rev4.json' : 'docs/phase7_shots/perf_cloud_rev3.json');
 const WIDTH = 1920;
 const HEIGHT = 1080;
 
@@ -210,7 +210,9 @@ async function main(): Promise<void> {
         aTotal.push(resA.passes.totalPassesMs.median);
         bTotal.push(resB.passes.totalPassesMs.median);
         bCloud.push(resB.passes.cloudPass.median);
-        bCompDelta.push(Math.max(0, resB.passes.cloudComposite.median - resA.passes.cloudComposite.median));
+        const compB = resB.passes.cloudComposite.median + resB.passes.gtao.median;
+        const compA = resA.passes.cloudComposite.median + resA.passes.gtao.median;
+        bCompDelta.push(Math.max(0, compB - compA));
         deltaTotal.push(resB.passes.totalPassesMs.median - resA.passes.totalPassesMs.median);
         aScene.push(resA.passes.sceneRender.median);
         bScene.push(resB.passes.sceneRender.median);

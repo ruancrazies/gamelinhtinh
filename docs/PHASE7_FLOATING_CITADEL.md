@@ -259,7 +259,49 @@ So sánh A/B trên cùng 3 góc máy cố định ở `t = 72.135 s` (độ cao 
 
 ---
 
-### Phần 7C rev3 — Dáng mây tích thực, Mây trời trôi gió, Cửa sổ Gothic & Đo GPU Timer Query (2026-12-19, chờ duyệt)
+### Phần 7C rev4 — Hoàn thiện hình mây, 15 mây trời toàn bầu trời, khử nhiễu & sạch viền công trình (2026-12-20)
+
+#### 1. Kết quả kiểm tra tiêu chí 7C rev4
+
+| Hạng mục | Kết quả | Đạt? |
+| :--- | :--- | :---: |
+| Giữa trưa: đồng nhất tông mây thường, bỏ 2 hốc tối, dáng mây tích rộng đáy phẳng | Đẩy đỉnh mặt hướng nắng và chỏm trên sáng trắng tự nhiên (`≤ 1,00` HDR, hết quầng bloom), cân bằng độ tối quang học theo kích cỡ (`sizeFactor ∈ [0,90..1,00]`) và nâng tán xạ đa tầng bên trong (`botAmbCol`, `deepScatter`) để đáy mây phẳng giữ tông xám bạc đồng nhất với mây thường cùng cỡ; xóa hẳn hai hốc tối gần đỉnh ("hai con mắt"); mở rộng bệ ngang đáy phẳng (`±820 m`, rộng hơn cao) với 3 chỏm súp lơ bất đối xứng lệch tầng | ĐẠT |
+| Hoàng hôn & bình minh: tương phản cam hồng – xanh tím, hết nâu đục | Cô lập ánh sáng bóng về tông xanh–tím hoàng hôn thuần (bỏ phản xạ cam từ chân trời pha vào mặt khuất gây nâu đục), tách tán xạ 4 octave thành trực tiếp ấm (octave `0–1`, cam hồng/đào rực trên chỏm & mặt hướng nắng) và tán xạ sâu mát (octave `2–3`), tăng viền ngược sáng vàng cam khi mặt trời ở phía sau — áp dụng đồng nhất cho cả mây đảo và toàn bộ 15 mây thường | ĐẠT |
+| 15 đám mây tích thường (`240 m – 1,39 km`, 3 dáng riêng, phân bố toàn bầu trời) | Tăng từ 6 lên **15 đám mây tích thường** phân bố theo lưới phân tầng `4×4` có hạt giống trên toàn vùng trời `11,2 km × 11,2 km` (không đặt cố định cạnh đảo), trải rộng `240 m – 1,39 km` (trong đó có **4 đám khổng lồ `0,99–1,39 km`**, có đám rộng hơn cả đám mây đảo nên mây đảo không còn là đám lớn nhất duy nhất trên trời), dùng **3 khuôn SDF khác nhau** (`R`: Congestus đa chỏm rộng, `B`: mây thềm trải dài 3 gò, `A`: tháp mây nghiêng gió có đuôi kéo dài — tính `hFrac` bằng 1 lệnh ALU để **0 KB VRAM phụ**) cùng lật trục X & xoay góc ngẫu nhiên, trôi theo gió trời có độ trượt tốc độ theo độ cao (`16,5–24 m/s`) | ĐẠT |
+| Khử hạt nhiễu blue-noise & sạch viền xám quanh công trình qua sương (`entry_4`) | Phát hiện nguyên nhân gốc của viền xám quanh đỉnh tháp Gothic: trước đây `SceneDepthRenderPass` gộp sương mây **trước** `GtaoContactPass` khiến AO tiếp xúc nửa phân giải của công trình làm tối đè lên lớp sương phía trước và chảy viền `2 px`. Đã dời bước phóng đại & gộp mây **9-tap joint depth- & transmittance-aware bilateral (`CLOUD_BILATERAL_UPSAMPLE_GLSL`)** sang thực thi **SAU** AO tiếp xúc ngay trong `GtaoContactPass` (`0` fullscreen pass phụ) kết hợp khóa biên độ sâu & bầu trời toàn phân giải cho GTAO và lọc mượt nền trời (`isSky`), đồng thời pha jitter IGN + blue-noise trong vách mây chuyển tiếp: `7c4_entry_4_emerging.png` sạch hoàn toàn cả hạt nhiễu lẫn viền xám quanh mọi đỉnh tháp | ĐẠT |
+| Ngân sách GPU (`qaPerfCloud.ts --rev4`, NVIDIA T500, 1080p, 15 mây trời) | `cit_cloud30`: **Medium `0,505 ms`** (`≤ 1,5 ms`), **High `1,204 ms`** (`≤ 2,5 ms`), `compΔ = 0,000 ms`, chỉ `+5` draw call; `cit_near` mắt bão: **Medium tổng `8,895 ms`** (`≤ 14 ms`) | ĐẠT |
+| Kiểm tra hồi quy tự động | `npm run qa:world`, `npm run qa:spells`, `npm run qa:data`, `npm run build` đều đạt 100% | ĐẠT |
+
+#### 2. Đo hiệu năng GPU `EXT_disjoint_timer_query_webgl2` xen kẽ A/B/A/B — 7C rev4 (15 mây trời + 9-tap bilateral sau GTAO)
+
+Dữ liệu đầy đủ lưu tại [`docs/phase7_shots/perf_cloud_rev4.json`](phase7_shots/perf_cloud_rev4.json) (NVIDIA T500, 1920×1080, 3 vòng xen kẽ `A/B/A/B/A/B` × 12 khung, có warm-up):
+
+| Góc đo | Tier | Tổng OFF (med / spread) | Tổng ON (med / spread) | Δ Tổng (med / spread) | **`cloudPass`** (med / spread) | **`compΔ`** | **Tổng chi phí mây** | Draw calls (OFF→ON) | Ngân sách | Đạt? |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`cit_cloud30`** (~30% màn hình, 15 mây) | **Medium** | `5,943 ms` (`0,940`) | `6,307 ms` (`0,131`) | `+0,364 ms` (`0,809`) | **`0,505 ms`** (`0,008`) | `0,000 ms` | **`0,505 ms`** | `238 → 243` (`+5`) | `≤ 1,5 ms` | ĐẠT |
+| **`cit_cloud30`** (~30% màn hình, 15 mây) | **High** | `7,120 ms` (`0,031`) | `8,190 ms` (`0,020`) | `+1,062 ms` (`0,043`) | **`1,204 ms`** (`0,003`) | `0,000 ms` | **`1,204 ms`** | `270 → 275` (`+5`) | `≤ 2,5 ms` | ĐẠT |
+| **`cit_far`** (`6 km` + 15 mây) | **Medium** | `9,002 ms` (`1,906`) | `8,906 ms` (`0,154`) | `-0,109 ms` (`1,765`) | **`0,140 ms`** (`0,007`) | `0,000 ms` | **`0,140 ms`** | `703 → 707` (`+4`) | `≤ 1,5 ms` | ĐẠT |
+| **`cit_far`** (`6 km` + 15 mây) | **High** | `11,690 ms` (`1,104`) | `11,711 ms` (`0,059`) | `-0,018 ms` (`1,124`) | **`0,287 ms`** (`0,002`) | `0,000 ms` | **`0,287 ms`** | `731 → 735` (`+4`) | `≤ 2,5 ms` | ĐẠT |
+| **`cit_near`** (Mắt bão `LOD0` `53.306` tris) | **Medium** | `5,731 ms` (`0,029`) | **`8,895 ms`** (`0,036`) | **`+3,164 ms`** | **`0,259 ms`** (`0,007`) | `0,000 ms` | `mesh +2,705 / eff +0,143 / fol +0,232` | — | `≤ 14 ms` | ĐẠT |
+| **`cit_near`** (Mắt bão `LOD0` `53.306` tris) | **High** | `6,941 ms` (`0,588`) | **`11,648 ms`** (`0,040`) | **`+4,707 ms`** | **`0,567 ms`** (`0,008`) | `0,000 ms` | `mesh +3,816 / eff +0,311 / fol +0,150` | — | `≤ 33,3 ms` | ĐẠT |
+
+#### 3. Đối chiếu trực tiếp 7C rev3 vs 7C rev4 (`docs/phase7_shots/7c4_*.png`)
+
+| Góc chụp (cùng camera & thời gian) | Trước — 7C rev3 | Sau — 7C rev4 |
+| :--- | :---: | :---: |
+| **Mặt đất — Giữa trưa** (đồng nhất tông sáng trắng với 6 mây thường quanh khung, bỏ hẳn 2 hốc tối, đáy phẳng sáng tự nhiên) | ![rev3 noon](phase7_shots/7c3_ground_noon.png) | ![rev4 noon](phase7_shots/7c4_ground_noon.png) |
+| **Mặt đất — Bình minh** (chỏm cam hồng đào rực rỡ đối lập đáy xanh tím mát trên cả mây đảo và mây thường) | ![rev3 dawn](phase7_shots/7c3_ground_dawn.png) | ![rev4 dawn](phase7_shots/7c4_ground_dawn.png) |
+| **Mặt đất — Hoàng hôn** (bỏ hẳn màu nâu đục: viền & chỏm cam rực ngược sáng đối lập thân xanh tím xám) | ![rev3 sunset](phase7_shots/7c3_ground_sunset.png) | ![rev4 sunset](phase7_shots/7c4_ground_sunset.png) |
+| **Mặt đất — Ban đêm** (ánh rune lõi mờ nhẹ, hòa tự nhiên với các đám mây thường lúc chạng vạng đêm) | ![rev3 night](phase7_shots/7c3_ground_night.png) | ![rev4 night](phase7_shots/7c4_ground_night.png) |
+| **Từ xa `2 km`** (dáng mây tích rộng đáy phẳng, chỏm súp lơ bất đối xứng + mây thường) | ![rev3 2km](phase7_shots/7c3_far_2km.png) | ![rev4 2km](phase7_shots/7c4_far_2km.png) |
+| **Từ xa `4 km`** (đa dáng mây tích lớn–nhỏ phân bố tự nhiên khắp bầu trời) | ![rev3 4km](phase7_shots/7c3_far_4km.png) | ![rev4 4km](phase7_shots/7c4_far_4km.png) |
+| **Từ xa `6 km`** (đám mây thường khổng lồ bên phải lớn hơn cả đám mây đảo — không thể nhận diện đảo từ kích cỡ) | ![rev3 6km](phase7_shots/7c3_far_6km.png) | ![rev4 6km](phase7_shots/7c4_far_6km.png) |
+| **Nhìn thẳng từ dưới lên** (cấu trúc múi đáy mây sắc nét, đồng nhất hoàn toàn với mây thường bên cạnh) | ![rev3 underneath](phase7_shots/7c3_ground_underneath.png) | ![rev4 underneath](phase7_shots/7c4_ground_underneath.png) |
+| **Xuyên mây khung 4 (`entry_4_emerging`)** (9-tap bilateral sau GTAO: sạch hoàn toàn hạt nhiễu bầu trời lẫn viền xám quanh đỉnh tháp Gothic) | ![rev3 entry4](phase7_shots/7c3_entry_4_emerging.png) | ![rev4 entry4](phase7_shots/7c4_entry_4_emerging.png) |
+
+---
+
+### Phần 7C rev3 — Dáng mây tích thực, Mây trời trôi gió, Cửa sổ Gothic & Đo GPU Timer Query (2026-12-19, đã duyệt)
 
 #### 1. Kết quả kiểm tra tiêu chí 7C rev3
 
@@ -310,6 +352,12 @@ Chạy bằng [`scripts/qaPerfCloud.ts`](../scripts/qaPerfCloud.ts) (lưu JSON t
 | **Cổng Chính bên trong (`inside_gate`)** (vòm nhọn Gothic 2 tâm thực thụ + hoa hồng 12 nan đá nổi) | ![rev2 gate](phase7_shots/7c2_inside_gate.png) | ![rev3 gate](phase7_shots/7c3_inside_gate.png) |
 
 ## Cách hoạt động
+
+### Phần 7C rev4 — Đồng nhất ánh sáng mây, 3 khuôn SDF (15 mây trời) & Gộp 9-tap Bilateral sau GTAO
+- **3 khuôn mây tích trong 1 texture `64×40×64` (`ManaCloudShell.ts`):** Tính `hFrac = clamp((p.y + 336) * 0,00145, 0, 1)` ngay trong shader (1 lệnh ALU) để giải phóng kênh `A` của `uSdfVolume` (`640 KB`, `0` VRAM phụ): kênh `R` là Cumulus Congestus rộng đáy phẳng đa chỏm (mây đảo + mây lớn), kênh `G` là tường mắt bão 360°, kênh `B` là mây thềm trải dài 3 gò, kênh `A` là tháp mây nghiêng gió có đuôi kéo dài.
+- **15 đám mây tích toàn bầu trời (`buildSeededAmbientCloudField`):** Phân bố theo lưới phân tầng `4×4` có hạt giống trên miền tuần hoàn `11,2 km × 11,2 km` (không bám quanh đảo), trải rộng `240 m – 1,39 km` (gồm 4 đám `0,99–1,39 km` sánh ngang hoặc lớn hơn mây đảo), trôi theo hướng gió `SkyAtmosphere` với độ trượt tốc độ theo cao độ (`16,5–24 m/s`).
+- **Tách ánh sáng ấm/mát & đồng nhất tông trưa (`ManaCloudShell.ts`):** Thu hẹp dải tối đáy phẳng về `hFrac < 0,22`, làm chuẩn hệ số dày quang học `sizeFactor ∈ [0,90..1,00]`, tách tán xạ 4 octave thành trực tiếp ấm (`oct 0–1`) và tán xạ sâu mát (`oct 2–3`), giữ `coolShadowBase` thuần tông xanh–tím hoàng hôn và tăng tán xạ biên theo hướng mặt trời `sunFacing` + viền ngược sáng `sunFwd`.
+- **Gộp mây 9-tap Joint Bilateral sau GTAO (`GtaoContactPass.ts`, `RenderPipeline.ts`, `ManaCloudShell.ts`):** Khi GTAO bật, `SceneDepthRenderPass` chỉ copy màu cảnh thuần sang `readBuffer`, sau đó `GtaoContactPass` áp AO tiếp xúc có kiểm tra biên độ sâu toàn phân giải (loại bỏ bầu trời `rawD ≥ 0,99985` và giới hạn chảy viền `abs(linZ - aoZ)`) rồi mới phóng đại và gộp `cloudRt` bằng `sampleCloudBilateral9` (9 mẫu xoay 2 vòng, lọc mịn thêm khi `isSky` để hết sạch hạt nhiễu blue-noise trên vùng sương mỏng mà vẫn giữ sắc cạnh kiến trúc Gothic, `0` pass toàn màn hình phát sinh). Khi GTAO tắt, `SceneDepthRenderPass` tự động dùng lại `sampleCloudBilateral9`.
 
 ### Phần 7C rev3 — Mây tích đa thùy hòa mượt, Tán xạ 4 octave, Blue-Noise Bilateral & 6 Mây thường trôi gió
 - **Khối 3D SDF `64×40×64` dùng chung (`ManaCloudShell.ts`):** Kênh `R` bake 26 thùy mây tích Congestus hòa mượt + nhiễu macro 3D + đáy phẳng gợn Worley; kênh `G` giữ tường mắt bão 360°; kênh `B` bake 18 thùy mây tích thường cho 6 đám mây trời; kênh `A` lưu độ cao chuẩn hóa `hFrac`. Toàn bộ vừa gọn 640 KB trong L2 cache GPU.
