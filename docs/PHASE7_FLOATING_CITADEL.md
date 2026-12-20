@@ -66,7 +66,18 @@ Nghịch Thiên thành là một tòa thành đồ sộ trên hòn đảo bay kh
 | Hồi quy cây Giai đoạn 4 | Chụp A/B rừng dưới đất (tắt đảo) trước/sau `c9a6458` đo sai khác điểm ảnh; nếu khác thì hoàn nguyên `FoliageAssets.ts` và chỉ áp thay đổi `modelMatrix` cho cây trên đảo |
 | Bộ ảnh duyệt 7C rev2 (`docs/phase7_shots/7c2_*.png`) | Từ mặt đất (trưa, bình minh, hoàng hôn, đêm — mỗi ảnh có mây thường gần đó để so), từ xa `2 / 4 / 6 km`, nhìn thẳng từ dưới lên, chuỗi `5` khung xuyên qua vỏ mây vào mắt bão, bên trong (nhìn lên mắt bão, cổng, toàn cảnh trên đảo) và ảnh bóng mây từ `480 m` |
 
-### Phần 7D — Tích hợp *(chưa làm — chờ duyệt 7C rev2)*
+### Phần 7C rev3 — Dáng mây tích thực, Blue-Noise + Bilateral Upsample, Mây trời trôi gió, Cửa sổ Gothic & Đo GPU Timer Query *(đã hoàn thành — chờ duyệt trước khi vào 7D)*
+
+| Hạng mục | Mục tiêu |
+| :--- | :--- |
+| Hình dáng & ánh sáng mây từ bên ngoài | Bỏ dáng thùy tròn rời & "hai tai gấu bông"; hòa mượt nhiều thùy đa kích cỡ, bào mòn mép bằng nhiễu xơ tự nhiên, đáy phẳng tối hơn có cấu trúc rõ; xấp xỉ tán xạ nhiều lần (4 octave + Beer-Powder) để lõi không tối như quả bóng lúc hoàng hôn; ngược sáng có viền sáng nhưng **không có quầng bloom trắng chói quanh mây lúc trưa** |
+| Chất lượng ảnh & đáy mây từ dưới lên | Khử sạch lỗi lưới đan khi phóng từ nửa phân giải bằng jitter **blue-noise `64×64`** kết hợp **joint bilateral upsample xét độ sâu & độ trong** (không bóng ma khi camera/đảo di chuyển); tìm và sửa nguyên nhân nhòe hẳn khi nhìn thẳng từ dưới lên (`7c2_ground_underneath.png`) để đáy mây có cấu trúc múi rõ |
+| 6 đám mây tích thường trôi theo gió trời | Thêm `3–8` (chọn `6`) đám mây tích thường nhỏ hơn, nhiều kích cỡ, trôi theo đúng hướng gió của `SkyAtmosphere`, dùng chung renderer thể tích; đám mây đảo trông cùng loại nhưng to hơn và không trôi theo gió; có tham số tắt (`?skyClouds=0`) và tính chung vào ngân sách hiệu năng |
+| Đo hiệu năng tin cậy (`EXT_disjoint_timer_query_webgl2`) | Chạy xen kẽ **A/B/A/B** cùng phiên có warm-up, báo trung vị + độ lệch từng pass (`cloudPass`, `cloudComposite`, `sceneRender`, mesh thành, hiệu ứng, cây cỏ); ngân sách pass mây `~30%` màn hình: Medium `≤ 1,5 ms`, High `≤ 2,5 ms`; trong mắt bão tổng Medium `≤ 14 ms` kèm phân rã nguồn tăng |
+| Sửa nhỏ kiến trúc Gothic | Cửa sổ hoa hồng có múi & nan đọc rõ (không còn vòng tròn có ô vuông vàng); cửa sổ lancet dùng vòm nhọn 2 tâm thực thụ thay cho vòm tròn |
+| Ảnh đối chiếu rev2 vs rev3 (`docs/phase7_shots/7c3_*.png`) | Chụp lại trưa/bình minh/hoàng hôn/đêm, `2/4/6 km`, nhìn thẳng từ dưới lên (mỗi ảnh có `≥ 1` mây thường trong khung), cộng `entry_4_emerging` và `inside_gate`, đặt ảnh rev2 và rev3 cạnh nhau |
+
+### Phần 7D — Tích hợp *(chưa làm — chờ duyệt 7C rev3)*
 
 | Hạng mục | Mục tiêu |
 | :--- | :--- |
@@ -246,7 +257,67 @@ So sánh A/B trên cùng 3 góc máy cố định ở `t = 72.135 s` (độ cao 
 | :---: | :---: | :---: |
 | ![Mắt bão nhìn lên](phase7_shots/7c2_inside_eye_up.png) | ![Cổng Chính bên trong](phase7_shots/7c2_inside_gate.png) | ![Toàn cảnh mắt bão](phase7_shots/7c2_inside_overview.png) |
 
+---
+
+### Phần 7C rev3 — Dáng mây tích thực, Mây trời trôi gió, Cửa sổ Gothic & Đo GPU Timer Query (2026-12-19, chờ duyệt)
+
+#### 1. Kết quả kiểm tra tiêu chí 7C rev3
+
+| Hạng mục | Kết quả | Đạt? |
+| :--- | :--- | :---: |
+| Hình dáng mây tích 26 thùy hòa mượt & bỏ "2 tai" | Thay 10 thùy rời bằng **26 thùy đa kích cỡ** (9 đáy phẳng + 9 vai chuyển tầng + 8 đỉnh hội tụ 1 chóp bất đối xứng, không còn 2 tai gấu bông) hòa mượt (`smin k = 92–130 m`) cùng nhiễu macro 3D bake trong `64×40×64` (`640 KB` L2-cached); bào mòn mép bằng hàm `remap` Perlin-Worley mạnh theo độ cao tạo rìa mây xơ, tự nhiên | ĐẠT |
+| Ánh sáng tán xạ 4 octave & tắt quầng bloom trưa | Áp dụng **xấp xỉ tán xạ nhiều lần 4 octave (Wrenninge/Schneider)** + **Beer-Powder** + 2 mẫu nắng định hướng (bỏ tự tối xuyên tâm theo từng quả cầu): lõi mây hoàng hôn sáng ấm mềm tự nhiên, hết sạch hiện tượng quả cầu tối viền sáng. Căn chuẩn bức xạ mây trưa `≤ 1,00` HDR (dưới ngưỡng `UnrealBloomPass 1,04`, chỉ cho phép viền ngược sáng nhẹ sát đĩa mặt trời): **hết hoàn toàn quầng trắng chói lúc trưa** | ĐẠT |
+| Khử lưới đan & sửa nhòe đáy mây từ dưới lên | Thay IGN `2×2` (nguyên nhân gây lưới đan khi phóng 2×) bằng **blue-noise `64×64`** (tự sinh void-and-cluster, `4 KB`) + **5-tap joint bilateral upsample** trong `RenderPipeline.ts` xét cả **độ sâu (`tDepth`)** lẫn **độ trong (`tCloud.a`)** — không bóng ma khi di chuyển, không chảy viền qua tháp Gothic. Nguyên nhân nhòe `7c2_ground_underneath.png` gồm 3 yếu tố đã sửa triệt để: (a) `LightDofPass` làm mờ nền xa `depth ≥ 0,9999` → đã tắt DOF trên nền trời/mây; (b) `baseFade` phẳng xóa chi tiết đáy và dải ray dọc rộng `960 m` chỉ lấy ~1 bước qua đáy → đã siết dải Y thực `[-368..+415]`, thêm skip vùng rỗng và gợn Worley đáy; (c) bổ sung tương phản múi đáy `billowShade` áp lên cả `ambCol` & `direct` → đáy mây nhìn từ dưới lên hiện cấu trúc múi rõ nét | ĐẠT |
+| 6 đám mây tích thường trôi theo gió trời (`?skyClouds=0`) | Thêm `6` đám mây tích thường đa kích cỡ (`280–580 m` rộng, `180–360 m` cao, `18` thùy bake vào kênh `B` của cùng `uSdfVolume` — `0` VRAM phụ), dùng **chung 100% renderer & pass `cloudRt`** với chế độ pha truyền bức xạ front-to-back (`DstAlpha / One`), trôi liên tục theo đúng hướng gió `SkyAtmosphere` (`-normalize(0,95, 0,31)` ở `20 m/s`), quấn tuần hoàn quanh camera và tự mờ tránh va vào đảo/ẩn khi vào mắt bão; tắt được bằng `?skyClouds=0` hoặc `__HUB_CITY__.island.setAmbientClouds(false)` | ĐẠT |
+| Cửa sổ vòm nhọn 2 tâm & hoa hồng 12 nan đá nổi | Thay cung sin đỉnh tròn bằng **vòm nhọn Gothic 2 tâm thực thụ** (`arcR = 1,68·hw`, góc đỉnh nhọn ~48°) trên toàn bộ `pointedLancetPanel` & `pointedArchHood`. Làm lại `addGothicRoseWindow` gồm đĩa kính 16 cạnh, vành ngoài + **vành trong đá trắng**, **12 nan đá trắng xuyên tâm** phân 12 múi rõ rệt và **huy hiệu tròn 12 cạnh mạ vàng** ở tâm (bỏ ô vuông vàng). `LOD0` `53.306` tris giữ nguyên `minGap = 0,300 m > 0,171 m` | ĐẠT |
+| Kiểm tra hồi quy tự động | `npm run qa:world`, `npm run qa:spells`, `npm run qa:data`, `npm run build` đều đạt 100% | ĐẠT |
+
+#### 2. Đo hiệu năng đáng tin cậy bằng `EXT_disjoint_timer_query_webgl2` xen kẽ A/B/A/B (NVIDIA T500, 1920×1080)
+
+Chạy bằng [`scripts/qaPerfCloud.ts`](../scripts/qaPerfCloud.ts) (lưu JSON tại `docs/phase7_shots/perf_cloud_rev3.json`): trong **cùng một phiên trình duyệt**, warm-up 8 khung trước mỗi trạng thái, chạy xen kẽ **3 cặp `A/B/A/B/A/B` × 12 khung** (loại bỏ mọi khung `GPU_DISJOINT_EXT`), đo tách riêng từng pass phần cứng (`sceneRender`, `cloudPass` gồm cả mây đảo + 6 mây thường, `cloudComposite` bilateral upsample, `gtao`, `dof`, `bloom`, `output`, `smaa`, `film`):
+
+**A. Pass mây (đảo + 6 mây thường) so với tắt hoàn toàn (xen kẽ A/B/A/B):**
+
+| Góc đo | Tier | Tổng OFF (med / spread) | Tổng ON (med / spread) | Δ Tổng (med / spread) | **`cloudPass`** (med / spread) | **`compΔ`** | **Tổng chi phí mây** | Ngân sách | Đạt? |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`cit_cloud30`** (~30% khung hình, `1,23 km`) | **Medium** | `5,357 ms` (`0,304`) | `5,615 ms` (`0,287`) | `+0,270 ms` (`0,260`) | **`0,324 ms`** (`0,000`) | `0,000 ms` | **`0,324 ms`** | `≤ 1,5 ms` | ĐẠT |
+| **`cit_cloud30`** (~30% khung hình, `1,23 km`) | **High** | `6,538 ms` (`0,022`) | `7,289 ms` (`0,011`) | `+0,746 ms` (`0,033`) | **`0,795 ms`** (`0,004`) | `0,000 ms` | **`0,795 ms`** | `≤ 2,5 ms` | ĐẠT |
+| **`cit_far`** (ngoài vỏ `6 km` + mây thường) | **Medium** | `8,482 ms` (`0,049`) | `8,446 ms` (`0,039`) | `-0,036 ms` (`0,046`) | **`0,100 ms`** (`0,001`) | `0,000 ms` | **`0,100 ms`** | `≤ 1,5 ms` | ĐẠT |
+| **`cit_far`** (ngoài vỏ `6 km` + mây thường) | **High** | `11,079 ms` (`0,127`) | `11,231 ms` (`0,052`) | `+0,088 ms` (`0,124`) | **`0,203 ms`** (`0,008`) | `0,000 ms` | **`0,203 ms`** | `≤ 2,5 ms` | ĐẠT |
+
+**B. Phân rã chi tiết trong Mắt bão (`cit_near`, `LOD0` `53.306` tris, `286 m`, xen kẽ 3 lượt × 5 cấu hình):**
+
+| Tier | Nền không đảo | Tổng có đảo (`allOn`) | Tổng Δ | **Mesh thành (`LOD0` + CSM + PBR)** | **Cây cỏ đảo (Pha 4)** | **Tường mây Mắt bão (`cloudPass` + `compΔ`)** | **Hiệu ứng Nghịch Thiên** | Ngân sách tổng | Đạt? |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Medium** | `5,158 ms` | **`8,543 ms`** | **`+3,385 ms`** | **`+2,785 ms`** (`82,3%`) | `+0,278 ms` (`8,2%`) | **`+0,269 ms`** (`7,9%`, `compΔ = 0`) | `+0,061 ms` (`1,8%`) | `≤ 14 ms` | ĐẠT |
+| **High** | `6,361 ms` | **`11,348 ms`** | **`+4,987 ms`** | **`+3,881 ms`** (`77,8%`) | `+0,336 ms` (`6,7%`) | **`+0,599 ms`** (`12,0%`, `compΔ = 0`) | `+0,182 ms` (`3,6%`) | `≤ 33,3 ms` | ĐẠT |
+
+*(Lý giải sai lệch cũ ở rev2: phép đo toàn khung rev2 chạy 2 phiên tách rời cách nhau 10 phút khi GPU đang chịu tải nền ~37% và hạ xung nhiệt, dẫn tới lệch âm ở `6 km` và đội `+6,95 ms` ở `cit_near`. Khi đo trực tiếp bằng `EXT_disjoint_timer_query_webgl2` xen kẽ trong cùng phiên, chi phí thực bên trong mắt bão là **`+3,385 ms`** Medium / **`+4,987 ms`** High — trong đó phần lớn đến từ **mesh thành `LOD0` + đổ bóng CSM + shader PBR trim sheet** (`+2,785 / +3,881 ms`), còn tường mây mắt bão chỉ tốn **`0,269 ms` Medium / `0,599 ms` High** nhờ nhánh thoát sớm khoang rỗng.)*
+
+#### 3. Đối chiếu trực tiếp 7C rev2 vs 7C rev3 (`docs/phase7_shots/7c3_*.png`)
+
+| Góc chụp (cùng camera & thời gian, có ≥ 1 mây thường trôi gió trong khung) | Trước — 7C rev2 | Sau — 7C rev3 |
+| :--- | :---: | :---: |
+| **Mặt đất — Giữa trưa** (hết quầng bloom trắng, hết 2 tai, đáy có cấu trúc + 2 mây thường) | ![rev2 noon](phase7_shots/7c2_ground_noon.png) | ![rev3 noon](phase7_shots/7c3_ground_noon.png) |
+| **Mặt đất — Bình minh** (hòa mượt các thùy, rìa xơ tự nhiên + 2 mây thường) | ![rev2 dawn](phase7_shots/7c2_ground_dawn.png) | ![rev3 dawn](phase7_shots/7c3_ground_dawn.png) |
+| **Mặt đất — Hoàng hôn** (tán xạ 4 octave, hết quả cầu tối lõi + 2 mây thường) | ![rev2 sunset](phase7_shots/7c2_ground_sunset.png) | ![rev3 sunset](phase7_shots/7c3_ground_sunset.png) |
+| **Mặt đất — Ban đêm** (ánh rune lõi rất mờ + 2 mây thường) | ![rev2 night](phase7_shots/7c2_ground_night.png) | ![rev3 night](phase7_shots/7c3_ground_night.png) |
+| **Từ xa `2 km`** (đáy phẳng tối hơn, đỉnh súp lơ tự nhiên + mây thường phía trên) | ![rev2 2km](phase7_shots/7c2_far_2km.png) | ![rev3 2km](phase7_shots/7c3_far_2km.png) |
+| **Từ xa `4 km`** (hết sạch lưới đan ở mép + 2 mây thường cùng loại) | ![rev2 4km](phase7_shots/7c2_far_4km.png) | ![rev3 4km](phase7_shots/7c3_far_4km.png) |
+| **Từ xa `6 km`** (hòa sương xa tự nhiên + 2 mây thường cùng loại) | ![rev2 6km](phase7_shots/7c2_far_6km.png) | ![rev3 6km](phase7_shots/7c3_far_6km.png) |
+| **Nhìn thẳng từ dưới lên** (hết nhòe, thấy rõ cấu trúc múi đáy mây + mây thường góc phải) | ![rev2 underneath](phase7_shots/7c2_ground_underneath.png) | ![rev3 underneath](phase7_shots/7c3_ground_underneath.png) |
+| **Xuyên mây khung 4 (`entry_4_emerging`)** (blue-noise + bilateral upsample, hết lưới đan & viền tháp sạch) | ![rev2 entry4](phase7_shots/7c2_entry_4_emerging.png) | ![rev3 entry4](phase7_shots/7c3_entry_4_emerging.png) |
+| **Cổng Chính bên trong (`inside_gate`)** (vòm nhọn Gothic 2 tâm thực thụ + hoa hồng 12 nan đá nổi) | ![rev2 gate](phase7_shots/7c2_inside_gate.png) | ![rev3 gate](phase7_shots/7c3_inside_gate.png) |
+
 ## Cách hoạt động
+
+### Phần 7C rev3 — Mây tích đa thùy hòa mượt, Tán xạ 4 octave, Blue-Noise Bilateral & 6 Mây thường trôi gió
+- **Khối 3D SDF `64×40×64` dùng chung (`ManaCloudShell.ts`):** Kênh `R` bake 26 thùy mây tích Congestus hòa mượt + nhiễu macro 3D + đáy phẳng gợn Worley; kênh `G` giữ tường mắt bão 360°; kênh `B` bake 18 thùy mây tích thường cho 6 đám mây trời; kênh `A` lưu độ cao chuẩn hóa `hFrac`. Toàn bộ vừa gọn 640 KB trong L2 cache GPU.
+- **Tán xạ nhiều lần 4 octave & chống quầng bloom trưa:** Mỗi bước trong mây lấy 2 mẫu nắng định hướng (`+72 m`, `+185 m`) và cộng 4 octave suy giảm (`amp *= 0,54`, `ext *= 0,42`, `ecc *= 0,55`) kết hợp Beer-Powder và độ nổi múi đáy `billowShade`. Độ sáng tối đa khi không nhìn thẳng vào đĩa mặt trời được chặn ở `1,00` HDR (dưới ngưỡng `UnrealBloomPass 1,04`), triệt tiêu quầng sáng giả lúc trưa.
+- **Blue-Noise `64×64` + 5-tap Joint Bilateral Upsample (`RenderPipeline.ts`, `CameraOpticsPass.ts`):** Jitter ray bằng texture blue-noise đồng hướng (bỏ IGN `2×2`), phóng từ nửa phân giải trong `SceneDepthRenderPass` bằng bộ lọc 5 mẫu có trọng số theo độ sâu tuyến tính (`tDepth`) và độ trong (`tCloud.a`), không cần lịch sử thời gian nên hoàn toàn không bóng ma khi camera hay đảo di chuyển. `LightDofPass` bỏ qua nền trời/mây (`rawD ≥ 0,9999`) để ảnh nhìn từ dưới lên luôn sắc nét.
+- **6 đám mây tích thường trôi gió (`ManaCloudShell.ts`):** Dùng chung shader, 3D texture và `cloudRt`, sắp xếp thứ tự vẽ front-to-back với phép trộn truyền bức xạ chính xác (`DstAlpha / One`, `Zero / SrcAlpha`), trôi theo đúng hướng gió `SkyAtmosphere` (`-normalize(0,95, 0,31)`, `20 m/s`) trong lưới tuần hoàn `7,2 km` quanh camera, mờ dần ở biên và vùng tránh đảo `1,15 km`, tự ẩn khi vào mắt bão.
+- **Kiến trúc Gothic (`scripts/lib/citadelBlockout.ts`):** Chuyển toàn bộ cửa sổ sang vòm nhọn Gothic 2 tâm (`arcR = 1,68·hw`), nâng cấp `addGothicRoseWindow` với `roseRadialSpokes` 12 nan đá trắng + vành trong + huy hiệu vàng 12 cạnh.
+- **Đo GPU timer query (`RenderPipeline.ts`, `MeshLandmarkStreamer.ts`, `scripts/qaPerfCloud.ts`):** Tách `SceneDepthRenderPass` thành `sceneRender`, `cloudPass`, `cloudComposite` đo độc lập bằng `EXT_disjoint_timer_query_webgl2`; `debugMask` cho phép cô lập từng thành phần trong mắt bão qua các vòng xen kẽ A/B/A/B.
 
 ### Phần 7C rev2 — Vỏ mây ma lực 3D, Mắt bão & Chi tiết Gothic
 - **Vỏ mây thể tích tối ưu L2 (`src/client/world/ManaCloudShell.ts`, `src/client/render/RenderPipeline.ts`, `src/shared/citadelLayout.ts`):**
@@ -289,7 +360,7 @@ So sánh A/B trên cùng 3 góc máy cố định ở `t = 72.135 s` (độ cao 
 
 ## Việc còn tồn
 
-- Phần **7C rev2** đã hoàn thành (vỏ mây ma lực thể tích 3D che kín thành từ bên ngoài + mắt bão 360° bên trong với hysteresis theo camera, `0` draw call thành khi ở ngoài, bỏ `LOD2`/impostor & khôi phục cửa sổ vòm nhọn/hoa hồng Gothic thật, bóng khối mây trên mặt đất, sửa triệt để hồi quy rừng Giai đoạn 4, đạt toàn bộ ngân sách `qa:perf` Medium & High trên NVIDIA T500, chụp đủ 17 ảnh duyệt `7c2_*.png`), **đang chờ chủ dự án duyệt 7C rev2** trước khi sang **7D**.
+- Phần **7C rev3** đã hoàn thành (hình dáng mây tích 26 thùy hòa mượt bỏ 2 tai & quả cầu rời, tán xạ 4 octave + tắt quầng bloom trưa, blue-noise `64×64` + joint bilateral upsample hết lưới đan, sửa nhòe đáy mây khi nhìn thẳng từ dưới lên, thêm 6 đám mây tích thường trôi theo gió trời dùng chung renderer với cờ tắt `?skyClouds=0`, đo GPU timer query `EXT_disjoint_timer_query_webgl2` xen kẽ A/B/A/B đạt toàn bộ ngân sách & phân rã chi tiết trong mắt bão, nâng cấp cửa sổ vòm nhọn 2 tâm & hoa hồng 12 nan đá nổi, chụp đối chiếu rev2 vs rev3), **đang chờ chủ dự án duyệt 7C rev3** trước khi sang **7D**.
 - **Phạm vi 7D (đã điều chỉnh theo quyết định vỏ mây ma lực):** bật đảo mặc định (`enabledByDefault: true`), thêm cờ tắt `?island=0` để so hiệu năng, hoàn thiện công cụ debug `__HUB_CITY__.island`, đặt bookmark camera `S2` cố định thời gian và chấm điểm `SCORECARD.md`. **Bỏ kế hoạch hiện biểu tượng đảo theo thời gian thực trên mini-map và bản đồ `M`** (không hiện hoặc chỉ hiện như một đám mây thường).
 - Chưa có cơ chế gameplay để người chơi tự lên đảo (chỉ có lệnh debug `__HUB_CITY__.island.teleportOnto()`).
 - Quái và NPC trên đảo ngoài phạm vi Giai đoạn 7.

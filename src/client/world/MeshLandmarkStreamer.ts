@@ -63,6 +63,15 @@ export class MeshLandmarkStreamer {
   readonly group = new THREE.Group();
   private readonly live: LiveLandmark[] = [];
   private readonly loader = new GLTFLoader();
+  /** QA-only component isolation flags for EXT_disjoint_timer_query_webgl2 breakdown profiling. */
+  public debugMask = {
+    mesh: true,
+    effects: true,
+    foliage: true,
+    islandCloud: true,
+    ambientClouds: true,
+    shadow: true,
+  };
 
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
@@ -267,10 +276,12 @@ export class MeshLandmarkStreamer {
       }
       let cloudConcealed = false;
       if (l.manaCloud) {
+        l.manaCloud.islandCloudVisible = this.debugMask.islandCloud;
+        l.manaCloud.ambientCloudsEnabled = this.debugMask.ambientClouds;
         l.lastCloudState = l.manaCloud.update(camera, l.root.position, curRotY, timeSeconds, nightFactor);
         cloudConcealed = !l.lastCloudState.revealed && l.forced === null;
       }
-      if (l.entry.id === FLOATING_ISLAND_ID) {
+      if (l.entry.id === FLOATING_ISLAND_ID && this.debugMask.shadow) {
         hasIslandShadow = true;
         const sd = sunDir ?? this.patcher.aerialUniforms.uAerialSunDir.value;
         const sy = Math.max(sd.y, 0.45);
@@ -306,15 +317,15 @@ export class MeshLandmarkStreamer {
       l.level = want;
       for (let k = 0; k < nLod; k++) {
         const s = l.lods[k];
-        if (s) s.visible = k === draw;
+        if (s) s.visible = k === draw && this.debugMask.mesh;
       }
-      if (l.imposter) l.imposter.mesh.visible = draw === nLod;
+      if (l.imposter) l.imposter.mesh.visible = draw === nLod && this.debugMask.mesh;
       if (l.islandEffects) {
-        l.islandEffects.setLodLevel(draw, nLod);
-        if (draw >= 0 && draw < nLod) l.islandEffects.update(timeSeconds);
+        l.islandEffects.setLodLevel(this.debugMask.effects ? draw : -1, nLod);
+        if (this.debugMask.effects && draw >= 0 && draw < nLod) l.islandEffects.update(timeSeconds);
       }
       if (l.islandFoliage) {
-        l.islandFoliage.setLodLevel(draw);
+        l.islandFoliage.setLodLevel(this.debugMask.foliage ? draw : -1);
       }
       // Free finer LODs well out of range (when cloud-concealed, free even LOD0 once far outside shell)
       const keepLast = l.imposter ? nLod - 1 : nLod;

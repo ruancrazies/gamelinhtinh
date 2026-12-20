@@ -51,7 +51,12 @@ const LIGHT_DOF_FRAG = /* glsl */ `
     }
 
     float rawD = texture2D(tDepth, vUv).r;
-    float linZ = rawD >= 0.9999 ? uFar : linearizeDepth(rawD);
+    // Never blur sky / volumetric clouds at far plane (keeps overhead cloud underside & silhouettes razor-sharp!)
+    if (rawD >= 0.9999) {
+      gl_FragColor = centerCol;
+      return;
+    }
+    float linZ = linearizeDepth(rawD);
 
     // Compute signed Circle of Confusion (px): gentle near-foreground softness, ultra-subtle far softness
     // so distant mountain silhouettes & atmospheric layers remain crisp!

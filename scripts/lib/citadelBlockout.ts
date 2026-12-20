@@ -209,7 +209,7 @@ class Builder {
     shade: RGB = [1, 1, 1],
   ): void {
     const hw = w * 0.5;
-    const archH = Math.min(h * 0.34, w * 0.92);
+    const archH = Math.min(h * 0.40, w * 1.15);
     const springY = y0 + h - archH;
     const c = Math.cos(rotY);
     const s = Math.sin(rotY);
@@ -220,13 +220,17 @@ class Builder {
 
     // Rectangular lower pane
     this.quad(pt(-hw, y0, protrude, fCol), pt(hw, y0, protrude, fCol), pt(hw, springY, protrude, fCol), pt(-hw, springY, protrude, fCol));
-    // Pointed ogive arch upper fan (3 steps per side)
-    const steps = 3;
+    // True two-centered pointed Gothic lancet ogive (sharp pointed lance apex with dy/dx != 0 — NEVER rounded!)
+    const steps = 4;
     const midV = pt(0, springY, protrude, fCol);
+    const arcR = hw * 1.68;
+    const cOff = arcR - hw;
+    const maxAng = Math.acos(cOff / arcR);
+    const scaleY = archH / (arcR * Math.sin(maxAng));
     const arcPt = (side: -1 | 1, k: number): [number, number] => {
-      const t = k / steps;
-      const x = side * hw * Math.cos(t * Math.PI * 0.5);
-      const y = springY + archH * Math.pow(Math.sin(t * Math.PI * 0.5), 0.78);
+      const ang = (k / steps) * maxAng;
+      const x = side * (arcR * Math.cos(ang) - cOff);
+      const y = springY + arcR * Math.sin(ang) * scaleY;
       return [x, y];
     };
     for (let k = 0; k < steps; k++) {
@@ -266,12 +270,16 @@ class Builder {
     const fCol: RGB = [shade[0] * 0.99, shade[1] * 0.99, shade[2] * 1.0];
     const sCol: RGB = [shade[0] * 0.80, shade[1] * 0.82, shade[2] * 0.88];
 
-    const steps = 3;
+    const steps = 4;
     const outerHalfW = innerHalfW + thick;
-    const outerArchH = innerArchH + thick * 1.35;
+    const outerArchH = innerArchH + thick * 1.55;
     const arcPt = (side: -1 | 1, k: number, hw: number, ah: number): [number, number] => {
-      const t = k / steps;
-      return [side * hw * Math.cos(t * Math.PI * 0.5), springY + ah * Math.pow(Math.sin(t * Math.PI * 0.5), 0.78)];
+      const arcR = hw * 1.68;
+      const cOff = arcR - hw;
+      const maxAng = Math.acos(cOff / arcR);
+      const scaleY = ah / (arcR * Math.sin(maxAng));
+      const ang = (k / steps) * maxAng;
+      return [side * (arcR * Math.cos(ang) - cOff), springY + arcR * Math.sin(ang) * scaleY];
     };
 
     for (const side of [-1, 1] as const) {
@@ -339,6 +347,40 @@ class Builder {
         pt(c1 * rIn, s1 * rIn, protrude, sCol),
         pt(c1 * rIn, s1 * rIn, 0, sCol),
       );
+    }
+  }
+
+  /**
+   * Non-overlapping radial stone tracery spokes inside a Gothic rose window (`count` crisp petals/spokes
+   * running cleanly from `rStart` to `rEnd`, front face at `zFront`, bevel returns back to `zBase`).
+   */
+  roseRadialSpokes(
+    cx: number, cy: number, cz: number,
+    rStart: number, rEnd: number, halfW: number,
+    zBase: number, zFront: number,
+    count: number,
+    rotY = 0,
+    shade: RGB = [1, 1, 1],
+  ): void {
+    const c = Math.cos(rotY);
+    const s = Math.sin(rotY);
+    const pt = (lx: number, ly: number, lz: number, col: RGB): number =>
+      this.v(cx + lx * c + lz * s, cy + ly, cz - lx * s + lz * c, col);
+    const fCol: RGB = [shade[0] * 0.99, shade[1] * 0.99, shade[2] * 1.0];
+    const sCol: RGB = [shade[0] * 0.80, shade[1] * 0.82, shade[2] * 0.88];
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const px = -sa * halfW, py = ca * halfW;
+      const x0L = ca * rStart - px, y0L = sa * rStart - py;
+      const x0R = ca * rStart + px, y0R = sa * rStart + py;
+      const x1R = ca * rEnd + px,   y1R = sa * rEnd + py;
+      const x1L = ca * rEnd - px,   y1L = sa * rEnd - py;
+      // Front spoke face
+      this.quad(pt(x0L, y0L, zFront, fCol), pt(x0R, y0R, zFront, fCol), pt(x1R, y1R, zFront, fCol), pt(x1L, y1L, zFront, fCol));
+      // Side bevel returns back to glass plane zBase
+      this.quad(pt(x0R, y0R, zFront, sCol), pt(x0R, y0R, zBase, sCol), pt(x1R, y1R, zBase, sCol), pt(x1R, y1R, zFront, sCol));
+      this.quad(pt(x1L, y1L, zFront, sCol), pt(x1L, y1L, zBase, sCol), pt(x0L, y0L, zBase, sCol), pt(x0L, y0L, zFront, sCol));
     }
   }
 
@@ -1221,7 +1263,7 @@ function addGothicLancetWindow(
 
   // 2. Carved ivory stone surround (jamb shafts, projecting sill & continuous pointed hood moulding)
   // On oblique 45-deg walls, skip the narrow white-on-white side-return dihedral to preserve >= 0.35 m depth safety.
-  const archH = Math.min(h * 0.34, w * 0.92);
+  const archH = Math.min(h * 0.40, w * 1.15);
   const springY = y0 + h - archH;
   if (!isOblique) {
     const frameT = Math.max(0.55, Math.min(1.25, w * 0.16));
@@ -1249,8 +1291,11 @@ function addGothicLancetWindow(
 }
 
 /**
- * Carved Gothic Rose Window with dark circular stained-glass disc, 12-segment stone wheel surround,
- * radial aged-metal tracery spokes and a gilded central boss (LOD0 only).
+ * Carved Gothic Cathedral Rose Window (Phase 7C rev3):
+ *  - Dark 16-sided circular stained-glass disc (`protrude = 0.44 m`);
+ *  - Sculpted ivory-stone outer wheel ring (`protrude = 0.96 m`) + inner petal tracery ring at `0.50 * R`;
+ *  - 12 unmistakable high-contrast radial ivory-stone spokes separating 12 petals (`protrude = 0.80 m`);
+ *  - Faceted 12-sided gilded central rosette medallion (zero yellow square!).
  */
 function addGothicRoseWindow(
   b: ArchBuilders,
@@ -1265,20 +1310,27 @@ function addGothicRoseWindow(
   const wx = (lx: number, lz: number): [number, number] => [cx + lx * c + lz * s, cz - lx * s + lz * c];
 
   // 1. Recessed circular stained-glass disc
-  b.recess.roseDiscPanel(cx, cy, cz, radius, 0.44, rotY, 12);
+  b.recess.roseDiscPanel(cx, cy, cz, radius, 0.44, rotY, 16);
 
-  // 2. Continuous 12-segment sculpted stone outer wheel moulding (cleanly outside rose disc!)
+  // 2. Continuous 16-segment sculpted ivory-stone outer wheel moulding (cleanly outside rose disc!)
   const rimT = Math.max(0.85, radius * 0.18);
   const rIn = radius + 0.32;
-  b.white.roseWheelRing(cx, cy, cz, rIn, rIn + rimT, 0.96, rotY, 12, [1.0, 1.0, 1.0]);
+  b.white.roseWheelRing(cx, cy, cz, rIn, rIn + rimT, 0.96, rotY, 16, [1.0, 1.0, 1.0]);
 
-  // 3. Radial aged-metal tracery bars & sacred golden central boss (properly rotated along local +Z!)
-  const spokeT = Math.max(0.48, radius * 0.08);
-  const [spX, spZ] = wx(0, 0.44);
-  b.metal.wallPanel(spX, cy - radius * 0.88, spZ, spokeT, radius * 1.76, 0.36, rotY);
-  b.metal.wallPanel(spX, cy - spokeT * 0.5, spZ, radius * 1.76, spokeT, 0.36, rotY);
-  const bossR = Math.max(1.0, radius * 0.20);
-  b.gold.wallPanel(spX, cy - bossR, spZ, bossR * 2, bossR * 2, 0.72, rotY, [1.0, 0.96, 0.86]);
+  // 3. High-contrast carved ivory-stone inner tracery ring + 12 radial petal spokes (clearly readable at 150 m!)
+  const [gX, gZ] = wx(0, 0.44);
+  const spokeHalfW = Math.max(0.18, radius * 0.044);
+  const bossR = Math.max(0.72, radius * 0.19);
+  const innerRingR = radius * 0.52;
+  const innerRingT = Math.max(0.32, radius * 0.075);
+  // 12 radial spokes split cleanly across inner ring (no coplanar overlapping stone!)
+  b.white.roseRadialSpokes(cx, cy, cz, bossR + 0.20, innerRingR - 0.06, spokeHalfW, 0.44, 0.82, 12, rotY, [1.0, 1.0, 1.0]);
+  b.white.roseRadialSpokes(cx, cy, cz, innerRingR + innerRingT + 0.06, radius - 0.06, spokeHalfW, 0.44, 0.82, 12, rotY, [1.0, 1.0, 1.0]);
+  b.white.roseWheelRing(gX, cy, gZ, innerRingR, innerRingR + innerRingT, 0.40, rotY, 16, [1.0, 1.0, 1.0]);
+
+  // 4. Faceted 12-sided gilded central rosette medallion + sculpted ivory collar (NO yellow square!)
+  b.white.roseWheelRing(gX, cy, gZ, bossR, bossR + Math.max(0.24, radius * 0.055), 0.42, rotY, 12, [1.0, 1.0, 1.0]);
+  b.gold.roseDiscPanel(cx, cy, cz, bossR, 0.92, rotY, 12, [1.0, 0.96, 0.86]);
 }
 
 /**

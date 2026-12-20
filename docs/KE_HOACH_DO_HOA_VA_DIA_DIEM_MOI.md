@@ -7,7 +7,7 @@ Phạm vi: nâng đồ họa web lên mức photorealistic, tạo địa hình �
 
 ## Trạng thái (cập nhật 2026-12-19)
 
-**Đã xong Giai đoạn 0 → 6. Đang làm Giai đoạn 7 (Nghịch Thiên thành — đã duyệt 7A & 7B rev2, đã xong 7C rev2 vỏ mây ma lực đang chờ duyệt trước khi vào 7D).** Bảng chi tiết theo pha: [`docs/REBUILD_BLUEPRINT.md`](REBUILD_BLUEPRINT.md), mục 8.
+**Đã xong Giai đoạn 0 → 6. Đang làm Giai đoạn 7 (Nghịch Thiên thành — đã duyệt 7A, 7B rev2 & phần mắt bão 7C rev2; đã xong 7C rev3 chỉnh dáng mây, mây thường trôi gió, cửa sổ Gothic và đo GPU timer query đang chờ duyệt trước khi vào 7D).** Bảng chi tiết theo pha: [`docs/REBUILD_BLUEPRINT.md`](REBUILD_BLUEPRINT.md), mục 8.
 
 | Giai đoạn | Trạng thái | Tài liệu / bằng chứng |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ Phạm vi: nâng đồ họa web lên mức photorealistic, tạo địa hình �
 | 4 — Thực vật, đá, clutter | Xong (4A Stage 1–4) | [`PHASE4A_STAGE2.md`](PHASE4A_STAGE2.md), [`PHASE4A_STAGE3.md`](PHASE4A_STAGE3.md), [`PHASE4A_STAGE4.md`](PHASE4A_STAGE4.md); tồn đọng chuyển sang [`PHASE4B_NOTES.md`](PHASE4B_NOTES.md) |
 | 5 — Nước mặt | Xong | [`PHASE5_WATER.md`](PHASE5_WATER.md), `docs/phase5_shots/` |
 | 6 — Hạ tầng "địa điểm mesh" | Xong | [`PHASE6_MESH_LANDMARKS.md`](PHASE6_MESH_LANDMARKS.md), `scripts/qaMultiLayer.ts` trong `qa:world` |
-| **7 — Nghịch Thiên thành** | **Đang làm (7A & 7B đã duyệt, 7C rev2 chờ duyệt)** | [`PHASE7_FLOATING_CITADEL.md`](PHASE7_FLOATING_CITADEL.md), `docs/phase7_shots/`, `scripts/qaMultiLayer.ts` |
+| **7 — Nghịch Thiên thành** | **Đang làm (7A, 7B & mắt bão 7C rev2 đã duyệt; 7C rev3 chờ duyệt)** | [`PHASE7_FLOATING_CITADEL.md`](PHASE7_FLOATING_CITADEL.md), `docs/phase7_shots/`, `scripts/qaMultiLayer.ts` |
 | 8 — Cung điện đáy biển | Chưa làm | — |
 | 9 — Tối ưu, tier, QA tổng | Chưa làm | — |
 | 10 — Xuất sang UE5/Unity | Chưa làm | — |
@@ -197,7 +197,7 @@ Heightfield chỉ cho mặt đất 2.5D, nên hai địa điểm mới cần h�
 
 **Nghiệm thu:** đặt một mesh thử trôi lơ lửng; đi lên được và đứng yên trên nó; server (headless) tính đúng chiều cao theo tầng; `qa:world` có thêm ca kiểm thử đa tầng.
 
-### Giai đoạn 7 — Nghịch Thiên thành (XL) — 🚧 Đang làm (7C rev2 chờ duyệt)
+### Giai đoạn 7 — Nghịch Thiên thành (XL) — 🚧 Đang làm (7C rev3 chờ duyệt)
 
 **Quyết định đã chốt (chủ dự án chốt lại ở 7C rev2):**
 - **Vỏ mây ma lực che kín hoàn toàn từ bên ngoài:** Người chơi ở ngoài **KHÔNG được thấy thành**. Một trường ma lực bảo vệ khiến cả hòn đảo trông như một đám mây tích khổng lồ (`~1–1,2 km` rộng, `~700–900 m` cao), di chuyển theo đảo (không trôi theo gió trời; ban đêm chỉ lóe ánh rune rất mờ bên trong lõi, tắt được). Thành chỉ lộ ra kiểu **"mắt bão"** (tường mây bao quanh và bên dưới, bầu trời mở phía trên) khi camera đi vào bên trong lớp vỏ mây dày nhất.

@@ -1,0 +1,270 @@
+{
+  "gpu": "ANGLE (NVIDIA, NVIDIA T500 (0x00001FBB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "timestamp": "2026-12-19T18:05:16.255Z",
+  "cloud30_medium": {
+    "tier": "medium",
+    "spot": "cit_cloud30",
+    "rounds": 3,
+    "offTotal": {
+      "median": 5.357,
+      "spread": 0.222,
+      "min": 5.345,
+      "max": 5.567
+    },
+    "onTotal": {
+      "median": 5.615,
+      "spread": 0.05,
+      "min": 5.603,
+      "max": 5.653
+    },
+    "deltaTotal": {
+      "median": 0.27,
+      "spread": 0.26,
+      "min": 0.036,
+      "max": 0.296
+    },
+    "cloudPass": {
+      "median": 0.324,
+      "spread": 0,
+      "min": 0.324,
+      "max": 0.324
+    },
+    "cloudCompDelta": {
+      "median": 0,
+      "spread": 0,
+      "min": 0,
+      "max": 0
+    },
+    "cloudBudgetSumMs": 0.324,
+    "sceneOff": {
+      "median": 2.331,
+      "spread": 0.138,
+      "min": 2.325,
+      "max": 2.463
+    },
+    "sceneOn": {
+      "median": 2.328,
+      "spread": 0.032,
+      "min": 2.318,
+      "max": 2.35
+    },
+    "callsOff": 238,
+    "callsOn": 240,
+    "trisOff": 332042,
+    "trisOn": 332066
+  },
+  "cloud30_high": {
+    "tier": "high",
+    "spot": "cit_cloud30",
+    "rounds": 3,
+    "offTotal": {
+      "median": 6.538,
+      "spread": 0.051,
+      "min": 6.506,
+      "max": 6.557
+    },
+    "onTotal": {
+      "median": 7.289,
+      "spread": 0.051,
+      "min": 7.252,
+      "max": 7.303
+    },
+    "deltaTotal": {
+      "median": 0.746,
+      "spread": 0.033,
+      "min": 0.732,
+      "max": 0.765
+    },
+    "cloudPass": {
+      "median": 0.795,
+      "spread": 0.004,
+      "min": 0.794,
+      "max": 0.798
+    },
+    "cloudCompDelta": {
+      "median": 0,
+      "spread": 0,
+      "min": 0,
+      "max": 0
+    },
+    "cloudBudgetSumMs": 0.795,
+    "sceneOff": {
+      "median": 3.26,
+      "spread": 0.023,
+      "min": 3.259,
+      "max": 3.282
+    },
+    "sceneOn": {
+      "median": 3.292,
+      "spread": 0.028,
+      "min": 3.272,
+      "max": 3.3
+    },
+    "callsOff": 270,
+    "callsOn": 272,
+    "trisOff": 589064,
+    "trisOn": 589088
+  },
+  "far_medium": {
+    "tier": "medium",
+    "spot": "cit_far",
+    "rounds": 3,
+    "offTotal": {
+      "median": 8.482,
+      "spread": 0.032,
+      "min": 8.46,
+      "max": 8.492
+    },
+    "onTotal": {
+      "median": 8.446,
+      "spread": 0.078,
+      "min": 8.398,
+      "max": 8.476
+    },
+    "deltaTotal": {
+      "median": -0.036,
+      "spread": 0.046,
+      "min": -0.062,
+      "max": -0.016
+    },
+    "cloudPass": {
+      "median": 0.1,
+      "spread": 0.001,
+      "min": 0.1,
+      "max": 0.101
+    },
+    "cloudCompDelta": {
+      "median": 0,
+      "spread": 0,
+      "min": 0,
+      "max": 0
+    },
+    "cloudBudgetSumMs": 0.1,
+    "sceneOff": {
+      "median": 5.342,
+      "spread": 0.025,
+      "min": 5.339,
+      "max": 5.364
+    },
+    "sceneOn": {
+      "median": 5.37,
+      "spread": 0.06,
+      "min": 5.329,
+      "max": 5.389
+    },
+    "callsOff": 703,
+    "callsOn": 705,
+    "trisOff": 551420,
+    "trisOn": 551444
+  },
+  "far_high": {
+    "tier": "high",
+    "spot": "cit_far",
+    "rounds": 3,
+    "offTotal": {
+      "median": 11.079,
+      "spread": 0.133,
+      "min": 11.069,
+      "max": 11.202
+    },
+    "onTotal": {
+      "median": 11.231,
+      "spread": 0.075,
+      "min": 11.157,
+      "max": 11.232
+    },
+    "deltaTotal": {
+      "median": 0.088,
+      "spread": 0.124,
+      "min": 0.029,
+      "max": 0.153
+    },
+    "cloudPass": {
+      "median": 0.203,
+      "spread": 0.008,
+      "min": 0.198,
+      "max": 0.206
+    },
+    "cloudCompDelta": {
+      "median": 0,
+      "spread": 0,
+      "min": 0,
+      "max": 0
+    },
+    "cloudBudgetSumMs": 0.203,
+    "sceneOff": {
+      "median": 7.58,
+      "spread": 0.09,
+      "min": 7.567,
+      "max": 7.657
+    },
+    "sceneOn": {
+      "median": 7.619,
+      "spread": 0.056,
+      "min": 7.588,
+      "max": 7.644
+    },
+    "callsOff": 731,
+    "callsOn": 733,
+    "trisOff": 898850,
+    "trisOn": 898874
+  },
+  "eye_medium": {
+    "tier": "medium",
+    "rounds": 3,
+    "baselineTotal": {
+      "median": 5.158,
+      "spread": 0.033,
+      "min": 5.156,
+      "max": 5.189
+    },
+    "allOnTotal": {
+      "median": 8.543,
+      "spread": 0.122,
+      "min": 8.447,
+      "max": 8.569
+    },
+    "citadelMeshDeltaMs": 2.785,
+    "citadelMeshSceneMs": 1.896,
+    "effectsDeltaMs": 0.061,
+    "foliageDeltaMs": 0.278,
+    "eyeCloudPassMs": {
+      "median": 0.269,
+      "spread": 0.002,
+      "min": 0.268,
+      "max": 0.27
+    },
+    "eyeCloudCompDeltaMs": 0,
+    "eyeCloudTotalDeltaMs": 0.261,
+    "totalDeltaMs": 3.385
+  },
+  "eye_high": {
+    "tier": "high",
+    "rounds": 3,
+    "baselineTotal": {
+      "median": 6.361,
+      "spread": 0.064,
+      "min": 6.335,
+      "max": 6.399
+    },
+    "allOnTotal": {
+      "median": 11.348,
+      "spread": 0.085,
+      "min": 11.292,
+      "max": 11.377
+    },
+    "citadelMeshDeltaMs": 3.881,
+    "citadelMeshSceneMs": 2.582,
+    "effectsDeltaMs": 0.182,
+    "foliageDeltaMs": 0.336,
+    "eyeCloudPassMs": {
+      "median": 0.599,
+      "spread": 0.009,
+      "min": 0.597,
+      "max": 0.606
+    },
+    "eyeCloudCompDeltaMs": 0,
+    "eyeCloudTotalDeltaMs": 0.588,
+    "totalDeltaMs": 4.987
+  }
+}

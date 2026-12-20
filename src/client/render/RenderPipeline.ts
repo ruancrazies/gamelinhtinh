@@ -61,24 +61,79 @@ class SceneDepthRenderPass extends Pass {
     this.camera = camera;
     this.sceneRt = sceneRt;
     this.needsSwap = true;
-    const baseUniforms = {
+    const cloudUpsampleGlsl = /* glsl */ `
+      float linearizeZ(float d, float n, float f) {
+        if (d >= 0.99999) return f;
+        float z = d * 2.0 - 1.0;
+        return (2.0 * n * f) / max(1e-4, f + n - z * (f - n));
+      }
+
+      // 5-tap joint depth- & transmittance-aware bilateral upsample from half-res cloudRt:
+      //  - Eliminates blue-noise grain and half-res woven-grid artifacts smoothly;
+      //  - Rejects foreground/background depth discontinuities (zero cloud halo bleed over spires!);
+      //  - Preserves crisp wispy cloud edges via transmittance similarity weight; zero temporal ghosting.
+      vec4 sampleCloudBilateral(vec2 uv) {
+        vec4 c0 = texture2D(tCloud, uv);
+        // Fast skip for completely empty sky pixels outside every cloud bounding box
+        if (c0.a > 0.999 && dot(c0.rgb, c0.rgb) < 1e-7) {
+          vec4 ca = texture2D(tCloud, uv + vec2(uCloudTexelSize.x, 0.0));
+          vec4 cb = texture2D(tCloud, uv - vec2(uCloudTexelSize.x, 0.0));
+          if (ca.a > 0.999 && cb.a > 0.999) return c0;
+        }
+        float z0 = linearizeZ(texture2D(tDepth, uv).r, uCameraNear, uCameraFar);
+        float zScale = max(14.0, z0 * 0.075);
+
+        vec4 acc = c0 * 1.4;
+        float wSum = 1.4;
+        vec2 o0 = vec2( uCloudTexelSize.x * 0.72,  uCloudTexelSize.y * 0.36);
+        vec2 o1 = vec2(-uCloudTexelSize.x * 0.36,  uCloudTexelSize.y * 0.72);
+        vec2 o2 = vec2(-uCloudTexelSize.x * 0.72, -uCloudTexelSize.y * 0.36);
+        vec2 o3 = vec2( uCloudTexelSize.x * 0.36, -uCloudTexelSize.y * 0.72);
+
+        vec2 offs[4];
+        offs[0] = o0; offs[1] = o1; offs[2] = o2; offs[3] = o3;
+        for (int i = 0; i < 4; i++) {
+          vec2 suv = clamp(uv + offs[i], vec2(0.001), vec2(0.999));
+          vec4 cs = texture2D(tCloud, suv);
+          float zs = linearizeZ(texture2D(tDepth, suv).r, uCameraNear, uCameraFar);
+          float wd = exp(-abs(z0 - zs) / zScale);
+          float wa = exp(-abs(c0.a - cs.a) * 5.5);
+          float w = wd * wa;
+          acc += cs * w;
+          wSum += w;
+        }
+        return acc / wSum;
+      }
+    `;
+
+    const makeBaseUniforms = () => ({
       ...THREE.UniformsUtils.clone(CopyShader.uniforms),
       tCloud: { value: null as THREE.Texture | null },
+      tDepth: { value: sceneRt.depthTexture as THREE.DepthTexture | null },
+      uCloudTexelSize: { value: new THREE.Vector2(1 / 960, 1 / 540) },
+      uCameraNear: { value: camera.near },
+      uCameraFar: { value: camera.far },
       uHasCloud: { value: 0.0 },
-    };
+    });
+
     this.sanitizeMat = new THREE.ShaderMaterial({
-      uniforms: baseUniforms,
+      uniforms: makeBaseUniforms(),
       vertexShader: CopyShader.vertexShader,
       fragmentShader: /* glsl */ `
         uniform float opacity;
         uniform sampler2D tDiffuse;
         uniform sampler2D tCloud;
+        uniform sampler2D tDepth;
+        uniform vec2 uCloudTexelSize;
+        uniform float uCameraNear;
+        uniform float uCameraFar;
         uniform float uHasCloud;
         varying vec2 vUv;
+        ${cloudUpsampleGlsl}
         void main() {
           vec4 c = texture2D(tDiffuse, vUv);
           if (uHasCloud > 0.5) {
-            vec4 cl = texture2D(tCloud, vUv);
+            vec4 cl = sampleCloudBilateral(vUv);
             c.rgb = c.rgb * cl.a + cl.rgb;
           }
           // Sanitize any NaN/Inf pixel from any scene shader before GTAO/DOF/UnrealBloomPass!
@@ -91,22 +146,23 @@ class SceneDepthRenderPass extends Pass {
       depthWrite: false,
     });
     this.plainMat = new THREE.ShaderMaterial({
-      uniforms: {
-        ...THREE.UniformsUtils.clone(CopyShader.uniforms),
-        tCloud: { value: null as THREE.Texture | null },
-        uHasCloud: { value: 0.0 },
-      },
+      uniforms: makeBaseUniforms(),
       vertexShader: CopyShader.vertexShader,
       fragmentShader: /* glsl */ `
         uniform float opacity;
         uniform sampler2D tDiffuse;
         uniform sampler2D tCloud;
+        uniform sampler2D tDepth;
+        uniform vec2 uCloudTexelSize;
+        uniform float uCameraNear;
+        uniform float uCameraFar;
         uniform float uHasCloud;
         varying vec2 vUv;
+        ${cloudUpsampleGlsl}
         void main() {
           vec4 c = texture2D(tDiffuse, vUv);
           if (uHasCloud > 0.5) {
-            vec4 cl = texture2D(tCloud, vUv);
+            vec4 cl = sampleCloudBilateral(vUv);
             c.rgb = c.rgb * cl.a + cl.rgb;
           }
           gl_FragColor = vec4(c.rgb, c.a * opacity);
@@ -118,13 +174,17 @@ class SceneDepthRenderPass extends Pass {
     this.fsQuad = new FullScreenQuad(this.sanitizeMat);
   }
 
-  /** `idleBuffer` receives the scene copy read by the water shader; it is overwritten by `renderCopyOnly` afterwards. */
-  public renderSceneOnly(renderer: THREE.WebGLRenderer, idleBuffer: THREE.WebGLRenderTarget): void {
+  /** Renders ONLY the main 3D scene into `sceneRt` (color + shared DepthTexture). */
+  public renderMainScene(renderer: THREE.WebGLRenderer, idleBuffer: THREE.WebGLRenderTarget): void {
     this.waterGrab.beginFrame(this.sceneRt, idleBuffer, this.camera);
     renderer.setRenderTarget(this.sceneRt);
     renderer.clear();
     renderer.render(this.scene, this.camera);
     this.waterGrab.finish();
+  }
+
+  /** Renders ONLY the half-res volumetric cloud pass into `cloudRt` (separately GPU-timable!). */
+  public renderCloudsOnly(renderer: THREE.WebGLRenderer): void {
     if (this.manaCloud?.active && this.sceneRt.depthTexture) {
       this.lastCloudTex = this.manaCloud.renderToTarget(
         renderer,
@@ -138,12 +198,27 @@ class SceneDepthRenderPass extends Pass {
     }
   }
 
+  /** `idleBuffer` receives the scene copy read by the water shader; it is overwritten by `renderCopyOnly` afterwards. */
+  public renderSceneOnly(renderer: THREE.WebGLRenderer, idleBuffer: THREE.WebGLRenderTarget): void {
+    this.renderMainScene(renderer, idleBuffer);
+    this.renderCloudsOnly(renderer);
+  }
+
   public renderCopyOnly(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget): void {
     const mat = this.sanitizerEnabled ? this.sanitizeMat : this.plainMat;
     this.fsQuad.material = mat;
     mat.uniforms.tDiffuse.value = this.sceneRt.texture;
     mat.uniforms.tCloud.value = this.lastCloudTex;
-    mat.uniforms.uHasCloud.value = this.lastCloudTex ? 1.0 : 0.0;
+    mat.uniforms.tDepth.value = this.sceneRt.depthTexture;
+    mat.uniforms.uCameraNear.value = this.camera.near;
+    mat.uniforms.uCameraFar.value = this.camera.far;
+    if (this.lastCloudTex && this.manaCloud) {
+      const sz = this.manaCloud.renderTargetSize;
+      mat.uniforms.uCloudTexelSize.value.set(1 / sz.width, 1 / sz.height);
+      mat.uniforms.uHasCloud.value = 1.0;
+    } else {
+      mat.uniforms.uHasCloud.value = 0.0;
+    }
     if (this.renderToScreen) {
       renderer.setRenderTarget(null);
     } else {
@@ -503,30 +578,22 @@ export class RenderPipeline {
   }
 
   /**
-   * Measures individual GPU pass durations (ms) using `EXT_disjoint_timer_query_webgl2`.
-   * Submits all pass queries in each frame and polls across `requestAnimationFrame` (Chromium WebGL2 contract).
+   * Measures individual GPU pass durations (ms) using `EXT_disjoint_timer_query_webgl2`, returning
+   * median, IQR, min, max & valid sample count per pass (strictly rejecting disjoint frames!).
    */
-  public async profilePasses(frames = 8): Promise<Record<string, number>> {
+  public async profilePassesDetailed(frames = 12): Promise<Record<string, { median: number; iqr: number; min: number; max: number; n: number }>> {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
     const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2') as {
       TIME_ELAPSED_EXT: number;
       GPU_DISJOINT_EXT: number;
     } | null;
     if (!ext || !this.composer || !this.scenePass) {
-      return { error: -1 };
+      return {};
     }
 
-    const sums: Record<string, number> = {
-      sceneRender: 0,
-      sceneCopy: 0,
-      gtao: 0,
-      dof: 0,
-      bloom: 0,
-      output: 0,
-      smaa: 0,
-      film: 0,
-    };
-    const counts: Record<string, number> = { ...sums };
+    const keys = ['sceneRender', 'cloudPass', 'cloudComposite', 'gtao', 'dof', 'bloom', 'output', 'smaa', 'film', 'totalPassesMs'];
+    const samples: Record<string, number[]> = {};
+    for (const k of keys) samples[k] = [];
 
     const composer = this.composer;
     const passes: Array<{ key: string; pass: Pass | null }> = [
@@ -556,7 +623,6 @@ export class RenderPipeline {
 
     for (let f = 0; f < frames; f++) {
       await new Promise<void>((r) => requestAnimationFrame(() => r()));
-      // Clear sticky disjoint flag right before starting this frame's queries
       gl.getParameter(ext.GPU_DISJOINT_EXT);
       let lastEnabled: Pass | null = this.scenePass;
       for (const p of passes) {
@@ -565,8 +631,9 @@ export class RenderPipeline {
 
       const pending: Array<{ key: string; q: WebGLQuery }> = [];
       this.scenePass.renderToScreen = lastEnabled === this.scenePass;
-      recordPass(pending, 'sceneRender', () => this.scenePass!.renderSceneOnly(this.renderer, composer.writeBuffer));
-      recordPass(pending, 'sceneCopy', () => this.scenePass!.renderCopyOnly(this.renderer, composer.writeBuffer));
+      recordPass(pending, 'sceneRender', () => this.scenePass!.renderMainScene(this.renderer, composer.writeBuffer));
+      recordPass(pending, 'cloudPass', () => this.scenePass!.renderCloudsOnly(this.renderer));
+      recordPass(pending, 'cloudComposite', () => this.scenePass!.renderCopyOnly(this.renderer, composer.writeBuffer));
       if (this.scenePass.needsSwap) composer.swapBuffers();
 
       for (const item of passes) {
@@ -580,33 +647,64 @@ export class RenderPipeline {
       }
       gl.flush();
 
-      // Wait across rAF ticks until every query from this frame resolves (up to 45 ticks)
       for (let wait = 0; wait < 45; wait++) {
         await new Promise<void>((r) => requestAnimationFrame(() => r()));
         if (pending.every((p) => gl.getQueryParameter(p.q, gl.QUERY_RESULT_AVAILABLE))) break;
       }
-      gl.getParameter(ext.GPU_DISJOINT_EXT);
+      const disjoint = Boolean(gl.getParameter(ext.GPU_DISJOINT_EXT));
+      let frameTotal = 0;
+      let frameOk = !disjoint;
+      const frameVals: Record<string, number> = {};
       for (const p of pending) {
         const avail = Boolean(gl.getQueryParameter(p.q, gl.QUERY_RESULT_AVAILABLE));
-        if (avail) {
+        if (avail && !disjoint) {
           const ms = (gl.getQueryParameter(p.q, gl.QUERY_RESULT) as number) / 1e6;
           if (ms >= 0 && ms < 200) {
-            sums[p.key] += ms;
-            counts[p.key]++;
+            frameVals[p.key] = ms;
+            frameTotal += ms;
+          } else {
+            frameOk = false;
           }
+        } else {
+          frameOk = false;
         }
         gl.deleteQuery(p.q);
       }
+      if (frameOk) {
+        for (const [k, v] of Object.entries(frameVals)) samples[k].push(v);
+        samples.totalPassesMs.push(frameTotal);
+      }
     }
 
-    const out: Record<string, number> = {};
-    let total = 0;
-    for (const key of Object.keys(sums)) {
-      const avg = counts[key] > 0 ? Number((sums[key] / counts[key]).toFixed(3)) : 0;
-      out[key] = avg;
-      total += avg;
+    const out: Record<string, { median: number; iqr: number; min: number; max: number; n: number }> = {};
+    for (const k of keys) {
+      const arr = samples[k].slice().sort((a, b) => a - b);
+      const n = arr.length;
+      if (n === 0) {
+        out[k] = { median: 0, iqr: 0, min: 0, max: 0, n: 0 };
+        continue;
+      }
+      const med = n % 2 === 1 ? arr[(n - 1) >> 1] : 0.5 * (arr[(n >> 1) - 1] + arr[n >> 1]);
+      const q1 = arr[Math.floor(n * 0.25)];
+      const q3 = arr[Math.min(n - 1, Math.floor(n * 0.75))];
+      out[k] = {
+        median: Number(med.toFixed(3)),
+        iqr: Number((q3 - q1).toFixed(3)),
+        min: Number(arr[0].toFixed(3)),
+        max: Number(arr[n - 1].toFixed(3)),
+        n,
+      };
     }
-    out.totalPassesMs = Number(total.toFixed(3));
+    return out;
+  }
+
+  public async profilePasses(frames = 8): Promise<Record<string, number>> {
+    const det = await this.profilePassesDetailed(frames);
+    if (Object.keys(det).length === 0) return { error: -1 };
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(det)) {
+      out[k] = v.median;
+    }
     return out;
   }
 

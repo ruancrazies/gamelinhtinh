@@ -104,8 +104,8 @@
       "lods": [
         {
           "file": "nghich_thien_citadel.lod0.glb",
-          "triangles": 46414,
-          "bytes": 1887964,
+          "triangles": 53306,
+          "bytes": 2353152,
           "minSurfaceGap": 0.3
         },
         {

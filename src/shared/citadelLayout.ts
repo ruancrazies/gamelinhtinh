@@ -135,19 +135,23 @@ export const CITADEL_GARDEN_ZONES: readonly IslandGardenZone[] = [
  *    shared identically by the volumetric raymarcher (`ManaCloudShell.ts`) and the ground shadow (`SceneMaterialPatcher.ts`).
  */
 export const MANA_CLOUD_CENTER_Y = 20;
-export const MANA_CLOUD_HALF_EXTENTS: readonly [number, number, number] = [720, 480, 720];
+export const MANA_CLOUD_HALF_EXTENTS: readonly [number, number, number] = [740, 460, 740];
 
+/**
+ * 10 primary macro cumulus footprint lobes shared with the ground shadow projector (`SceneMaterialPatcher.ts`).
+ * `ManaCloudShell.ts` expands these into a 26-lobe fused Cumulus Congestus volume baked into a 64x40x64 3D SDF.
+ */
 export const MANA_CLOUD_LOBES: readonly [number, number, number, number][] = [
-  // Broad irregular cumulus condensation base deck (~1.18 km wide, asymmetric, flattened below y = -345 m)
-  [ -20, -135,  -10, 355],
-  [ 285, -165,  135, 295],  // Wide East-South-East shelf
-  [-290, -155,  175, 275],  // South-West shoulder
-  [ 235, -170, -245, 265],  // North-East trailing skirt
-  [-245, -150, -210, 305],  // North-West heavy base bank
-  [  25, -160,  295, 255],  // South forecourt shelf
-  // Asymmetric multi-headed billowing cauliflower turrets (staggered heights — NEVER a symmetric cone!)
-  [ -55,  135,  -45, 295],  // Main towering cumulus head (covers +362 m Belfry spire)
-  [ 185,   65,   65, 230],  // Secondary lower East cumulus turret
-  [-205,   85,   25, 225],  // West shoulder cumulus dome
-  [ -95,  275,  -75, 195],  // Crown cauliflower peak (asymmetric West-North offset)
+  // Unified wide flat-bottomed cumulus deck (~1.16 km wide, no twin ears or isolated balls!)
+  [ -15, -145,  -10, 355],
+  [ 265, -175,  125, 285],
+  [-275, -165,  155, 280],
+  [ 225, -175, -220, 265],
+  [-235, -160, -195, 295],
+  [  25, -170,  265, 255],
+  // Cascading asymmetric cumulus congestus body & single dominant convective crown
+  [ -35,   85,  -35, 295],
+  [ 165,   25,   55, 225],
+  [-180,   40,   20, 220],
+  [ -65,  245,  -55, 210],
 ];

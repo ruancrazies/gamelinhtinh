@@ -263,6 +263,10 @@ const meshLandmarkTestSpawn = urlMeshLandmarks.includes(PHASE6_TEST_PLATFORM.id)
   await meshLandmarkStreamer.init(ids.filter((id) => catalogEntry(id)), seed);
   if (meshLandmarkStreamer.manaCloud) {
     if (urlParams.get('cloudRune') === '0') meshLandmarkStreamer.manaCloud.runeFlashEnabled = false;
+    if (urlParams.get('skyClouds') === '0') {
+      meshLandmarkStreamer.debugMask.ambientClouds = false;
+      meshLandmarkStreamer.manaCloud.ambientCloudsEnabled = false;
+    }
     post.setManaCloud(meshLandmarkStreamer.manaCloud);
   }
   if (meshLandmarkTestSpawn) {
@@ -946,6 +950,16 @@ async function jumpToShot(
     setCloudRuneFlash: (on: boolean) => {
       if (meshLandmarkStreamer.manaCloud) meshLandmarkStreamer.manaCloud.runeFlashEnabled = on;
     },
+    setAmbientClouds: (on: boolean) => {
+      meshLandmarkStreamer.debugMask.ambientClouds = on;
+      if (meshLandmarkStreamer.manaCloud) meshLandmarkStreamer.manaCloud.ambientCloudsEnabled = on;
+      meshLandmarkStreamer.update(camera.position, qaFreeze ? qaFixedTime : worldTime(), sky.keyLightDir, sky.nightFactor);
+    },
+    setDebugMask: (mask: Partial<typeof meshLandmarkStreamer.debugMask>) => {
+      Object.assign(meshLandmarkStreamer.debugMask, mask);
+      meshLandmarkStreamer.update(camera.position, qaFreeze ? qaFixedTime : worldTime(), sky.keyLightDir, sky.nightFactor);
+    },
+    getDebugMask: () => ({ ...meshLandmarkStreamer.debugMask }),
     teleportOnto: async (lx = 0, lz = 285) => {
       const p = meshLandmarks.poseOf(FLOATING_ISLAND_ID) ?? islandPose(seed, worldTime());
       const w = landmarkToWorld(p, lx, 60, lz);
@@ -1079,6 +1093,18 @@ async function jumpToShot(
   },
   setSanitizerEnabled: (v: boolean) => post.setSanitizerEnabled(v),
   setRenderPaused: (v: boolean) => { perfMeasuring = v; },
+  profilePassesDetailed: async (frames = 12) => {
+    perfMeasuring = true;
+    try {
+      for (let k = 0; k < 4; k++) {
+        await new Promise<void>((r) => requestAnimationFrame(() => r()));
+        post.render();
+      }
+      return await post.profilePassesDetailed(frames);
+    } finally {
+      perfMeasuring = false;
+    }
+  },
   profileMediumBreakdown: async () => {
     perfMeasuring = true;
     try {
