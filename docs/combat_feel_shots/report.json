@@ -1,0 +1,191 @@
+{
+  "shots": {
+    "light": {
+      "before": {
+        "hits": 1,
+        "comboStep": 1,
+        "feel": {
+          "enabled": false,
+          "shakeScale": 1,
+          "reducedMotion": false,
+          "qualityTier": "medium",
+          "hitStopRemainingMs": 0,
+          "shakeAmplitude": 0,
+          "activeFlashes": 0,
+          "screenFlashAlpha": 0,
+          "hitStopAffectsGameplayTimers": false
+        },
+        "pool": {
+          "activeSlashes": 1,
+          "activeSparks": 0,
+          "activeTexts": 1,
+          "slashPoolSize": 24,
+          "sparkPoolSize": 256,
+          "textPoolSize": 48,
+          "runtimeAllocations": 0
+        }
+      },
+      "after": {
+        "hits": 1,
+        "comboStep": 1,
+        "feel": {
+          "enabled": true,
+          "shakeScale": 1,
+          "reducedMotion": false,
+          "qualityTier": "medium",
+          "hitStopRemainingMs": 11.7,
+          "shakeAmplitude": 0.0255,
+          "activeFlashes": 1,
+          "screenFlashAlpha": 0,
+          "hitStopAffectsGameplayTimers": false
+        },
+        "pool": {
+          "activeSlashes": 1,
+          "activeSparks": 6,
+          "activeTexts": 1,
+          "slashPoolSize": 24,
+          "sparkPoolSize": 256,
+          "textPoolSize": 48,
+          "runtimeAllocations": 0
+        }
+      }
+    },
+    "finisher": {
+      "before": {
+        "hits": 4,
+        "comboStep": 3,
+        "feel": {
+          "enabled": false,
+          "shakeScale": 1,
+          "reducedMotion": false,
+          "qualityTier": "medium",
+          "hitStopRemainingMs": 0,
+          "shakeAmplitude": 0,
+          "activeFlashes": 0,
+          "screenFlashAlpha": 0,
+          "hitStopAffectsGameplayTimers": false
+        },
+        "pool": {
+          "activeSlashes": 1,
+          "activeSparks": 0,
+          "activeTexts": 2,
+          "slashPoolSize": 24,
+          "sparkPoolSize": 256,
+          "textPoolSize": 48,
+          "runtimeAllocations": 0
+        }
+      },
+      "after": {
+        "hits": 4,
+        "comboStep": 3,
+        "feel": {
+          "enabled": true,
+          "shakeScale": 1,
+          "reducedMotion": false,
+          "qualityTier": "medium",
+          "hitStopRemainingMs": 20,
+          "shakeAmplitude": 0.0356,
+          "activeFlashes": 1,
+          "screenFlashAlpha": 0,
+          "hitStopAffectsGameplayTimers": false
+        },
+        "pool": {
+          "activeSlashes": 1,
+          "activeSparks": 11,
+          "activeTexts": 2,
+          "slashPoolSize": 24,
+          "sparkPoolSize": 256,
+          "textPoolSize": 48,
+          "runtimeAllocations": 0
+        }
+      }
+    },
+    "spell_big": {
+      "before": {
+        "hits": 7,
+        "comboStep": 0,
+        "feel": {
+          "enabled": false,
+          "shakeScale": 1,
+          "reducedMotion": false,
+          "qualityTier": "medium",
+          "hitStopRemainingMs": 0,
+          "shakeAmplitude": 0,
+          "activeFlashes": 0,
+          "screenFlashAlpha": 0,
+          "hitStopAffectsGameplayTimers": false
+        },
+        "pool": {
+          "activeSlashes": 0,
+          "activeSparks": 0,
+          "activeTexts": 3,
+          "slashPoolSize": 24,
+          "sparkPoolSize": 256,
+          "textPoolSize": 48,
+          "runtimeAllocations": 0
+        }
+      },
+      "after": {
+        "hits": 7,
+        "comboStep": 0,
+        "feel": {
+          "enabled": true,
+          "shakeScale": 1,
+          "reducedMotion": false,
+          "qualityTier": "medium",
+          "hitStopRemainingMs": 30,
+          "shakeAmplitude": 0.0575,
+          "activeFlashes": 3,
+          "screenFlashAlpha": 0,
+          "hitStopAffectsGameplayTimers": false
+        },
+        "pool": {
+          "activeSlashes": 0,
+          "activeSparks": 31,
+          "activeTexts": 3,
+          "slashPoolSize": 24,
+          "sparkPoolSize": 256,
+          "textPoolSize": 48,
+          "runtimeAllocations": 0
+        }
+      }
+    }
+  },
+  "bench": {
+    "before": {
+      "targetCount": 20,
+      "frames": 90,
+      "meanMs": 14.378,
+      "p50Ms": 14.4,
+      "p95Ms": 16.4,
+      "feelDispatchMeanMs": 0.04,
+      "poolStats": {
+        "activeSlashes": 4,
+        "activeSparks": 0,
+        "activeTexts": 48,
+        "slashPoolSize": 24,
+        "sparkPoolSize": 256,
+        "textPoolSize": 48,
+        "runtimeAllocations": 0
+      }
+    },
+    "after": {
+      "targetCount": 20,
+      "frames": 90,
+      "meanMs": 15.377,
+      "p50Ms": 15.2,
+      "p95Ms": 17.7,
+      "feelDispatchMeanMs": 0.1044,
+      "poolStats": {
+        "activeSlashes": 24,
+        "activeSparks": 256,
+        "activeTexts": 48,
+        "slashPoolSize": 24,
+        "sparkPoolSize": 256,
+        "textPoolSize": 48,
+        "runtimeAllocations": 0
+      }
+    }
+  },
+  "pageErrors": []
+}

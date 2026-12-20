@@ -364,6 +364,16 @@ const progressDebug = new ProgressDebugPanel(appEl, {
     progressStorage.saveNow();
     progressHud.update(player.progress);
   },
+  getFeelEnabled: () => combatFeel.enabled,
+  setFeelEnabled: (v) => {
+    combatFeel.setEnabled(v);
+    updateFeelControls();
+  },
+  getShakeScale: () => combatFeel.shakeScale,
+  setShakeScale: (v) => {
+    combatFeel.setShakeScale(v);
+    updateFeelControls();
+  },
 });
 refreshProgressDebug = () => progressDebug.refresh();
 player.respawn.x = spawns.spawns[1].x;
@@ -751,6 +761,49 @@ qWrap.style.cssText = 'display:inline-flex;gap:4px;';
 });
 hud.appendChild(qWrap);
 
+const feelWrap = document.createElement('span');
+feelWrap.style.cssText = 'display:inline-flex;align-items:center;gap:4px;';
+const feelBtn = document.createElement('button');
+feelBtn.title = 'Bật/tắt cảm giác trúng đòn (Combat Feel: hit-stop, rung, chớp, tia lửa)';
+feelBtn.style.cssText =
+  'padding:2px 7px;border-radius:4px;border:1px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.12);color:#fff;cursor:pointer;font-size:11px;';
+feelBtn.onclick = () => {
+  combatFeel.setEnabled(!combatFeel.enabled);
+  updateFeelControls();
+  refreshProgressDebug();
+  feelBtn.blur();
+};
+const shakeRange = document.createElement('input');
+shakeRange.type = 'range';
+shakeRange.min = '0';
+shakeRange.max = '100';
+shakeRange.step = '10';
+shakeRange.title = 'Cường độ rung camera (shakeScale 0..100%)';
+shakeRange.style.cssText = 'width:54px;cursor:pointer;vertical-align:middle;';
+const shakePctLabel = document.createElement('span');
+shakePctLabel.style.cssText = 'font-size:10px;opacity:0.85;min-width:48px;font-variant-numeric:tabular-nums;';
+shakeRange.oninput = () => {
+  combatFeel.setShakeScale(Number(shakeRange.value) / 100);
+  updateFeelControls();
+  refreshProgressDebug();
+};
+feelWrap.append(feelBtn, shakeRange, shakePctLabel);
+hud.appendChild(feelWrap);
+
+function updateFeelControls(): void {
+  const on = combatFeel.enabled;
+  feelBtn.textContent = on ? 'FEEL: ON' : 'FEEL: OFF';
+  feelBtn.style.background = on ? '#e9a93b' : 'rgba(255,255,255,0.12)';
+  feelBtn.style.color = on ? '#1b2033' : '#fff';
+  feelBtn.style.fontWeight = on ? '700' : '400';
+  const pct = Math.round(combatFeel.shakeScale * 100);
+  shakeRange.value = String(pct);
+  shakeRange.disabled = !on;
+  shakePctLabel.textContent = `Rung ${pct}%`;
+  shakePctLabel.style.opacity = on ? '0.9' : '0.45';
+}
+updateFeelControls();
+
 const shotWrap = document.createElement('span');
 shotWrap.style.cssText = 'display:inline-flex;gap:4px;';
 SHOT_BOOKMARKS.forEach((shot) => {
@@ -1024,6 +1077,9 @@ async function jumpToShot(
   combat: {
     player,
     npcs: npcs.npcs,
+    monsters: monsters.monsters,
+    fx: combatFx,
+    feel: combatFeel,
     attack: () => {
       player.pressAttack();
       player.releaseAttack();
@@ -1032,6 +1088,34 @@ async function jumpToShot(
     raceStart: RACE_START_REGION,
     pressSpell: (slot: number) => player.pressSpell(slot),
     releaseSpell: (slot: number) => player.releaseSpell(slot),
+    setFeelEnabled: (v: boolean) => {
+      combatFeel.setEnabled(v);
+      updateFeelControls();
+      refreshProgressDebug();
+    },
+    setShakeScale: (v: number) => {
+      combatFeel.setShakeScale(v);
+      updateFeelControls();
+      refreshProgressDebug();
+    },
+    getFeelState: () => combatFeel.getDebugState(),
+    getFxPoolStats: () => combatFx.getPoolStats(),
+    spawnQaMonster: (defId: string, x: number, z: number, yaw = 0, hpOverride?: number) =>
+      monsters.spawnQaMonster(defId, x, z, yaw, hpOverride),
+    clearMonsters: () => monsters.clear(),
+    /** Advances one deterministic combat + camera + feel + fx + render frame (for QA shots & benchmarks). */
+    stepCombatFrame: (dtSec = 1 / 60) => {
+      const now = clock.elapsedTime + dtSec;
+      npcs.update(dtSec, now, camera, player);
+      townPeople.update(dtSec, now, camera, player, true, sky.nightFactor > 0.5);
+      player.update(dtSec, now, keysDown);
+      monsters.update(dtSec, now, camera, player, sky.nightFactor > 0.5, camMode === 'play');
+      updateCamera(dtSec);
+      combatFeel.update(dtSec, camera, camMode === 'play' && !qaFreeze && !transition.active);
+      combatFx.update(dtSec * combatFeel.fxTimeScale, camera);
+      sunCascade.update();
+      post.render();
+    },
   },
   flyToBookmark,
   jumpToWorld: async (

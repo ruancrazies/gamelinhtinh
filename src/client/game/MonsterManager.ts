@@ -417,6 +417,20 @@ export class MonsterManager implements CombatantSource {
     this.projectiles.length = 0;
   }
 
+  /** QA helper: spawns a specific monster at `(x, z)` facing `yaw` with optional HP override. */
+  spawnQaMonster(defId: string, x: number, z: number, yaw = 0, hpOverride?: number): Monster | null {
+    const def = MONSTERS.get(defId) ?? [...MONSTERS.values()][0];
+    if (!def) return null;
+    const m = this.spawnOne(def, x, z, ++this.packCounter, true, false, def.levelMin);
+    if (!m) return null;
+    m.yaw = yaw;
+    if (hpOverride !== undefined) {
+      m.vitals.hp = m.vitals.maxHp = hpOverride;
+    }
+    this.syncTransform(m);
+    return m;
+  }
+
   // ------------------------------------------------------------------------------ spawning
 
   private groundOk(def: MonsterDef, x: number, z: number, forSpawn = false): boolean {

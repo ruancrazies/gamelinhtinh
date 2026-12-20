@@ -72,12 +72,19 @@ export interface ProgressDebugActions {
   setLevel(level: number): void;
   addExp(amount: number): void;
   reset(): void;
+  getFeelEnabled?(): boolean;
+  setFeelEnabled?(v: boolean): void;
+  getShakeScale?(): number;
+  setShakeScale?(v: number): void;
 }
 
 export class ProgressDebugPanel {
   private readonly root: HTMLDivElement;
   private readonly levelInput: HTMLInputElement;
   private readonly expInput: HTMLInputElement;
+  private readonly feelCheck: HTMLInputElement | null = null;
+  private readonly shakeSlider: HTMLInputElement | null = null;
+  private readonly shakeLabel: HTMLSpanElement | null = null;
   private readonly status: HTMLDivElement;
   private open = false;
 
@@ -110,7 +117,55 @@ export class ProgressDebugPanel {
       this.sync();
     });
     reset.style.cssText += 'width:100%;margin-top:8px;background:rgba(180,65,65,.75);';
-    this.root.append(title, levelRow, expRow, reset, this.status);
+    this.root.append(title, levelRow, expRow, reset);
+
+    if (this.actions.getFeelEnabled && this.actions.setFeelEnabled && this.actions.getShakeScale && this.actions.setShakeScale) {
+      const divider = document.createElement('div');
+      divider.style.cssText = 'border-top:1px solid rgba(255,255,255,.14);margin:10px 0 8px;';
+      const feelTitle = document.createElement('div');
+      feelTitle.textContent = 'Cảm giác trúng đòn (Combat Feel)';
+      feelTitle.style.cssText = 'font-weight:700;font-size:12px;margin-bottom:6px;';
+
+      const feelRow = document.createElement('label');
+      feelRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin:5px 0;cursor:pointer;';
+      const feelCaption = document.createElement('span');
+      feelCaption.textContent = 'Bật hit-stop / rung / chớp';
+      const feelCheck = document.createElement('input');
+      feelCheck.type = 'checkbox';
+      feelCheck.checked = this.actions.getFeelEnabled();
+      feelCheck.onchange = () => {
+        this.actions.setFeelEnabled?.(feelCheck.checked);
+        this.sync();
+      };
+      feelRow.append(feelCaption, feelCheck);
+      this.feelCheck = feelCheck;
+
+      const shakeRow = document.createElement('div');
+      shakeRow.style.cssText = 'display:flex;align-items:center;gap:6px;margin:6px 0;';
+      const shakeCaption = document.createElement('span');
+      shakeCaption.textContent = 'Rung camera';
+      shakeCaption.style.cssText = 'flex:1;';
+      const shakeSlider = document.createElement('input');
+      shakeSlider.type = 'range';
+      shakeSlider.min = '0';
+      shakeSlider.max = '100';
+      shakeSlider.step = '5';
+      shakeSlider.value = String(Math.round(this.actions.getShakeScale() * 100));
+      shakeSlider.style.cssText = 'width:86px;cursor:pointer;';
+      const shakeLabel = document.createElement('span');
+      shakeLabel.style.cssText = 'width:34px;text-align:right;font-variant-numeric:tabular-nums;';
+      shakeSlider.oninput = () => {
+        this.actions.setShakeScale?.(Number(shakeSlider.value) / 100);
+        this.sync();
+      };
+      shakeRow.append(shakeCaption, shakeSlider, shakeLabel);
+      this.shakeSlider = shakeSlider;
+      this.shakeLabel = shakeLabel;
+
+      this.root.append(divider, feelTitle, feelRow, shakeRow);
+    }
+
+    this.root.append(this.status);
     parent.appendChild(this.root);
     this.sync();
   }
@@ -160,5 +215,13 @@ export class ProgressDebugPanel {
     const progress = this.actions.getProgress();
     this.levelInput.value = String(progress.level);
     this.status.textContent = `Level ${progress.level} · EXP ${progress.exp} · Tổng EXP ${this.actions.getLifetimeExp().toLocaleString('vi-VN')}`;
+    if (this.feelCheck && this.actions.getFeelEnabled) {
+      this.feelCheck.checked = this.actions.getFeelEnabled();
+    }
+    if (this.shakeSlider && this.shakeLabel && this.actions.getShakeScale) {
+      const pct = Math.round(this.actions.getShakeScale() * 100);
+      this.shakeSlider.value = String(pct);
+      this.shakeLabel.textContent = `${pct}%`;
+    }
   }
 }
