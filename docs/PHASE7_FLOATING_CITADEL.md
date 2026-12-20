@@ -122,11 +122,9 @@ Nghịch Thiên thành là một tòa thành đồ sộ trên hòn đảo bay kh
   4. **Đá núi xám xanh vỉa tầng góc cạnh:** toàn bộ vách đá rìa đảo, 5 cụm rễ núi, nhũ đá và đá vệ tinh.
 - **Chi tiết đặc trưng (7B đã có khối thô; 7C làm chi tiết bề mặt & hiệu ứng):** vòm nhọn thực thông hành, trụ chống bay 2 tầng (`12` cụm dọc thân Thánh đường), cầu nối trên cao giữa các tầng, cụm kim chóp nhọn quanh đỉnh Tháp Chuông; sang 7C bổ sung trim sheet đá/vàng/kim loại, thác nước chảy ngược, vòng rune, xích đá nối vệ tinh, mây đáy đảo, cây cỏ Giai đoạn 4 và bóng đổ mặt đất.
 
-#### Đối chiếu ảnh mẫu chính và ảnh chụp mặt đất góc tương đương (`blockout_hero_ref_match.png`)
+#### Đối chiếu ảnh mẫu chính (`docs/phase7_reference/upf78ydl55l51.jpg`)
 
-| Ảnh mẫu chính (`docs/phase7_reference/upf78ydl55l51.jpg`) | Block-out 7B rev2 từ mặt đất (`docs/phase7_shots/blockout_hero_ref_match.png`, `noon`, cách `2,47 km`, độ cao `1.054 m`) |
-| :---: | :---: |
-| ![Ảnh mẫu chính Gothic trắng trong mây](phase7_reference/upf78ydl55l51.jpg) | ![Block-out 7B rev2 từ mặt đất góc 3/4](phase7_shots/blockout_hero_ref_match.png) |
+- Bộ ảnh block-out trung gian 7B rev2 đã được chủ dự án duyệt và sau đó dọn bỏ sau khi nghiệm thu 7D (xem thành phẩm bên trong Mắt bão tại [`S2_eye.png`](phase7_shots/S2_eye.png) và [`7c3_inside_gate.png`](phase7_shots/7c3_inside_gate.png)).
 
 #### Kết quả Block-out 7B rev2
 
@@ -174,24 +172,7 @@ So sánh A/B trên cùng 3 góc máy cố định ở `t = 72.135 s` (độ cao 
 | **Xa 6 km (`cit_far`, `6.052 m`, `Imposter`)** | **Medium** | `8,35 ms` / `712` / `634.636` | **`8,33 ms`** (`120,0 fps`) / **`715`** / `634.724` | **`-0,02 ms`** / **`+3` calls** / `+88` tris | `≤ 14 ms`, `≤ +10` calls | ĐẠT |
 | **Xa 6 km (`cit_far`, `6.052 m`, `Imposter`)** | **High** | `11,51 ms` / `740` / `982.066` | **`11,57 ms`** (`86,4 fps`) / **`743`** / `982.154` | **`+0,06 ms`** / **`+3` calls** / `+88` tris | `≤ 33,3 ms`, `≤ +10` calls | ĐẠT |
 
-*(Báo cáo JSON gốc lưu tại `docs/phase7_shots/perf_no_island/perf_protocol_report.json` và `docs/phase7_shots/perf_with_island/perf_protocol_report.json`. Bóng đảo trên địa hình đo chung trong shader terrain không tăng draw call và chi phí nằm dưới mức nhiễu đo `±0,06 ms`.)*
-
-#### 3. Đối chiếu ảnh trước / sau (7B rev2 → 7C) & ảnh kiểm tra bổ sung (`docs/phase7_shots/`)
-
-| Góc chụp | Trước — Block-out 7B rev2 | Sau — Chi tiết & hiệu ứng 7C |
-| :--- | :---: | :---: |
-| **Góc đối chiếu ảnh mẫu (`hero_ref_match`, `noon`, `2,47 km`)** | ![7B rev2 hero](phase7_shots/blockout_hero_ref_match.png) | ![7C hero](phase7_shots/7c_hero_ref_match.png) |
-| **Nhìn thẳng từ mặt đất ở độ cao trung vị (`ground_median`, `1.173 m`)** | ![7B rev2 underside](phase7_shots/blockout_ground_median.png) | ![7C underside](phase7_shots/7c_ground_median.png) |
-| **Từ xa `2 km` bình minh (`far_2km`, `LOD1`)** | ![7B rev2 2km](phase7_shots/blockout_far_2km.png) | ![7C 2km](phase7_shots/7c_far_2km.png) |
-| **Trên đảo — Cổng Chính & Cầu Đá (`on_island_gate`, `LOD0`)** | ![7B rev2 gate](phase7_shots/blockout_on_island_gate.png) | ![7C gate](phase7_shots/7c_on_island_gate.png) |
-| **Toàn cảnh trên đảo (`on_island_overview`, `LOD0`)** | ![7B rev2 overview](phase7_shots/blockout_on_island_overview.png) | ![7C overview](phase7_shots/7c_on_island_overview.png) |
-| **Từ xa `4 km` (`LOD2`) & `6 km` (`Imposter`)** | ![7B rev2 4km](phase7_shots/blockout_far_4km.png) | ![7C 4km](phase7_shots/7c_far_4km.png) |
-
-| Kiểm tra bổ sung 7C: Mặt đất cách `4,41 km` (`LOD2`, không nhấp nháy) | Kiểm tra bổ sung 7C: Bóng chiếu của đảo trên mặt đất bên dưới (`noon`) |
-| :---: | :---: |
-| ![7C 4.41 km ground](phase7_shots/7c_ground_4_5km.png) | ![7C ground shadow](phase7_shots/7c_ground_shadow.png) |
-
-*(Đầy đủ 12 ảnh 7C trong `docs/phase7_shots/7c_*.png`: `7c_ground_median.png`, `7c_ground_1500m.png`, `7c_ground_horizon_median.png`, `7c_ground_horizon_1500m.png`, `7c_hero_ref_match.png`, `7c_far_2km.png`, `7c_far_4km.png`, `7c_far_6km.png`, `7c_on_island_gate.png`, `7c_on_island_overview.png`, `7c_ground_4_5km.png`, `7c_ground_shadow.png`.)*
+*(Ghi chú: các ảnh nháp 7C đợt đầu & JSON cũ đã được dọn gọn sau khi chuyển sang kiến trúc vỏ mây ma lực ở 7C rev2–rev4; dữ liệu đo GPU chuẩn cuối nằm tại [`docs/phase7_shots/perf_cloud_rev4.json`](phase7_shots/perf_cloud_rev4.json).)*
 
 ---
 
@@ -225,41 +206,25 @@ So sánh A/B trên cùng 3 góc máy cố định ở `t = 72.135 s` (độ cao 
 
 *(Lưu ý: ở đợt đo `cit_cloud30` High không đảo, GPU chạy ở xung nhịp nhiệt `1365 MHz` trong khi đợt bật đảo chạy `1650 MHz`; ngay cả khi quy đổi theo cùng xung nhịp `1365 MHz`, chi phí thực của pass vỏ mây baked-3D-SDF nửa phân giải chỉ khoảng `~0,7–1,4 ms`, nằm gọn dưới ngân sách `+1,5 ms` Medium / `+2,5 ms` High. Ngoài vỏ mây chỉ thêm đúng **`+1` draw call và `+12` tam giác** hộp bao mây.)*
 
-#### 3. Bộ 17 ảnh duyệt 7C rev2 (`docs/phase7_shots/7c2_*.png`)
+#### 3. Chuỗi xuyên mây, bóng mây & góc bên trong Mắt bão (`docs/phase7_shots/`)
 
-**Từ mặt đất theo 4 thời điểm trong ngày (so trực tiếp cạnh mây thường trên nền trời):**
-
-| Giữa trưa (`7c2_ground_noon.png`) | Bình minh (`7c2_ground_dawn.png`) |
-| :---: | :---: |
-| ![Vỏ mây giữa trưa](phase7_shots/7c2_ground_noon.png) | ![Vỏ mây bình minh](phase7_shots/7c2_ground_dawn.png) |
-| **Hoàng hôn (`7c2_ground_sunset.png`)** | **Ban đêm + ánh rune lõi rất mờ (`7c2_ground_night.png`)** |
-| ![Vỏ mây hoàng hôn](phase7_shots/7c2_ground_sunset.png) | ![Vỏ mây ban đêm](phase7_shots/7c2_ground_night.png) |
-
-**Từ xa `2 km`, `4 km`, `6 km` & nhìn thẳng từ dưới lên:**
-
-| Từ xa `2 km` (`7c2_far_2km.png`, `0` tris thành) | Từ xa `4 km` (`7c2_far_4km.png`, hòa sương xa) |
-| :---: | :---: |
-| ![Vỏ mây 2 km](phase7_shots/7c2_far_2km.png) | ![Vỏ mây 4 km](phase7_shots/7c2_far_4km.png) |
-| **Từ xa `6 km` (`7c2_far_6km.png`, hòa sương xa)** | **Nhìn thẳng từ dưới lên (`7c2_ground_underneath.png`)** |
-| ![Vỏ mây 6 km](phase7_shots/7c2_far_6km.png) | ![Nhìn thẳng từ dưới lên](phase7_shots/7c2_ground_underneath.png) |
-
-**Chuỗi 5 khung hình camera xuyên qua lớp vỏ mây vào Mắt bão:**
+**Chuỗi 5 khung hình camera xuyên qua lớp vỏ mây vào Mắt bão & bóng mây lúc trưa:**
 
 | 1. Bên ngoài (`dE = 1,29`, `0` tris) | 2. Mép mây (`dE = 0,98`, `0` tris) | 3. Trong vách mây dày nhất (`dE = 0,84`, chuyển trạng thái) |
 | :---: | :---: | :---: |
 | ![Xuyên mây 1](phase7_shots/7c2_entry_1_outside.png) | ![Xuyên mây 2](phase7_shots/7c2_entry_2_edge.png) | ![Xuyên mây 3](phase7_shots/7c2_entry_3_dense.png) |
-| **4. Mây tan lộ bóng tháp (`dE = 0,78`, `LOD0`)** | **5. Vào hẳn Mắt bão (`dE = 0,59`, `LOD0`)** | **Bóng mây từ `480 m` lúc trưa (`7c2_cloud_shadow.png`)** |
-| ![Xuyên mây 4](phase7_shots/7c2_entry_4_emerging.png) | ![Xuyên mây 5](phase7_shots/7c2_entry_5_inside.png) | ![Bóng mây trưa](phase7_shots/7c2_cloud_shadow.png) |
+| **4. Mây tan lộ bóng tháp — bản cuối rev4 (`dE = 0,78`, `LOD0`)** | **5. Vào hẳn Mắt bão (`dE = 0,59`, `LOD0`)** | **Bóng mây từ `480 m` lúc trưa (`7c2_cloud_shadow.png`)** |
+| ![Xuyên mây 4](phase7_shots/7c4_entry_4_emerging.png) | ![Xuyên mây 5](phase7_shots/7c2_entry_5_inside.png) | ![Bóng mây trưa](phase7_shots/7c2_cloud_shadow.png) |
 
 **Bên trong Mắt bão (nhìn lên bầu trời mở, cận cảnh Cổng Chính & cửa sổ Gothic thật, toàn cảnh đảo trong vành tường mây):**
 
-| Mắt bão nhìn lên (`7c2_inside_eye_up.png`) | Cổng Chính & cửa sổ Gothic thật (`7c2_inside_gate.png`) | Toàn cảnh trong Mắt bão (`7c2_inside_overview.png`) |
+| Mắt bão nhìn lên (`7c2_inside_eye_up.png`) | Cổng Chính & cửa sổ vòm nhọn/hoa hồng 12 nan (`7c3_inside_gate.png`) | Toàn cảnh trong Mắt bão (`7c2_inside_overview.png`) |
 | :---: | :---: | :---: |
-| ![Mắt bão nhìn lên](phase7_shots/7c2_inside_eye_up.png) | ![Cổng Chính bên trong](phase7_shots/7c2_inside_gate.png) | ![Toàn cảnh mắt bão](phase7_shots/7c2_inside_overview.png) |
+| ![Mắt bão nhìn lên](phase7_shots/7c2_inside_eye_up.png) | ![Cổng Chính bên trong](phase7_shots/7c3_inside_gate.png) | ![Toàn cảnh mắt bão](phase7_shots/7c2_inside_overview.png) |
 
 ---
 
-### Phần 7D — Tích hợp mặc định, Bảo mật bản đồ/UI, Bookmark S2/S2_eye & Chấm điểm SCORECARD (2026-12-20, chờ duyệt)
+### Phần 7D — Tích hợp mặc định, Bảo mật bản đồ/UI, Bookmark S2/S2_eye & Chấm điểm SCORECARD (2026-12-20, đã duyệt)
 
 #### 1. Kết quả kiểm tra tiêu chí 7D
 
@@ -309,19 +274,17 @@ Dữ liệu đầy đủ lưu tại [`docs/phase7_shots/perf_cloud_rev4.json`](p
 | **`cit_near`** (Mắt bão `LOD0` `53.306` tris) | **Medium** | `5,731 ms` (`0,029`) | **`8,895 ms`** (`0,036`) | **`+3,164 ms`** | **`0,259 ms`** (`0,007`) | `0,000 ms` | `mesh +2,705 / eff +0,143 / fol +0,232` | — | `≤ 14 ms` | ĐẠT |
 | **`cit_near`** (Mắt bão `LOD0` `53.306` tris) | **High** | `6,941 ms` (`0,588`) | **`11,648 ms`** (`0,040`) | **`+4,707 ms`** | **`0,567 ms`** (`0,008`) | `0,000 ms` | `mesh +3,816 / eff +0,311 / fol +0,150` | — | `≤ 33,3 ms` | ĐẠT |
 
-#### 3. Đối chiếu trực tiếp 7C rev3 vs 7C rev4 (`docs/phase7_shots/7c4_*.png`)
+#### 3. Bộ ảnh hoàn thiện 7C rev4 (`docs/phase7_shots/7c4_*.png`)
 
-| Góc chụp (cùng camera & thời gian) | Trước — 7C rev3 | Sau — 7C rev4 |
-| :--- | :---: | :---: |
-| **Mặt đất — Giữa trưa** (đồng nhất tông sáng trắng với 6 mây thường quanh khung, bỏ hẳn 2 hốc tối, đáy phẳng sáng tự nhiên) | ![rev3 noon](phase7_shots/7c3_ground_noon.png) | ![rev4 noon](phase7_shots/7c4_ground_noon.png) |
-| **Mặt đất — Bình minh** (chỏm cam hồng đào rực rỡ đối lập đáy xanh tím mát trên cả mây đảo và mây thường) | ![rev3 dawn](phase7_shots/7c3_ground_dawn.png) | ![rev4 dawn](phase7_shots/7c4_ground_dawn.png) |
-| **Mặt đất — Hoàng hôn** (bỏ hẳn màu nâu đục: viền & chỏm cam rực ngược sáng đối lập thân xanh tím xám) | ![rev3 sunset](phase7_shots/7c3_ground_sunset.png) | ![rev4 sunset](phase7_shots/7c4_ground_sunset.png) |
-| **Mặt đất — Ban đêm** (ánh rune lõi mờ nhẹ, hòa tự nhiên với các đám mây thường lúc chạng vạng đêm) | ![rev3 night](phase7_shots/7c3_ground_night.png) | ![rev4 night](phase7_shots/7c4_ground_night.png) |
-| **Từ xa `2 km`** (dáng mây tích rộng đáy phẳng, chỏm súp lơ bất đối xứng + mây thường) | ![rev3 2km](phase7_shots/7c3_far_2km.png) | ![rev4 2km](phase7_shots/7c4_far_2km.png) |
-| **Từ xa `4 km`** (đa dáng mây tích lớn–nhỏ phân bố tự nhiên khắp bầu trời) | ![rev3 4km](phase7_shots/7c3_far_4km.png) | ![rev4 4km](phase7_shots/7c4_far_4km.png) |
-| **Từ xa `6 km`** (đám mây thường khổng lồ bên phải lớn hơn cả đám mây đảo — không thể nhận diện đảo từ kích cỡ) | ![rev3 6km](phase7_shots/7c3_far_6km.png) | ![rev4 6km](phase7_shots/7c4_far_6km.png) |
-| **Nhìn thẳng từ dưới lên** (cấu trúc múi đáy mây sắc nét, đồng nhất hoàn toàn với mây thường bên cạnh) | ![rev3 underneath](phase7_shots/7c3_ground_underneath.png) | ![rev4 underneath](phase7_shots/7c4_ground_underneath.png) |
-| **Xuyên mây khung 4 (`entry_4_emerging`)** (9-tap bilateral sau GTAO: sạch hoàn toàn hạt nhiễu bầu trời lẫn viền xám quanh đỉnh tháp Gothic) | ![rev3 entry4](phase7_shots/7c3_entry_4_emerging.png) | ![rev4 entry4](phase7_shots/7c4_entry_4_emerging.png) |
+| Giữa trưa (`7c4_ground_noon.png`) | Bình minh (`7c4_ground_dawn.png`) |
+| :---: | :---: |
+| ![rev4 noon](phase7_shots/7c4_ground_noon.png) | ![rev4 dawn](phase7_shots/7c4_ground_dawn.png) |
+| **Hoàng hôn (`7c4_ground_sunset.png`)** | **Ban đêm (`7c4_ground_night.png`)** |
+| ![rev4 sunset](phase7_shots/7c4_ground_sunset.png) | ![rev4 night](phase7_shots/7c4_ground_night.png) |
+| **Từ xa `2 km` (`7c4_far_2km.png`)** | **Từ xa `4 km` (`7c4_far_4km.png`)** |
+| ![rev4 2km](phase7_shots/7c4_far_2km.png) | ![rev4 4km](phase7_shots/7c4_far_4km.png) |
+| **Từ xa `6 km` (`7c4_far_6km.png`, mây thường lớn hơn mây đảo)** | **Nhìn thẳng từ dưới lên (`7c4_ground_underneath.png`)** |
+| ![rev4 6km](phase7_shots/7c4_far_6km.png) | ![rev4 underneath](phase7_shots/7c4_ground_underneath.png) |
 
 ---
 
@@ -340,7 +303,7 @@ Dữ liệu đầy đủ lưu tại [`docs/phase7_shots/perf_cloud_rev4.json`](p
 
 #### 2. Đo hiệu năng đáng tin cậy bằng `EXT_disjoint_timer_query_webgl2` xen kẽ A/B/A/B (NVIDIA T500, 1920×1080)
 
-Chạy bằng [`scripts/qaPerfCloud.ts`](../scripts/qaPerfCloud.ts) (lưu JSON tại `docs/phase7_shots/perf_cloud_rev3.json`): trong **cùng một phiên trình duyệt**, warm-up 8 khung trước mỗi trạng thái, chạy xen kẽ **3 cặp `A/B/A/B/A/B` × 12 khung** (loại bỏ mọi khung `GPU_DISJOINT_EXT`), đo tách riêng từng pass phần cứng (`sceneRender`, `cloudPass` gồm cả mây đảo + 6 mây thường, `cloudComposite` bilateral upsample, `gtao`, `dof`, `bloom`, `output`, `smaa`, `film`):
+Chạy bằng [`scripts/qaPerfCloud.ts`](../scripts/qaPerfCloud.ts) (số liệu cuối rev4 lưu tại [`docs/phase7_shots/perf_cloud_rev4.json`](phase7_shots/perf_cloud_rev4.json)): trong **cùng một phiên trình duyệt**, warm-up 8 khung trước mỗi trạng thái, chạy xen kẽ **3 cặp `A/B/A/B/A/B` × 12 khung** (loại bỏ mọi khung `GPU_DISJOINT_EXT`), đo tách riêng từng pass phần cứng (`sceneRender`, `cloudPass` gồm cả mây đảo + 6 mây thường, `cloudComposite` bilateral upsample, `gtao`, `dof`, `bloom`, `output`, `smaa`, `film`):
 
 **A. Pass mây (đảo + 6 mây thường) so với tắt hoàn toàn (xen kẽ A/B/A/B):**
 
@@ -360,20 +323,7 @@ Chạy bằng [`scripts/qaPerfCloud.ts`](../scripts/qaPerfCloud.ts) (lưu JSON t
 
 *(Lý giải sai lệch cũ ở rev2: phép đo toàn khung rev2 chạy 2 phiên tách rời cách nhau 10 phút khi GPU đang chịu tải nền ~37% và hạ xung nhiệt, dẫn tới lệch âm ở `6 km` và đội `+6,95 ms` ở `cit_near`. Khi đo trực tiếp bằng `EXT_disjoint_timer_query_webgl2` xen kẽ trong cùng phiên, chi phí thực bên trong mắt bão là **`+3,385 ms`** Medium / **`+4,987 ms`** High — trong đó phần lớn đến từ **mesh thành `LOD0` + đổ bóng CSM + shader PBR trim sheet** (`+2,785 / +3,881 ms`), còn tường mây mắt bão chỉ tốn **`0,269 ms` Medium / `0,599 ms` High** nhờ nhánh thoát sớm khoang rỗng.)*
 
-#### 3. Đối chiếu trực tiếp 7C rev2 vs 7C rev3 (`docs/phase7_shots/7c3_*.png`)
-
-| Góc chụp (cùng camera & thời gian, có ≥ 1 mây thường trôi gió trong khung) | Trước — 7C rev2 | Sau — 7C rev3 |
-| :--- | :---: | :---: |
-| **Mặt đất — Giữa trưa** (hết quầng bloom trắng, hết 2 tai, đáy có cấu trúc + 2 mây thường) | ![rev2 noon](phase7_shots/7c2_ground_noon.png) | ![rev3 noon](phase7_shots/7c3_ground_noon.png) |
-| **Mặt đất — Bình minh** (hòa mượt các thùy, rìa xơ tự nhiên + 2 mây thường) | ![rev2 dawn](phase7_shots/7c2_ground_dawn.png) | ![rev3 dawn](phase7_shots/7c3_ground_dawn.png) |
-| **Mặt đất — Hoàng hôn** (tán xạ 4 octave, hết quả cầu tối lõi + 2 mây thường) | ![rev2 sunset](phase7_shots/7c2_ground_sunset.png) | ![rev3 sunset](phase7_shots/7c3_ground_sunset.png) |
-| **Mặt đất — Ban đêm** (ánh rune lõi rất mờ + 2 mây thường) | ![rev2 night](phase7_shots/7c2_ground_night.png) | ![rev3 night](phase7_shots/7c3_ground_night.png) |
-| **Từ xa `2 km`** (đáy phẳng tối hơn, đỉnh súp lơ tự nhiên + mây thường phía trên) | ![rev2 2km](phase7_shots/7c2_far_2km.png) | ![rev3 2km](phase7_shots/7c3_far_2km.png) |
-| **Từ xa `4 km`** (hết sạch lưới đan ở mép + 2 mây thường cùng loại) | ![rev2 4km](phase7_shots/7c2_far_4km.png) | ![rev3 4km](phase7_shots/7c3_far_4km.png) |
-| **Từ xa `6 km`** (hòa sương xa tự nhiên + 2 mây thường cùng loại) | ![rev2 6km](phase7_shots/7c2_far_6km.png) | ![rev3 6km](phase7_shots/7c3_far_6km.png) |
-| **Nhìn thẳng từ dưới lên** (hết nhòe, thấy rõ cấu trúc múi đáy mây + mây thường góc phải) | ![rev2 underneath](phase7_shots/7c2_ground_underneath.png) | ![rev3 underneath](phase7_shots/7c3_ground_underneath.png) |
-| **Xuyên mây khung 4 (`entry_4_emerging`)** (blue-noise + bilateral upsample, hết lưới đan & viền tháp sạch) | ![rev2 entry4](phase7_shots/7c2_entry_4_emerging.png) | ![rev3 entry4](phase7_shots/7c3_entry_4_emerging.png) |
-| **Cổng Chính bên trong (`inside_gate`)** (vòm nhọn Gothic 2 tâm thực thụ + hoa hồng 12 nan đá nổi) | ![rev2 gate](phase7_shots/7c2_inside_gate.png) | ![rev3 gate](phase7_shots/7c3_inside_gate.png) |
+*(Ảnh cận cảnh Cổng Chính với vòm nhọn Gothic 2 tâm & hoa hồng 12 nan đá nổi được lưu tại [`7c3_inside_gate.png`](phase7_shots/7c3_inside_gate.png); các ảnh mây nháp rev2/rev3 đã được thay bằng bộ ảnh hoàn thiện rev4 ở trên.)*
 
 ## Cách hoạt động
 
@@ -432,7 +382,7 @@ Chạy bằng [`scripts/qaPerfCloud.ts`](../scripts/qaPerfCloud.ts) (lưu JSON t
 
 ## Việc còn tồn
 
-- Toàn bộ Giai đoạn 7 (**7A → 7B rev2 → 7C rev4 → 7D**) đã hoàn thành đầy đủ (bật mặc định đảo + 15 mây tích thường, cờ tắt `?island=0` & `?skyClouds=0`, bảo mật bản đồ/UI, bookmark cố định thời gian `S2` & `S2_eye`, chấm điểm `SCORECARD.md` đạt `4,13 / 5`, toàn bộ bộ kiểm thử headless & trình duyệt GPU thật đạt 100%), **đang chờ chủ dự án duyệt nghiệm thu Giai đoạn 7**.
+- Toàn bộ Giai đoạn 7 (**7A → 7B rev2 → 7C rev4 → 7D**) đã hoàn thành và **được chủ dự án duyệt nghiệm thu** (bật mặc định đảo + 15 mây tích thường, cờ tắt `?island=0` & `?skyClouds=0`, bảo mật bản đồ/UI, bookmark cố định thời gian `S2` & `S2_eye`, chấm điểm `SCORECARD.md` đạt `4,13 / 5`, toàn bộ bộ kiểm thử headless & trình duyệt GPU thật đạt 100%).
 - Chưa có cơ chế gameplay chính thức để người chơi tự lên/xuống đảo (hiện chỉ dùng lệnh debug `__HUB_CITY__.island.teleportOnto()` trên console nhà phát triển).
 - Sát thương rơi từ độ cao `≥ 900 m`, quy tắc vùng cấm bay (nếu có) và bố trí quái/NPC trên đảo nằm ngoài phạm vi Giai đoạn 7, chờ chủ dự án chốt ở mục dưới.
 

@@ -7,7 +7,7 @@ Phạm vi: nâng đồ họa web lên mức photorealistic, tạo địa hình �
 
 ## Trạng thái (cập nhật 2026-12-20)
 
-**Đã xong Giai đoạn 0 → 7 (Giai đoạn 7 — Nghịch Thiên thành đã hoàn tất đầy đủ 7A → 7B → 7C rev4 → 7D, bật mặc định trong game với vỏ mây ma lực + 15 mây trời thường, bookmark `S2`/`S2_eye` và điểm SCORECARD `4.13 / 5`, đang chờ chủ dự án duyệt nghiệm thu Giai đoạn 7 trước khi sang Giai đoạn 8).** Bảng chi tiết theo pha: [`docs/REBUILD_BLUEPRINT.md`](REBUILD_BLUEPRINT.md), mục 8.
+**Đã xong Giai đoạn 0 → 7 (Giai đoạn 7 — Nghịch Thiên thành đã hoàn tất và được duyệt 7A → 7B → 7C rev4 → 7D, bật mặc định trong game với vỏ mây ma lực + 15 mây trời thường, bookmark `S2`/`S2_eye` và điểm SCORECARD `4.13 / 5`).** Bảng chi tiết theo pha: [`docs/REBUILD_BLUEPRINT.md`](REBUILD_BLUEPRINT.md), mục 8.
 
 | Giai đoạn | Trạng thái | Tài liệu / bằng chứng |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ Phạm vi: nâng đồ họa web lên mức photorealistic, tạo địa hình �
 | 4 — Thực vật, đá, clutter | Xong (4A Stage 1–4) | [`PHASE4A_STAGE2.md`](PHASE4A_STAGE2.md), [`PHASE4A_STAGE3.md`](PHASE4A_STAGE3.md), [`PHASE4A_STAGE4.md`](PHASE4A_STAGE4.md); tồn đọng chuyển sang [`PHASE4B_NOTES.md`](PHASE4B_NOTES.md) |
 | 5 — Nước mặt | Xong | [`PHASE5_WATER.md`](PHASE5_WATER.md), `docs/phase5_shots/` |
 | 6 — Hạ tầng "địa điểm mesh" | Xong | [`PHASE6_MESH_LANDMARKS.md`](PHASE6_MESH_LANDMARKS.md), `scripts/qaMultiLayer.ts` trong `qa:world` |
-| **7 — Nghịch Thiên thành** | **Hoàn thành 7A–7D (chờ duyệt nghiệm thu)** | [`PHASE7_FLOATING_CITADEL.md`](PHASE7_FLOATING_CITADEL.md), [`SCORECARD.md`](SCORECARD.md) (mục 5, `S2 = 4.13 / 5`), `docs/phase7_shots/`, `scripts/qaMultiLayer.ts` |
+| **7 — Nghịch Thiên thành** | **Xong (7A–7D đã duyệt)** | [`PHASE7_FLOATING_CITADEL.md`](PHASE7_FLOATING_CITADEL.md), [`SCORECARD.md`](SCORECARD.md) (mục 5, `S2 = 4.13 / 5`), `docs/phase7_shots/`, `scripts/qaMultiLayer.ts` |
 | 8 — Cung điện đáy biển | Chưa làm | — |
 | 9 — Tối ưu, tier, QA tổng | Chưa làm | — |
 | 10 — Xuất sang UE5/Unity | Chưa làm | — |
