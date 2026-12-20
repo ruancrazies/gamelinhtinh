@@ -136,6 +136,11 @@ export const CITADEL_GARDEN_ZONES: readonly IslandGardenZone[] = [
  */
 export const MANA_CLOUD_CENTER_Y = 25;
 export const MANA_CLOUD_HALF_EXTENTS: readonly [number, number, number] = [820, 460, 820];
+/** Hard cloud-free Eye-of-the-Storm sanctuary cavity (horizontal radius & floor Y, island-local metres). */
+export const MANA_CLOUD_EYE_CLEAR_RADIUS = 475;
+export const MANA_CLOUD_EYE_FLOOR_Y = -95;
+/** Horizontal normalization radius for camera entry metric `dEntry` (keeps walkable maxR 311 m + 14 m zoom at dEntry <= 0.53). */
+export const MANA_CLOUD_ENTRY_RADIUS_H = 620;
 
 /**
  * 10 primary macro cumulus footprint lobes shared with the ground shadow projector (`SceneMaterialPatcher.ts`).

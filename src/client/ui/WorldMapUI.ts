@@ -354,10 +354,18 @@ export class WorldMapUI {
 // "Entering region" banner
 // ---------------------------------------------------------------------------------------------
 
+export interface CustomBannerPlace {
+  readonly id: string;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly owner?: string;
+}
+
 export class RegionBanner {
   private readonly el = document.createElement('div');
   private hideAt = 0;
   private current: RegionId | null | undefined = undefined;
+  private customId: string | null = null;
 
   constructor(parent: HTMLElement) {
     this.el.style.cssText =
@@ -367,8 +375,28 @@ export class RegionBanner {
 
   private nation: string | undefined = undefined;
 
-  /** Shows the banner when the region or the owning nation changes. */
-  update(region: RegionId | null, nowSec: number, nation = ''): void {
+  /** Shows the banner when the region, owning nation, or custom landmark (e.g. Nghịch Thiên thành) changes. */
+  update(region: RegionId | null, nowSec: number, nation = '', customPlace: CustomBannerPlace | null = null): void {
+    const nextCustom = customPlace?.id ?? null;
+    if (nextCustom !== null) {
+      if (this.customId !== nextCustom) {
+        this.customId = nextCustom;
+        this.current = undefined;
+        this.nation = undefined;
+        const ownerHtml = customPlace!.owner
+          ? `<div style="font:600 14px system-ui;margin-top:4px;color:#e8d7a6">${customPlace!.owner}</div>`
+          : '';
+        this.el.innerHTML = `<div style="font:800 34px system-ui;letter-spacing:1px">${customPlace!.title}</div><div style="font:600 15px system-ui;opacity:.92;margin-top:2px">${customPlace!.subtitle}</div>${ownerHtml}`;
+        this.el.style.opacity = '1';
+        this.hideAt = nowSec + 4.5;
+      }
+      if (nowSec > this.hideAt) this.el.style.opacity = '0';
+      return;
+    }
+    if (this.customId !== null) {
+      this.customId = null;
+      this.current = undefined;
+    }
     if (region !== this.current || nation !== this.nation) {
       this.current = region;
       this.nation = nation;

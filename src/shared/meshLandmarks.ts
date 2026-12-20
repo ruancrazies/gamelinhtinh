@@ -310,6 +310,11 @@ class MeshLandmarkRegistry {
     return this.find(id)?.pose;
   }
 
+  /** Read-only access to an active landmark's baked walk layers (e.g. for rendering the on-island mini-map). */
+  walkLayersOf(id: string): readonly { readonly meta: WalkLayerMeta; readonly walkTop: Uint16Array }[] | undefined {
+    return this.find(id)?.layers;
+  }
+
   /** Pose of an active landmark before its most recent `setPose` / `updateDynamic` call. */
   prevPoseOf(id: string): LandmarkPose | undefined {
     return this.find(id)?.prevPose;

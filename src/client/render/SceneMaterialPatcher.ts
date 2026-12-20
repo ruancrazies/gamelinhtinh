@@ -245,7 +245,8 @@ IncidentLight directLight;
 			}
 		}
 
-		if ( uTerrainShadowStrength > 0.001 ) {
+		// Ground mountain horizon-shadow map applies ONLY below the floating island (never casts valley shadows up into the sky!)
+		if ( uTerrainShadowStrength > 0.001 && !( uIslandShadowOrigin.w > 0.5 && vAerialWorldPos.y > uIslandShadowOrigin.y - 360.0 ) ) {
 			vec2 tsUv = ( vAerialWorldPos.xz - uTerrainShadowBounds.xy ) * uTerrainShadowBounds.zw;
 			if ( tsUv.x >= 0.0 && tsUv.x <= 1.0 && tsUv.y >= 0.0 && tsUv.y <= 1.0 ) {
 				float tShadow = texture2D( uTerrainShadowMap, tsUv ).r;
@@ -267,7 +268,7 @@ IncidentLight directLight;
 	#else
 		getDirectionalLightInfo( directionalLights[ 0 ], directLight );
 		float farShadow = 1.0;
-		if ( uTerrainShadowStrength > 0.001 ) {
+		if ( uTerrainShadowStrength > 0.001 && !( uIslandShadowOrigin.w > 0.5 && vAerialWorldPos.y > uIslandShadowOrigin.y - 360.0 ) ) {
 			vec2 tsUv = ( vAerialWorldPos.xz - uTerrainShadowBounds.xy ) * uTerrainShadowBounds.zw;
 			if ( tsUv.x >= 0.0 && tsUv.x <= 1.0 && tsUv.y >= 0.0 && tsUv.y <= 1.0 ) {
 				float tShadow = texture2D( uTerrainShadowMap, tsUv ).r;
@@ -567,14 +568,14 @@ export class SceneMaterialPatcher {
             /* glsl */ `
             #include <worldpos_vertex>
             vec4 aerialWp = vec4( transformed, 1.0 );
-            vec3 aerialWn = objectNormal;
             #ifdef USE_INSTANCING
               aerialWp = instanceMatrix * aerialWp;
-              aerialWn = mat3( instanceMatrix ) * aerialWn;
             #endif
             aerialWp = modelMatrix * aerialWp;
             vAerialWorldPos = aerialWp.xyz;
-            vAerialWorldNormal = normalize( mat3( modelMatrix ) * aerialWn );
+            // Use Three.js exact inverse-transpose transformedNormal so non-uniformly-scaled GLB meshes
+            // (e.g. KHR_mesh_quantization citadel decks) preserve accurate world normals!
+            vAerialWorldNormal = normalize( inverseTransformDirection( transformedNormal, viewMatrix ) );
             `,
           );
       }

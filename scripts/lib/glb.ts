@@ -119,7 +119,9 @@ export function writeGlb(parts: readonly MeshPart[], generator = 'hub-city build
     const posView = bin.add(pos, 34962, 8);
     accessors.push({
       bufferView: posView, componentType: SHORT, normalized: true, count: n, type: 'VEC3',
-      min: qMin.map((q) => q / 32767), max: qMax.map((q) => q / 32767),
+      // glTF 2.0 §3.7.2.1: accessor min/max for normalized integer accessors MUST be stored in raw integer units
+      // (GLTFLoader normalizes them by 1/32767 when computing boundingBox/boundingSphere!).
+      min: qMin, max: qMax,
     });
     const posAcc = accessors.length - 1;
 

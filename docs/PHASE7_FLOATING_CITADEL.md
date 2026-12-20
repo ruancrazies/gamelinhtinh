@@ -224,6 +224,62 @@ So sánh A/B trên cùng 3 góc máy cố định ở `t = 72.135 s` (độ cao 
 
 ---
 
+### Phần 7 Fix — Sửa 6 lỗi hiển thị khi đứng trên đảo (`Phase 7 fix: on-island rendering`, 2026-12-20, chờ duyệt)
+
+#### 1. Nguyên nhân gốc & giải pháp từng mục
+
+| # | Lỗi ghi nhận (chơi thử Medium) | Nguyên nhân gốc xác định | Giải pháp đã áp dụng | Đạt? |
+| :-: | :--- | :--- | :--- | :-: |
+| **1** | Cây trên đảo mất shader Giai đoạn 4 (thành tấm lá phẳng nhọn xanh đặc) | Hai lỗi đồng thời trong [`FloatingIslandFoliage.ts`](../src/client/world/FloatingIslandFoliage.ts): (a) `cloneForMovingIsland` đọc `m.onBeforeCompile` **sau** `src.clone()`, trong khi `THREE.Material.copy` không sao chép `onBeforeCompile`/`customProgramCacheKey` nên toàn bộ shader gió/cắt lá/tint bị xóa; (b) `FloatingIslandFoliage` clone vật liệu trong `meshLandmarkStreamer.init()` **trước** khi `foliageLoadPromise` gán xong texture KTX2 (`map`, `normalMap`, `roughnessMap`) bất đồng bộ; ngoài ra còn dùng mesh `mid` thiếu `customDepthMaterial` | Lấy `onBeforeCompile` và `customProgramCacheKey` trực tiếp từ **`src`**, đếm số chuỗi `fInstPos`/`bInstPos` thực sự được thay (báo lỗi nếu `0` ở dev), clone kèm `customDepthMaterial` với cùng phép nhân `modelMatrix`; bổ sung `syncTextures()` gọi ngay sau `await foliageLoadPromise`; dùng bộ mesh/vật liệu `near` (`canopyMats[0]` + bóng đổ) để cây trên đảo ở `10–20 m` giống hệt cây cùng loài dưới đất | ĐẠT |
+| **2** | Sàn và cầu thang Đại Thang có màu xanh lam đậm (`RGB 43,6 / 74,5 / 117,2` lúc 15h) & bậc thang bị sọc kéo dài | Ba nguyên nhân phối hợp: (a) `uTerrainShadowMap` trong [`SceneMaterialPatcher.ts`](../src/client/render/SceneMaterialPatcher.ts) áp bản đồ bóng núi 2D dưới mặt đất lên cả đảo bay ở cao độ `1.465 m` (không kiểm tra độ cao `vAerialWorldPos.y`); (b) [`CitadelMaterials.ts`](../src/client/world/CitadelMaterials.ts) & `SceneMaterialPatcher.ts` tính pháp tuyến bằng `mat3(modelMatrix) * objectNormal` thay vì ma trận nghịch đảo chuyển vị, trong khi `citadel_decks` có scale GLB không đều `[266,5, 27, 285,4]` (~10×) khiến pháp tuyến cầu thang bị bẻ ngang ~100×, kéo sọc mặt đá; (c) mặt sàn hướng lên (`ny = +1`) nằm trong bóng đổ chỉ nhận cực zenith xanh coban (`0x1b56a8`) từ PMREM & `hemiSkyColor` mà không có ánh hắt tường sân (`bounceW = 0`) | Bỏ qua `uTerrainShadowMap` khi mảnh nằm trên đảo bay (`vAerialWorldPos.y > uIslandShadowOrigin.y - 360`); chuyển pháp tuyến thế giới sang `inverseTransformDirection(transformedNormal, viewMatrix)` trên cả `CitadelMaterials.ts` và `SceneMaterialPatcher.ts`; bổ sung ánh hắt sân tường đá vôi & vành mây ấm nhẹ cho mặt hướng lên (`upMask`) của `deck`/`white` | ĐẠT |
+| **3** | Sương kem che khuất sàn ở mép đảo, gần xích & đá bay (`cloudOp` lên tới `50,4%–78,1%`) | Mặt đi bộ thực trong `.walk.bin` vươn tới `maxR = 311,1 m`, trong khi tường mây Mắt bão cũ đặt ở `rH = 390 m` (nhiễu lấn vào tới `~240 m`), sàn mây ở `y = -46 m`, cộng thêm lỗi frustum culling mục 6 làm mất sàn khiến buffer độ sâu rỗng | Mở rộng Mắt bão trong [`ManaCloudShell.ts`](../src/client/world/ManaCloudShell.ts) & [`citadelLayout.ts`](../src/shared/citadelLayout.ts): `MANA_CLOUD_EYE_CLEAR_RADIUS = 475 m` (tường SDF tại `rH = 555 m`, cách điểm đi bộ xa nhất `311,1 m` tới **`163,9 m`** `≥ 60 m` và vượt chuẩn `150 m`), hạ sàn mây xuống `MANA_CLOUD_EYE_FLOOR_Y = -95 m`, siết mật độ mây = `0` tuyệt đối trong khoang bảo hộ; mở rộng bán kính chuẩn hóa `dEntry` lên `620 m` (`maxDEntry = 0,524 < 0,72`). Thêm ca QA #22 trong [`qaMultiLayer.ts`](../scripts/qaMultiLayer.ts) quét đủ `49.997` ô walk grid (`maxEyeCloud = 0,0%`) | ĐẠT |
+| **4** | Đứng trên đảo hiện banner & mini-map "Biển cả" / vùng đất bên dưới | `RegionBanner` và `MiniMap` luôn truy vấn `getRegionAt(x, z)` theo địa hình bên dưới | Thêm `isPlayerOnFloatingIsland()` trong [`main.ts`](../src/client/main.ts), `CustomBannerPlace` trong [`WorldMapUI.ts`](../src/client/ui/WorldMapUI.ts) hiện **"Nghịch Thiên thành"** (`Thánh địa trên mây — Ma lực: Cực đại`), và chế độ vẽ mặt bằng walk-grid xoay theo tư thế đảo thực trong [`MiniMap.ts`](../src/client/ui/MiniMap.ts) (dùng `meshLandmarks.walkLayersOf()`, tự ẩn marker quái/NPC dưới đất). Người chơi dưới đất vẫn không thấy bất kỳ dấu hiệu nào trên mini-map hay bản đồ `M` | ĐẠT |
+| **5** | Chơi thử thực tế (`play`, Medium) | Chạy thực tế qua 7 vị trí từ tiền sảnh → cầu → cổng → vườn cây `14 m` → Đại Thang → sân Thánh đường → mép đảo (`qaPhase7FixDiag.ts`), đối chiếu ảnh trước/sau bên dưới | Toàn bộ 7 điểm đạt `cloudOp = 0,0%`, cây sắc nét, sàn đúng màu, mini-map & banner "Nghịch Thiên thành" khớp thời gian thực | ĐẠT |
+| **6** | Thành biến mất khi xoay camera trong chế độ `play` | **Nguyên nhân gốc đã xác định 100% là `(c)` — lỗi frustum culling bounding sphere:** [`scripts/lib/glb.ts`](../scripts/lib/glb.ts) ghi `accessor.min/max` dạng float `qMin / 32767` (`[-1, +1]`) cho accessor `normalized: true` (trái đặc tả glTF 2.0 §3.7.2.1 yêu cầu lưu số nguyên thô `[-32767, +32767]`), khiến `GLTFLoader` chia `32767` lần thứ hai → mọi mesh của thành có **`boundingSphere.radius = 0,00005286`** (~`1,8 cm` ngoài thế giới tại tâm đảo!). Hễ xoay chuột lệch khỏi tâm `(0, 0, 0)`, Three.js frustum-cull biến mất toàn bộ thành và sàn! Kiểm chứng các giả thuyết còn lại: **(a)** `dEntry` đạt tối đa `0,625 < 0,88` (`hiddenCount = 0`), không tự ẩn nhưng mép mây quá gần; **(b)** mây phủ lên thành chỉ là hệ quả phụ sau khi `(c)` làm biến mất mesh khỏi depth buffer (không có tích lũy lịch sử thời gian); **(d)** `LOD0` đã tải xong và giữ nguyên (`draw = 0`, không tụt `-1`) | Sửa [`scripts/lib/glb.ts`](../scripts/lib/glb.ts) ghi `min: qMin, max: qMax` đúng chuẩn glTF 2.0 §3.7.2.1 và build lại toàn bộ GLB (`npm run build:landmarks`, `bsRadius = 1,41..1,65` trong không gian chuẩn hóa); tính lại `computeBoundingBox/Sphere`, tắt `frustumCulled` trên 10 mesh thành trong [`MeshLandmarkStreamer.ts`](../src/client/world/MeshLandmarkStreamer.ts) và ghim không dỡ `LOD0` khi đang ở trong Mắt bão. Quét `1.620` cấu hình xoay 360° (5 điểm × 36 yaw × 3 pitch × 3 zoom `3 / 6,5 / 14 m`): **`hiddenCount = 0`, `lowTrisCount = 0`, `minTris = 954.419`, `maxDEntry = 0,524`** | ĐẠT |
+
+#### 2. Đo độ sáng sàn vs tường tại Đại Thang qua 6 thời điểm trong ngày (Medium, `1920×1080`)
+
+Dữ liệu đầy đủ lưu tại [`fix_diag_before.json`](phase7_shots/fix_diag_before.json) và [`fix_diag_after.json`](phase7_shots/fix_diag_after.json):
+
+| Thời điểm | Sàn TRƯỚC (`RGB` / luma) | Sàn SAU (`RGB` / luma) | Tường SAU (`RGB` / luma) | Tỷ lệ sàn/tường (TRƯỚC → SAU) | Nhận xét |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **Bình minh (`dawn`)** | `(238, 185, 163)` / `194,4` | `(237, 183, 167)` / `193,3` | `(240, 184, 158)` / `194,0` | `1,003 → 0,996` | Đồng đều hồng đào ấm, rõ vân gạch lát |
+| **9h sáng (`09h`)** | `(170, 166, 167)` / `166,5` | `(192, 183, 180)` / `184,9` | `(130, 129, 139)` / `129,9` | `1,024 → 1,423` | Sàn hứng nắng sáng ấm hơn tường nghiêng |
+| **Giữa trưa (`noon`)** | `(208, 207, 213)` / `207,5` | `(222, 222, 226)` / `222,0` | `(159, 171, 187)` / `169,3` | `1,344 → 1,311` | Đá trắng ngà rõ gạch, bóng cổng sạch (hết dải xanh đậm) |
+| **15h chiều (`15h`)** | **`(43,6, 74,5, 117,2)` / `71,0`** | **`(106,5, 112,5, 136,1)` / `112,9`** | `(119,0, 119,5, 133,7)` / `120,4` | **`0,728 → 0,938`** | **Tỷ số `B/R` giảm từ `2,69` (xanh coban gắt) xuống `1,28` (bóng đá trung tính tự nhiên)** |
+| **Hoàng hôn (`sunset`)** | `(85,1, 33,2, 66,8)` / `46,7` | `(114,4, 51,8, 73,4)` / `66,7` | `(135,2, 65,2, 67,5)` / `80,2` | `0,563 → 0,832` | Bóng tím ấm tự nhiên hài hòa với ánh tường cam |
+| **Ban đêm (`night`)** | `(32,8, 8,3, 47,6)` / `16,3` | `(47,9, 11,5, 52,0)` / `22,1` | `(59,9, 13,7, 50,2)` / `26,1` | `0,505 → 0,847` | Đọc rõ từng ô đá sàn và lan can trong đêm |
+
+#### 3. Đối chiếu ảnh chơi thử thực tế (`play`, Medium) — TRƯỚC vs SAU
+
+| Vị trí kiểm thử (chế độ `play`, Medium) | TRƯỚC khi sửa | SAU khi sửa |
+| :--- | :---: | :---: |
+| **1. Sân Tiền Sảnh (`0, 285`)** — toàn bộ Cổng Chính & Thánh đường từng biến mất do `bsRadius = 0,05 mm`; mini-map hiện đất bên dưới | ![Trước tiền sảnh](phase7_shots/fix_before_play_1_forecourt.png) | ![Sau tiền sảnh](phase7_shots/fix_after_play_1_forecourt.png) |
+| **2. Giữa Cầu Đá (`0, 235`)** — hai vách cầu, cổng vòm nhọn & mini-map mặt bằng đảo hiện đầy đủ | ![Trước cầu](phase7_shots/fix_before_play_2_bridge.png) | ![Sau cầu](phase7_shots/fix_after_play_2_bridge.png) |
+| **3. Qua Cổng Chính (`0, 185`)** — Đại Thang có lan can, vòm cửa & bóng đổ khớp kiến trúc | ![Trước cổng](phase7_shots/fix_before_play_3_gate.png) | ![Sau cổng](phase7_shots/fix_after_play_3_gate.png) |
+| **4. Vườn cây Tầng 1 (`-24, 166`, cự ly `14 m`)** — từ đa giác xanh đặc giữa sương sang cây KTX2 + lá cắt alpha + cỏ dương xỉ Pha 4 | ![Trước cây đảo](phase7_shots/fix_before_play_4_trees.png) | ![Sau cây đảo](phase7_shots/fix_after_play_4_trees.png) |
+| **Đối chứng A/B cây Pha 4 dưới mặt đất (`Rừng Thế Giới Thụ`, `14 m`)** vs **5. Trên Đại Thang lúc trưa (`0, 118`)** | ![Cây dưới đất A/B](phase7_shots/fix_after_tree_ground.png) | ![Sau Đại Thang trưa](phase7_shots/fix_after_play_5_stair.png) |
+| **5b. Trên Đại Thang lúc `15h`** — sửa triệt để sàn/bậc xanh lam đậm & vệt kéo sọc ngang | ![Trước Đại Thang 15h](phase7_shots/fix_before_tod_15h.png) | ![Sau Đại Thang 15h](phase7_shots/fix_after_tod_15h.png) |
+| **6. Đỉnh Đại Thang (`0, 38`)** — rõ từng ô đá lát, lan can & cổng Thánh đường, mini-map xoay chuẩn | ![Trước đỉnh thang](phase7_shots/fix_before_play_6_plaza.png) | ![Sau đỉnh thang](phase7_shots/fix_after_play_6_plaza.png) |
+| **7. Mép đảo gần xích & đá bay (`172, 92`)** — hết hoàn toàn sương kem che sàn (`50,4% → 0,0%`), tường thành & sàn hiển thị trọn vẹn | ![Trước mép đảo](phase7_shots/fix_before_play_7_edge.png) | ![Sau mép đảo](phase7_shots/fix_after_play_7_edge.png) |
+
+**Các thời điểm còn lại trên Đại Thang SAU khi sửa (kèm banner `Nghịch Thiên thành` và mini-map mặt bằng đảo):**
+
+| Bình minh (`fix_after_tod_dawn.png`) | 9h sáng (`fix_after_tod_09h.png`) | Giữa trưa (`fix_after_tod_noon.png`) |
+| :---: | :---: | :---: |
+| ![Sau bình minh](phase7_shots/fix_after_tod_dawn.png) | ![Sau 9h](phase7_shots/fix_after_tod_09h.png) | ![Sau trưa](phase7_shots/fix_after_tod_noon.png) |
+| **Hoàng hôn (`fix_after_tod_sunset.png`)** | **Hoàng hôn TRƯỚC (`fix_before_tod_sunset.png`)** | **Ban đêm (`fix_after_tod_night.png`)** |
+| ![Sau hoàng hôn](phase7_shots/fix_after_tod_sunset.png) | ![Trước hoàng hôn](phase7_shots/fix_before_tod_sunset.png) | ![Sau ban đêm](phase7_shots/fix_after_tod_night.png) |
+
+#### 4. Hiệu năng GPU & QA tự động sau khi sửa (`qaPerfCloud.ts --rev4`, NVIDIA T500, 1080p)
+
+- **`cit_cloud30` (~30% màn hình, 15 mây):** Medium **`cloudPass = 0,493 ms`** (`≤ 1,5 ms`), High **`cloudPass = 1,158 ms`** (`≤ 2,5 ms`).
+- **`cit_far` (`6 km`):** Medium `0,124 ms`, High `0,257 ms`.
+- **`cit_near` (trong Mắt bão, toàn bộ `53.306` tris thành + cây `near` Pha 4 đổ bóng):** Medium tổng **`13,644 ms`** (`≤ 14 ms`, `eyeCloudPass = 0,203 ms`), High tổng **`17,810 ms`** (`≤ 33,3 ms`, `eyeCloudPass = 0,470 ms`).
+- **Kiểm thử tự động:** `npm run qa:world` (bao gồm ca **#22** mới kiểm tra 30 accessor GLB, toàn bộ `49.997` ô walk grid với `wallMargin = 163,9 m`, `maxEyeCloud = 0,0%` và `1.620` góc xoay 360° với `concealed = 0`), `npm run qa:spells`, `npm run qa:data`, `npm run build` đều đạt 100%.
+
+---
+
 ### Phần 7D — Tích hợp mặc định, Bảo mật bản đồ/UI, Bookmark S2/S2_eye & Chấm điểm SCORECARD (2026-12-20, đã duyệt)
 
 #### 1. Kết quả kiểm tra tiêu chí 7D

@@ -78,6 +78,10 @@ export class PlayerController implements NpcTarget {
   private vy = 0;
   private grounded = true;
   private ridingLandmarkId: string | null = null;
+  /** Read-only id of the mesh landmark the player is currently standing on (null on ground or midair). */
+  get currentLandmarkId(): string | null {
+    return this.ridingLandmarkId;
+  }
   private airVx = 0;
   private airVz = 0;
   private platformVx = 0;

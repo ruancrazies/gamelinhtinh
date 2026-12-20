@@ -1,0 +1,1318 @@
+{
+  "tag": "fix_before",
+  "walkGrid": {
+    "walkCount": 49997,
+    "maxR": 311.1,
+    "farthest": {
+      "lx": -26,
+      "lz": 310,
+      "ly": 0.0018921475875117721,
+      "r": 311.08841187032345
+    }
+  },
+  "meshes": [
+    {
+      "lod": 0,
+      "visible": true,
+      "name": "citadel_underside",
+      "frustumCulled": true,
+      "bsCenter": [
+        0,
+        0,
+        0
+      ],
+      "bsRadius": 0.00005285960898369937,
+      "tris": 5004
+    },
+    {
+      "lod": 0,
+      "visible": true,
+      "name": "citadel_decks",
+      "frustumCulled": true,
+      "bsCenter": [
+        0,
+        0,
+        0
+      ],
+      "bsRadius": 0.00005285960898369937,
+      "tris": 294
+    },
+    {
+      "lod": 0,
+      "visible": true,
+      "name": "DECOR_gothic_white",
+      "frustumCulled": true,
+      "bsCenter": [
+        0,
+        0,
+        0
+      ],
+      "bsRadius": 0.00005285960898369937,
+      "tris": 34042
+    },
+    {
+      "lod": 0,
+      "visible": true,
+      "name": "DECOR_gothic_recess",
+      "frustumCulled": true,
+      "bsCenter": [
+        0,
+        0,
+        0
+      ],
+      "bsRadius": 0.00005285960898369937,
+      "tris": 11530
+    },
+    {
+      "lod": 0,
+      "visible": true,
+      "name": "DECOR_gothic_slate",
+      "frustumCulled": true,
+      "bsCenter": [
+        0,
+        0,
+        0
+      ],
+      "bsRadius": 0.00005285960898369937,
+      "tris": 208
+    },
+    {
+      "lod": 0,
+      "visible": true,
+      "name": "DECOR_gothic_gold",
+      "frustumCulled": true,
+      "bsCenter": [
+        0,
+        0,
+        0
+      ],
+      "bsRadius": 0.00005285960898369937,
+      "tris": 606
+    },
+    {
+      "lod": 0,
+      "visible": true,
+      "name": "DECOR_gothic_metal",
+      "frustumCulled": true,
+      "bsCenter": [
+        0,
+        0,
+        0
+      ],
+      "bsRadius": 0.00005285960898369937,
+      "tris": 76
+    },
+    {
+      "lod": 0,
+      "visible": true,
+      "name": "DECOR_gothic_rune",
+      "frustumCulled": true,
+      "bsCenter": [
+        0,
+        0,
+        0
+      ],
+      "bsRadius": 0.00005285960898369937,
+      "tris": 92
+    },
+    {
+      "lod": 0,
+      "visible": true,
+      "name": "DECOR_satellites_rock",
+      "frustumCulled": true,
+      "bsCenter": [
+        0,
+        0,
+        0
+      ],
+      "bsRadius": 0.00005285960898369937,
+      "tris": 1412
+    },
+    {
+      "lod": 0,
+      "visible": true,
+      "name": "DECOR_satellites_ruin",
+      "frustumCulled": true,
+      "bsCenter": [
+        0,
+        0,
+        0
+      ],
+      "bsRadius": 0.00005285960898369937,
+      "tris": 42
+    }
+  ],
+  "playWalk": {
+    "play_1_forecourt": {
+      "cloudState": {
+        "revealed": true,
+        "dEntry": 0.560454623029581,
+        "eyeOpen": 1,
+        "wallClose": 0
+      },
+      "cloudCov": {
+        "meanOpacity": 0,
+        "maxOpacity": 0,
+        "minTransmittance": 1
+      },
+      "stats": {
+        "id": "nghich_thien_citadel",
+        "level": "LOD0",
+        "distance": 283.1966901610352,
+        "loadedLods": [
+          0
+        ],
+        "triangles": 53306
+      },
+      "playerY": 1464.53,
+      "bannerText": "",
+      "miniMapLabel": "Bán Đảo Kiếm GãyCông quốc Kiếm Gãy15323, 9743+−"
+    },
+    "play_2_bridge": {
+      "cloudState": {
+        "revealed": true,
+        "dEntry": 0.46426341796527204,
+        "eyeOpen": 1,
+        "wallClose": 0
+      },
+      "cloudCov": {
+        "meanOpacity": 0,
+        "maxOpacity": 0,
+        "minTransmittance": 1
+      },
+      "stats": {
+        "id": "nghich_thien_citadel",
+        "level": "LOD0",
+        "distance": 233.39269131072427,
+        "loadedLods": [
+          0
+        ],
+        "triangles": 53306
+      },
+      "playerY": 1464.53,
+      "bannerText": "",
+      "miniMapLabel": "Bán Đảo Kiếm GãyCông quốc Kiếm Gãy15311, 9791+−"
+    },
+    "play_3_gate": {
+      "cloudState": {
+        "revealed": true,
+        "dEntry": 0.36814693072188714,
+        "eyeOpen": 1,
+        "wallClose": 0
+      },
+      "cloudCov": {
+        "meanOpacity": 0,
+        "maxOpacity": 0,
+        "minTransmittance": 1
+      },
+      "stats": {
+        "id": "nghich_thien_citadel",
+        "level": "LOD0",
+        "distance": 183.7645609708026,
+        "loadedLods": [
+          0
+        ],
+        "triangles": 53306
+      },
+      "playerY": 1464.53,
+      "bannerText": "",
+      "miniMapLabel": "Bán Đảo Kiếm GãyCông quốc Kiếm Gãy15311, 9791+−"
+    },
+    "play_4_trees": {
+      "cloudState": {
+        "revealed": true,
+        "dEntry": 0.3215167725540129,
+        "eyeOpen": 1,
+        "wallClose": 0
+      },
+      "cloudCov": {
+        "meanOpacity": 0.296875,
+        "maxOpacity": 1,
+        "minTransmittance": 0
+      },
+      "stats": {
+        "id": "nghich_thien_citadel",
+        "level": "LOD0",
+        "distance": 162.16643472194104,
+        "loadedLods": [
+          0
+        ],
+        "triangles": 53306
+      },
+      "playerY": 1464.53,
+      "bannerText": "",
+      "miniMapLabel": "Bán Đảo Kiếm GãyCông quốc Kiếm Gãy15299, 9840+−"
+    },
+    "play_5_stair": {
+      "cloudState": {
+        "revealed": true,
+        "dEntry": 0.23912179503970915,
+        "eyeOpen": 1,
+        "wallClose": 0
+      },
+      "cloudCov": {
+        "meanOpacity": 0,
+        "maxOpacity": 0,
+        "minTransmittance": 1
+      },
+      "stats": {
+        "id": "nghich_thien_citadel",
+        "level": "LOD0",
+        "distance": 116.86934594227654,
+        "loadedLods": [
+          0
+        ],
+        "triangles": 53306
+      },
+      "playerY": 1485.01,
+      "bannerText": "",
+      "miniMapLabel": "Bán Đảo Kiếm GãyCông quốc Kiếm Gãy15317, 9864+−"
+    },
+    "play_6_plaza": {
+      "cloudState": {
+        "revealed": true,
+        "dEntry": 0.08739627840173674,
+        "eyeOpen": 1,
+        "wallClose": 0
+      },
+      "cloudCov": {
+        "meanOpacity": 0,
+        "maxOpacity": 0,
+        "minTransmittance": 1
+      },
+      "stats": {
+        "id": "nghich_thien_citadel",
+        "level": "LOD0",
+        "distance": 42.82035398567803,
+        "loadedLods": [
+          0
+        ],
+        "triangles": 53306
+      },
+      "playerY": 1491.25,
+      "bannerText": "",
+      "miniMapLabel": "Vùng Đất CháyTriều đình Ashkar15282, 9905+−"
+    },
+    "play_7_edge": {
+      "cloudState": {
+        "revealed": true,
+        "dEntry": 0.36718246934751353,
+        "eyeOpen": 1,
+        "wallClose": 0
+      },
+      "cloudCov": {
+        "meanOpacity": 0.50390625,
+        "maxOpacity": 1,
+        "minTransmittance": 0
+      },
+      "stats": {
+        "id": "nghich_thien_citadel",
+        "level": "LOD0",
+        "distance": 170.05810074251713,
+        "loadedLods": [
+          0
+        ],
+        "triangles": 53306
+      },
+      "playerY": 1464.53,
+      "bannerText": "",
+      "miniMapLabel": "Vùng Đất CháyTriều đình Ashkar15263, 9982+−"
+    }
+  },
+  "todLighting": {
+    "dawn": {
+      "floor": {
+        "r": 238.3,
+        "g": 184.6,
+        "b": 163,
+        "luma": 194.4
+      },
+      "wall": {
+        "r": 240.4,
+        "g": 183.9,
+        "b": 155.5,
+        "luma": 193.9
+      },
+      "ratio": 1.003,
+      "lighting": {
+        "tod": "dawn",
+        "sunDir": [
+          -0.7194516271218332,
+          0.18485909863547104,
+          -0.669489708571706
+        ],
+        "keyLightDir": [
+          -0.7194516271218332,
+          0.18485909863547104,
+          -0.669489708571706
+        ],
+        "uTerrainShadowStrength": 1,
+        "uIslandShadowOrigin": [
+          15253.69584465496,
+          1464.5265624944248,
+          10019.29164940484,
+          560
+        ],
+        "uIslandShadowStrength": 0.8645190135786969,
+        "cascades": [
+          {
+            "i": 0,
+            "pos": [
+              15031.440042679904,
+              1536.474354342106,
+              9729.952092144886
+            ],
+            "near": 1,
+            "far": 619.2817110807355,
+            "left": -82.49390410013166,
+            "right": 82.49390410013166,
+            "intensity": 3.15,
+            "bias": -0.00014,
+            "normalBias": 0.12084067983417723
+          },
+          {
+            "i": 1,
+            "pos": [
+              14825.381389945087,
+              1524.3876842443938,
+              9810.907462541667
+            ],
+            "near": 1,
+            "far": 1084.652834370162,
+            "left": -404.33939464330456,
+            "right": 404.33939464330456,
+            "intensity": 3.15,
+            "bias": -0.00020299999999999997,
+            "normalBias": 0.5922940351220282
+          }
+        ],
+        "camPos": [
+          15283.871797141985,
+          1487.8520892974298,
+          9898.637530389336
+        ],
+        "renderTris": 412903,
+        "renderCalls": 234
+      }
+    },
+    "09h": {
+      "floor": {
+        "r": 169.7,
+        "g": 165.5,
+        "b": 167.2,
+        "luma": 166.5
+      },
+      "wall": {
+        "r": 169,
+        "g": 161.2,
+        "b": 158.5,
+        "luma": 162.6
+      },
+      "ratio": 1.024,
+      "lighting": {
+        "tod": "golden_hour",
+        "sunDir": [
+          0.7884615856319886,
+          0.559192903470747,
+          0.25618669889486145
+        ],
+        "keyLightDir": [
+          0.7884615856319886,
+          0.559192903470747,
+          0.25618669889486145
+        ],
+        "uTerrainShadowStrength": 1,
+        "uIslandShadowOrigin": [
+          15253.69584465496,
+          1464.5265624944248,
+          10019.29164940484,
+          560
+        ],
+        "uIslandShadowStrength": 0.96,
+        "cascades": [
+          {
+            "i": 0,
+            "pos": [
+              15554.599656269333,
+              1671.5439921176594,
+              10028.625815538455
+            ],
+            "near": 1,
+            "far": 646.5894717517585,
+            "left": -82.49390410013166,
+            "right": 82.49390410013166,
+            "intensity": 3.1,
+            "bias": -0.00014,
+            "normalBias": 0.12084067983417723
+          },
+          {
+            "i": 1,
+            "pos": [
+              15740.856919959744,
+              1777.6438794356109,
+              10281.884585720903
+            ],
+            "near": 1,
+            "far": 1218.5003415190877,
+            "left": -404.33939464330456,
+            "right": 404.33939464330456,
+            "intensity": 3.1,
+            "bias": -0.00020299999999999997,
+            "normalBias": 0.5922940351220282
+          }
+        ],
+        "camPos": [
+          15283.871797141985,
+          1487.8520892974298,
+          9898.637530389336
+        ],
+        "renderTris": 489227,
+        "renderCalls": 255
+      }
+    },
+    "noon": {
+      "floor": {
+        "r": 207.6,
+        "g": 207,
+        "b": 212.6,
+        "luma": 207.5
+      },
+      "wall": {
+        "r": 141.4,
+        "g": 156.2,
+        "b": 175.8,
+        "luma": 154.4
+      },
+      "ratio": 1.344,
+      "lighting": {
+        "tod": "noon",
+        "sunDir": [
+          0.3206097383055075,
+          0.8716577260180985,
+          -0.37070500991574307
+        ],
+        "keyLightDir": [
+          0.3206097383055075,
+          0.8716577260180985,
+          -0.37070500991574307
+        ],
+        "uTerrainShadowStrength": 1,
+        "uIslandShadowOrigin": [
+          15253.69584465496,
+          1464.5265624944248,
+          10019.29164940484,
+          560
+        ],
+        "uIslandShadowStrength": 0.96,
+        "cascades": [
+          {
+            "i": 0,
+            "pos": [
+              15370.74959728898,
+              1754.599082421123,
+              9845.260321548867
+            ],
+            "near": 1,
+            "far": 583.806445450633,
+            "left": -82.49390410013166,
+            "right": 82.49390410013166,
+            "intensity": 3.6,
+            "bias": -0.00014,
+            "normalBias": 0.12084067983417723
+          },
+          {
+            "i": 1,
+            "pos": [
+              15358.811583527322,
+              1843.3223070944878,
+              10041.9432692593
+            ],
+            "near": 1,
+            "far": 910.7727448513606,
+            "left": -404.33939464330456,
+            "right": 404.33939464330456,
+            "intensity": 3.6,
+            "bias": -0.00020299999999999997,
+            "normalBias": 0.5922940351220282
+          }
+        ],
+        "camPos": [
+          15283.871797141985,
+          1487.8520892974298,
+          9898.637530389336
+        ],
+        "renderTris": 523269,
+        "renderCalls": 256
+      }
+    },
+    "15h": {
+      "floor": {
+        "r": 43.6,
+        "g": 74.5,
+        "b": 117.2,
+        "luma": 71
+      },
+      "wall": {
+        "r": 87.1,
+        "g": 98.1,
+        "b": 121.5,
+        "luma": 97.5
+      },
+      "ratio": 0.728,
+      "lighting": {
+        "tod": "golden_hour",
+        "sunDir": [
+          -0.7501074952546007,
+          0.5877852522924731,
+          0.30306310027837907
+        ],
+        "keyLightDir": [
+          -0.7501074952546007,
+          0.5877852522924731,
+          0.30306310027837907
+        ],
+        "uTerrainShadowStrength": 1,
+        "uIslandShadowOrigin": [
+          15253.69584465496,
+          1464.5265624944248,
+          10019.29164940484,
+          560
+        ],
+        "uIslandShadowStrength": 0.96,
+        "cascades": [
+          {
+            "i": 0,
+            "pos": [
+              15005.501483943943,
+              1677.5391008350143,
+              10064.178362802137
+            ],
+            "near": 1,
+            "far": 632.4230649239171,
+            "left": -82.49390410013166,
+            "right": 82.49390410013166,
+            "intensity": 3.2,
+            "bias": -0.00014,
+            "normalBias": 0.12084067983417723
+          },
+          {
+            "i": 1,
+            "pos": [
+              14740.8656867532,
+              1775.3284954499118,
+              10384.203916734248
+            ],
+            "near": 1,
+            "far": 1149.0644671533018,
+            "left": -404.33939464330456,
+            "right": 404.33939464330456,
+            "intensity": 3.2,
+            "bias": -0.00020299999999999997,
+            "normalBias": 0.5922940351220282
+          }
+        ],
+        "camPos": [
+          15283.871797141985,
+          1487.8520892974298,
+          9898.637530389336
+        ],
+        "renderTris": 804861,
+        "renderCalls": 272
+      }
+    },
+    "sunset": {
+      "floor": {
+        "r": 85.1,
+        "g": 33.2,
+        "b": 66.8,
+        "luma": 46.7
+      },
+      "wall": {
+        "r": 137.5,
+        "g": 68.1,
+        "b": 70.4,
+        "luma": 83
+      },
+      "ratio": 0.563,
+      "lighting": {
+        "tod": "sunset",
+        "sunDir": [
+          0.4597968147019332,
+          0.12194611172529532,
+          -0.8796112976906548
+        ],
+        "keyLightDir": [
+          0.4597968147019332,
+          0.12194611172529532,
+          -0.8796112976906548
+        ],
+        "uTerrainShadowStrength": 1,
+        "uIslandShadowOrigin": [
+          15253.69584465496,
+          1464.5265624944248,
+          10019.29164940484,
+          560
+        ],
+        "uIslandShadowStrength": 0.4157408827406142,
+        "cascades": [
+          {
+            "i": 0,
+            "pos": [
+              15426.936838229703,
+              1516.3229224231252,
+              9659.53528658382
+            ],
+            "near": 1,
+            "far": 584.3886687010297,
+            "left": -82.49390410013166,
+            "right": 82.49390410013166,
+            "intensity": 3.1,
+            "bias": -0.00014,
+            "normalBias": 0.12084067983417723
+          },
+          {
+            "i": 1,
+            "pos": [
+              15460.582322096603,
+              1488.3101914313365,
+              9729.294558355637
+            ],
+            "near": 1,
+            "far": 865.9979107037766,
+            "left": -404.33939464330456,
+            "right": 404.33939464330456,
+            "intensity": 3.1,
+            "bias": -0.00020299999999999997,
+            "normalBias": 0.5922940351220282
+          }
+        ],
+        "camPos": [
+          15283.871797141985,
+          1487.8520892974298,
+          9898.637530389336
+        ],
+        "renderTris": 770611,
+        "renderCalls": 270
+      }
+    },
+    "night": {
+      "floor": {
+        "r": 32.8,
+        "g": 8.3,
+        "b": 47.6,
+        "luma": 16.3
+      },
+      "wall": {
+        "r": 61.7,
+        "g": 21.3,
+        "b": 55,
+        "luma": 32.3
+      },
+      "ratio": 0.505,
+      "lighting": {
+        "tod": "dusk",
+        "sunDir": [
+          0.41889473822875123,
+          0.027926315881916748,
+          -0.9076052661622944
+        ],
+        "keyLightDir": [
+          0.42124450967089705,
+          0.1604740989222465,
+          -0.8926371752549962
+        ],
+        "uTerrainShadowStrength": 1,
+        "uIslandShadowOrigin": [
+          15253.69584465496,
+          1464.5265624944248,
+          10019.29164940484,
+          560
+        ],
+        "uIslandShadowStrength": 0.7144757862967848,
+        "cascades": [
+          {
+            "i": 0,
+            "pos": [
+              15413.849070540185,
+              1529.833963693404,
+              9654.37261869205
+            ],
+            "near": 1,
+            "far": 584.3886687010297,
+            "left": -82.49390410013166,
+            "right": 82.49390410013166,
+            "intensity": 0.72,
+            "bias": -0.00014,
+            "normalBias": 0.12084067983417723
+          },
+          {
+            "i": 1,
+            "pos": [
+              15438.639454288857,
+              1509.8630077746975,
+              9722.936100380655
+            ],
+            "near": 1,
+            "far": 865.9979107037766,
+            "left": -404.33939464330456,
+            "right": 404.33939464330456,
+            "intensity": 0.72,
+            "bias": -0.00020299999999999997,
+            "normalBias": 0.5922940351220282
+          }
+        ],
+        "camPos": [
+          15283.871797141985,
+          1487.8520892974298,
+          9898.637530389336
+        ],
+        "renderTris": 770611,
+        "renderCalls": 270
+      }
+    }
+  },
+  "cameraSweep": {
+    "totalChecks": 1620,
+    "hiddenCount": 0,
+    "lowTrisCount": 0,
+    "cloudCoverOver10Count": 814,
+    "maxDEntry": 0.625,
+    "minEyeOpen": 1,
+    "maxCloudOpacity": 0.781,
+    "minTris": 718227,
+    "perSpot": {
+      "forecourt": {
+        "lx": 0,
+        "lz": 285,
+        "hidden": 0,
+        "lowTris": 0,
+        "cloudOver10": 178,
+        "maxDEntry": 0.575,
+        "maxCloudOp": 0.766,
+        "minTris": 731797
+      },
+      "bridge": {
+        "lx": 0,
+        "lz": 235,
+        "hidden": 0,
+        "lowTris": 0,
+        "cloudOver10": 159,
+        "maxDEntry": 0.479,
+        "maxCloudOp": 0.773,
+        "minTris": 746443
+      },
+      "gate": {
+        "lx": 0,
+        "lz": 190,
+        "hidden": 0,
+        "lowTris": 0,
+        "cloudOver10": 181,
+        "maxDEntry": 0.392,
+        "maxCloudOp": 0.766,
+        "minTris": 747035
+      },
+      "stair_top": {
+        "lx": 0,
+        "lz": 42,
+        "hidden": 0,
+        "lowTris": 0,
+        "cloudOver10": 126,
+        "maxDEntry": 0.107,
+        "maxCloudOp": 0.781,
+        "minTris": 753587
+      },
+      "farthest_edge": {
+        "lx": -26,
+        "lz": 310,
+        "hidden": 0,
+        "lowTris": 0,
+        "cloudOver10": 170,
+        "maxDEntry": 0.625,
+        "maxCloudOp": 0.773,
+        "minTris": 718227
+      }
+    },
+    "sampleFailures": [
+      {
+        "spot": "forecourt",
+        "deg": 40,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.558,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 753589,
+        "cloudOp": 0.375
+      },
+      {
+        "spot": "forecourt",
+        "deg": 50,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.556,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 753087,
+        "cloudOp": 0.441
+      },
+      {
+        "spot": "forecourt",
+        "deg": 60,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.554,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 753085,
+        "cloudOp": 0.438
+      },
+      {
+        "spot": "forecourt",
+        "deg": 70,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.552,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 753085,
+        "cloudOp": 0.445
+      },
+      {
+        "spot": "forecourt",
+        "deg": 80,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.55,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 753085,
+        "cloudOp": 0.438
+      },
+      {
+        "spot": "forecourt",
+        "deg": 90,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.548,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 752477,
+        "cloudOp": 0.438
+      },
+      {
+        "spot": "forecourt",
+        "deg": 100,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.546,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 752477,
+        "cloudOp": 0.43
+      },
+      {
+        "spot": "forecourt",
+        "deg": 110,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.544,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 732091,
+        "cloudOp": 0.414
+      },
+      {
+        "spot": "forecourt",
+        "deg": 120,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.542,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 746149,
+        "cloudOp": 0.293
+      },
+      {
+        "spot": "forecourt",
+        "deg": 130,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.54,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 746533,
+        "cloudOp": 0.414
+      },
+      {
+        "spot": "forecourt",
+        "deg": 140,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.539,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 746533,
+        "cloudOp": 0.418
+      },
+      {
+        "spot": "forecourt",
+        "deg": 150,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.537,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 747301,
+        "cloudOp": 0.405
+      },
+      {
+        "spot": "forecourt",
+        "deg": 160,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.536,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 747685,
+        "cloudOp": 0.461
+      },
+      {
+        "spot": "forecourt",
+        "deg": 170,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.536,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 747877,
+        "cloudOp": 0.465
+      },
+      {
+        "spot": "forecourt",
+        "deg": 180,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.536,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 748069,
+        "cloudOp": 0.457
+      },
+      {
+        "spot": "forecourt",
+        "deg": 190,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.536,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 749773,
+        "cloudOp": 0.469
+      },
+      {
+        "spot": "forecourt",
+        "deg": 200,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.536,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 762079,
+        "cloudOp": 0.469
+      },
+      {
+        "spot": "forecourt",
+        "deg": 210,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.537,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 815861,
+        "cloudOp": 0.449
+      },
+      {
+        "spot": "forecourt",
+        "deg": 220,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.539,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 842431,
+        "cloudOp": 0.457
+      },
+      {
+        "spot": "forecourt",
+        "deg": 230,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.54,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 841375,
+        "cloudOp": 0.449
+      },
+      {
+        "spot": "forecourt",
+        "deg": 240,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.542,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 828407,
+        "cloudOp": 0.363
+      },
+      {
+        "spot": "forecourt",
+        "deg": 250,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.544,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 828407,
+        "cloudOp": 0.438
+      },
+      {
+        "spot": "forecourt",
+        "deg": 260,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.546,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 828407,
+        "cloudOp": 0.449
+      },
+      {
+        "spot": "forecourt",
+        "deg": 270,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.548,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 814055,
+        "cloudOp": 0.441
+      },
+      {
+        "spot": "forecourt",
+        "deg": 280,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.55,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 806137,
+        "cloudOp": 0.43
+      },
+      {
+        "spot": "forecourt",
+        "deg": 290,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.552,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 811025,
+        "cloudOp": 0.426
+      },
+      {
+        "spot": "forecourt",
+        "deg": 300,
+        "pitch": -0.12,
+        "dist": 6.5,
+        "dEntry": 0.554,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 783833,
+        "cloudOp": 0.406
+      },
+      {
+        "spot": "forecourt",
+        "deg": 50,
+        "pitch": 0.28,
+        "dist": 6.5,
+        "dEntry": 0.556,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 775925,
+        "cloudOp": 0.457
+      },
+      {
+        "spot": "forecourt",
+        "deg": 60,
+        "pitch": 0.28,
+        "dist": 6.5,
+        "dEntry": 0.554,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 773705,
+        "cloudOp": 0.361
+      },
+      {
+        "spot": "forecourt",
+        "deg": 70,
+        "pitch": 0.28,
+        "dist": 6.5,
+        "dEntry": 0.552,
+        "revealed": true,
+        "eyeOpen": 1,
+        "wallClose": 0,
+        "level": "LOD0",
+        "loadedLods": [
+          0
+        ],
+        "tris": 773833,
+        "cloudOp": 0.413
+      }
+    ]
+  }
+}

@@ -222,10 +222,15 @@ export class MeshLandmarkStreamer {
         const m = o as THREE.Mesh;
         if (!m.isMesh) return;
         // For the massive floating citadel, only the 4 upper architecture/deck meshes cast CSM shadows
-        // on the decks (underside rock, satellites, recesses & glowing runes never cast visible deck shadows)
+        // on the decks (underside rock, satellites, recesses & glowing runes never cast visible deck shadows).
+        // Recompute bounding sphere/box cleanly and disable frustum culling on the 10 merged citadel meshes
+        // (only drawn while inside the Eye of the Storm) so camera rotation can NEVER cull the citadel!
+        m.geometry.computeBoundingBox();
+        m.geometry.computeBoundingSphere();
         if (l.entry.id === FLOATING_ISLAND_ID) {
           const n = m.name;
           m.castShadow = n === 'citadel_decks' || n === 'DECOR_gothic_white' || n === 'DECOR_gothic_slate' || n === 'DECOR_gothic_gold';
+          m.frustumCulled = false;
         } else {
           m.castShadow = true;
         }
@@ -345,9 +350,11 @@ export class MeshLandmarkStreamer {
       if (l.islandFoliage) {
         l.islandFoliage.setLodLevel(this.debugMask.foliage ? draw : -1);
       }
-      // Free finer LODs well out of range (when cloud-concealed, free even LOD0 once far outside shell)
+      // Free finer LODs well out of range (never unload LOD0 while the camera is revealed inside the Eye of the Storm!)
       const keepLast = l.imposter ? nLod - 1 : nLod;
+      const keepRevealed = Boolean(l.lastCloudState?.revealed);
       for (let k = 0; k < keepLast; k++) {
+        if (keepRevealed && k === 0) continue;
         const unloadDist = (l.entry.lodDistances[k] ?? 1200) * 2;
         if (l.lods[k] && d > unloadDist) this.unloadLod(l, k);
       }
@@ -375,9 +382,61 @@ export class MeshLandmarkStreamer {
     return this.live.find((x) => x.entry.id === id)?.imposter?.debugAtlases(this.renderer) ?? null;
   }
 
+  /** Synchronizes asynchronously-loaded Phase 4 KTX2 foliage textures onto island foliage material clones. */
+  syncFoliageTextures(): void {
+    for (const l of this.live) {
+      l.islandFoliage?.syncTextures();
+    }
+  }
+
   /** True while any LOD file is still being fetched. */
   isLoading(): boolean {
     return this.live.some((l) => l.loading.size > 0);
+  }
+
+  /** Read-only QA helper: inspects loaded LOD meshes, bounding spheres, and frustum culling state for an entry. */
+  inspectMeshes(id: string): Array<{
+    lod: number;
+    visible: boolean;
+    name: string;
+    frustumCulled: boolean;
+    bsCenter: [number, number, number] | null;
+    bsRadius: number;
+    tris: number;
+  }> {
+    const l = this.live.find((x) => x.entry.id === id);
+    if (!l) return [];
+    const out: Array<{
+      lod: number;
+      visible: boolean;
+      name: string;
+      frustumCulled: boolean;
+      bsCenter: [number, number, number] | null;
+      bsRadius: number;
+      tris: number;
+    }> = [];
+    for (let k = 0; k < l.lods.length; k++) {
+      const s = l.lods[k];
+      if (!s) continue;
+      s.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        const bs = m.geometry.boundingSphere;
+        const idx = m.geometry.index;
+        const pos = m.geometry.attributes.position;
+        const tris = idx ? Math.floor(idx.count / 3) : pos ? Math.floor(pos.count / 3) : 0;
+        out.push({
+          lod: k,
+          visible: s.visible && m.visible,
+          name: m.name,
+          frustumCulled: m.frustumCulled,
+          bsCenter: bs ? [bs.center.x, bs.center.y, bs.center.z] : null,
+          bsRadius: bs ? bs.radius : -1,
+          tris,
+        });
+      });
+    }
+    return out;
   }
 
   stats(camera: THREE.Vector3): MeshLandmarkStats[] {

@@ -6,6 +6,7 @@
  * stalls the game.
  */
 import type { BuildingParams } from '@shared/types';
+import { EMPTY_Q, type LandmarkPose, type WalkLayerMeta } from '@shared/meshLandmarks';
 import { REGIONS } from '@shared/regions';
 import { getMacroTerrainHeight } from '@shared/terrainMath';
 import { getMacroRegionAt, SEA_LEVEL } from '@shared/worldTerrain';
@@ -24,9 +25,19 @@ export interface MiniMapMarker {
   kind: 'monster' | 'boss' | 'npc' | 'bag';
 }
 
+export interface MiniMapIslandView {
+  readonly id: string;
+  readonly name: string;
+  readonly subtitle: string;
+  readonly pose: LandmarkPose;
+  readonly layers: readonly { readonly meta: WalkLayerMeta; readonly walkTop: Uint16Array }[];
+}
+
 export interface MiniMapSource {
   viewer(): { x: number; z: number; yaw: number };
   markers(): MiniMapMarker[];
+  /** Returns non-null ONLY when the player is standing on a floating island; ground players receive null. */
+  islandView?(): MiniMapIslandView | null;
 }
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
@@ -42,6 +53,15 @@ export class MiniMap {
   private since = 0;
   private lastLabel = '';
   private labelTimer = 0;
+  private lastOnIsland = false;
+  private islandCanvasCache: {
+    id: string;
+    canvas: HTMLCanvasElement;
+    originX: number;
+    originZ: number;
+    worldW: number;
+    worldH: number;
+  } | null = null;
 
   constructor(
     parent: HTMLElement,
@@ -164,11 +184,183 @@ export class MiniMap {
     this.draw();
   }
 
+  /** Rasterizes an island's baked walk grid ONCE into a clean elevation-shaded floor-plan canvas. */
+  private getIslandPlan(view: MiniMapIslandView): {
+    canvas: HTMLCanvasElement;
+    originX: number;
+    originZ: number;
+    worldW: number;
+    worldH: number;
+  } | null {
+    if (this.islandCanvasCache && this.islandCanvasCache.id === view.id) return this.islandCanvasCache;
+    if (view.layers.length === 0) return null;
+    const base = view.layers[0].meta;
+    const W = base.cols;
+    const H = base.rows;
+    const heights = new Float32Array(W * H).fill(NaN);
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const layer of view.layers) {
+      const m = layer.meta;
+      for (let r = 0; r < m.rows; r++) {
+        for (let c = 0; c < m.cols; c++) {
+          const q = layer.walkTop[r * m.cols + c];
+          if (q === EMPTY_Q) continue;
+          const y = m.yMin + q * m.yStep;
+          const lx = m.originX + c * m.cell;
+          const lz = m.originZ + r * m.cell;
+          const bc = Math.round((lx - base.originX) / base.cell);
+          const br = Math.round((lz - base.originZ) / base.cell);
+          if (bc < 0 || bc >= W || br < 0 || br >= H) continue;
+          const idx = br * W + bc;
+          if (Number.isNaN(heights[idx]) || y > heights[idx]) heights[idx] = y;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    const spanY = Math.max(1, maxY - minY);
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d')!;
+    const img = ctx.createImageData(W, H);
+    for (let r = 0; r < H; r++) {
+      for (let c = 0; c < W; c++) {
+        const idx = r * W + c;
+        const y = heights[idx];
+        if (Number.isNaN(y)) continue;
+        // Detect outer cliff border & tier steps for crisp architectural readability
+        const isEdge =
+          c === 0 || c === W - 1 || r === 0 || r === H - 1 ||
+          Number.isNaN(heights[idx - 1]) || Number.isNaN(heights[idx + 1]) ||
+          Number.isNaN(heights[idx - W]) || Number.isNaN(heights[idx + W]);
+        const hx = (c < W - 1 && !Number.isNaN(heights[idx + 1]) ? heights[idx + 1] : y) - y;
+        const hz = (r < H - 1 && !Number.isNaN(heights[idx + W]) ? heights[idx + W] : y) - y;
+        const slope = Math.hypot(hx, hz) / base.cell;
+        const t = Math.max(0, Math.min(1, (y - minY) / spanY));
+        let cr = 186 + t * 56;
+        let cg = 182 + t * 52;
+        let cb = 174 + t * 44;
+        if (slope > 0.16) {
+          // Highlight walkable stairs / ramps with subtle warm golden-ivory tint
+          cr = Math.min(255, cr + 20);
+          cg = Math.min(255, cg + 10);
+          cb = Math.max(0, cb - 14);
+        }
+        if (isEdge) {
+          cr *= 0.62;
+          cg *= 0.66;
+          cb *= 0.74;
+        }
+        const p = idx * 4;
+        img.data[p] = Math.round(cr);
+        img.data[p + 1] = Math.round(cg);
+        img.data[p + 2] = Math.round(cb);
+        img.data[p + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    this.islandCanvasCache = {
+      id: view.id,
+      canvas,
+      originX: base.originX,
+      originZ: base.originZ,
+      worldW: W * base.cell,
+      worldH: H * base.cell,
+    };
+    return this.islandCanvasCache;
+  }
+
   private draw(): void {
     const c = this.ctx;
     const v = this.src.viewer();
     const zi = this.zoomIdx;
     const mpp = ZOOMS[zi];
+
+    const island = this.src.islandView?.() ?? null;
+    if (Boolean(island) !== this.lastOnIsland) {
+      this.lastOnIsland = Boolean(island);
+      this.labelTimer = 0;
+    }
+    if (island) {
+      const plan = this.getIslandPlan(island);
+      // Soft high-altitude cloud-ring sky backdrop (completely replaces terrain/ocean far below!)
+      const grad = c.createRadialGradient(SIZE / 2, SIZE / 2, 16, SIZE / 2, SIZE / 2, SIZE * 0.72);
+      grad.addColorStop(0, '#2a4268');
+      grad.addColorStop(1, '#182844');
+      c.fillStyle = grad;
+      c.fillRect(0, 0, SIZE, SIZE);
+
+      if (plan) {
+        c.save();
+        // North-up world view centered on player; transform island local space using live `pose` & `rotationY`!
+        c.translate(SIZE / 2 + (island.pose.x - v.x) / mpp, SIZE / 2 + (island.pose.z - v.z) / mpp);
+        c.rotate(-island.pose.rotationY);
+        c.imageSmoothingEnabled = mpp > 1;
+        c.drawImage(
+          plan.canvas,
+          plan.originX / mpp,
+          plan.originZ / mpp,
+          plan.worldW / mpp,
+          plan.worldH / mpp,
+        );
+        c.restore();
+      }
+
+      // Player arrow (north-up)
+      c.save();
+      c.translate(SIZE / 2, SIZE / 2);
+      c.rotate(Math.PI - v.yaw);
+      c.beginPath();
+      c.moveTo(0, -9);
+      c.lineTo(6, 7);
+      c.lineTo(0, 3);
+      c.lineTo(-6, 7);
+      c.closePath();
+      c.fillStyle = '#4ad1ff';
+      c.fill();
+      c.lineWidth = 2;
+      c.strokeStyle = '#ffffff';
+      c.stroke();
+      c.restore();
+
+      // North marker + scale bar
+      c.font = '700 12px "Segoe UI",system-ui,sans-serif';
+      c.textAlign = 'center';
+      c.fillStyle = '#ffffff';
+      c.strokeStyle = 'rgba(0,0,0,0.8)';
+      c.lineWidth = 3;
+      c.strokeText('B', SIZE / 2, 13);
+      c.fillText('B', SIZE / 2, 13);
+      const barM = mpp * 50;
+      c.fillRect(8, SIZE - 10, 50, 3);
+      c.textAlign = 'left';
+      c.font = '600 10px "Segoe UI",system-ui,sans-serif';
+      c.strokeText(`${barM} m`, 8, SIZE - 14);
+      c.fillText(`${barM} m`, 8, SIZE - 14);
+
+      this.labelTimer -= REDRAW_EVERY;
+      if (this.labelTimer <= 0) {
+        this.labelTimer = 0.25;
+        const cos = Math.cos(island.pose.rotationY);
+        const sin = Math.sin(island.pose.rotationY);
+        const dx = v.x - island.pose.x;
+        const dz = v.z - island.pose.z;
+        const lx = Math.round(dx * cos - dz * sin);
+        const lz = Math.round(dx * sin + dz * cos);
+        const html =
+          `<b>${island.name}</b>` +
+          `<br><span style="color:#f0dca0">${island.subtitle}</span>` +
+          `<br><span style="opacity:.7">Đảo: ${lx}, ${lz}</span>`;
+        if (html !== this.lastLabel) {
+          this.label.innerHTML = html;
+          this.lastLabel = html;
+        }
+      }
+      return;
+    }
+
     const span = TILE_PX * mpp;
     const half = (SIZE / 2) * mpp;
     const wx0 = v.x - half;

@@ -17,29 +17,76 @@ import type { FoliageAssetPack } from './FoliageAssets';
 export class FloatingIslandFoliage {
   readonly group = new THREE.Group();
   private readonly clonedMats: THREE.Material[] = [];
+  private readonly clonePairs: Array<{ src: THREE.Material; dst: THREE.Material }> = [];
 
-  /** Clones a Phase 4 foliage material so only island instances transform wind/fade positions through `modelMatrix`. */
-  private cloneForMovingIsland<T extends THREE.Material>(src: T): T {
+  /**
+   * Clones a Phase 4 foliage material (and its `customDepthMaterial`, if any) while preserving the
+   * source material's `onBeforeCompile` and `customProgramCacheKey` (Three.js `Material.copy` does NOT
+   * copy shader hooks!) and rewriting instance wind/fade world positions through `modelMatrix`.
+   */
+  private cloneForMovingIsland<T extends THREE.Material>(src: T, tag: string): T {
     const m = src.clone() as T;
-    const prevCompile = m.onBeforeCompile;
-    const prevKey = m.customProgramCacheKey?.bind(m);
-    m.customProgramCacheKey = () => `${prevKey ? prevKey() : ''}|p7c_island_move`;
+    // IMPORTANT: pull hooks from `src`, NOT from `m` (Material.copy resets onBeforeCompile to noop!).
+    const prevCompile = src.onBeforeCompile;
+    const prevKey = src.customProgramCacheKey ? src.customProgramCacheKey.bind(src) : null;
+    m.customProgramCacheKey = () => `${prevKey ? prevKey() : ''}|p7c_island_move_${tag}`;
     m.onBeforeCompile = (shader, renderer) => {
-      if (prevCompile) prevCompile(shader, renderer);
-      shader.vertexShader = shader.vertexShader
-        .replace('fInstPos = instanceMatrix[3].xyz;', 'fInstPos = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;')
-        .replace(
+      if (prevCompile) prevCompile.call(m, shader, renderer);
+      const patterns: ReadonlyArray<readonly [string, string]> = [
+        ['fInstPos = instanceMatrix[3].xyz;', 'fInstPos = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;'],
+        [
           'fInstPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);',
           'fInstPos = (modelMatrix * vec4(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2], 1.0)).xyz;',
-        )
-        .replace(
+        ],
+        [
           'bInstPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);',
           'bInstPos = (modelMatrix * vec4(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2], 1.0)).xyz;',
-        );
+        ],
+      ];
+      let hits = 0;
+      for (const [find, repl] of patterns) {
+        if (shader.vertexShader.includes(find)) {
+          shader.vertexShader = shader.vertexShader.split(find).join(repl);
+          hits++;
+        }
+      }
+      if (hits === 0 && (import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) {
+        console.error(`[FloatingIslandFoliage] Expected fInstPos/bInstPos shader anchor missing on "${tag}"`);
+      }
     };
+    const srcDepth = (src as { userData?: { customDepthMaterial?: THREE.Material } }).userData?.customDepthMaterial;
+    if (srcDepth) {
+      const clonedDepth = this.cloneForMovingIsland(srcDepth, `${tag}_depth`);
+      m.userData = { ...(m.userData ?? {}), customDepthMaterial: clonedDepth };
+    }
     m.needsUpdate = true;
     this.clonedMats.push(m);
+    this.clonePairs.push({ src, dst: m });
     return m;
+  }
+
+  /**
+   * Synchronizes asynchronously-loaded KTX2 bark & botanical leaf atlas textures from the source
+   * Phase 4 `FoliageAssets` materials onto the island's cloned materials (and their depth materials).
+   */
+  public syncTextures(): void {
+    for (const { src, dst } of this.clonePairs) {
+      const s = src as THREE.MeshStandardMaterial;
+      const d = dst as THREE.MeshStandardMaterial;
+      let changed = false;
+      if ('map' in s && d.map !== s.map) { d.map = s.map; changed = true; }
+      if ('normalMap' in s && d.normalMap !== s.normalMap) { d.normalMap = s.normalMap; changed = true; }
+      if ('normalScale' in s && s.normalScale && d.normalScale) {
+        d.normalScale.copy(s.normalScale);
+      }
+      if ('roughnessMap' in s && d.roughnessMap !== s.roughnessMap) { d.roughnessMap = s.roughnessMap; changed = true; }
+      if ('alphaMap' in s && d.alphaMap !== s.alphaMap) { d.alphaMap = s.alphaMap; changed = true; }
+      if ('color' in s && s.color && d.color && !d.color.equals(s.color)) {
+        d.color.copy(s.color);
+        changed = true;
+      }
+      if (changed) d.needsUpdate = true;
+    }
   }
 
   constructor(foliage: FoliageAssetPack) {
@@ -149,18 +196,20 @@ export class FloatingIslandFoliage {
 
     const birchTint = new THREE.Color(1.06, 1.05, 1.02);
     const oakBarkTint = new THREE.Color(0.95, 0.92, 0.88);
-    const barkBirch = this.cloneForMovingIsland(foliage.barkBirchMat);
-    const barkOak = this.cloneForMovingIsland(foliage.barkOakMat);
-    const canopyMid = this.cloneForMovingIsland(foliage.canopyMidMats[0]);
-    const woodGrass = this.cloneForMovingIsland(foliage.woodGrassMat);
-    const fernMat = this.cloneForMovingIsland(foliage.fernMat);
-    // Use area-conserving mid-LOD Phase 4 tree geometry & light shadow footprint to stay well within +40 near draw calls
-    addInst('IslandBirchTrunks', foliage.trees.birch.trunk.mid, barkBirch, birchTransforms, birchTransforms.map(() => birchTint), false);
-    addInst('IslandBirchCanopies', foliage.trees.birch.canopy.mid, canopyMid, birchTransforms, birchLeafTints, false);
-    addInst('IslandOakTrunks', foliage.trees.oak.trunk.mid, barkOak, oakTransforms, oakTransforms.map(() => oakBarkTint), false);
-    addInst('IslandOakCanopies', foliage.trees.oak.canopy.mid, canopyMid, oakTransforms, oakLeafTints, false);
+    const barkBirch = this.cloneForMovingIsland(foliage.barkBirchMat, 'bark_birch');
+    const barkOak = this.cloneForMovingIsland(foliage.barkOakMat, 'bark_oak');
+    // Use Phase 4 hero (`near`) canopy + trunk geometry and `canopyMats[0]` (with normal map & cloned customDepthMaterial)
+    // so island trees at 10–20 m match ground trees of the exact same species 1:1 (still only 6 draw calls!).
+    const canopyNear = this.cloneForMovingIsland(foliage.canopyMats[0], 'canopy_near');
+    const woodGrass = this.cloneForMovingIsland(foliage.woodGrassMat, 'wood_grass');
+    const fernMat = this.cloneForMovingIsland(foliage.fernMat, 'fern');
+    addInst('IslandBirchTrunks', foliage.trees.birch.trunk.near, barkBirch, birchTransforms, birchTransforms.map(() => birchTint), true);
+    addInst('IslandBirchCanopies', foliage.trees.birch.canopy.near, canopyNear, birchTransforms, birchLeafTints, true);
+    addInst('IslandOakTrunks', foliage.trees.oak.trunk.near, barkOak, oakTransforms, oakTransforms.map(() => oakBarkTint), true);
+    addInst('IslandOakCanopies', foliage.trees.oak.canopy.near, canopyNear, oakTransforms, oakLeafTints, true);
     addInst('IslandWoodlandGrass', foliage.woodlandGrass, woodGrass, grassTransforms, grassTints, false);
-    addInst('IslandFerns', foliage.fern.far, fernMat, fernTransforms, fernTints, false);
+    addInst('IslandFerns', foliage.fern.near, fernMat, fernTransforms, fernTints, false);
+    this.syncTextures();
   }
 
   setLodLevel(level: number): void {

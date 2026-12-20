@@ -523,13 +523,13 @@ function patchCitadelStandardMaterial(
         /* glsl */ `#include <worldpos_vertex>
         {
           vec4 citWp = vec4( transformed, 1.0 );
-          vec3 citWn = objectNormal;
           #ifdef USE_INSTANCING
             citWp = instanceMatrix * citWp;
-            citWn = mat3( instanceMatrix ) * citWn;
           #endif
           citWp = modelMatrix * citWp;
-          citWn = normalize( mat3( modelMatrix ) * citWn );
+          // Use Three.js exact inverse-transpose transformedNormal so non-uniform KHR_mesh_quantization
+          // node scales (e.g. citadel_decks [266, 27, 285]) preserve true stair/deck surface normals!
+          vec3 citWn = normalize( inverseTransformDirection( transformedNormal, viewMatrix ) );
           vec3 rel = citWp.xyz - uCitIslandPos;
           float c = uCitIslandRot.x;
           float s = uCitIslandRot.y;
@@ -602,16 +602,25 @@ function patchCitadelStandardMaterial(
         '#include <aomap_fragment>',
         /* glsl */ `#include <aomap_fragment>
         reflectedLight.indirectDiffuse *= mix(0.72, 1.0, citAo);
-        // Upward sky-horizon & sunlit ground bounce fill so the floating mountain underside is NEVER pitch black!
+        // Physically grounded indirect fill:
+        //  - Downward underside faces receive upward sky-horizon & ground bounce so the rocky bottom is never pitch black.
+        //  - Upward courtyard decks/stairs receive gentle warm-neutral limestone/cloud wall-bounce GI so shadowed decks
+        //    do NOT turn saturated cobalt blue under the dark-blue zenith PMREM pole!
         {
           float ny = normalize(vCitLocalNorm).y;
           float downMask = smoothstep(0.25, -0.82, ny);
           float sideMask = 1.0 - abs(ny);
+          float upMask = smoothstep(0.18, 0.85, ny);
           vec3 skyFill = mix(uCitHorizonColor, uCitZenithColor, 0.25) * uCitSkyExposure;
           vec3 warmGroundBounce = mix(uCitHorizonColor, uCitSunGlowColor, 0.35) * uCitSkyExposure * 0.44;
           vec3 bounceLight = mix(skyFill * 0.52, skyFill * 0.78 + warmGroundBounce, downMask);
           float bounceW = (0.14 * sideMask + 0.68 * downMask) * ${bounceStr.toFixed(3)};
           reflectedLight.indirectDiffuse += diffuseColor.rgb * bounceLight * bounceW;
+          ${kind === 'deck' || kind === 'white'
+            ? `// Warm-neutral courtyard limestone & sunlit cloud-wall bounce on upward faces (balances zenith-blue PMREM in shadow)
+               vec3 courtBounce = mix(uCitHorizonColor, uCitSunGlowColor, 0.42) * uCitSkyExposure * 0.22;
+               reflectedLight.indirectDiffuse += diffuseColor.rgb * courtBounce * upMask;`
+            : ''}
         }`,
       );
   };

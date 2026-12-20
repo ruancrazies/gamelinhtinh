@@ -23,7 +23,13 @@
  */
 import * as THREE from 'three';
 import { DEFAULT_SEED } from '@shared/constants';
-import { MANA_CLOUD_CENTER_Y, MANA_CLOUD_HALF_EXTENTS } from '@shared/citadelLayout';
+import {
+  MANA_CLOUD_CENTER_Y,
+  MANA_CLOUD_ENTRY_RADIUS_H,
+  MANA_CLOUD_EYE_CLEAR_RADIUS,
+  MANA_CLOUD_EYE_FLOOR_Y,
+  MANA_CLOUD_HALF_EXTENTS,
+} from '@shared/citadelLayout';
 import type { QualityTier } from '../core/QualityManager';
 import { AERIAL_PERSPECTIVE_GLSL, type SharedAerialUniforms } from '../render/SceneMaterialPatcher';
 
@@ -418,7 +424,7 @@ function generateBakedCloudSdf3D(): THREE.Data3DTexture {
       const py = cy + ((iy + 0.5) / NY * 2 - 1) * by;
       const uy = (iy + 0.5) / NY;
       const wallBot = (-345.0 - py) * 1.25;
-      const floorTop = (py + 68.0) * 1.35;
+      const floorTop = (py + 118.0) * 1.35;
       for (let ix = 0; ix < NX; ix++) {
         const px = ((ix + 0.5) / NX * 2 - 1) * bx;
         const ux = (ix + 0.5) / NX;
@@ -434,14 +440,15 @@ function generateBakedCloudSdf3D(): THREE.Data3DTexture {
         const dC = Math.max(evalPuffs(ARCHETYPE_C_PUFFS, px, py, pz, 128.0, 84.0, 6) + macroN * 56.0, baseCutC);
 
         // Eye-of-the-Storm 360-degree towering amphitheater cloud wall + boiling cloud floor
+        // Inner wall sits at rH >= 555 m (with noise >= 480 m) -> >= 169 m clear beyond farthest walkable point (311.1 m)!
         const rH = Math.hypot(px, pz);
         const ang = Math.atan2(pz, px);
-        const rimHeight = 258.0 + 44.0 * Math.sin(ang * 3.0 + 0.6) + 26.0 * Math.cos(ang * 5.0 - 1.1);
-        const radialWall = Math.abs(rH - 525.0) - 135.0;
+        const rimHeight = 268.0 + 44.0 * Math.sin(ang * 3.0 + 0.6) + 26.0 * Math.cos(ang * 5.0 - 1.1);
+        const radialWall = Math.abs(rH - 680.0) - 125.0;
         const wallTop = (py - rimHeight) * 1.15;
         const wallSdf = Math.max(radialWall, Math.max(wallTop, wallBot));
-        const floorSdf = Math.max(rH - 645.0, Math.max(floorTop, wallBot));
-        const dEye = sminCpu(wallSdf, floorSdf, 62.0) + macroN * 48.0;
+        const floorSdf = Math.max(rH - 760.0, Math.max(floorTop, wallBot));
+        const dEye = sminCpu(wallSdf, floorSdf, 58.0) + macroN * 42.0;
 
         data[ptr++] = Math.max(0, Math.min(255, Math.round((dA / 760.0 + 0.5) * 255)));
         data[ptr++] = Math.max(0, Math.min(255, Math.round((dEye / 760.0 + 0.5) * 255)));
@@ -559,6 +566,17 @@ float sampleCloudCheap(vec3 p, vec3 drift) {
 }
 
 float sampleCloudDensity(vec3 p, vec3 drift, out float hFrac, out float rawSdf, out float billowShade) {
+  // Hard sanctuary guarantee: inside the Eye of the Storm (rH < 475 m, y > -95 m -> >= 164 m beyond max walkable 311 m!),
+  // cloud density is strictly 0.0 so walkable decks, bridges, cliff edges & 150 m sight radius stay 100% mist-free!
+  if (uIsAmbient < 0.5 && uEyeOpen > 0.5) {
+    float rEye = length(p.xz);
+    if (rEye < ${MANA_CLOUD_EYE_CLEAR_RADIUS.toFixed(1)} && p.y > ${MANA_CLOUD_EYE_FLOOR_Y.toFixed(1)}) {
+      hFrac = 0.5;
+      rawSdf = 260.0;
+      billowShade = 0.5;
+      return 0.0;
+    }
+  }
   vec4 sd = sampleSdfTex(p);
   hFrac = clamp((p.y + 336.0) * 0.00145, 0.0, 1.0);
   rawSdf = evalSdfFromTex(sd);
@@ -654,8 +672,8 @@ void main() {
     vec3 p1 = roL + rdL * tEnd;
     float r0Sq = dot(p0.xz, p0.xz);
     float r1Sq = dot(p1.xz, p1.xz);
-    const float R_EMPTY = 330.0;
-    const float Y_FLOOR = -46.0;
+    const float R_EMPTY = 472.0;
+    const float Y_FLOOR = -94.0;
     if (r0Sq < R_EMPTY * R_EMPTY && r1Sq < R_EMPTY * R_EMPTY && p0.y > Y_FLOOR && p1.y > Y_FLOOR) {
       fragColor = vec4(0.0, 0.0, 0.0, 1.0);
       return;
@@ -1189,10 +1207,12 @@ export class ManaCloudShell {
     this.tmpLocal.set(lx, ry, lz);
 
     const rHoriz = Math.hypot(lx, lz);
-    const nH = rHoriz / 520.0;
+    // Walkable island reaches maxR = 311.1 m (+ 14 m play camera zoom = 325 m); 620 m horizontal normalization
+    // ensures dEntry <= 0.53 everywhere on the island (well below 0.72 eyeOpen start & 0.88 hide threshold!).
+    const nH = rHoriz / MANA_CLOUD_ENTRY_RADIUS_H;
     let nV = 0;
     if (ry < -120) nV = (-120 - ry) / 245.0;
-    else if (ry > 340) nV = (ry - 340) / 185.0;
+    else if (ry > 360) nV = (ry - 360) / 185.0;
     const dEntry = Math.hypot(nH, nV);
 
     if (!this.citadelRevealed && dEntry < 0.82) {
@@ -1326,6 +1346,41 @@ export class ManaCloudShell {
     renderer.sortObjects = prevSort;
 
     return this.cloudRt.texture;
+  }
+
+  /** Read-only QA helper: returns mean cloud opacity (`1 - transmittance`, 0..1) in a central 16x16 patch of `cloudRt`. */
+  public readCenterCloudCoverage(renderer: THREE.WebGLRenderer): { meanOpacity: number; maxOpacity: number; minTransmittance: number } {
+    if (!this.cloudRt || this.rtW < 16 || this.rtH < 16) return { meanOpacity: 0, maxOpacity: 0, minTransmittance: 1 };
+    const pw = 16;
+    const ph = 16;
+    const x0 = Math.max(0, Math.floor((this.rtW - pw) / 2));
+    const y0 = Math.max(0, Math.floor((this.rtH - ph) / 2));
+    // HalfFloatType readback via Uint16Array (IEEE 754 float16 -> float32 decode)
+    const raw = new Uint16Array(pw * ph * 4);
+    renderer.readRenderTargetPixels(this.cloudRt, x0, y0, pw, ph, raw);
+    const f16ToF32 = (h: number): number => {
+      const s = (h & 0x8000) >> 15;
+      const e = (h & 0x7c00) >> 10;
+      const f = h & 0x03ff;
+      if (e === 0) return (s ? -1 : 1) * Math.pow(2, -14) * (f / 1024);
+      if (e === 0x1f) return f ? NaN : s ? -Infinity : Infinity;
+      return (s ? -1 : 1) * Math.pow(2, e - 15) * (1 + f / 1024);
+    };
+    let sumOp = 0;
+    let maxOp = 0;
+    let minT = 1;
+    for (let i = 0; i < pw * ph; i++) {
+      const tr = Math.max(0, Math.min(1, f16ToF32(raw[i * 4 + 3])));
+      const op = 1 - tr;
+      sumOp += op;
+      if (op > maxOp) maxOp = op;
+      if (tr < minT) minT = tr;
+    }
+    return {
+      meanOpacity: sumOp / (pw * ph),
+      maxOpacity: maxOp,
+      minTransmittance: minT,
+    };
   }
 
   public dispose(): void {

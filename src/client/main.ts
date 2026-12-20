@@ -1048,6 +1048,39 @@ async function jumpToShot(
     worldTime: () => worldTime(),
     stats: () => meshLandmarkStreamer.stats(camera.position).find((s) => s.id === FLOATING_ISLAND_ID) ?? null,
     cloudState: () => meshLandmarkStreamer.cloudState(),
+    readCloudCoverage: () => meshLandmarkStreamer.manaCloud?.readCenterCloudCoverage(renderer) ?? { meanOpacity: 0, maxOpacity: 0, minTransmittance: 1 },
+    inspectMeshes: () => meshLandmarkStreamer.inspectMeshes(FLOATING_ISLAND_ID),
+    inspectLighting: () => ({
+      tod: sky.currentToD,
+      sunDir: sky.sunDir.toArray(),
+      keyLightDir: sky.keyLightDir.toArray(),
+      uTerrainShadowStrength: materialPatcher.csmUniforms.uTerrainShadowStrength.value,
+      uIslandShadowOrigin: materialPatcher.csmUniforms.uIslandShadowOrigin.value.toArray(),
+      uIslandShadowStrength: materialPatcher.csmUniforms.uIslandShadowStrength.value,
+      cascades: sunCascade.lights.map((l, i) => ({
+        i,
+        pos: l.position.toArray(),
+        near: l.shadow.camera.near,
+        far: l.shadow.camera.far,
+        left: l.shadow.camera.left,
+        right: l.shadow.camera.right,
+        intensity: l.intensity,
+        bias: l.shadow.bias,
+        normalBias: l.shadow.normalBias,
+      })),
+      camPos: camera.position.toArray(),
+      renderTris: renderer.info.render.triangles,
+      renderCalls: renderer.info.render.calls,
+    }),
+    setCustomSun: (elevDeg: number, azimDeg: number, sunHex = 0xfff2dc, sunInt = 3.2) => {
+      const e = (elevDeg * Math.PI) / 180;
+      const a = (azimDeg * Math.PI) / 180;
+      const d = new THREE.Vector3(Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)).normalize();
+      sky.sunDir.copy(d);
+      sky.keyLightDir.copy(d);
+      sunCascade.setSun(d, sunHex, sunInt);
+      sunCascade.update();
+    },
     setCloudRuneFlash: (on: boolean) => {
       if (meshLandmarkStreamer.manaCloud) meshLandmarkStreamer.manaCloud.runeFlashEnabled = on;
     },
@@ -1520,12 +1553,26 @@ let atmoDensity = 1;
 let currentRegion: RegionId | null = '1';
 let currentNation = '';
 
+/** True ONLY when the player in play mode is standing on (or jumping above) Nghịch Thiên thành. */
+function isPlayerOnFloatingIsland(): boolean {
+  if (camMode !== 'play') return false;
+  if (player.currentLandmarkId === FLOATING_ISLAND_ID) return true;
+  const p = meshLandmarks.poseOf(FLOATING_ISLAND_ID);
+  const cs = meshLandmarkStreamer.cloudState();
+  return Boolean(p && cs?.revealed && player.position.y > p.y - 120);
+}
+
 function updateRegionAtmosphere(dt: number, elapsed: number): void {
+  const onIsland = isPlayerOnFloatingIsland();
   const vx = camMode === 'play' ? player.position.x : camMode === 'orbit' ? controls.target.x : camera.position.x;
   const vz = camMode === 'play' ? player.position.z : camMode === 'orbit' ? controls.target.z : camera.position.z;
   const hasTile = terrainData.hasTileAtWorld(vx, vz);
   currentRegion = hasTile ? getRegionAt(vx, vz, seed) : getMacroRegionAt(vx, vz, seed);
-  const a = currentRegion ? REGIONS[currentRegion].atmosphere : { color: 0xdceaf5, strength: 0.15, densityMul: 1 };
+  const a = onIsland
+    ? { color: 0xe6eef8, strength: 0.06, densityMul: 0.85 }
+    : currentRegion
+      ? REGIONS[currentRegion].atmosphere
+      : { color: 0xdceaf5, strength: 0.15, densityMul: 1 };
   atmoTarget.setHex(a.color);
   const k = Math.min(1, dt * 0.9);
   atmoTint.lerp(atmoTarget, k);
@@ -1533,7 +1580,16 @@ function updateRegionAtmosphere(dt: number, elapsed: number): void {
   atmoDensity += (a.densityMul - atmoDensity) * k;
   sky.applyRegionAtmosphere(atmoTint, atmoStrength, atmoDensity);
   currentNation = hasTile ? nationAt(vx, vz, seed) : nationAtMacro(vx, vz, seed);
-  regionBanner.update(currentRegion, elapsed, currentNation);
+  if (onIsland) {
+    regionBanner.update(currentRegion, elapsed, currentNation, {
+      id: FLOATING_ISLAND_ID,
+      title: 'Nghịch Thiên thành',
+      subtitle: 'Thánh địa trên mây — Ma lực: Cực đại',
+      owner: 'Đảo bay tự do',
+    });
+  } else {
+    regionBanner.update(currentRegion, elapsed, currentNation, null);
+  }
 }
 
 // --- Mini map (top-left) ---
@@ -1546,6 +1602,19 @@ const miniMap = new MiniMap(appEl, seed, [...layout.buildings, ...TOWNS.flatMap(
     for (const n of townPeople.npcs) if (n.alive) out.push({ x: n.x, z: n.z, kind: 'npc' });
     for (const b of droppedBags.positions) out.push({ x: b.x, z: b.z, kind: 'bag' });
     return out;
+  },
+  islandView: () => {
+    if (!isPlayerOnFloatingIsland()) return null;
+    const pose = meshLandmarks.poseOf(FLOATING_ISLAND_ID);
+    const layers = meshLandmarks.walkLayersOf(FLOATING_ISLAND_ID);
+    if (!pose || !layers || layers.length === 0) return null;
+    return {
+      id: FLOATING_ISLAND_ID,
+      name: 'Nghịch Thiên thành',
+      subtitle: 'Thánh địa trên mây',
+      pose,
+      layers,
+    };
   },
 });
 
@@ -1712,7 +1781,10 @@ function animate(): void {
   if (camMode === 'play') {
     const zone = queryZoneAt(player.position.x, player.position.y, player.position.z, zones);
     const s = player.stats;
-    playTag = ` | ${zone?.hudLabel ?? (currentRegion ? REGIONS[currentRegion].name : 'Biển cả')} | Combo: ${player.comboStep}/3 | Hit: ${s.hits} | Dmg: ${s.totalDamage} | KO: ${s.kills} | EXP: ${inventory.exp} | Quái: ${monsters.monsters.filter((m) => m.alive).length}`;
+    const placeLabel = isPlayerOnFloatingIsland()
+      ? 'Nghịch Thiên thành'
+      : (zone?.hudLabel ?? (currentRegion ? REGIONS[currentRegion].name : 'Biển cả'));
+    playTag = ` | ${placeLabel} | Combo: ${player.comboStep}/3 | Hit: ${s.hits} | Dmg: ${s.totalDamage} | KO: ${s.kills} | EXP: ${inventory.exp} | Quái: ${monsters.monsters.filter((m) => m.alive).length}`;
     progressHud.update(player.progress);
     hpBar.fill.style.width = `${(player.vitals.hp / player.vitals.maxHp) * 100}%`;
     hpBar.label.textContent = `HP ${Math.ceil(player.vitals.hp)} / ${player.vitals.maxHp}`;
@@ -1790,6 +1862,7 @@ if (urlShotId) {
   }
 }
 await Promise.all([pbrLoadPromise, foliageLoadPromise]);
+meshLandmarkStreamer.syncFoliageTextures();
 // Compile every program now (behind the loading wait) rather than on the first frame that needs it
 syncLightBudgetSteps();
 await lightBudget.precompile(renderer, camera, post.sceneTarget, shaderWarmupMeshes());

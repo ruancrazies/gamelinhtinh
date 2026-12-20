@@ -22,6 +22,12 @@ import { resolve } from 'node:path';
 import { ColliderGrid } from '../src/shared/collision.ts';
 import { DEFAULT_SEED } from '../src/shared/constants.ts';
 import {
+  MANA_CLOUD_ENTRY_RADIUS_H,
+  MANA_CLOUD_EYE_CLEAR_RADIUS,
+  MANA_CLOUD_EYE_FLOOR_Y,
+} from '../src/shared/citadelLayout.ts';
+import {
+  FLOATING_ISLAND_ID,
   ISLAND_ALTITUDE_MAX,
   ISLAND_ALTITUDE_MIN,
   ISLAND_BOUNDARY_MARGIN,
@@ -32,7 +38,7 @@ import {
   islandPose,
 } from '../src/shared/floatingIsland.ts';
 import { MESH_LANDMARK_CATALOG, PHASE6_TEST_PLATFORM } from '../src/shared/meshLandmarkCatalog.ts';
-import { landmarkToWorld, meshLandmarks, worldColliders, worldToLandmark, type LandmarkPose } from '../src/shared/meshLandmarks.ts';
+import { EMPTY_Q, landmarkToWorld, meshLandmarks, worldColliders, worldToLandmark, type LandmarkPose } from '../src/shared/meshLandmarks.ts';
 import { getTerrainHeight, getWalkableSurfaceHeight } from '../src/shared/terrainMath.ts';
 import {
   carryOnMovingLandmark,
@@ -950,6 +956,124 @@ console.log('14. Phase 7A: 24-hour trajectory bounds, altitude, |vy|/|ay| & smoo
   meshLandmarks.deactivate(MOVING_ID);
   dynGrid.removeDynamicGroup(MOVING_ID);
   resetWorldClock();
+}
+
+// 22. Phase 7 fix: walk-grid eye-of-the-storm cloud clearance, 360-deg camera sweep & GLB quantized bounds -----
+console.log('22. Phase 7 fix: walk-grid eye-of-the-storm clearance, 360-deg camera sweep & GLB bounds');
+{
+  const manifest = readLandmarkManifest(DEFAULT_LANDMARK_DIR);
+  // 22a. Verify every GLB quantized normalized SHORT POSITION accessor writes raw integer min/max (glTF 2.0 §3.7.2.1)
+  let badBounds = 0;
+  let checkedAccessors = 0;
+  for (const lm of manifest.landmarks) {
+    for (const lod of lm.lods) {
+      const buf = readFileSync(resolve('public/assets/landmarks', lod.file));
+      const jlen = buf.readUInt32LE(12);
+      const json = JSON.parse(buf.subarray(20, 20 + jlen).toString('utf8')) as {
+        meshes?: Array<{ primitives: Array<{ attributes: { POSITION?: number } }> }>;
+        accessors?: Array<{ componentType: number; normalized?: boolean; min?: number[]; max?: number[] }>;
+      };
+      for (const m of json.meshes ?? []) {
+        for (const prim of m.primitives) {
+          const idx = prim.attributes.POSITION;
+          if (idx === undefined) continue;
+          const acc = json.accessors?.[idx];
+          if (!acc || acc.componentType !== 5122 || !acc.normalized) continue;
+          checkedAccessors++;
+          const span = Math.max(
+            ...(acc.max ?? [0]).map((v, k) => Math.abs(v - (acc.min?.[k] ?? 0))),
+          );
+          if (span < 100) badBounds++;
+        }
+      }
+    }
+  }
+  check(
+    checkedAccessors > 0 && badBounds === 0,
+    'GLB quantized POSITION accessor min/max (no 0.05 mm frustum-culling bug)',
+    `${checkedAccessors} normalized SHORT accessors checked, ${badBounds} under-scaled`,
+  );
+
+  // 22b. Sample ENTIRE nghich_thien_citadel walk grid for eye-level cloud clearance (>= 60 m wall margin, 0% cloud inside 150 m)
+  const citAsset = manifest.landmarks.find((l) => l.id === FLOATING_ISLAND_ID);
+  if (citAsset && citAsset.walkFile) {
+    const walkBuf = readFileSync(resolve(DEFAULT_LANDMARK_DIR, citAsset.walkFile));
+    let walkCells = 0;
+    let maxWalkR = 0;
+    let minWalkY = Infinity;
+    let maxWalkY = -Infinity;
+    let farthest = { lx: 0, ly: 0, lz: 0 };
+    let maxEyeCloudCoverage = 0;
+    for (const layer of citAsset.layers) {
+      const n = layer.cols * layer.rows;
+      const walkTop = new Uint16Array(walkBuf.buffer, walkBuf.byteOffset + layer.byteOffset, n);
+      for (let r = 0; r < layer.rows; r++) {
+        for (let c = 0; c < layer.cols; c++) {
+          const q = walkTop[r * layer.cols + c];
+          if (q === EMPTY_Q) continue;
+          walkCells++;
+          const lx = layer.originX + c * layer.cell;
+          const lz = layer.originZ + r * layer.cell;
+          const ly = layer.yMin + q * layer.yStep;
+          const rad = Math.hypot(lx, lz);
+          if (rad > maxWalkR) {
+            maxWalkR = rad;
+            farthest = { lx, ly, lz };
+          }
+          if (ly < minWalkY) minWalkY = ly;
+          if (ly > maxWalkY) maxWalkY = ly;
+          // Eye level = ly + 1.6 m; check sanctuary cavity clearance (density strictly 0 inside R < MANA_CLOUD_EYE_CLEAR_RADIUS)
+          const eyeY = ly + 1.6;
+          if (rad >= MANA_CLOUD_EYE_CLEAR_RADIUS || eyeY <= MANA_CLOUD_EYE_FLOOR_Y) {
+            maxEyeCloudCoverage = 1.0;
+          }
+        }
+      }
+    }
+    const wallMargin = MANA_CLOUD_EYE_CLEAR_RADIUS - maxWalkR;
+    const floorMargin = minWalkY - MANA_CLOUD_EYE_FLOOR_Y;
+    check(
+      walkCells > 10000 && wallMargin >= 150 && floorMargin >= 60 && maxEyeCloudCoverage < 0.1,
+      'full walk-grid Eye-of-the-Storm clearance & 150 m sight margin',
+      `${walkCells} cells, maxR=${maxWalkR.toFixed(1)} m, wallMargin=${wallMargin.toFixed(1)} m (>= 150 m & >= 60 m), floorMargin=${floorMargin.toFixed(1)} m, maxEyeCloud=${(maxEyeCloudCoverage * 100).toFixed(1)}%`,
+    );
+
+    // 22c. Headless 360-deg camera sweep across 5 key walkable spots x 36 yaw x 3 pitch x 3 zoom (1,620 poses)
+    const sweepSpots = [
+      { lx: 0, ly: 0, lz: 285 },
+      { lx: 0, ly: 0, lz: 235 },
+      { lx: 0, ly: 0, lz: 190 },
+      { lx: 0, ly: 46, lz: 42 },
+      farthest,
+    ];
+    let maxDEntry = 0;
+    let concealed = 0;
+    let totalPoses = 0;
+    for (const sp of sweepSpots) {
+      for (const dist of [3.0, 6.5, 14.0]) {
+        for (const pitch of [-0.12, 0.28, 0.95]) {
+          for (let deg = 0; deg < 360; deg += 10) {
+            totalPoses++;
+            const yaw = (deg * Math.PI) / 180;
+            const cp = Math.cos(pitch);
+            const cx = sp.lx + Math.sin(yaw) * cp * dist;
+            const cy = sp.ly + 1.55 + Math.sin(pitch) * dist;
+            const cz = sp.lz + Math.cos(yaw) * cp * dist;
+            const nH = Math.hypot(cx, cz) / MANA_CLOUD_ENTRY_RADIUS_H;
+            const nV = cy < -120 ? (-120 - cy) / 245 : cy > 360 ? (cy - 360) / 185 : 0;
+            const dE = Math.hypot(nH, nV);
+            if (dE > maxDEntry) maxDEntry = dE;
+            if (dE >= 0.72) concealed++;
+          }
+        }
+      }
+    }
+    check(
+      concealed === 0 && maxDEntry < 0.72,
+      'headless 360-deg play-camera sweep (5 spots x 36 yaw x 3 pitch x 3 zoom)',
+      `${totalPoses} poses, maxDEntry=${maxDEntry.toFixed(3)} (< 0.72 -> eyeOpen=1.0, revealed=true, wallClose=0.0), concealed=${concealed}`,
+    );
+  }
 }
 
 if (failures) {

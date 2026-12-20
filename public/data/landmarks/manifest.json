@@ -18,19 +18,19 @@
         {
           "file": "phase6_test_platform.lod0.glb",
           "triangles": 6576,
-          "bytes": 99048,
+          "bytes": 99168,
           "minSurfaceGap": 0.9
         },
         {
           "file": "phase6_test_platform.lod1.glb",
           "triangles": 1938,
-          "bytes": 33504,
+          "bytes": 33624,
           "minSurfaceGap": 0.9
         },
         {
           "file": "phase6_test_platform.lod2.glb",
           "triangles": 530,
-          "bytes": 11852,
+          "bytes": 11948,
           "minSurfaceGap": 0.9
         }
       ],
@@ -105,13 +105,13 @@
         {
           "file": "nghich_thien_citadel.lod0.glb",
           "triangles": 53306,
-          "bytes": 2353152,
+          "bytes": 2353392,
           "minSurfaceGap": 0.3
         },
         {
           "file": "nghich_thien_citadel.lod1.glb",
           "triangles": 4647,
-          "bytes": 211792,
+          "bytes": 211936,
           "minSurfaceGap": 1.223
         }
       ],
