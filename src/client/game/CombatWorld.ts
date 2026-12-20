@@ -13,6 +13,8 @@ export interface Combatant extends CombatTarget {
   /** Damage reduction 0..1. */
   readonly reduction: number;
   readonly vitals: { hp: number; maxHp: number };
+  /** Presentation-only bright hit flash driven by CombatFeel (0 = off, 0..1 intensity + linear RGB). */
+  setHitFlash?(intensity: number, r: number, g: number, b: number): void;
 }
 
 export interface CombatantSource {
