@@ -35,6 +35,7 @@ import { isInTown } from '@shared/worldTowns';
 import { MonsterBody } from './MonsterBody';
 import type { Combatant, CombatantSource, DamageSource } from './CombatWorld';
 import type { CombatFx } from './CombatFx';
+import type { CombatFeel } from './CombatFeel';
 import type { NpcTarget } from './NpcManager';
 
 const MAX_ALIVE = 14;
@@ -105,6 +106,10 @@ export class Monster implements Combatant {
   stateDuration = 0;
   aggro = false;
   flash = 0;
+  hitFlash = 0;
+  hitFlashR = 1;
+  hitFlashG = 1;
+  hitFlashB = 1;
   walkPhase = 0;
   deadTime = 0;
   lastHitAt = -999;
@@ -161,6 +166,15 @@ export class Monster implements Combatant {
 
   get alive(): boolean {
     return this.state !== 'dead';
+  }
+
+  setHitFlash(intensity: number, r: number, g: number, b: number): void {
+    this.hitFlash = intensity;
+    this.hitFlashR = r;
+    this.hitFlashG = g;
+    this.hitFlashB = b;
+    if (intensity > 0.01) this.body.setFlashColor(intensity, r, g, b);
+    else this.body.setFlash(this.flash);
   }
 
   get height(): number {
@@ -223,6 +237,7 @@ export class MonsterManager implements CombatantSource {
   private spawnTimer = 0;
   private packCounter = 0;
   private rngState: number;
+  private feel: CombatFeel | null = null;
 
   constructor(
     private readonly seed: number,
@@ -235,6 +250,10 @@ export class MonsterManager implements CombatantSource {
     this.layer = document.createElement('div');
     this.layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:14;';
     overlayParent.appendChild(this.layer);
+  }
+
+  setFeel(feel: CombatFeel): void {
+    this.feel = feel;
   }
 
   private rand = (): number => {
@@ -468,7 +487,15 @@ export class MonsterManager implements CombatantSource {
   private updateMonster(m: Monster, dt: number, now: number, target: MonsterTarget): void {
     m.stateTime += dt;
     m.flash = Math.max(0, m.flash - dt * 4);
-    m.body.setFlash(m.flash);
+    if (this.feel?.suppressTargetFlash) {
+      m.body.setFlash(0);
+    } else if (m.hitFlash > 0.01) {
+      m.body.setFlashColor(m.hitFlash, m.hitFlashR, m.hitFlashG, m.hitFlashB);
+    } else {
+      m.body.setFlash(m.flash);
+    }
+    const frozen = this.feel?.isTargetFrozen(m) ?? false;
+    const animDt = frozen ? 0 : dt;
     m.buffLeft = Math.max(0, m.buffLeft - dt);
     if (m.buffLeft <= 0) m.buffDamage = m.buffSpeed = 0;
     m.invulnLeft = Math.max(0, m.invulnLeft - dt);
@@ -489,14 +516,14 @@ export class MonsterManager implements CombatantSource {
     switch (m.state) {
       case 'dead': {
         m.deadTime += dt;
-        m.body.setLean(-Math.PI / 2 * Math.min(1, m.deadTime / 0.35));
+        if (!frozen) m.body.setLean(-Math.PI / 2 * Math.min(1, m.deadTime / 0.35));
         if (m.deadTime > 2) m.body.setOpacity(Math.max(0, 1 - (m.deadTime - 2)));
         return;
       }
       case 'knockdown': {
         const t = m.stateTime;
         const rise = t > m.stateDuration - 0.45 ? (t - (m.stateDuration - 0.45)) / 0.45 : 0;
-        m.body.setLean(-Math.PI / 2 * Math.min(1, t / 0.22) * (1 - Math.min(1, rise)));
+        if (!frozen) m.body.setLean(-Math.PI / 2 * Math.min(1, t / 0.22) * (1 - Math.min(1, rise)));
         if (t >= m.stateDuration) {
           m.body.setLean(0);
           this.setState(m, m.aggro ? 'chase' : 'idle', 0);
@@ -505,7 +532,7 @@ export class MonsterManager implements CombatantSource {
       }
       case 'flinch': {
         const u = Math.min(1, m.stateTime / m.stateDuration);
-        m.body.setLean(-0.35 * Math.sin(Math.PI * u));
+        if (!frozen) m.body.setLean(-0.35 * Math.sin(Math.PI * u));
         if (u >= 1) {
           m.body.setLean(0);
           this.setState(m, m.aggro ? 'chase' : 'idle', 0);
@@ -513,7 +540,7 @@ export class MonsterManager implements CombatantSource {
         return;
       }
       case 'hidden': {
-        m.body.animate(dt, 0, 0, now);
+        m.body.animate(animDt, 0, 0, now);
         if (target.alive && dist < m.def.detectRange * 0.6) {
           m.aggro = true;
           this.provoke(m);
@@ -522,7 +549,7 @@ export class MonsterManager implements CombatantSource {
         return;
       }
       case 'idle':
-        this.updateIdle(m, dt, now, target, dist);
+        this.updateIdle(m, dt, animDt, now, target, dist);
         return;
       case 'return': {
         const hx = m.homeX - m.x;
@@ -533,11 +560,11 @@ export class MonsterManager implements CombatantSource {
           this.setState(m, m.def.behavior === 'Phục kích' ? 'hidden' : 'idle', 0);
           return;
         }
-        this.walkToward(m, hx / hd, hz / hd, this.speedOf(m) * 1.2, dt, now);
+        this.walkToward(m, hx / hd, hz / hd, this.speedOf(m) * 1.2, dt, now, true, animDt);
         return;
       }
       case 'flee': {
-        if (dist > 1) this.walkToward(m, -dx / dist, -dz / dist, this.speedOf(m) * 1.1, dt, now);
+        if (dist > 1) this.walkToward(m, -dx / dist, -dz / dist, this.speedOf(m) * 1.1, dt, now, true, animDt);
         if (m.stateTime > 6 || dist > 50) {
           m.aggro = false;
           this.setState(m, 'return', 0);
@@ -545,17 +572,17 @@ export class MonsterManager implements CombatantSource {
         return;
       }
       case 'chase':
-        this.updateChase(m, dt, now, target, dx, dz, dist);
+        this.updateChase(m, dt, animDt, now, target, dx, dz, dist);
         return;
       case 'windup':
-        this.updateWindup(m, dt, now, target, dx, dz);
+        this.updateWindup(m, dt, animDt, now, target, dx, dz);
         return;
       case 'dash':
         this.updateDash(m, dt, target);
         return;
       case 'recover': {
-        m.body.windup(Math.max(0, 1 - m.stateTime / Math.max(0.01, m.stateDuration)) * 0.3);
-        m.body.animate(dt, m.walkPhase, 0, now);
+        if (!frozen) m.body.windup(Math.max(0, 1 - m.stateTime / Math.max(0.01, m.stateDuration)) * 0.3);
+        m.body.animate(animDt, m.walkPhase, 0, now);
         if (m.stateTime >= m.stateDuration) {
           m.body.windup(0);
           this.setState(m, m.aggro ? 'chase' : 'idle', 0);
@@ -569,7 +596,7 @@ export class MonsterManager implements CombatantSource {
     return Math.max(0.5, m.def.speed) * (1 + m.buffSpeed);
   }
 
-  private updateIdle(m: Monster, dt: number, now: number, target: MonsterTarget, dist: number): void {
+  private updateIdle(m: Monster, dt: number, animDt: number, now: number, target: MonsterTarget, dist: number): void {
     const b = m.def.behavior;
     if (target.alive) {
       const homeDist = Math.hypot(target.x - m.homeX, target.z - m.homeZ);
@@ -594,13 +621,13 @@ export class MonsterManager implements CombatantSource {
         m.wanderZ = m.homeZ + (this.rand() - 0.5) * 2 * r;
         m.wanderWait = 2 + this.rand() * 5;
       }
-      m.body.animate(dt, m.walkPhase, 0, now);
+      m.body.animate(animDt, m.walkPhase, 0, now);
       return;
     }
-    this.walkToward(m, wx / wd, wz / wd, this.speedOf(m) * 0.35, dt, now);
+    this.walkToward(m, wx / wd, wz / wd, this.speedOf(m) * 0.35, dt, now, true, animDt);
   }
 
-  private updateChase(m: Monster, dt: number, now: number, target: MonsterTarget, dx: number, dz: number, dist: number): void {
+  private updateChase(m: Monster, dt: number, animDt: number, now: number, target: MonsterTarget, dx: number, dz: number, dist: number): void {
     const leash = Math.max(45, m.def.detectRange * 3, m.body.height * 4);
     if (!target.alive || dist > leash || (m.def.behavior === 'Canh giữ' && Math.hypot(m.x - m.homeX, m.z - m.homeZ) > m.def.detectRange * 2.5)) {
       m.aggro = false;
@@ -618,8 +645,8 @@ export class MonsterManager implements CombatantSource {
       return;
     }
     const stop = m.radius + 0.9;
-    if (dist > stop) this.walkToward(m, dx / dist, dz / dist, this.speedOf(m), dt, now, false);
-    else m.body.animate(dt, m.walkPhase, 0, now);
+    if (dist > stop) this.walkToward(m, dx / dist, dz / dist, this.speedOf(m), dt, now, false, animDt);
+    else m.body.animate(animDt, m.walkPhase, 0, now);
   }
 
   /** Effective reach of a skill measured from the monster's centre to the player's centre. */
@@ -682,12 +709,12 @@ export class MonsterManager implements CombatantSource {
     this.showTelegraph(m);
   }
 
-  private updateWindup(m: Monster, dt: number, now: number, target: MonsterTarget, dx: number, dz: number): void {
+  private updateWindup(m: Monster, dt: number, animDt: number, now: number, target: MonsterTarget, dx: number, dz: number): void {
     const s = m.skill ?? BASIC_ATTACK;
     if (s.kind !== 'Vùng' || s.range === 0) this.face(m, dx, dz, dt, 5);
     const u = Math.min(1, m.stateTime / Math.max(0.01, m.stateDuration));
-    m.body.windup(u);
-    m.body.animate(dt, m.walkPhase, 0, now);
+    if (animDt > 0) m.body.windup(u);
+    m.body.animate(animDt, m.walkPhase, 0, now);
     if (m.telegraph) {
       const mat = m.telegraph.material as THREE.MeshBasicMaterial;
       mat.opacity = 0.18 + 0.32 * u;
@@ -720,7 +747,7 @@ export class MonsterManager implements CombatantSource {
     const dx = target.x - fromX;
     const dz = target.z - fromZ;
     const d = Math.hypot(dx, dz) || 1;
-    const landed = target.receiveHit(Math.max(1, damage), dx / d, dz / d, Math.max(2, s.knockback), reactionOf(s.reaction));
+    const landed = target.receiveHit(Math.max(1, damage), dx / d, dz / d, Math.max(2, s.knockback), reactionOf(s.reaction), s.element);
     if (!landed) return;
     const dot = dotOf(s.effect);
     if (dot && s.effectSeconds > 0) {
@@ -929,7 +956,7 @@ export class MonsterManager implements CombatantSource {
 
   private hitPlayerFromProjectile(p: Projectile, target: MonsterTarget, fromX: number, fromZ: number): void {
     const d = Math.hypot(target.x - fromX, target.z - fromZ) || 1;
-    if (!target.receiveHit(p.damage, (target.x - fromX) / d, (target.z - fromZ) / d, Math.max(2, p.skill.knockback), reactionOf(p.skill.reaction))) return;
+    if (!target.receiveHit(p.damage, (target.x - fromX) / d, (target.z - fromZ) / d, Math.max(2, p.skill.knockback), reactionOf(p.skill.reaction), p.skill.element)) return;
     const dot = dotOf(p.skill.effect);
     if (dot && p.skill.effectSeconds > 0) {
       this.dots.set(dot.name, { label: dot.name, perTick: Math.max(1, Math.round(p.damage * dot.perSecond * 0.5)), left: p.skill.effectSeconds, acc: 0 });
@@ -960,11 +987,11 @@ export class MonsterManager implements CombatantSource {
     m.yaw += diff * Math.min(1, dt * rate);
   }
 
-  private walkToward(m: Monster, ux: number, uz: number, speed: number, dt: number, now: number, turn = true): void {
+  private walkToward(m: Monster, ux: number, uz: number, speed: number, dt: number, now: number, turn = true, animDt = dt): void {
     if (turn) this.face(m, ux, uz, dt, 6);
     this.moveBy(m, ux * speed * dt, uz * speed * dt);
-    m.walkPhase += dt * speed * (4 / Math.max(0.6, Math.sqrt(m.body.height)));
-    m.body.animate(dt, m.walkPhase, 1, now);
+    m.walkPhase += animDt * speed * (4 / Math.max(0.6, Math.sqrt(m.body.height)));
+    m.body.animate(animDt, m.walkPhase, 1, now);
   }
 
   private moveBy(m: Monster, dx: number, dz: number): void {

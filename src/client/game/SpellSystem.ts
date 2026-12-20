@@ -19,6 +19,7 @@ import {
 } from '@shared/spells';
 import type { Combatant, CombatWorld } from './CombatWorld';
 import type { CombatFx } from './CombatFx';
+import type { CombatFeel, HitFeelKind } from './CombatFeel';
 import type { PlayerStats } from './PlayerController';
 
 /** Where and in which direction the caster stands. */
@@ -54,6 +55,7 @@ interface Particle {
 interface Flash {
   mesh: THREE.Mesh;
   mat: THREE.MeshBasicMaterial;
+  active: boolean;
   age: number;
   life: number;
   radius: number;
@@ -74,6 +76,7 @@ interface Burning {
 }
 
 const POOL_SIZE = 280;
+const FLASH_POOL_SIZE = 12;
 const BURN_TICK = 0.5;
 const HAND_FORWARD = 0.7;
 const HAND_HEIGHT = 1.25;
@@ -99,7 +102,12 @@ export class SpellSystem {
   private readonly boltGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1);
 
   private cursor = 0;
+  private flashCursor = 0;
   private now = 0;
+  private feel: CombatFeel | null = null;
+  private readonly lastCasterPos = new THREE.Vector3();
+  private readonly tmpAt = new THREE.Vector3();
+  private readonly tmpDir = new THREE.Vector3();
   private streaming: SpellDef | null = null;
   private pulseTimer = 0;
   private handFlame = false;
@@ -149,6 +157,22 @@ export class SpellSystem {
     }
     this.group.add(this.handLight);
 
+    // Pre-allocate explosion flash spheres (zero allocations on spell impact)
+    for (let i = 0; i < FLASH_POOL_SIZE; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const mesh = new THREE.Mesh(this.sphereGeo, mat);
+      mesh.visible = false;
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+      this.flashes.push({ mesh, mat, active: false, age: 0, life: 0.22, radius: 1 });
+    }
+
     // Lock-on reticle: a ring that faces the camera on the targeted body
     const ring = new THREE.RingGeometry(0.34, 0.42, 32);
     this.aimMarker = new THREE.Mesh(
@@ -159,6 +183,10 @@ export class SpellSystem {
     this.aimMarker.visible = false;
     this.aimMarker.frustumCulled = false;
     this.group.add(this.aimMarker);
+  }
+
+  setFeel(feel: CombatFeel): void {
+    this.feel = feel;
   }
 
   /** Shows the lock-on reticle on the aim point (null hides it). */
@@ -194,6 +222,7 @@ export class SpellSystem {
 
   handle(ev: CastEvent, ctx: CastContext, now: number): void {
     this.now = now;
+    this.lastCasterPos.set(ctx.x, ctx.y, ctx.z);
     switch (ev.type) {
       case 'cast':
         if (ev.spell.projectile) this.spawnProjectile(ev.spell, ctx);
@@ -231,6 +260,7 @@ export class SpellSystem {
 
   update(dt: number, now: number, ctx: CastContext): void {
     this.now = now;
+    this.lastCasterPos.set(ctx.x, ctx.y, ctx.z);
     if (!this.aimFresh) this.aimMarker.visible = false;
     this.aimFresh = false;
     this.updateProjectiles(dt);
@@ -250,17 +280,38 @@ export class SpellSystem {
     const { result } = this.npcs.applyHit(npc, dmg, spell.reaction, dirX, dirZ, spell.knockback * knockMult, this.now, 'player');
     this.stats.hits++;
     this.stats.totalDamage += result.damage;
-    const at = new THREE.Vector3(npc.x, npc.y + npc.height + 0.1, npc.z);
-    this.fx.spawnText(String(result.damage), at, spell.element === 'Hoa' ? 'heavy' : 'normal');
-    this.afterDamage(npc, spell, result.killed, at);
+    this.tmpAt.set(npc.x, npc.y + npc.height + 0.1, npc.z);
+    this.fx.spawnText(String(result.damage), this.tmpAt, spell.element === 'Hoa' ? 'heavy' : 'normal');
+    this.afterDamage(npc, spell, result.killed, this.tmpAt);
+
+    const isBig = (spell.projectile?.splashRadius ?? 0) > 0;
+    const feelKind: HitFeelKind = result.killed
+      ? 'kill'
+      : isBig
+        ? 'spell_big'
+        : spell.reaction === 'knockdown'
+          ? 'heavy'
+          : 'spell_small';
+    this.tmpAt.set(npc.x, npc.y + npc.height * 0.58, npc.z);
+    this.tmpDir.set(dirX, 0.25, dirZ);
+    this.feel?.onHit({
+      kind: feelKind,
+      at: this.tmpAt,
+      dir: this.tmpDir,
+      target: npc,
+      damage: result.damage,
+      element: spell.element,
+      colorHex: spell.color,
+      viewerPos: this.lastCasterPos,
+    });
   }
 
-  private afterDamage(npc: Combatant, spell: SpellDef, killed: boolean, at: THREE.Vector3): void {
+  private afterDamage(npc: Combatant, spell: SpellDef, killed: boolean, at: { x: number; y: number; z: number }): void {
     if (killed) {
       this.stats.kills++;
       this.burning.delete(npc);
       this.streamAcc.delete(npc);
-      this.fx.spawnText('KO', at.clone().add(new THREE.Vector3(0, 0.45, 0)), 'kill');
+      this.fx.spawnText('KO', { x: at.x, y: at.y + 0.45, z: at.z }, 'kill');
     } else if (spell.burn) {
       this.ignite(npc, spell.burn.dps, spell.burn.seconds);
     }
@@ -467,7 +518,11 @@ export class SpellSystem {
     }
     this.spawnFlash(ix, iy, iz, def.splashRadius > 0 ? def.splashRadius : 0.8, spell.color);
 
-    if (direct) this.damageNpc(direct, spell, 1, state.dirX, state.dirZ, 1);
+    let hitAny = false;
+    if (direct) {
+      this.damageNpc(direct, spell, 1, state.dirX, state.dirZ, 1);
+      hitAny = true;
+    }
     if (def.splashRadius > 0) {
       for (const t of targetsInRadius(ix, iz, def.splashRadius, this.npcs.npcs, iy)) {
         if (t === direct) continue;
@@ -483,7 +538,35 @@ export class SpellSystem {
           dz /= d;
         }
         this.damageNpc(npc, spell, def.splashMult, dx, dz, 0.6);
+        hitAny = true;
       }
+      // Explosion still shakes & sparks when hitting ground / walls with no targets inside
+      if (!hitAny) {
+        this.tmpAt.set(ix, iy, iz);
+        this.tmpDir.set(-state.dirX, 0.6, -state.dirZ);
+        this.feel?.onHit({
+          kind: 'spell_big',
+          at: this.tmpAt,
+          dir: this.tmpDir,
+          target: null,
+          element: spell.element,
+          colorHex: spell.color,
+          viewerPos: this.lastCasterPos,
+        });
+      }
+    } else if (!hitAny) {
+      // Bolt hit wall/ground: emit small sparks at impact without target flash
+      this.tmpAt.set(ix, iy, iz);
+      this.tmpDir.set(-state.dirX, 0.4, -state.dirZ);
+      this.feel?.onHit({
+        kind: 'spell_small',
+        at: this.tmpAt,
+        dir: this.tmpDir,
+        target: null,
+        element: spell.element,
+        colorHex: spell.color,
+        viewerPos: this.lastCasterPos,
+      });
     }
   }
 
@@ -518,7 +601,22 @@ export class SpellSystem {
       if (pulse) this.stats.hits++;
       this.stats.totalDamage += res.damage;
       this.streamAcc.set(npc, (this.streamAcc.get(npc) ?? 0) + res.damage);
-      this.afterDamage(npc, spell, res.killed, new THREE.Vector3(npc.x, npc.y + npc.height + 0.1, npc.z));
+      this.tmpAt.set(npc.x, npc.y + npc.height + 0.1, npc.z);
+      this.afterDamage(npc, spell, res.killed, this.tmpAt);
+      if (pulse || res.killed) {
+        this.tmpAt.set(npc.x, npc.y + npc.height * 0.58, npc.z);
+        this.tmpDir.set(dx / d, 0.25, dz / d);
+        this.feel?.onHit({
+          kind: res.killed ? 'kill' : 'spell_small',
+          at: this.tmpAt,
+          dir: this.tmpDir,
+          target: npc,
+          damage: res.damage,
+          element: spell.element,
+          colorHex: spell.color,
+          viewerPos: this.lastCasterPos,
+        });
+      }
     }
     if (pulse) this.flushStreamText();
   }
@@ -666,29 +764,39 @@ export class SpellSystem {
   }
 
   private spawnFlash(x: number, y: number, z: number, radius: number, color: number): void {
-    const mat = new THREE.MeshBasicMaterial({
-      color,
-      transparent: true,
-      opacity: 0.7,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    const mesh = new THREE.Mesh(this.sphereGeo, mat);
-    mesh.position.set(x, y, z);
-    mesh.scale.setScalar(0.2);
-    this.group.add(mesh);
-    this.flashes.push({ mesh, mat, age: 0, life: 0.22, radius });
+    let slot: Flash | null = null;
+    for (let i = 0; i < FLASH_POOL_SIZE; i++) {
+      const idx = (this.flashCursor + i) % FLASH_POOL_SIZE;
+      if (!this.flashes[idx].active) {
+        slot = this.flashes[idx];
+        this.flashCursor = (idx + 1) % FLASH_POOL_SIZE;
+        break;
+      }
+    }
+    if (!slot) {
+      slot = this.flashes[this.flashCursor];
+      this.flashCursor = (this.flashCursor + 1) % FLASH_POOL_SIZE;
+    }
+    slot.active = true;
+    slot.age = 0;
+    slot.life = 0.22;
+    slot.radius = radius;
+    slot.mat.color.setHex(color);
+    slot.mat.opacity = 0.7;
+    slot.mesh.position.set(x, y, z);
+    slot.mesh.scale.setScalar(0.2);
+    slot.mesh.visible = true;
   }
 
   private updateFlashes(dt: number): void {
-    for (let i = this.flashes.length - 1; i >= 0; i--) {
+    for (let i = 0; i < FLASH_POOL_SIZE; i++) {
       const f = this.flashes[i];
+      if (!f.active) continue;
       f.age += dt;
       const u = f.age / f.life;
       if (u >= 1) {
-        this.group.remove(f.mesh);
-        f.mat.dispose();
-        this.flashes.splice(i, 1);
+        f.active = false;
+        f.mesh.visible = false;
         continue;
       }
       f.mesh.scale.setScalar(f.radius * (0.25 + 0.75 * Math.sqrt(u)));

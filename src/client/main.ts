@@ -33,6 +33,7 @@ import { Landmarks } from './world/Landmarks';
 import { VegetationAndProps } from './world/VegetationAndProps';
 import { AtmosphereEffects } from './scene/AtmosphereEffects';
 import { CombatFx } from './game/CombatFx';
+import { CombatFeel } from './game/CombatFeel';
 import { NpcManager } from './game/NpcManager';
 import { CombatWorld } from './game/CombatWorld';
 import { MonsterManager, type Monster } from './game/MonsterManager';
@@ -94,6 +95,7 @@ const parseBoolParam = (key: string): boolean | undefined => {
   if (v === '0' || v === 'false') return false;
   return undefined;
 };
+const urlFeelParam = parseBoolParam('feel');
 const urlEffects: EffectOverrides & { rim?: boolean; spill?: boolean } = {
   gtao: parseBoolParam('gtao'),
   dof: parseBoolParam('dof'),
@@ -293,7 +295,13 @@ const meshLandmarkTestSpawn = urlMeshLandmarks.includes(PHASE6_TEST_PLATFORM.id)
 const zones = buildZonesData().zones;
 const combatFx = new CombatFx(appEl);
 scene.add(combatFx.group);
+const combatFeel = new CombatFeel(appEl, combatFx, {
+  enabled: urlFeelParam !== false,
+  qualityTier: qualityManager.tier,
+});
+qualityManager.onChange((p) => combatFeel.setQualityTier(p.tier));
 const npcs = new NpcManager(layout.waypoints, seed, colliderGrid, appEl);
+npcs.setFeel(combatFeel);
 hubGroup.add(npcs.group);
 // Monsters from the designer workbook (npm run import:data), loot bag and death sacks.
 const progressStorage = new PlayerProgressStorage();
@@ -312,11 +320,14 @@ const monsters = new MonsterManager(seed, colliderGrid, appEl, combatFx, {
   },
 });
 scene.add(monsters.group);
+monsters.setFeel(combatFeel);
 const townPeople = new TownPopulation(seed, colliderGrid, appEl);
+townPeople.setFeel(combatFeel);
 scene.add(townPeople.group);
 const combatWorld = new CombatWorld([npcs, monsters, townPeople]);
 // Player model: Suisui skinned GLB, posed from the hidden Humanoid rig (see SuisuiAvatar).
 const player = new PlayerController(await SuisuiAvatar.create(1.65), seed, colliderGrid, combatWorld, combatFx, savedProgress.progress);
+player.setFeel(combatFeel);
 progressStorage.attach(player.progress, () => inventory.exp);
 const progressHud = new ProgressHud(appEl);
 let refreshProgressDebug = (): void => {};
@@ -444,6 +455,7 @@ function setCameraMode(mode: CameraMode): void {
 
   if (leavingPlay) {
     if (document.pointerLockElement) document.exitPointerLock();
+    combatFeel.clearCameraShake();
     player.hide();
     player.releaseAttack();
     camera.fov = 46;
@@ -497,6 +509,7 @@ function flyToBookmark(index: number): boolean {
   if (!bm) return false;
 
   activeBookmarkName = bm.name;
+  combatFeel.clearCameraShake();
   transition.active = true;
   transition.elapsed = 0;
   transition.duration = 1.2;
@@ -874,6 +887,7 @@ async function jumpToShot(
   sky.applyTimeOfDay(opts?.tod ?? shot.timeOfDay);
 
   setCameraMode('fly');
+  combatFeel.clearCameraShake();
   transition.active = false;
   camera.fov = shot.fov;
   camera.updateProjectionMatrix();
@@ -1574,7 +1588,8 @@ function animate(): void {
     }
   }
   updateCamera(dt);
-  combatFx.update(safeDt, camera);
+  combatFeel.update(safeDt, camera, camMode === 'play' && !qaFreeze && !transition.active);
+  combatFx.update(safeDt * combatFeel.fxTimeScale, camera);
 
   tileLoader.ensureTilesInBackground(camera.position.x, camera.position.z, 2900);
   terrain.update(camera.position);

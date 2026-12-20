@@ -468,10 +468,15 @@ export class MonsterBody {
   }
 
   setFlash(v: number): void {
-    this.humanoid?.setFlash(v);
+    this.setFlashColor(v, 0.9, 0.12, 0.1);
+  }
+
+  /** Arbitrary emissive hit flash (0..1 intensity with linear RGB tint). Zero allocations, per-instance materials. */
+  setFlashColor(v: number, r: number, g: number, b: number): void {
+    this.humanoid?.setFlashColor(v, r, g, b);
     for (const m of this.mats) {
       if (m.userData.glow === undefined) m.userData.glow = m.emissive.getHex();
-      if (v > 0.01) m.emissive.setRGB(v * 0.9, v * 0.12, v * 0.1);
+      if (v > 0.01) m.emissive.setRGB(v * r, v * g, v * b);
       else m.emissive.setHex(m.userData.glow as number);
     }
   }

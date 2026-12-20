@@ -11,6 +11,7 @@ import { isDeepWater } from '@shared/worldWater';
 import { applyDamage, computeDamage, isHit, NPC_ATTACK, type CombatTarget, type DamageResult, type HitReaction } from '@shared/combat';
 import { Humanoid, type HumanoidColors } from './Humanoid';
 import type { Combatant, CombatantSource, DamageSource } from './CombatWorld';
+import type { CombatFeel } from './CombatFeel';
 import type { JobKind } from '@shared/worldTownLife';
 import type { BrainHost, TownBrain } from './NpcLife';
 
@@ -25,7 +26,7 @@ export interface NpcTarget {
   radius: number;
   alive: boolean;
   /** Returns true if the hit connected (false when dodged / invulnerable). */
-  receiveHit(damage: number, dirX: number, dirZ: number, knockback?: number, reaction?: HitReaction): boolean;
+  receiveHit(damage: number, dirX: number, dirZ: number, knockback?: number, reaction?: HitReaction, element?: string): boolean;
 }
 
 export interface NpcRole {
@@ -92,6 +93,10 @@ export class Npc implements CombatTarget {
   vz = 0;
   walkPhase = 0;
   flash = 0;
+  hitFlash = 0;
+  hitFlashR = 1;
+  hitFlashG = 1;
+  hitFlashB = 1;
   deadTime = 0;
   lastHitAt = -999;
   stuckTimer = 0;
@@ -157,6 +162,15 @@ export class Npc implements CombatTarget {
   get reduction(): number {
     return this.role.reduction;
   }
+
+  setHitFlash(intensity: number, r: number, g: number, b: number): void {
+    this.hitFlash = intensity;
+    this.hitFlashR = r;
+    this.hitFlashG = g;
+    this.hitFlashB = b;
+    if (intensity > 0.01) this.humanoid.setFlashColor(intensity, r, g, b);
+    else this.humanoid.setFlash(this.flash);
+  }
 }
 
 export interface HitInfo {
@@ -181,6 +195,11 @@ export class NpcManager implements CombatantSource {
   private readonly rng: SeededRNG;
   private readonly layer: HTMLDivElement;
   private readonly tmp = new THREE.Vector3();
+  private feel: CombatFeel | null = null;
+
+  setFeel(feel: CombatFeel): void {
+    this.feel = feel;
+  }
 
   constructor(
     waypoints: WaypointNode[],
@@ -363,7 +382,14 @@ export class NpcManager implements CombatantSource {
     npc.stateTime += dt;
     npc.attackCd = Math.max(0, npc.attackCd - dt);
     npc.flash = Math.max(0, npc.flash - dt * 4);
-    npc.humanoid.setFlash(npc.flash);
+    if (this.feel?.suppressTargetFlash) {
+      npc.humanoid.setFlash(0);
+    } else if (npc.hitFlash > 0.01) {
+      npc.humanoid.setFlashColor(npc.hitFlash, npc.hitFlashR, npc.hitFlashG, npc.hitFlashB);
+    } else {
+      npc.humanoid.setFlash(npc.flash);
+    }
+    const frozen = this.feel?.isTargetFrozen(npc) ?? false;
     const h = npc.humanoid;
 
     // Knockback slide (applies in every state, decays quickly).
@@ -381,8 +407,10 @@ export class NpcManager implements CombatantSource {
       case 'dead': {
         npc.deadTime += dt;
         const fall = Math.min(1, npc.deadTime / 0.35);
-        h.body.rotation.x = -Math.PI / 2 * fall;
-        h.setWalk(0, 0);
+        if (!frozen) {
+          h.body.rotation.x = -Math.PI / 2 * fall;
+          h.setWalk(0, 0);
+        }
         if (npc.deadTime > 2.2) {
           const s = Math.max(0, 1 - (npc.deadTime - 2.2) / 0.6);
           h.group.scale.setScalar((npc.role.height / 1.75) * s);
@@ -395,8 +423,10 @@ export class NpcManager implements CombatantSource {
         const t = npc.stateTime;
         const fall = Math.min(1, t / 0.22);
         const rise = t > npc.stateDuration - 0.45 ? (t - (npc.stateDuration - 0.45)) / 0.45 : 0;
-        h.body.rotation.x = -Math.PI / 2 * fall * (1 - Math.min(1, rise));
-        h.setWalk(0, 0);
+        if (!frozen) {
+          h.body.rotation.x = -Math.PI / 2 * fall * (1 - Math.min(1, rise));
+          h.setWalk(0, 0);
+        }
         if (t >= npc.stateDuration) {
           h.body.rotation.x = 0;
           this.setState(npc, npc.hostile ? 'chase' : this.calmState(npc), 0);
@@ -405,8 +435,10 @@ export class NpcManager implements CombatantSource {
       }
       case 'flinch': {
         const u = Math.min(1, npc.stateTime / npc.stateDuration);
-        h.body.rotation.x = -0.42 * Math.sin(Math.PI * u);
-        h.setWalk(0, 0);
+        if (!frozen) {
+          h.body.rotation.x = -0.42 * Math.sin(Math.PI * u);
+          h.setWalk(0, 0);
+        }
         if (u >= 1) {
           h.body.rotation.x = 0;
           this.setState(npc, npc.hostile ? 'chase' : this.calmState(npc), 0);

@@ -322,9 +322,15 @@ export class Humanoid {
 
   /** Red hit flash, 0..1. */
   setFlash(v: number): void {
+    this.setFlashColor(v, 0.9, 0.12, 0.1);
+  }
+
+  /** Arbitrary emissive hit flash (0..1 intensity with linear RGB tint). Zero allocations. */
+  setFlashColor(v: number, r: number, g: number, b: number): void {
     for (const m of this.mats) {
       if (this.glowMats.includes(m)) continue;
-      m.emissive.setRGB(v * 0.9, v * 0.12, v * 0.1);
+      if (v > 0.01) m.emissive.setRGB(v * r, v * g, v * b);
+      else m.emissive.setRGB(0, 0, 0);
     }
   }
 

@@ -13,6 +13,7 @@ import { NATION_COLORS, TOWNS, townWaypoints } from '@shared/worldTowns';
 import { townLife, type AnimalKind, type Farm, type JobKind } from '@shared/worldTownLife';
 import type { WorldSite } from '@shared/worldSites';
 import type { Combatant, CombatantSource, DamageSource } from './CombatWorld';
+import type { CombatFeel } from './CombatFeel';
 import { HUB_ROLES, NpcManager, type NpcRole, type NpcTarget } from './NpcManager';
 import { JOB_TITLE, TownBrain } from './NpcLife';
 
@@ -194,12 +195,18 @@ export class TownPopulation implements CombatantSource {
   private readonly active = new Set<string>();
   private readonly all: Combatant[] = [];
   private night = false;
+  private feel: CombatFeel | null = null;
 
   constructor(
     private readonly seed: number,
     private readonly colliders: ColliderGrid,
     private readonly overlay: HTMLElement,
   ) {}
+
+  setFeel(feel: CombatFeel): void {
+    this.feel = feel;
+    for (const m of this.managers.values()) m.setFeel(feel);
+  }
 
   /** NPCs of the towns currently near the player. */
   get combatants(): readonly Combatant[] {
@@ -250,6 +257,7 @@ export class TownPopulation implements CombatantSource {
       }
     }
     const m = new NpcManager(waypoints, this.seed, this.colliders, this.overlay, { idPrefix: t.id, brain, jobs });
+    if (this.feel) m.setFeel(this.feel);
     this.group.add(m.group);
     // farm animals
     const ag = new THREE.Group();

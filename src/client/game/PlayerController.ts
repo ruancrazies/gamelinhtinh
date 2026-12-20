@@ -20,6 +20,7 @@ import { SpellSystem, type CastContext } from './SpellSystem';
 import type { NpcTarget } from './NpcManager';
 import type { Combatant, CombatWorld } from './CombatWorld';
 import type { CombatFx } from './CombatFx';
+import type { CombatFeel, HitFeelKind } from './CombatFeel';
 
 const WALK_SPEED = 4.2;
 const RUN_SPEED = 7.4;
@@ -88,11 +89,17 @@ export class PlayerController implements NpcTarget {
   // attack state
   private attackIdx = -1; // -1 = not attacking
   private attackTime = 0;
+  private visualAttackTime = 0;
   private hitResolved = false;
   private comboTimer = 0; // time left to continue the chain after an attack ends
   private nextIdx = 0;
   private queued = false;
   private attackPressed = false;
+  private feel: CombatFeel | null = null;
+  private readonly tmpSlashPos = new THREE.Vector3();
+  private readonly tmpHitAt = new THREE.Vector3();
+  private readonly tmpHitDir = new THREE.Vector3();
+  private readonly tmpTextAt = new THREE.Vector3();
 
   private readonly swordPivot = new THREE.Group();
 
@@ -125,6 +132,11 @@ export class PlayerController implements NpcTarget {
     this.avatar.body.visible = false; // hidden pose rig: Suisui plays clips from its state (attack swing from its pose)
     this.avatar.group.add(this.model.group);
     this.avatar.group.visible = false;
+  }
+
+  setFeel(feel: CombatFeel): void {
+    this.feel = feel;
+    this.spells.setFeel(feel);
   }
 
   get levelStats() {
@@ -202,8 +214,8 @@ export class PlayerController implements NpcTarget {
     return this.dodgeTime > 0;
   }
 
-  /** Called by NPCs. Returns false when the hit was avoided (dodge i-frames / already dead). */
-  receiveHit(damage: number, dirX: number, dirZ: number, knockback = 4, reaction: HitReaction = 'flinch'): boolean {
+  /** Called by NPCs / monsters. Returns false when the hit was avoided (dodge i-frames / already dead). */
+  receiveHit(damage: number, dirX: number, dirZ: number, knockback = 4, reaction: HitReaction = 'flinch', element?: string): boolean {
     if (this.dead || this.invuln > 0 || !this.visible) return false;
     const reducedDamage = Math.max(0.01, damage * (1 - damageReduction(this.levelStats.def, this.progress.level)));
     const r = applyDamage(this.vitals, reducedDamage);
@@ -215,7 +227,18 @@ export class PlayerController implements NpcTarget {
     this.kz = dirZ * knockback;
     this.cancelAttack();
     this.caster.interrupt(); // GDD: trúng đòn ngắt niệm/giữ chiêu
-    this.fx.spawnText(`-${r.damage}`, new THREE.Vector3(this.position.x, this.position.y + HEIGHT + 0.3, this.position.z), 'kill');
+    this.tmpTextAt.set(this.position.x, this.position.y + HEIGHT + 0.3, this.position.z);
+    this.fx.spawnText(`-${r.damage}`, this.tmpTextAt, 'kill');
+    this.tmpHitAt.set(this.position.x, this.position.y + HEIGHT * 0.58, this.position.z);
+    this.tmpHitDir.set(dirX, 0.25, dirZ);
+    this.feel?.onHit({
+      kind: 'taken',
+      at: this.tmpHitAt,
+      dir: this.tmpHitDir,
+      damage: r.damage,
+      element,
+      viewerPos: this.position,
+    });
     if (r.killed) this.die();
     return true;
   }
@@ -454,6 +477,7 @@ export class PlayerController implements NpcTarget {
   private startAttack(idx: number): void {
     this.attackIdx = idx;
     this.attackTime = 0;
+    this.visualAttackTime = 0;
     this.hitResolved = false;
     this.queued = false;
     this.comboTimer = 0;
@@ -483,36 +507,57 @@ export class PlayerController implements NpcTarget {
   private resolveAttackHit(atk: AttackDef, now: number): void {
     // Heights on: a sword reaches a step up or down, not a player on a platform overhead (MELEE_VERTICAL_REACH)
     const origin = { x: this.position.x, z: this.position.z, y: this.position.y, height: HEIGHT };
-    const slashPos = new THREE.Vector3(this.position.x, this.position.y + 1.0, this.position.z);
-    this.fx.spawnSlash(slashPos, this.yaw, atk.range, atk.arc, atk.reaction === 'knockdown' ? 0xffb347 : 0xfff1c9);
+    this.tmpSlashPos.set(this.position.x, this.position.y + 1.0, this.position.z);
+    this.fx.spawnSlash(this.tmpSlashPos, this.yaw, atk.range, atk.arc, atk.reaction === 'knockdown' ? 0xffb347 : 0xfff1c9);
 
+    const isFinisher = this.attackIdx === BASIC_COMBO.length - 1;
     const hits = findHits(origin, this.yaw, atk, this.npcs.npcs);
     for (const t of hits) {
       const npc = t as Combatant;
       const dx = npc.x - origin.x;
       const dz = npc.z - origin.z;
       const d = Math.hypot(dx, dz) || 1;
+      const nx = dx / d;
+      const nz = dz / d;
       const dmg = computeDamage({
         base: scaleWeaponDamage(PLAYER_ATTACK, this.progress.level) * atk.damageMult,
         reduction: npc.reduction,
         elementMult: this.npcs.elementMult(npc, ''),
       });
-      const { result } = this.npcs.applyHit(npc, dmg, atk.reaction, dx / d, dz / d, atk.knockback, now, 'player');
+      const { result } = this.npcs.applyHit(npc, dmg, atk.reaction, nx, nz, atk.knockback, now, 'player');
       this.stats.hits++;
       this.stats.totalDamage += result.damage;
-      const at = new THREE.Vector3(npc.x, npc.y + npc.height + 0.1, npc.z);
-      this.fx.spawnText(String(result.damage), at, atk.reaction === 'knockdown' ? 'heavy' : 'normal');
+      this.tmpTextAt.set(npc.x, npc.y + npc.height + 0.1, npc.z);
+      this.fx.spawnText(String(result.damage), this.tmpTextAt, atk.reaction === 'knockdown' ? 'heavy' : 'normal');
       if (result.killed) {
         this.stats.kills++;
-        this.fx.spawnText('KO', at.clone().add(new THREE.Vector3(0, 0.45, 0)), 'kill');
+        this.tmpTextAt.y += 0.45;
+        this.fx.spawnText('KO', this.tmpTextAt, 'kill');
       }
+      const feelKind: HitFeelKind = result.killed
+        ? 'kill'
+        : isFinisher
+          ? 'finisher'
+          : atk.reaction === 'knockdown'
+            ? 'heavy'
+            : 'light';
+      this.tmpHitAt.set(npc.x - nx * npc.radius * 0.35, npc.y + npc.height * 0.58, npc.z - nz * npc.radius * 0.35);
+      this.tmpHitDir.set(nx, 0.25, nz);
+      this.feel?.onHit({
+        kind: feelKind,
+        at: this.tmpHitAt,
+        dir: this.tmpHitDir,
+        target: npc,
+        damage: result.damage,
+        viewerPos: this.position,
+      });
     }
   }
 
   update(dt: number, now: number, keys: ReadonlySet<string>): void {
     this.step(dt, now, keys);
     if (!this.visible) return;
-    this.model.setFlash(this.flash);
+    this.model.setFlash(this.feel?.suppressTargetFlash ? 0 : this.flash);
     this.model.animate(this.avatar, this.anim, { vy: this.vy, dodgeBack: this.dodgeBack, castHold: !!this.caster.activeSpell }, this.swordPivot.rotation);
   }
 
@@ -600,7 +645,10 @@ export class PlayerController implements NpcTarget {
       if (this.attackTime < atk.hitTime && !this.npcs.npcs.some((n) => n.alive && Math.hypot(n.x - this.position.x, n.z - this.position.z) < 1.1)) {
         this.tryMove(Math.sin(this.yaw) * 2.2 * dt, Math.cos(this.yaw) * 2.2 * dt);
       }
-      this.poseSword(this.attackIdx, this.attackTime / atk.duration);
+      // Presentation-only hit-stop freezes the visual swing pose without slowing attackTime / combo timers
+      const animScale = this.feel?.playerAnimScale ?? 1;
+      if (animScale > 0) this.visualAttackTime = this.attackTime;
+      this.poseSword(this.attackIdx, Math.min(1, this.visualAttackTime / atk.duration));
       if (this.attackTime >= atk.duration) {
         const last = this.attackIdx >= BASIC_COMBO.length - 1;
         if (this.queued && !last) {
@@ -682,10 +730,12 @@ export class PlayerController implements NpcTarget {
     this.applyVerticalStep(dt, keys.has('Space') && this.attackIdx < 0 ? JUMP_SPEED : 0);
 
     this.sync();
-    this.animationTime += dt;
+    const animScale = this.feel?.playerAnimScale ?? 1;
+    const animDt = dt * animScale;
+    this.animationTime += animDt;
     const action: HumanoidAction = this.previewAction ?? (this.attackIdx >= 0 ? 'attack' : this.recoveryTime > 0 ? 'rise' : this.caster.activeSpell || this.castAnim > 0 ? 'cast' : !this.grounded ? 'air' : (keys.has('ShiftLeft') || keys.has('ShiftRight')) && moving ? 'run' : moving ? 'walk' : 'idle');
     if (this.previewAction) this.previewClock += dt * 0.25;
-    this.animate({ dt: this.previewAction ? dt * 0.25 : dt, time: now, speed: this.previewAction ? (action === 'run' ? RUN_SPEED : action === 'walk' ? WALK_SPEED : 0) : this.walkAmount * (sprinting ? RUN_SPEED : WALK_SPEED), moving: this.previewAction ? action === 'walk' || action === 'run' : moving, grounded: true, action, actionTime: this.previewAction ? this.previewClock : action === 'rise' ? 0.9 - this.recoveryTime : this.attackTime, actionDuration: this.attackIdx >= 0 ? BASIC_COMBO[this.attackIdx].duration : action === 'rise' ? 0.9 : 0.8, attack: this.attackIdx >= 0 ? BASIC_COMBO[this.attackIdx] : BASIC_COMBO[0], attackIndex: this.attackIdx });
+    this.animate({ dt: this.previewAction ? dt * 0.25 : animDt, time: now, speed: this.previewAction ? (action === 'run' ? RUN_SPEED : action === 'walk' ? WALK_SPEED : 0) : this.walkAmount * (sprinting ? RUN_SPEED : WALK_SPEED), moving: this.previewAction ? action === 'walk' || action === 'run' : moving, grounded: true, action, actionTime: this.previewAction ? this.previewClock : action === 'rise' ? 0.9 - this.recoveryTime : this.visualAttackTime, actionDuration: this.attackIdx >= 0 ? BASIC_COMBO[this.attackIdx].duration : action === 'rise' ? 0.9 : 0.8, attack: this.attackIdx >= 0 ? BASIC_COMBO[this.attackIdx] : BASIC_COMBO[0], attackIndex: this.attackIdx });
   }
 
   /** Pose the hidden Humanoid and keep the state for the Suisui model. */
