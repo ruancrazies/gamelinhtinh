@@ -4,9 +4,12 @@
  */
 import assert from 'node:assert/strict';
 import {
+  createLoadout,
+  getSpellKeys,
   MANA,
   MAX_SPELL_TIER,
   MIN_SPELL_TIER,
+  SPELL_BAR_CONFIG,
   SPELL_BOOK,
   SPELL_POWER,
   SPELL_TIER_SCALING,
@@ -291,6 +294,31 @@ test('Cast spell: not enough mana blocks starting the chant; castSpeed shortens 
   near(fast.castDuration, 1.28, 1e-9, 'castSpeed shortens castDuration');
   run(fast, 1.3);
   assert.equal(fast.castReady, true);
+});
+
+test('Spell bar config supports 5-slot (default) and 7-slot (Q E R T F G V) loadouts without key conflicts', () => {
+  assert.equal(SPELL_BAR_CONFIG.slotCount, 5);
+  assert.deepEqual(getSpellKeys(5), ['KeyQ', 'KeyE', 'KeyR', 'KeyT', 'KeyF']);
+  assert.deepEqual(getSpellKeys(7), ['KeyQ', 'KeyE', 'KeyR', 'KeyT', 'KeyF', 'KeyG', 'KeyV']);
+
+  const reserved = new Set(['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'KeyI', 'KeyM', 'KeyC', 'KeyH', 'Tab']);
+  for (const key of getSpellKeys(7)) assert.ok(!reserved.has(key), `slot key ${key} collides with reserved key`);
+
+  const loadout5 = createLoadout(SPELL_BAR_CONFIG.defaultLoadout, 5);
+  assert.equal(loadout5.length, 5);
+  assert.equal(loadout5[4], 'luu_tinh_hoa');
+  const c5 = new SpellCaster(loadout5, 100);
+  assert.equal(c5.slots.length, 5);
+
+  const loadout7 = createLoadout(['hoa_cau', 'ma_luc_dan', 'phun_lua', 'dom_lua', 'luu_tinh_hoa', 'hoa_cau', 'ma_luc_dan'], 7);
+  assert.equal(loadout7.length, 7);
+  const c7 = new SpellCaster(loadout7, 100);
+  assert.equal(c7.slots.length, 7);
+  c7.press(5);
+  c7.press(6);
+  const evs = c7.update(0);
+  assert.equal(count(evs, 'cast'), 2);
+  near(c7.mana, 100 - 8 - 5, 1e-9, 'slots 6 & 7 fire and spend mana');
 });
 
 const target = (x: number, z: number): CombatTarget => ({ id: 't', x, z, radius: 0.4, alive: true });

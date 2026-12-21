@@ -11,7 +11,7 @@ import { meshLandmarks } from '@shared/meshLandmarks';
 import { carryOnMovingLandmark, moveHorizontal, stepVertical, supportHeight, supportSurface, type WalkerState } from '@shared/walkPhysics';
 import { lookPitchFromCamera, MUZZLE_FORWARD, MUZZLE_HEIGHT, PROJECTILE_AIM, solveAim, type AimSolution } from '@shared/aiming';
 import { applyDamage, BASIC_COMBO, computeDamage, findHits, MELEE_VERTICAL_REACH, PLAYER_COMBAT, verticalGap, type AttackDef, type HitReaction } from '@shared/combat';
-import { DEFAULT_LOADOUT, SpellCaster } from '@shared/spells';
+import { createLoadout, SPELL_BAR_CONFIG, SpellCaster } from '@shared/spells';
 import { addExp, EMPTY_STAT_MODIFIERS, levelUpRestore, normalizePlayerProgress, scaleWeaponDamage, statsAtLevel, type LevelUpResult, type PlayerProgress, type StatModifiers } from '@shared/leveling';
 import { Humanoid } from './Humanoid';
 import { HumanoidAnimator, type HumanoidAction, type HumanoidAnimationState } from './HumanoidAnimator';
@@ -130,7 +130,11 @@ export class PlayerController implements NpcTarget {
     this.progress = normalizePlayerProgress(initialProgress);
     const initialStats = this.levelStats;
     this.vitals.hp = this.vitals.maxHp = initialStats.maxHp;
-    this.caster = new SpellCaster(DEFAULT_LOADOUT, initialStats.maxMp, initialStats.cooldownReduction);
+    this.caster = new SpellCaster(
+      createLoadout(SPELL_BAR_CONFIG.defaultLoadout, SPELL_BAR_CONFIG.slotCount),
+      initialStats.maxMp,
+      initialStats.cooldownReduction,
+    );
     this.caster.setCastSpeed(initialStats.castSpeed);
     this.spells = new SpellSystem(npcs, colliders, fx, this.stats, () => this.levelStats);
     this.spells.worldSeed = seed;

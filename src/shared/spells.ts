@@ -246,11 +246,46 @@ export const SPELL_BOOK: Readonly<Record<string, SpellDef>> = {
   },
 };
 
-/** Default loadout for the prototype: slots Q E R T F. `null` = empty slot. */
-export const DEFAULT_LOADOUT: readonly (string | null)[] = ['hoa_cau', 'ma_luc_dan', 'phun_lua', 'dom_lua', 'luu_tinh_hoa'];
+/** Supported active spell-bar sizes (GDD Ch.4 "Ô chiêu": 5 default, 7 supported). */
+export type SpellSlotCount = 5 | 7;
 
-/** Keyboard codes of the 5 spell slots (GDD Ch.4 "Điều khiển"). */
-export const SPELL_KEYS: readonly string[] = ['KeyQ', 'KeyE', 'KeyR', 'KeyT', 'KeyF'];
+export interface SpellBarConfig {
+  /** Active slot count (default 5; change to 7 to enable slots 6–7). */
+  slotCount: SpellSlotCount;
+  /** Keyboard `event.code` per slot (slots 1–7: Q E R T F G V). */
+  keys: readonly string[];
+  /** Default spell IDs per slot (length covers all 7 slots). */
+  defaultLoadout: readonly (string | null)[];
+}
+
+/** Full 7-slot keyboard map (avoids 1–6, I, M, C, H, Tab, WASD, J, K, P). */
+export const ALL_SPELL_KEYS: readonly string[] = ['KeyQ', 'KeyE', 'KeyR', 'KeyT', 'KeyF', 'KeyG', 'KeyV'];
+
+/** Configurable spell bar layout read by keys, loadout, and HUD. */
+export const SPELL_BAR_CONFIG: SpellBarConfig = {
+  slotCount: 5,
+  keys: ALL_SPELL_KEYS,
+  defaultLoadout: ['hoa_cau', 'ma_luc_dan', 'phun_lua', 'dom_lua', 'luu_tinh_hoa', null, null],
+};
+
+/** Returns active keyboard codes for `slotCount` slots (defaults to `SPELL_BAR_CONFIG.slotCount`). */
+export function getSpellKeys(slotCount: SpellSlotCount = SPELL_BAR_CONFIG.slotCount): readonly string[] {
+  return SPELL_BAR_CONFIG.keys.slice(0, slotCount);
+}
+
+/** Builds a loadout array sized to `slotCount` slots (padding with `null` or truncating). */
+export function createLoadout(
+  ids: readonly (string | null)[] = SPELL_BAR_CONFIG.defaultLoadout,
+  slotCount: SpellSlotCount = SPELL_BAR_CONFIG.slotCount,
+): (string | null)[] {
+  return Array.from({ length: slotCount }, (_, i) => ids[i] ?? null);
+}
+
+/** Default active loadout derived from `SPELL_BAR_CONFIG`. */
+export const DEFAULT_LOADOUT: readonly (string | null)[] = createLoadout();
+
+/** Active keyboard codes derived from `SPELL_BAR_CONFIG`. */
+export const SPELL_KEYS: readonly string[] = getSpellKeys();
 
 /** Clamps a requested spell tier into [1..10] and (if `spell` is given) into [spell.tierMin..spell.tierMax]. */
 export function clampSpellTier(tier: number, spell?: Pick<SpellDef, 'tierMin' | 'tierMax'>): SpellTier {

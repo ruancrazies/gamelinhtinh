@@ -43,7 +43,7 @@ import { PlayerController } from './game/PlayerController';
 import { SuisuiAvatar } from './game/SuisuiAvatar';
 import { PlayerProgressStorage } from './game/PlayerProgressStorage';
 import { expLevelModifier } from '@shared/leveling';
-import { SPELL_KEYS, spellManaCostAtTier } from '@shared/spells';
+import { getSpellKeys, SPELL_BAR_CONFIG, spellManaCostAtTier } from '@shared/spells';
 import { REGIONS, RACE_START_REGION, type RegionId } from '@shared/regions';
 import { regionCenter } from '@shared/worldGrid';
 import { SEA_LEVEL, getMacroRegionAt, getRegionAt } from '@shared/worldTerrain';
@@ -640,6 +640,9 @@ renderer.domElement.addEventListener(
   { passive: false }
 );
 
+const activeSpellKeys = getSpellKeys(SPELL_BAR_CONFIG.slotCount);
+const activeSpellKeyLabels = activeSpellKeys.map((code) => code.replace('Key', '')).join(' ');
+
 // Quick bookmark switcher (1-9), Tab (Orbit <-> Fly), F1 (ToD), F2 (Wireframe), F3 (HUD), F4 (PNG)
 const todOrder: TimeOfDay[] = ['golden_hour', 'dawn', 'noon', 'sunset', 'twilight', 'dusk'];
 let todIdx = 0;
@@ -661,7 +664,7 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyJ' && !e.repeat) player.pressAttack();
     if (e.code === 'KeyK' && !e.repeat) player.pressDodge(keysDown);
-    const spellSlot = SPELL_KEYS.indexOf(e.code);
+    const spellSlot = activeSpellKeys.indexOf(e.code);
     if (spellSlot >= 0 && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
       e.preventDefault();
       player.pressSpell(spellSlot);
@@ -721,7 +724,7 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => {
   keysDown.delete(e.code);
   if (e.code === 'KeyJ') player.releaseAttack();
-  const spellSlot = SPELL_KEYS.indexOf(e.code);
+  const spellSlot = activeSpellKeys.indexOf(e.code);
   if (spellSlot >= 0) player.releaseSpell(spellSlot);
 });
 
@@ -849,7 +852,7 @@ const stBar = makeBar('#4cae6a');
 const mpBar = makeBar('#3d7be0');
 appEl.appendChild(vitalsBox);
 
-// Spell slots Q E R T F (GDD Ch.4 "Ô chiêu")
+// Configurable spell slots (GDD Ch.4 "Ô chiêu": 5 default, 7 supported via SPELL_BAR_CONFIG)
 const slotsBox = document.createElement('div');
 slotsBox.style.cssText =
   'position:fixed;bottom:52px;left:50%;transform:translateX(-50%);display:none;gap:6px;z-index:20;pointer-events:none;font-family:"Segoe UI",system-ui,sans-serif;color:#fff;';
@@ -858,7 +861,7 @@ interface SlotEl {
   name: HTMLDivElement;
   cd: HTMLDivElement;
 }
-const slotEls: SlotEl[] = SPELL_KEYS.map((code) => {
+const slotEls: SlotEl[] = activeSpellKeys.map((code) => {
   const box = document.createElement('div');
   box.style.cssText =
     'position:relative;width:64px;height:64px;background:rgba(18,22,42,0.8);border:2px solid rgba(255,255,255,0.25);border-radius:8px;overflow:hidden;text-align:center;';
@@ -1832,7 +1835,7 @@ function animate(): void {
     }
     const locked = document.pointerLockElement === renderer.domElement;
     playHint.textContent = locked
-      ? 'WASD: Di chuyển | Shift: Chạy | Space: Nhảy | Chuột trái / J: Đánh (3 đòn) | Chuột phải / K: Né | Q E R T F: Chiêu (giữ R phun, giữ T thắp lửa, giữ F niệm rồi thả) | Lăn chuột: Zoom | I: Túi đồ | H: Debug | P: Thoát | Esc: Nhả chuột'
+      ? `WASD: Di chuyển | Shift: Chạy | Space: Nhảy | Chuột trái / J: Đánh (3 đòn) | Chuột phải / K: Né | ${activeSpellKeyLabels}: Chiêu (giữ R phun, giữ T thắp lửa, giữ F niệm rồi thả) | Lăn chuột: Zoom | I: Túi đồ | H: Debug | P: Thoát | Esc: Nhả chuột`
       : 'Click vào màn hình để khóa chuột và điều khiển camera | P: Thoát chế độ chơi';
   }
   hudStats.textContent =
