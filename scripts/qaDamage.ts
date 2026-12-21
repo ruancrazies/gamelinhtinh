@@ -46,12 +46,34 @@ test('DEF < pre-DEF subtracts DEF flatly: result = preDef - DEF', () => {
   near(fractional.amount, 25.5, 1e-9, 'fractional flat DEF subtraction');
 });
 
-test('DEF >= pre-DEF returns exact 0, never negative and no minimum floor of 1', () => {
+test('DEF >= pre-DEF returns exact 0 with blocked=true, never negative and no minimum floor', () => {
   const exact = computeDamage({ base: 50, targetDef: 50 });
   assert.equal(exact.amount, 0);
+  assert.equal(exact.blocked, true);
   const higher = computeDamage({ base: 50, targetDef: 250 });
   assert.equal(higher.amount, 0);
+  assert.equal(higher.blocked, true);
   assert.ok(higher.amount >= 0 && !Object.is(higher.amount, -0), 'must not be negative');
+
+  // DEF < pre-DEF is not blocked
+  const pierced = computeDamage({ base: 50, targetDef: 49 });
+  assert.equal(pierced.amount, 1);
+  assert.equal(pierced.blocked, false);
+
+  // armorPenetration breaking through DEF clears blocked
+  const arPenPierced = computeDamage({ base: 100, targetDef: 100, armorPenetration: 0.30 });
+  near(arPenPierced.amount, 30, 1e-9, 'arPen breaks block');
+  assert.equal(arPenPierced.blocked, false);
+
+  // armorPenetration still insufficient keeps blocked=true
+  const arPenStillBlocked = computeDamage({ base: 50, targetDef: 100, armorPenetration: 0.30 });
+  assert.equal(arPenStillBlocked.amount, 0);
+  assert.equal(arPenStillBlocked.blocked, true);
+
+  // Zero pre-DEF damage (e.g. 0 base) is NOT marked blocked by DEF
+  const zeroBase = computeDamage({ base: 0, targetDef: 100 });
+  assert.equal(zeroBase.amount, 0);
+  assert.equal(zeroBase.blocked, false);
 });
 
 test('armorPenetration reduces effective DEF proportionally (e.g. 30%)', () => {
@@ -63,11 +85,13 @@ test('armorPenetration reduces effective DEF proportionally (e.g. 30%)', () => {
   near(fullPen.amount, 100, 1e-9, '100% armor penetration');
 });
 
-test('isDot completely ignores DEF regardless of how large DEF is', () => {
+test('isDot completely ignores DEF regardless of how large DEF is and is never blocked', () => {
   const dot = computeDamage({ base: 12.5, elementMult: 1.5, targetDef: 999999, isDot: true });
   near(dot.amount, 18.75, 1e-9, 'DoT ignores DEF');
+  assert.equal(dot.blocked, false);
   const nonDot = computeDamage({ base: 12.5, elementMult: 1.5, targetDef: 999999, isDot: false });
   assert.equal(nonDot.amount, 0);
+  assert.equal(nonDot.blocked, true);
 });
 
 test('Critical hits obey deterministic rand() and critChance 0 never crits', () => {

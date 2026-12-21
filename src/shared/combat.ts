@@ -112,6 +112,12 @@ export interface DamageOutput {
   amount: number;
   /** True when this hit landed as a critical strike. */
   isCrit: boolean;
+  /**
+   * True when effective DEF completely negated a non-DoT hit (preDef > 0 and effectiveDef >= preDef).
+   * Always false for DoT hits (which bypass DEF) and for 0-base/0-preDef hits.
+   * Lets server/client emit a "blocked hit" event cleanly.
+   */
+  blocked: boolean;
 }
 
 /**
@@ -156,6 +162,7 @@ export function computeDamage(input: DamageInput): DamageOutput {
 
   const model = input.model ?? DAMAGE_MODEL;
   let afterDef: number;
+  let blocked = false;
   if (input.isDot) {
     afterDef = preDef;
   } else if (model === 'legacyPercent') {
@@ -164,6 +171,7 @@ export function computeDamage(input: DamageInput): DamageOutput {
     afterDef = preDef * (1 - legacyPct);
   } else {
     afterDef = Math.max(preDef - effectiveDef, 0);
+    blocked = preDef > 0 && afterDef <= 0;
   }
 
   const reduction = input.reduction !== undefined && Number.isFinite(input.reduction)
@@ -171,7 +179,7 @@ export function computeDamage(input: DamageInput): DamageOutput {
     : 0;
   const rawAmount = afterDef * (1 - reduction);
   const amount = Number.isFinite(rawAmount) ? Math.max(0, rawAmount) : 0;
-  return { amount, isCrit };
+  return { amount, isCrit, blocked };
 }
 
 export interface CombatTarget {
