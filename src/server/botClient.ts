@@ -1,0 +1,204 @@
+/**
+ * Headless WebSocket bot client (`src/server/botClient.ts`).
+ * Speaks only the public `@shared/protocol` JSON messages (`join`, `input`, `leave`).
+ */
+import { WebSocket, type RawData } from 'ws';
+import type { InputFrame } from '@shared/playerSim';
+import {
+  parseServerMessage,
+  PROTOCOL_VERSION,
+  serializeMessage,
+  type ClientMessage,
+  type MonsterSnapshot,
+  type PlayerSnapshot,
+  type ServerGameEvent,
+  type SnapshotMessage,
+} from '@shared/protocol';
+
+export interface BotClientOptions {
+  readonly url: string;
+  readonly name?: string;
+}
+
+export class BotClient {
+  readonly url: string;
+  readonly name: string;
+
+  playerId: string | null = null;
+  seed = 0;
+  tickHz = 30;
+  snapshotHz = 15;
+  latestSnapshot: SnapshotMessage | null = null;
+  readonly events: ServerGameEvent[] = [];
+  snapshotCount = 0;
+  bytesReceived = 0;
+  seq = 0;
+
+  private ws: WebSocket | null = null;
+  private connectedAtMs = 0;
+
+  constructor(opts: BotClientOptions) {
+    this.url = opts.url;
+    this.name = opts.name ?? 'bot';
+  }
+
+  get isOpen(): boolean {
+    return this.ws !== null && this.ws.readyState === WebSocket.OPEN;
+  }
+
+  get bytesPerSec(): number {
+    if (this.connectedAtMs <= 0) return 0;
+    const sec = Math.max(0.001, (performance.now() - this.connectedAtMs) / 1000);
+    return this.bytesReceived / sec;
+  }
+
+  get selfSnapshot(): PlayerSnapshot | null {
+    if (!this.latestSnapshot || !this.playerId) return null;
+    return this.latestSnapshot.players.find((p) => p.id === this.playerId) ?? null;
+  }
+
+  async connect(timeoutMs = 5000): Promise<void> {
+    await new Promise<void>((resolve, reject) => {
+      const ws = new WebSocket(this.url);
+      this.ws = ws;
+      const timer = setTimeout(() => {
+        ws.terminate();
+        reject(new Error(`Bot ${this.name} connect timeout (${timeoutMs} ms)`));
+      }, timeoutMs);
+
+      ws.once('open', () => {
+        clearTimeout(timer);
+        this.connectedAtMs = performance.now();
+        resolve();
+      });
+      ws.once('error', (err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+      ws.on('message', (data: RawData) => this.handleMessage(data));
+    });
+  }
+
+  async join(timeoutMs = 5000): Promise<string> {
+    this.send({ v: PROTOCOL_VERSION, type: 'join', name: this.name });
+    await this.waitUntil(() => this.playerId !== null, timeoutMs, `Bot ${this.name} join ack`);
+    return this.playerId!;
+  }
+
+  send(msg: ClientMessage): void {
+    this.sendRaw(serializeMessage(msg));
+  }
+
+  sendRaw(payload: string): void {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    this.ws.send(payload);
+  }
+
+  sendInput(input: InputFrame): number {
+    const seq = ++this.seq;
+    this.send({ v: PROTOCOL_VERSION, type: 'input', seq, input });
+    return seq;
+  }
+
+  async leave(timeoutMs = 3000): Promise<void> {
+    if (!this.ws) return;
+    const ws = this.ws;
+    if (ws.readyState === WebSocket.CLOSED) return;
+    const closed = new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        ws.terminate();
+        resolve();
+      }, timeoutMs);
+      ws.once('close', () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+    if (ws.readyState === WebSocket.OPEN) {
+      this.send({ v: PROTOCOL_VERSION, type: 'leave' });
+    }
+    await closed;
+  }
+
+  disconnect(): void {
+    if (!this.ws) return;
+    try {
+      this.ws.close();
+    } catch {
+      // ignore
+    }
+    this.ws = null;
+  }
+
+  async waitUntil(predicate: () => boolean, timeoutMs = 10000, label = 'condition'): Promise<void> {
+    const deadline = performance.now() + timeoutMs;
+    while (!predicate()) {
+      if (performance.now() > deadline) {
+        throw new Error(`Timed out waiting for ${label} (${timeoutMs} ms)`);
+      }
+      await new Promise((r) => setTimeout(r, 15));
+    }
+  }
+
+  private handleMessage(data: RawData): void {
+    const raw = typeof data === 'string' ? data : data.toString('utf8');
+    this.bytesReceived += Buffer.byteLength(raw, 'utf8');
+    const parsed = parseServerMessage(raw);
+    if (!parsed.ok) return;
+    const msg = parsed.message;
+    if (msg.type === 'snapshot') {
+      this.latestSnapshot = msg;
+      this.snapshotCount++;
+    } else if (msg.type === 'event') {
+      for (const ev of msg.events) {
+        this.events.push(ev);
+        if (ev.kind === 'joined') {
+          this.playerId = ev.playerId;
+          this.seed = ev.seed;
+          this.tickHz = ev.tickHz;
+          this.snapshotHz = ev.snapshotHz;
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Simple deterministic combat/wander input builder for headless bots:
+ * walks toward `target` (if given) and attacks / fires slot 0 when in range.
+ */
+export function buildBotHunterInput(
+  self: PlayerSnapshot | null,
+  target: MonsterSnapshot | null,
+  tick: number,
+  orbitAngleOffset = 0,
+): InputFrame {
+  if (!self) {
+    return { moveX: 0, moveZ: 0, sprint: false, jump: false, camYaw: 0, camPitch: 0.25 };
+  }
+  if (!target || !target.alive) {
+    // Gentle patrol circle so bot stays active even when no monster is nearby
+    const camYaw = orbitAngleOffset + tick * 0.03;
+    return { moveX: 0, moveZ: -1, sprint: false, jump: false, camYaw, camPitch: 0.25 };
+  }
+  const dx = target.x - self.x;
+  const dz = target.z - self.z;
+  const dist = Math.hypot(dx, dz);
+  // PlayerSim forward from camYaw with moveZ = -1 is (-sin(camYaw), -cos(camYaw))
+  const camYaw = Math.atan2(-dx, -dz);
+  const inMelee = dist <= 2.3;
+  const inSpell = dist > 2.5 && dist <= 18;
+  const swing = inMelee && tick % 6 === 0;
+  const cast = inSpell && tick % 30 === 0;
+  return {
+    moveX: 0,
+    moveZ: inMelee ? 0 : -1,
+    sprint: dist > 6,
+    jump: false,
+    camYaw,
+    camPitch: 0.2,
+    attackPressed: swing,
+    attackReleased: swing,
+    spellPresses: cast ? [0] : undefined,
+  };
+}

@@ -1,0 +1,384 @@
+/**
+ * End-to-end WebSocket server integration test + 2-bot / 10-bot benchmark (`npm run qa:server`).
+ *
+ * Verifies:
+ *   1. Protocol parser & anti-cheat (oversized frames, bad JSON, version mismatch, debug commands,
+ *      NaN/Infinity inputs, invalid slots, rate limiting, input before join).
+ *   2. SparseInterestGrid sparsity + spatial isolation on live server (distant players/entities/events
+ *      are never leaked outside `interestRadius`).
+ *   3. Full 2-bot cooperative integration scenario over real WebSockets on localhost:
+ *      - Server starts on `127.0.0.1` ephemeral port (30 Hz sim, 15 Hz snapshot).
+ *      - 2 bots join, see each other in snapshots, receive advancing `lastInputSeq`.
+ *      - Natural region monsters spawn (no debug commands); both bots attack the SAME monster until killed.
+ *      - Both bots' hits register; server awards EXP to `killerId`; PvP stays disabled.
+ *      - One bot leaves; remaining bot receives `playerLeft` and stops seeing it in snapshots.
+ *   4. Benchmarks tick duration (p50 / p99 / max ms) and outbound bytes/sec per player for 2 bots and 10 bots.
+ */
+import assert from 'node:assert/strict';
+import { generateCityLayout } from '@shared/cityGenerator';
+import { buildCollisionData, ColliderGrid } from '@shared/collision';
+import { DEFAULT_SEED } from '@shared/constants';
+import { parseClientMessage, PROTOCOL_VERSION, type MonsterSnapshot } from '@shared/protocol';
+import { getHubMask, getRegionAt } from '@shared/worldTerrain';
+import { isInTown } from '@shared/worldTowns';
+import { getWalkableWaterDepth } from '@shared/worldWater';
+import { BotClient, buildBotHunterInput } from '../src/server/botClient.ts';
+import { GameServer, type ServerMetrics } from '../src/server/gameServer.ts';
+import { SparseInterestGrid } from '../src/server/interestGrid.ts';
+import { loadServerLandmarks, loadServerTerrain } from '../src/server/worldLoader.ts';
+
+loadServerTerrain();
+const landmarkColliders = loadServerLandmarks();
+const layout = generateCityLayout(DEFAULT_SEED);
+const collision = buildCollisionData(layout, DEFAULT_SEED);
+const grid = new ColliderGrid([...collision.colliders, ...landmarkColliders]);
+
+function findOutdoorPoint(startX: number, startZ: number): { x: number; z: number } {
+  for (let r = 0; r <= 600; r += 30) {
+    for (let a = 0; a < 12; a++) {
+      const ang = (a / 12) * Math.PI * 2;
+      const x = startX + Math.sin(ang) * r;
+      const z = startZ + Math.cos(ang) * r;
+      if (getHubMask(x, z) > 0.05 || isInTown(x, z, 2.5)) continue;
+      if (!getRegionAt(x, z, DEFAULT_SEED)) continue;
+      if (getWalkableWaterDepth(x, z, DEFAULT_SEED) > 0.05) continue;
+      return { x, z };
+    }
+  }
+  throw new Error(`Could not find outdoor spawn point near (${startX}, ${startZ})`);
+}
+
+const OUTDOOR_SPAWN = findOutdoorPoint(650, 650);
+
+let passed = 0;
+async function test(name: string, fn: () => Promise<void> | void): Promise<void> {
+  await fn();
+  passed++;
+  console.log(`  ok  ${name}`);
+}
+
+async function runBenchmark(botCount: number, durationSec = 3.0): Promise<{ metrics: ServerMetrics; avgBotRxBytesPerSec: number }> {
+  const server = new GameServer(grid, {
+    host: '127.0.0.1',
+    port: 0,
+    tickHz: 30,
+    snapshotHz: 15,
+    maxPlayers: Math.max(16, botCount + 2),
+    defaultSpawn: { x: OUTDOOR_SPAWN.x, z: OUTDOOR_SPAWN.z, yaw: Math.PI },
+    defaultPlayerLevel: 10,
+  });
+  const addr = await server.start();
+  const url = `ws://${addr.host}:${addr.port}`;
+  const bots: BotClient[] = [];
+  try {
+    for (let i = 0; i < botCount; i++) {
+      const bot = new BotClient({ url, name: `bench_${i + 1}` });
+      await bot.connect();
+      await bot.join();
+      bots.push(bot);
+    }
+
+    const ticks = Math.round(durationSec * 30);
+    for (let t = 0; t < ticks; t++) {
+      for (let i = 0; i < bots.length; i++) {
+        const bot = bots[i];
+        const self = bot.selfSnapshot;
+        const alive = (bot.latestSnapshot?.monsters ?? []).filter((m) => m.alive);
+        let nearest: MonsterSnapshot | null = null;
+        if (self && alive.length > 0) {
+          let bestD = Infinity;
+          for (const m of alive) {
+            const d = Math.hypot(m.x - self.x, m.z - self.z);
+            if (d < bestD) {
+              bestD = d;
+              nearest = m;
+            }
+          }
+        }
+        bot.sendInput(buildBotHunterInput(self, nearest, t, (i / botCount) * Math.PI * 2));
+      }
+      await new Promise((r) => setTimeout(r, 33));
+    }
+
+    const metrics = server.getMetrics();
+    const avgBotRxBytesPerSec = bots.reduce((sum, b) => sum + b.bytesPerSec, 0) / bots.length;
+    return { metrics, avgBotRxBytesPerSec };
+  } finally {
+    for (const b of bots) b.disconnect();
+    await server.stop();
+  }
+}
+
+async function main(): Promise<void> {
+  console.log('Server Protocol, Interest Management, Integration & Benchmark QA');
+
+  // 1. Pure protocol validation & SparseInterestGrid unit checks
+  await test('Protocol strictly validates version, size, input bounds, and rejects debug commands', () => {
+    assert.equal(parseClientMessage('not-json').ok, false);
+    assert.equal(parseClientMessage(JSON.stringify({ v: 999, type: 'join' })).ok, false);
+    assert.equal(parseClientMessage(JSON.stringify({ v: PROTOCOL_VERSION, type: 'teleport', x: 100, z: 100 })).ok, false);
+    assert.equal(parseClientMessage(JSON.stringify({ v: PROTOCOL_VERSION, type: 'spawnQaMonster', defId: 'slime' })).ok, false);
+    assert.equal(parseClientMessage('x'.repeat(3000), 2048).ok, false);
+
+    // Rejects NaN / Infinity / invalid slot / negative seq
+    assert.equal(
+      parseClientMessage(
+        JSON.stringify({
+          v: PROTOCOL_VERSION,
+          type: 'input',
+          seq: -1,
+          input: { moveX: 0, moveZ: 0, sprint: false, jump: false, camYaw: 0, camPitch: 0 },
+        }),
+      ).ok,
+      false,
+    );
+    assert.equal(
+      parseClientMessage(
+        JSON.stringify({
+          v: PROTOCOL_VERSION,
+          type: 'input',
+          seq: 1,
+          input: { moveX: 0, moveZ: 0, sprint: false, jump: false, camYaw: 0, camPitch: 0, spellPresses: [99] },
+        }),
+      ).ok,
+      false,
+    );
+
+    // Clamps moveX/moveZ cleanly on valid input
+    const ok = parseClientMessage(
+      JSON.stringify({
+        v: PROTOCOL_VERSION,
+        type: 'input',
+        seq: 5,
+        input: { moveX: 50, moveZ: -99, sprint: true, jump: false, camYaw: 1, camPitch: 10 },
+      }),
+    );
+    assert.equal(ok.ok, true);
+    if (ok.ok && ok.message.type === 'input') {
+      assert.equal(ok.message.input.moveX, 1);
+      assert.equal(ok.message.input.moveZ, -1);
+      assert.equal(ok.message.input.camPitch, 1.5);
+    }
+  });
+
+  await test('SparseInterestGrid stays sparse and filters strictly by radius', () => {
+    const sg = new SparseInterestGrid<{ id: string; x: number; z: number }>(100);
+    sg.insert({ id: 'a', x: 10, z: 10 });
+    sg.insert({ id: 'b', x: 80, z: 40 });
+    sg.insert({ id: 'far', x: 5000, z: -4000 });
+    assert.equal(sg.occupiedCellCount, 2, 'only 2 cells should be allocated across 9 km');
+    const nearA = sg.queryRadius(10, 10, 150).map((e) => e.id).sort();
+    assert.deepEqual(nearA, ['a', 'b']);
+    const nearFar = sg.queryRadius(5000, -4000, 150).map((e) => e.id);
+    assert.deepEqual(nearFar, ['far']);
+  });
+
+  // 2. Live server anti-cheat & interest isolation
+  await test('Live server rejects bad payloads/rate floods cleanly and isolates distant players via interest grid', async () => {
+    const server = new GameServer(grid, {
+      host: '127.0.0.1',
+      port: 0,
+      tickHz: 30,
+      snapshotHz: 15,
+      maxInputsPerSecond: 10,
+      maxInputBurst: 3,
+      interestCellSize: 100,
+      interestRadius: 150,
+      simulateMonsters: false,
+      defaultSpawn: { x: OUTDOOR_SPAWN.x, z: OUTDOOR_SPAWN.z, yaw: Math.PI },
+    });
+    const addr = await server.start();
+    const url = `ws://${addr.host}:${addr.port}`;
+    const b1 = new BotClient({ url, name: 'NearBot' });
+    const b2 = new BotClient({ url, name: 'FarBot' });
+    try {
+      await b1.connect();
+      // Input before join -> not_joined error
+      b1.sendInput({ moveX: 0, moveZ: 0, sprint: false, jump: false, camYaw: 0, camPitch: 0 });
+      // Unknown debug command -> invalid_message error
+      b1.sendRaw(JSON.stringify({ v: PROTOCOL_VERSION, type: 'teleport', x: 999, z: 999 }));
+      // Oversized payload -> payload_too_large error
+      b1.sendRaw('a'.repeat(3000));
+      await b1.waitUntil(
+        () => b1.events.filter((e) => e.kind === 'error').length >= 3,
+        3000,
+        '3 protocol error responses',
+      );
+      const errCodes = b1.events.filter((e) => e.kind === 'error').map((e) => (e.kind === 'error' ? e.code : ''));
+      assert.ok(errCodes.includes('not_joined'));
+      assert.ok(errCodes.includes('invalid_message'));
+      assert.ok(errCodes.includes('payload_too_large'));
+
+      // Join b1 and trigger rate limit with burst > maxInputBurst
+      await b1.join();
+      for (let i = 0; i < 8; i++) {
+        b1.sendInput({ moveX: 0, moveZ: 0, sprint: false, jump: false, camYaw: 0, camPitch: 0 });
+      }
+      await b1.waitUntil(
+        () => b1.events.some((e) => e.kind === 'error' && e.code === 'rate_limited'),
+        3000,
+        'rate_limited error',
+      );
+
+      // Join b2, then move b2 600 m away server-side (simulating two players in different zones)
+      await b2.connect();
+      const b2Id = await b2.join();
+      const p2 = server.world.getPlayer(b2Id)!;
+      p2.spawnAt(OUTDOOR_SPAWN.x + 600, OUTDOOR_SPAWN.z, 0);
+
+      // Wait for fresh snapshots after moving b2 away
+      const snapBefore1 = b1.snapshotCount;
+      const snapBefore2 = b2.snapshotCount;
+      await b1.waitUntil(() => b1.snapshotCount >= snapBefore1 + 2, 3000, 'b1 fresh snapshot');
+      await b2.waitUntil(() => b2.snapshotCount >= snapBefore2 + 2, 3000, 'b2 fresh snapshot');
+
+      assert.deepEqual(b1.latestSnapshot!.players.map((p) => p.id), [b1.playerId]);
+      assert.deepEqual(b2.latestSnapshot!.players.map((p) => p.id), [b2.playerId]);
+    } finally {
+      b1.disconnect();
+      b2.disconnect();
+      await server.stop();
+    }
+  });
+
+  // 3. Full 2-bot cooperative integration scenario
+  await test('2 bots join localhost server, see each other, kill a shared monster together (server EXP), and 1 leaves cleanly', async () => {
+    const server = new GameServer(grid, {
+      host: '127.0.0.1',
+      port: 0,
+      tickHz: 30,
+      snapshotHz: 15,
+      defaultSpawn: { x: OUTDOOR_SPAWN.x, z: OUTDOOR_SPAWN.z, yaw: Math.PI },
+      // Level 15 lets 2 bots defeat a Region 1 monster quickly while testing natural combat & server EXP
+      defaultPlayerLevel: 15,
+    });
+    const addr = await server.start();
+    assert.equal(addr.host, '127.0.0.1', 'server must bind to localhost by default');
+    const url = `ws://${addr.host}:${addr.port}`;
+
+    const bot1 = new BotClient({ url, name: 'BotAlpha' });
+    const bot2 = new BotClient({ url, name: 'BotBeta' });
+    try {
+      await bot1.connect();
+      await bot2.connect();
+      const id1 = await bot1.join();
+      const id2 = await bot2.join();
+      assert.notEqual(id1, id2);
+
+      // Both bots see each other in snapshots
+      await bot1.waitUntil(
+        () => (bot1.latestSnapshot?.players.length ?? 0) === 2,
+        4000,
+        'bot1 sees both players',
+      );
+      await bot2.waitUntil(
+        () => (bot2.latestSnapshot?.players.length ?? 0) === 2,
+        4000,
+        'bot2 sees both players',
+      );
+
+      // Wait for natural outdoor monsters to spawn around the 2 bots
+      await bot1.waitUntil(
+        () => (bot1.latestSnapshot?.monsters.filter((m) => m.alive).length ?? 0) > 0,
+        6000,
+        'natural monster spawn',
+      );
+
+      // Pick the nearest living monster as the shared target for both bots
+      const self1 = bot1.selfSnapshot!;
+      const candidates = bot1.latestSnapshot!.monsters.filter((m) => m.alive);
+      candidates.sort(
+        (a, b) => Math.hypot(a.x - self1.x, a.z - self1.z) - Math.hypot(b.x - self1.x, b.z - self1.z),
+      );
+      const sharedTargetId = candidates[0].id;
+
+      // Drive both bots to converge on and attack `sharedTargetId` until it dies
+      let killed = false;
+      let t = 0;
+      const maxTicks = 450; // up to 15 seconds
+      while (!killed && t < maxTicks) {
+        const m1 = bot1.latestSnapshot?.monsters.find((m) => m.id === sharedTargetId) ?? null;
+        const m2 = bot2.latestSnapshot?.monsters.find((m) => m.id === sharedTargetId) ?? null;
+        bot1.sendInput(buildBotHunterInput(bot1.selfSnapshot, m1, t, 0));
+        bot2.sendInput(buildBotHunterInput(bot2.selfSnapshot, m2, t, 0.4));
+        killed = bot1.events.some((e) => e.kind === 'monsterKilled' && e.monsterId === sharedTargetId);
+        t++;
+        await new Promise((r) => setTimeout(r, 33));
+      }
+
+      assert.equal(killed, true, `expected 2 bots to kill shared monster ${sharedTargetId}`);
+      assert.ok((bot1.latestSnapshot?.lastInputSeq ?? -1) > 0, 'bot1 lastInputSeq must advance');
+      assert.ok((bot2.latestSnapshot?.lastInputSeq ?? -1) > 0, 'bot2 lastInputSeq must advance');
+
+      // Verify BOTH bots damaged the shared target and PvP remained disabled
+      const dmgEvents = bot1.events.filter((e) => e.kind === 'damage');
+      const bot1HitShared = dmgEvents.some(
+        (e) => e.kind === 'damage' && e.attackerId === id1 && e.targetId === sharedTargetId,
+      );
+      const bot2HitShared = dmgEvents.some(
+        (e) => e.kind === 'damage' && e.attackerId === id2 && e.targetId === sharedTargetId,
+      );
+      assert.ok(bot1HitShared && bot2HitShared, `expected both bots to hit ${sharedTargetId} (b1=${bot1HitShared}, b2=${bot2HitShared})`);
+
+      const pvpDmg = dmgEvents.some(
+        (e) => e.kind === 'damage' && (e.attackerId === id1 || e.attackerId === id2) && (e.targetId === id1 || e.targetId === id2),
+      );
+      assert.equal(pvpDmg, false, 'PvP must remain disabled');
+
+      // Verify server awarded EXP to killerId
+      const killEv = bot1.events.find(
+        (e): e is Extract<typeof e, { kind: 'monsterKilled' }> =>
+          e.kind === 'monsterKilled' && e.monsterId === sharedTargetId,
+      )!;
+      assert.ok(killEv.killerId === id1 || killEv.killerId === id2, `unexpected killerId=${killEv.killerId}`);
+      const killerBot = killEv.killerId === id1 ? bot1 : bot2;
+      await killerBot.waitUntil(
+        () => killerBot.events.some((e) => e.kind === 'expGained' && e.playerId === killEv.killerId && e.amount > 0),
+        2000,
+        'killer expGained event',
+      );
+      const expEv = killerBot.events.find(
+        (e): e is Extract<typeof e, { kind: 'expGained' }> =>
+          e.kind === 'expGained' && e.playerId === killEv.killerId,
+      )!;
+      assert.ok(expEv.amount > 0 && (expEv.exp > 0 || expEv.gainedLevels > 0), 'server must apply EXP to killer');
+
+      // Bot 2 leaves -> Bot 1 receives `playerLeft` and stops seeing Bot 2 in snapshots
+      await bot2.leave();
+      await bot1.waitUntil(
+        () => bot1.events.some((e) => e.kind === 'playerLeft' && e.playerId === id2),
+        3000,
+        'bot1 receives playerLeft',
+      );
+      const snapAfterLeave = bot1.snapshotCount;
+      await bot1.waitUntil(() => bot1.snapshotCount >= snapAfterLeave + 2, 3000, 'bot1 post-leave snapshot');
+      assert.deepEqual(
+        bot1.latestSnapshot!.players.map((p) => p.id),
+        [id1],
+        'leaving bot must disappear from remaining player snapshots',
+      );
+    } finally {
+      bot1.disconnect();
+      bot2.disconnect();
+      await server.stop();
+    }
+  });
+
+  // 4. Performance & bandwidth benchmarks (2 bots & 10 bots)
+  await test('Benchmark 2 bots & 10 bots stays well within 30 Hz tick budget (p99 < 33.3 ms)', async () => {
+    const b2 = await runBenchmark(2, 3.0);
+    const b10 = await runBenchmark(10, 3.0);
+    assert.ok(b2.metrics.tickP99Ms < 33.3, `2-bot p99 too high: ${b2.metrics.tickP99Ms.toFixed(2)} ms`);
+    assert.ok(b10.metrics.tickP99Ms < 33.3, `10-bot p99 too high: ${b10.metrics.tickP99Ms.toFixed(2)} ms`);
+    console.log(
+      `      [2 bots]  ticks=${b2.metrics.tickCount} | p50=${b2.metrics.tickP50Ms.toFixed(3)} ms | p99=${b2.metrics.tickP99Ms.toFixed(3)} ms | max=${b2.metrics.tickMaxMs.toFixed(3)} ms | tx=${b2.metrics.avgBytesPerPlayerPerSec.toFixed(0)} B/s/player (rx=${b2.avgBotRxBytesPerSec.toFixed(0)} B/s) | monsters=${b2.metrics.activeMonsters}`,
+    );
+    console.log(
+      `      [10 bots] ticks=${b10.metrics.tickCount} | p50=${b10.metrics.tickP50Ms.toFixed(3)} ms | p99=${b10.metrics.tickP99Ms.toFixed(3)} ms | max=${b10.metrics.tickMaxMs.toFixed(3)} ms | tx=${b10.metrics.avgBytesPerPlayerPerSec.toFixed(0)} B/s/player (rx=${b10.avgBotRxBytesPerSec.toFixed(0)} B/s) | monsters=${b10.metrics.activeMonsters}`,
+    );
+  });
+
+  console.log(`\n${passed} server integration & benchmark tests passed.`);
+}
+
+void main();

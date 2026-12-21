@@ -41,3 +41,6 @@ jobs:
 
       - name: Damage formula & PvP QA
         run: npm run qa:damage
+
+      - name: Server integration & bot QA
+        run: npm run qa:server
