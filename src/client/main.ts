@@ -67,6 +67,7 @@ import { FLOATING_ISLAND_ID, islandPose } from '@shared/floatingIsland';
 import { RegionBanner, WorldMapUI } from './ui/WorldMapUI';
 import { ProgressDebugPanel, ProgressHud } from './ui/ProgressUI';
 import { OnlineSession, type OnlineStatus } from './net/OnlineSession';
+import { OnlineWorldView } from './net/OnlineWorldView';
 import { SHOT_BOOKMARKS, getShotBookmark, resolveShotPose, resolveShotXZ, type ShotBookmark } from './qa/shotBookmarks';
 import { getGpuInfo, measureFramePerformance } from './qa/perfProbe';
 
@@ -440,12 +441,17 @@ const progressDebug = new ProgressDebugPanel(appEl, {
   getProgress: () => player.progress,
   getLifetimeExp: () => inventory.exp,
   setLevel: (level) => {
+    if (isOnlineMode) return;
     player.setLevel(level);
     progressStorage.saveNow();
     progressHud.update(player.progress);
   },
-  addExp: (amount) => applyPlayerExperience(amount),
+  addExp: (amount) => {
+    if (isOnlineMode) return;
+    applyPlayerExperience(amount);
+  },
   reset: () => {
+    if (isOnlineMode) return;
     player.resetProgress();
     progressStorage.saveNow();
     progressHud.update(player.progress);
@@ -468,6 +474,7 @@ player.respawn.yaw = spawns.spawns[1].rotationY;
 scene.add(player.avatar.group);
 scene.add(player.spells.group);
 player.onDeath = (x, _y, z) => {
+  if (isOnlineMode) return;
   const lost = inventory.takeDroppable();
   droppedBags.drop(x, z, lost);
   if (lost.length) combatFx.spawnText('Túi đồ đã rơi tại chỗ!', new THREE.Vector3(x, player.position.y + 2.6, z), 'kill');
@@ -1651,6 +1658,10 @@ async function teleportToRegion(id: RegionId): Promise<void> {
 
 const worldMap = new WorldMapUI(appEl, {
   onTeleport: (id) => {
+    if (isOnlineMode) {
+      combatFx.spawnText('Không dịch chuyển tự do ở chế độ online', new THREE.Vector3(player.position.x, player.position.y + 2.4, player.position.z), 'normal');
+      return;
+    }
     void teleportToRegion(id);
   },
   getViewer: () => {
@@ -1712,10 +1723,14 @@ const miniMap = new MiniMap(appEl, seed, [...layout.buildings, ...TOWNS.flatMap(
   viewer: () => worldMap.viewer(),
   markers: () => {
     const out: MiniMapMarker[] = [];
-    for (const m of monsters.monsters) if (m.alive) out.push({ x: m.x, z: m.z, kind: m.isBoss ? 'boss' : 'monster' });
+    if (onlineWorldView) {
+      for (const mk of onlineWorldView.getMiniMapMarkers()) out.push(mk);
+    } else {
+      for (const m of monsters.monsters) if (m.alive) out.push({ x: m.x, z: m.z, kind: m.isBoss ? 'boss' : 'monster' });
+      for (const b of droppedBags.positions) out.push({ x: b.x, z: b.z, kind: 'bag' });
+    }
     for (const n of npcs.npcs) if (n.alive) out.push({ x: n.x, z: n.z, kind: 'npc' });
     for (const n of townPeople.npcs) if (n.alive) out.push({ x: n.x, z: n.z, kind: 'npc' });
-    for (const b of droppedBags.positions) out.push({ x: b.x, z: b.z, kind: 'bag' });
     return out;
   },
   islandView: () => {
@@ -1797,26 +1812,57 @@ post.beforeRender = () => {
   lightBudget.update();
 };
 
-// --- Online mode (?server=<ws-url>): 30 Hz input, local prediction, reconciliation ---
+// --- Online mode (?server=<ws-url>): 30 Hz input, local prediction, reconciliation, remote view ---
 let onlineBanner: HTMLDivElement | null = null;
+let onlineBannerMsg: HTMLSpanElement | null = null;
+let onlineReconnectBtn: HTMLButtonElement | null = null;
 function updateOnlineBanner(status: OnlineStatus, detail: string): void {
   if (!onlineBanner) {
     onlineBanner = document.createElement('div');
     onlineBanner.style.cssText =
-      'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:35;pointer-events:none;' +
-      "padding:8px 16px;border-radius:8px;font:600 13px 'Segoe UI',system-ui,sans-serif;" +
-      'background:rgba(15,20,32,0.88);border:1px solid rgba(255,255,255,0.22);color:#fff;box-shadow:0 4px 16px rgba(0,0,0,0.45);';
+      'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:35;display:flex;align-items:center;gap:12px;' +
+      "padding:10px 18px;border-radius:8px;font:600 13px 'Segoe UI',system-ui,sans-serif;" +
+      'background:rgba(15,20,32,0.9);border:1px solid rgba(255,255,255,0.25);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,0.5);';
+    onlineBannerMsg = document.createElement('span');
+    onlineReconnectBtn = document.createElement('button');
+    onlineReconnectBtn.textContent = 'Kết nối lại';
+    onlineReconnectBtn.style.cssText =
+      'padding:4px 10px;border-radius:5px;border:1px solid rgba(255,255,255,0.35);background:rgba(255,255,255,0.14);color:#fff;cursor:pointer;font:600 12px inherit;display:none;';
+    onlineReconnectBtn.addEventListener('click', () => window.location.reload());
+    onlineBanner.append(onlineBannerMsg, onlineReconnectBtn);
     appEl.appendChild(onlineBanner);
   }
   if (status === 'connected') {
     onlineBanner.style.display = 'none';
   } else {
-    onlineBanner.style.display = 'block';
-    onlineBanner.style.borderColor = status === 'connecting' ? 'rgba(255,210,122,0.5)' : 'rgba(255,95,85,0.8)';
-    onlineBanner.style.background = status === 'connecting' ? 'rgba(15,20,32,0.88)' : 'rgba(72,18,18,0.92)';
-    onlineBanner.textContent = detail;
+    const failed = status === 'disconnected' || status === 'error';
+    onlineBanner.style.display = 'flex';
+    onlineBanner.style.borderColor = failed ? 'rgba(255,95,85,0.85)' : 'rgba(255,210,122,0.55)';
+    onlineBanner.style.background = failed ? 'rgba(82,18,18,0.94)' : 'rgba(15,20,32,0.9)';
+    if (onlineBannerMsg) onlineBannerMsg.textContent = detail;
+    if (onlineReconnectBtn) onlineReconnectBtn.style.display = failed ? 'inline-block' : 'none';
   }
 }
+
+const onlineWorldView: OnlineWorldView | null = isOnlineMode
+  ? new OnlineWorldView(appEl, combatFx, combatFeel, {
+      onSelfExpGained: (ev) => {
+        inventory.addExp(ev.amount);
+        progressHud.update(player.progress);
+        if (ev.gainedLevels > 0) progressHud.showLevelUp(ev.level);
+        refreshProgressDebug();
+      },
+      onSelfLoot: (loot) => {
+        inventory.add(loot);
+      },
+      onSelfDamageStat: (dealt, killed, isDot) => {
+        if (!isDot) player.stats.hits++;
+        player.stats.totalDamage += dealt;
+        if (killed) player.stats.kills++;
+      },
+    })
+  : null;
+if (onlineWorldView) scene.add(onlineWorldView.group);
 
 const onlineSession: OnlineSession | null = urlServerParam
   ? new OnlineSession({
@@ -1912,6 +1958,7 @@ function animate(): void {
       onlineSession.visualOffsetY,
       onlineSession.visualOffsetZ,
     );
+    onlineWorldView?.update(safeDt, elapsed, camera, onlineSession);
   } else {
     npcs.update(safeDt, elapsed, camera, player);
     townPeople.update(safeDt, elapsed, camera, player, true, isNight);
@@ -1975,7 +2022,13 @@ function animate(): void {
     const placeLabel = isPlayerOnFloatingIsland()
       ? 'Nghịch Thiên thành'
       : (zone?.hudLabel ?? (currentRegion ? REGIONS[currentRegion].name : 'Biển cả'));
-    playTag = ` | ${placeLabel} | Combo: ${player.comboStep}/3 | Hit: ${s.hits} | Dmg: ${Math.round(s.totalDamage)} | KO: ${s.kills} | EXP: ${inventory.exp} | Quái: ${monsters.monsters.filter((m) => m.alive).length}`;
+    const monsterCountHud = onlineWorldView
+      ? onlineWorldView.monsterCount
+      : monsters.monsters.filter((m) => m.alive).length;
+    const onlineTag = onlineSession
+      ? ` | ONLINE (${onlineSession.playerId ?? '...'}, +${onlineWorldView?.remotePlayerCount ?? 0} người)`
+      : '';
+    playTag = ` | ${placeLabel}${onlineTag} | Combo: ${player.comboStep}/3 | Hit: ${s.hits} | Dmg: ${Math.round(s.totalDamage)} | KO: ${s.kills} | EXP: ${inventory.exp} | Quái: ${monsterCountHud}`;
     progressHud.update(player.progress);
     hpBar.fill.style.width = `${(player.vitals.hp / player.vitals.maxHp) * 100}%`;
     hpBar.label.textContent = `HP ${Math.ceil(player.vitals.hp)} / ${player.vitals.maxHp}`;
