@@ -21,8 +21,11 @@ import {
 import { TERRAIN_BOUNDS } from '@shared/worldGrid';
 import { getWaterSurfaceHeight, isDeepWater } from '@shared/worldWater';
 import { TownBrain, type BrainHost, type TownNpc } from '@shared/townBrain';
-import { TOWNS, townWaypoints } from '@shared/worldTowns';
+import { MonsterSim, type MonsterPlayerTarget, type MonsterSimEvent } from '@shared/monsterSim';
+import { getHubMask, getRegionAt } from '@shared/worldTerrain';
+import { isInTown, TOWNS, townWaypoints } from '@shared/worldTowns';
 import { townLife } from '@shared/worldTownLife';
+import { getWalkableWaterDepth } from '@shared/worldWater';
 import { loadServerLandmarks, loadServerTerrain } from './worldLoader.ts';
 
 const TICK_HZ = 30;
@@ -131,7 +134,68 @@ for (let i = 0; i < 60; i++) {
 }
 assert.ok(Number.isFinite(headlessNpc.x) && Number.isFinite(headlessNpc.z), 'TownBrain NPC position must stay finite');
 
+// 5. Verify MonsterSim runs headlessly with 2 mock players and deterministic player-order independence
+function findOutdoorPoint(startX: number, startZ: number): { x: number; y: number; z: number } {
+  for (let r = 0; r <= 600; r += 30) {
+    for (let a = 0; a < 12; a++) {
+      const ang = (a / 12) * Math.PI * 2;
+      const x = startX + Math.sin(ang) * r;
+      const z = startZ + Math.cos(ang) * r;
+      if (getHubMask(x, z) > 0.05 || isInTown(x, z, 2.5)) continue;
+      const reg = getRegionAt(x, z, DEFAULT_SEED);
+      if (!reg) continue;
+      if (getWalkableWaterDepth(x, z, DEFAULT_SEED) > 0.05) continue;
+      return { x, y: getWalkableSurfaceHeight(x, z, DEFAULT_SEED), z };
+    }
+  }
+  throw new Error(`Could not find valid outdoor land point near (${startX}, ${startZ})`);
+}
+
+const pt1 = findOutdoorPoint(650, 650);
+const pt2 = findOutdoorPoint(920, 650);
+const makeMockPlayers = (): [MonsterPlayerTarget, MonsterPlayerTarget] => [
+  { id: 'player_1', x: pt1.x, y: pt1.y, z: pt1.z, radius: RADIUS, height: HEIGHT, alive: true, defense: lv1.def },
+  { id: 'player_2', x: pt2.x, y: pt2.y, z: pt2.z, radius: RADIUS, height: HEIGHT, alive: true, defense: lv1.def },
+];
+
+const simA = new MonsterSim(DEFAULT_SEED, grid);
+const simB = new MonsterSim(DEFAULT_SEED, grid);
+const [p1A, p2A] = makeMockPlayers();
+const [p1B, p2B] = makeMockPlayers();
+
+let spawnedCount = 0;
+let killedEvents: Extract<MonsterSimEvent, { type: 'monsterKilled' }>[] = [];
+const monsterSteps = 240; // 8 seconds @ 30 Hz
+for (let i = 0; i < monsterSteps; i++) {
+  const now = i * DT;
+  // Pass players in opposite array orders to verify deterministic internal sorting
+  const evsA = simA.step(DT, now, [p1A, p2A], false, true);
+  const evsB = simB.step(DT, now, [p2B, p1B], false, true);
+  for (const ev of evsA) if (ev.type === 'monsterSpawned') spawnedCount++;
+  assert.equal(simA.stateHash(), simB.stateHash(), `MonsterSim diverged at step ${i} for reversed player array order`);
+  assert.equal(evsA.length, evsB.length, `MonsterSim event count diverged at step ${i}`);
+}
+assert.ok(simA.monsters.length > 0 && spawnedCount > 0, 'MonsterSim must spawn monsters around the 2 mock players');
+const nearP1 = simA.monsters.filter((m) => Math.hypot(m.x - p1A.x, m.z - p1A.z) < 130).length;
+const nearP2 = simA.monsters.filter((m) => Math.hypot(m.x - p2A.x, m.z - p2A.z) < 130).length;
+assert.ok(nearP1 > 0 && nearP2 > 0, `expected monsters near both players (p1=${nearP1}, p2=${nearP2})`);
+for (const m of simA.monsters) {
+  assert.ok(Number.isFinite(m.x) && Number.isFinite(m.y) && Number.isFinite(m.z), `monster ${m.id} position must be finite`);
+}
+
+// Kill one monster as player_2 and confirm monsterKilled carries killerId + exp
+const victim = simA.monsters[0];
+const killRes = simA.applyHit(victim, victim.vitals.maxHp + 9999, 'knockdown', 1, 0, 4, monsterSteps * DT, 'player_2', false);
+assert.equal(killRes.result.killed, true, 'lethal hit should kill monster');
+for (const ev of killRes.events) {
+  if (ev.type === 'monsterKilled') killedEvents.push(ev);
+}
+assert.equal(killedEvents.length, 1, 'expected exactly one monsterKilled event');
+assert.equal(killedEvents[0].killerId, 'player_2', 'monsterKilled must carry killerId');
+assert.ok(killedEvents[0].exp > 0, 'player-killed monster must award positive EXP');
+
 console.log('Headless Server Smoke OK');
 console.log(`  game_data: ${GAME_DATA.monsters.length} monsters, ${GAME_DATA.tiers.length} tiers, ${GAME_DATA.skills.length} skills`);
 console.log(`  terrain:   ${terrain.tilesLoaded} tiles loaded in ${terrain.loadMs.toFixed(1)} ms`);
 console.log(`  walkPhysics: ${STEPS} steps @ ${TICK_HZ} Hz in ${simMs.toFixed(2)} ms | dist=${totalDistance.toFixed(2)} m | jumps=${jumps} | landings=${landings} | end=(${walker.x.toFixed(2)}, ${walker.y.toFixed(2)}, ${walker.z.toFixed(2)})`);
+console.log(`  monsterSim: 2 players @ ${monsterSteps} steps | spawned=${spawnedCount} | alive=${simA.monsters.filter((m) => m.alive).length} (p1=${nearP1}, p2=${nearP2}) | hash=0x${simA.stateHash().toString(16)}`);

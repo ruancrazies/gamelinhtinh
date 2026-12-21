@@ -131,6 +131,7 @@ export class PlayerController implements NpcTarget, Damageable {
   get y(): number { return this.position.y; }
   get z(): number { return this.position.z; }
   get alive(): boolean { return this.sim.alive; }
+  get invulnerable(): boolean { return this.sim.invulnerable; }
   get defense(): number { return this.sim.defense; }
   get dodging(): boolean { return this.sim.dodging; }
   get visible(): boolean { return this.sim.spawned; }

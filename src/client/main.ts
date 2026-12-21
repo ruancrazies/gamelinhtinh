@@ -312,9 +312,9 @@ let grantPlayerExperience: (monster: Monster, baseExp: number) => void = () => {
 const droppedBags = new DroppedBags(seed);
 scene.add(droppedBags.group);
 const monsters = new MonsterManager(seed, colliderGrid, appEl, combatFx, {
-  onKill: (m, loot, baseExp) => {
+  onKill: (m, loot, baseExp, killerId) => {
     inventory.add(loot);
-    if (baseExp > 0) grantPlayerExperience(m, baseExp);
+    if (baseExp > 0 && killerId === player.id) grantPlayerExperience(m, baseExp);
     const at = new THREE.Vector3(m.x, m.y + m.height + 0.9, m.z);
     loot.forEach((l, i) => combatFx.spawnText(lootLabel(l), at.clone().add(new THREE.Vector3(0, 0.45 * (i + 1), 0)), 'heavy'));
   },

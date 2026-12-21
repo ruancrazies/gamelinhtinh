@@ -279,6 +279,10 @@ export class PlayerSim implements Damageable {
     return !this.dead;
   }
 
+  get invulnerable(): boolean {
+    return this.invuln > 0 || !this.spawned;
+  }
+
   get defense(): number {
     return this.levelStats.def;
   }

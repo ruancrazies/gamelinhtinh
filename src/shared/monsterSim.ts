@@ -1,0 +1,1578 @@
+/**
+ * Authoritative monster simulation (`MonsterSim`) in `src/shared`.
+ * Pure TypeScript — zero Three.js, zero DOM, zero `Math.random` (seeded mulberry32 RNG).
+ *
+ * Owns region-table monster spawning & despawning, AI state machines, skills, monster projectiles,
+ * DoTs on players, death, rebirth, splitting, summons, and loot/EXP rolls.
+ * Accepts a list of players (processed in deterministic ID order) so both single-player offline
+ * and multi-player authoritative servers share the exact same simulation rules.
+ */
+import {
+  applyDamage,
+  computeDamage,
+  DEFAULT_BODY_HEIGHT,
+  ENVIRONMENT_ATTACKER_ID,
+  isEnvironmentAttacker,
+  isHit,
+  MELEE_VERTICAL_REACH,
+  verticalGap,
+  type AttackerId,
+  type Damageable,
+  type DamageableKind,
+  type DamageOutput,
+  type DamageResult,
+  type HitReaction,
+} from './combat.ts';
+import {
+  BOSS_TIER,
+  dotOf,
+  elementMultiplier,
+  MONSTERS,
+  MONSTER_SKILLS,
+  parseBuff,
+  parseHealFraction,
+  parseSkillArea,
+  pickWeighted,
+  reactionOf,
+  rollDrops,
+  spawnTable,
+  type LootRoll,
+  type MonsterDef,
+  type MonsterSkillDef,
+  type SkillShape,
+} from './gameData.ts';
+import {
+  applyDefToMonsters,
+  monsterExpReward,
+  monsterStatsAtLevel,
+  type MonsterLevelStats,
+} from './leveling.ts';
+import { monsterBodyMetrics, type MonsterBodyPlan } from './monsterMetrics.ts';
+import { getWalkableSurfaceHeight } from './terrainMath.ts';
+import { isWorldSolid, type HorizontalResolver } from './walkPhysics.ts';
+import { getHubMask, getRegionAt } from './worldTerrain.ts';
+import { isInTown } from './worldTowns.ts';
+import { getWalkableWaterDepth, getWaterSurfaceHeight, MAX_WADE_DEPTH } from './worldWater.ts';
+
+export const MONSTER_SIM_CONSTANTS = {
+  maxAlivePerPlayer: 14,
+  spawnInterval: 0.75,
+  spawnMinDist: 45,
+  spawnMaxDist: 95,
+  despawnDist: 170,
+  deathCleanupSeconds: 3,
+} as const;
+
+export const MONSTER_BASIC_ATTACK: MonsterSkillDef = {
+  id: '__basic',
+  name: 'Đánh thường',
+  kind: 'Cận chiến',
+  element: '',
+  damageMult: 1,
+  range: 1.2,
+  area: '100°',
+  windup: 0.6,
+  cooldown: 1.6,
+  reaction: 'Khựng',
+  knockback: 3,
+  effect: '',
+  effectSeconds: 0,
+  counter: '',
+  description: '',
+};
+
+export type MonsterAiState =
+  | 'idle'
+  | 'hidden'
+  | 'chase'
+  | 'windup'
+  | 'dash'
+  | 'recover'
+  | 'flee'
+  | 'return'
+  | 'flinch'
+  | 'knockdown'
+  | 'dead';
+
+/** Read-only player snapshot passed into `MonsterSim.step()`. */
+export interface MonsterPlayerTarget {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly radius: number;
+  readonly alive: boolean;
+  /** Flat DEF stat of the player (0 when unarmored). */
+  readonly defense: number;
+  /** Body height (m); defaults to `DEFAULT_BODY_HEIGHT`. */
+  readonly height?: number;
+  /** True during dodge i-frames / temporary invulnerability (prevents hit landing & DoT). */
+  readonly invulnerable?: boolean;
+}
+
+export class MonsterState implements Damageable {
+  readonly id: string;
+  readonly kind: DamageableKind = 'monster';
+  readonly def: MonsterDef;
+  readonly packId: number;
+  readonly summoned: boolean;
+  readonly split: boolean;
+  readonly level: number;
+  readonly stats: MonsterLevelStats;
+  readonly plan: MonsterBodyPlan;
+  readonly height: number;
+  readonly radius: number;
+  readonly poise: 0 | 1 | 2;
+  readonly vitals: { hp: number; maxHp: number };
+
+  x = 0;
+  y = 0;
+  z = 0;
+  yaw = 0;
+  vx = 0;
+  vz = 0;
+  homeX = 0;
+  homeZ = 0;
+  aiState: MonsterAiState = 'idle';
+  stateTime = 0;
+  stateDuration = 0;
+  aggro = false;
+  targetPlayerId: string | null = null;
+  deadTime = 0;
+  lastHitAt = -999;
+  wanderX = 0;
+  wanderZ = 0;
+  wanderWait = 0;
+  readonly cooldowns = new Map<string, number>();
+  skill: MonsterSkillDef | null = null;
+  shape: SkillShape = {};
+  aimX = 0;
+  aimZ = 0;
+  hitDone = false;
+  buffDamage = 0;
+  buffSpeed = 0;
+  buffLeft = 0;
+  invulnLeft = 0;
+  revived = false;
+  expAwarded = false;
+  usedRage = false;
+  /** Movement speed during the most recent tick (m/s, read by client walk animation). */
+  moveSpeed = 0;
+
+  constructor(
+    id: string,
+    def: MonsterDef,
+    packId: number,
+    summoned: boolean,
+    split: boolean,
+    stats: MonsterLevelStats,
+  ) {
+    this.id = id;
+    this.def = def;
+    this.packId = packId;
+    this.summoned = summoned;
+    this.split = split;
+    this.stats = stats;
+    this.level = stats.level;
+    const scale = split ? 0.6 : 1;
+    const metrics = monsterBodyMetrics(def, scale);
+    this.plan = metrics.plan;
+    this.height = metrics.height;
+    this.radius = metrics.radius;
+    this.poise = metrics.poise;
+    const hp = Math.max(1, Math.round(this.stats.maxHp * (split ? 0.5 : 1)));
+    this.vitals = { hp, maxHp: hp };
+  }
+
+  get alive(): boolean {
+    return this.aiState !== 'dead';
+  }
+
+  get defense(): number {
+    return applyDefToMonsters ? this.stats.def : 0;
+  }
+
+  get reduction(): number {
+    return Math.min(0.9, Math.max(0, this.def.reduction));
+  }
+
+  get isBoss(): boolean {
+    return this.def.tier >= BOSS_TIER;
+  }
+
+  get aquatic(): boolean {
+    return this.def.category === 'Thủy quái';
+  }
+}
+
+export interface MonsterProjectileState {
+  readonly id: string;
+  readonly monsterId: string;
+  readonly tier: number;
+  x: number;
+  y: number;
+  z: number;
+  /** Unit 3D direction: monsters aim at the player's chest, up a ledge or down from a cliff. */
+  readonly dx: number;
+  readonly dy: number;
+  readonly dz: number;
+  readonly speed: number;
+  left: number;
+  /** Pre-defense base damage = monster ATK * max(0, skill.damageMult). */
+  readonly rawBase: number;
+  readonly buffDamage: number;
+  readonly rawAtk: number;
+  readonly splash: number;
+  readonly skill: MonsterSkillDef;
+}
+
+export interface MonsterPlayerDotState {
+  label: string;
+  perTick: number;
+  left: number;
+  acc: number;
+}
+
+export type MonsterSimEvent =
+  | { type: 'monsterSpawned'; monster: MonsterState }
+  | { type: 'monsterRemoved'; monsterId: string }
+  | { type: 'monsterInvuln'; monsterId: string; x: number; y: number; z: number }
+  | { type: 'monsterRebirth'; monsterId: string; skillName: string; x: number; y: number; z: number }
+  | {
+      type: 'monsterKilled';
+      monsterId: string;
+      def: MonsterDef;
+      level: number;
+      x: number;
+      y: number;
+      z: number;
+      height: number;
+      killerId: AttackerId | null;
+      loot: LootRoll[];
+      exp: number;
+    }
+  | { type: 'monsterTelegraphStart'; monsterId: string }
+  | { type: 'monsterTelegraphClear'; monsterId: string }
+  | { type: 'monsterSlashFx'; x: number; y: number; z: number; yaw: number; range: number; arc: number; element: string }
+  | { type: 'monsterTextFx'; x: number; y: number; z: number; text: string; kind: 'normal' | 'heavy' | 'kill' }
+  | { type: 'monsterProjectileSpawned'; projectile: MonsterProjectileState }
+  | { type: 'monsterProjectileRemoved'; projectileId: string; x: number; y: number; z: number; splash: number; element: string }
+  | {
+      type: 'monsterHitPlayer';
+      monsterId: string;
+      playerId: string;
+      damage: number;
+      isCrit: boolean;
+      blocked: boolean;
+      dirX: number;
+      dirZ: number;
+      knockback: number;
+      reaction: HitReaction;
+      element: string;
+      statusText?: string;
+    }
+  | { type: 'monsterDotPlayer'; playerId: string; damage: number; label: string };
+
+export interface MonsterSimOptions {
+  /** Optional warning callback when game_data contains a monster with invalid level/tier stats. */
+  onWarn?: (message: string) => void;
+}
+
+export class MonsterSim {
+  readonly monsters: MonsterState[] = [];
+  readonly projectiles: MonsterProjectileState[] = [];
+  /** Active DoTs keyed by `playerId -> (dotName -> state)`. */
+  readonly dots = new Map<string, Map<string, MonsterPlayerDotState>>();
+
+  private readonly byId = new Map<string, MonsterState>();
+  private readonly warnedLevelData = new Set<string>();
+  private spawnTimer = 0;
+  private spawnPlayerCursor = 0;
+  private packCounter = 0;
+  private nextId = 0;
+  private nextProjectileId = 0;
+  private rngState: number;
+  private readonly onWarn?: (message: string) => void;
+
+  constructor(
+    readonly seed: number,
+    private readonly colliders: HorizontalResolver | null,
+    opts: MonsterSimOptions = {},
+  ) {
+    this.rngState = (seed ^ 0x5bd1e995) >>> 0;
+    this.onWarn = opts.onWarn;
+  }
+
+  private rand = (): number => {
+    // mulberry32
+    this.rngState = (this.rngState + 0x6d2b79f5) >>> 0;
+    let t = this.rngState;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  getMonster(id: string): MonsterState | undefined {
+    return this.byId.get(id);
+  }
+
+  elementMult(m: MonsterState, element: string): number {
+    return elementMultiplier(m.def, element);
+  }
+
+  // --------------------------------------------------------------------------- incoming damage
+
+  applyHit(
+    target: MonsterState | string,
+    damage: number,
+    reaction: HitReaction,
+    dirX: number,
+    dirZ: number,
+    knockback: number,
+    now: number,
+    attackerId: AttackerId = ENVIRONMENT_ATTACKER_ID,
+    blocked = false,
+  ): { result: DamageResult; events: MonsterSimEvent[] } {
+    const events: MonsterSimEvent[] = [];
+    const m = typeof target === 'string' ? this.byId.get(target) : target;
+    if (!m || !m.alive) {
+      return { result: { damage: 0, hp: m?.vitals.hp ?? 0, killed: false }, events };
+    }
+    if (m.invulnLeft > 0) {
+      events.push({ type: 'monsterInvuln', monsterId: m.id, x: m.x, y: m.y + m.height + 0.2, z: m.z });
+      return { result: { damage: 0, hp: m.vitals.hp, killed: false }, events };
+    }
+    if (blocked) {
+      // Blocked by DEF: no HP loss, no flinch/stun/knockdown, no knockback, no telegraph cancel.
+      m.lastHitAt = now;
+      this.provoke(m, attackerId);
+      return { result: { damage: 0, hp: m.vitals.hp, killed: false }, events };
+    }
+    const result = applyDamage(m.vitals, damage);
+    m.lastHitAt = now;
+    this.provoke(m, attackerId);
+    const push = knockback / Math.max(1, m.height / 2);
+    if (m.poise < 2) {
+      m.vx = dirX * push;
+      m.vz = dirZ * push;
+    }
+    if (result.killed) {
+      this.kill(m, attackerId, events);
+      return { result, events };
+    }
+    // Hit reactions: big monsters ignore small ones; a stun/knockdown cancels the current wind-up (counterplay).
+    const effective: HitReaction | null =
+      m.poise === 2 ? null : m.poise === 1 ? (reaction === 'knockdown' ? 'flinch' : null) : reaction;
+    if (effective === 'knockdown') this.setState(m, 'knockdown', 1.4);
+    else if (effective === 'stun') this.setState(m, 'flinch', 0.9);
+    else if (effective === 'flinch' && m.aiState !== 'windup' && m.aiState !== 'dash') this.setState(m, 'flinch', 0.3);
+    if (effective && effective !== 'flinch') {
+      events.push({ type: 'monsterTelegraphClear', monsterId: m.id });
+    }
+    return { result, events };
+  }
+
+  applyDot(
+    target: MonsterState | string,
+    damage: number,
+    now: number,
+    attackerId: AttackerId = ENVIRONMENT_ATTACKER_ID,
+  ): { result: DamageResult; events: MonsterSimEvent[] } {
+    const events: MonsterSimEvent[] = [];
+    const m = typeof target === 'string' ? this.byId.get(target) : target;
+    if (!m || !m.alive || m.invulnLeft > 0) {
+      return { result: { damage: 0, hp: m?.vitals.hp ?? 0, killed: false }, events };
+    }
+    const result = applyDamage(m.vitals, damage);
+    m.lastHitAt = now;
+    this.provoke(m, attackerId);
+    if (result.killed) this.kill(m, attackerId, events);
+    return { result, events };
+  }
+
+  // --------------------------------------------------------------------------- lifecycle
+
+  /** Removes every monster, projectile, and player DoT (e.g. after fast travel). */
+  clear(): MonsterSimEvent[] {
+    const events: MonsterSimEvent[] = [];
+    for (const m of [...this.monsters]) this.remove(m, events);
+    for (const p of this.projectiles) {
+      events.push({
+        type: 'monsterProjectileRemoved',
+        projectileId: p.id,
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        splash: 0,
+        element: p.skill.element,
+      });
+    }
+    this.projectiles.length = 0;
+    this.dots.clear();
+    return events;
+  }
+
+  /** QA helper: spawns a specific monster at `(x, z)` facing `yaw` with optional HP override. */
+  spawnQaMonster(
+    defId: string,
+    x: number,
+    z: number,
+    yaw = 0,
+    hpOverride?: number,
+  ): { monster: MonsterState | null; events: MonsterSimEvent[] } {
+    const events: MonsterSimEvent[] = [];
+    const def = MONSTERS.get(defId) ?? [...MONSTERS.values()][0];
+    if (!def) return { monster: null, events };
+    const m = this.spawnOne(def, x, z, ++this.packCounter, true, false, def.levelMin, events);
+    if (!m) return { monster: null, events };
+    m.yaw = yaw;
+    if (hpOverride !== undefined) {
+      m.vitals.hp = m.vitals.maxHp = hpOverride;
+    }
+    this.syncY(m);
+    return { monster: m, events };
+  }
+
+  // --------------------------------------------------------------------------- fixed-dt simulation step
+
+  /**
+   * Advances monster simulation by `dt` seconds.
+   * `players` are sorted by `id` internally so processing order is deterministic regardless of caller array order.
+   */
+  step(
+    dt: number,
+    _now: number,
+    players: readonly MonsterPlayerTarget[],
+    night: boolean,
+    simulate = true,
+  ): MonsterSimEvent[] {
+    const events: MonsterSimEvent[] = [];
+    if (!simulate) return events;
+
+    const orderedPlayers = players.length <= 1
+      ? players
+      : [...players].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const playerById = new Map<string, MonsterPlayerTarget>();
+    const alivePlayers: MonsterPlayerTarget[] = [];
+    for (const p of orderedPlayers) {
+      playerById.set(p.id, p);
+      if (p.alive) alivePlayers.push(p);
+    }
+
+    // Spawning around alive players (round-robin anchor; identical to single-player when alivePlayers.length === 1)
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0 && alivePlayers.length > 0) {
+      this.spawnTimer = MONSTER_SIM_CONSTANTS.spawnInterval;
+      const anchor = alivePlayers[this.spawnPlayerCursor % alivePlayers.length];
+      this.spawnPlayerCursor = (this.spawnPlayerCursor + 1) % alivePlayers.length;
+      this.trySpawn(anchor, alivePlayers, night, events);
+    }
+
+    // Update each monster in stable creation order
+    for (const m of [...this.monsters]) {
+      this.updateMonster(m, dt, orderedPlayers, alivePlayers, playerById, events);
+      if (m.aiState === 'dead' && m.deadTime > MONSTER_SIM_CONSTANTS.deathCleanupSeconds) {
+        this.remove(m, events);
+      } else if (!m.aggro && orderedPlayers.length > 0) {
+        const nearestDist = this.nearestDistanceToPlayers(m.x, m.z, orderedPlayers);
+        if (nearestDist > MONSTER_SIM_CONSTANTS.despawnDist) {
+          this.remove(m, events);
+        }
+      }
+    }
+
+    this.updateProjectiles(dt, alivePlayers, events);
+    this.updateDots(dt, orderedPlayers, playerById, events);
+    return events;
+  }
+
+  // --------------------------------------------------------------------------- internal lifecycle helpers
+
+  private provoke(m: MonsterState, attackerId?: AttackerId | null): void {
+    if (m.aiState === 'dead') return;
+    const targetId = attackerId && !isEnvironmentAttacker(attackerId) ? attackerId : null;
+    m.aggro = true;
+    if (targetId) m.targetPlayerId = targetId;
+    if (m.aiState === 'hidden' || m.aiState === 'idle' || m.aiState === 'return') {
+      this.setState(m, 'chase', 0);
+    }
+    for (const o of this.monsters) {
+      if (o !== m && o.packId === m.packId && o.alive && !o.aggro) {
+        o.aggro = true;
+        if (targetId && !o.targetPlayerId) o.targetPlayerId = targetId;
+        if (o.aiState === 'idle' || o.aiState === 'hidden') this.setState(o, 'chase', 0);
+      }
+    }
+  }
+
+  private kill(m: MonsterState, attackerId: AttackerId | null, events: MonsterSimEvent[]): void {
+    if (!m.alive) return;
+    // "Tái sinh từ tro": come back once.
+    const rebirth = m.def.skills
+      .map((id) => MONSTER_SKILLS.get(id))
+      .find((s) => s && s.kind === 'Hồi máu' && /hồi sinh/i.test(s.effect));
+    if (rebirth && !m.revived) {
+      m.revived = true;
+      m.vitals.hp = Math.max(1, Math.round(m.vitals.maxHp * parseHealFraction(rebirth.effect)));
+      events.push({
+        type: 'monsterRebirth',
+        monsterId: m.id,
+        skillName: rebirth.name,
+        x: m.x,
+        y: m.y + m.height + 0.2,
+        z: m.z,
+      });
+      this.setState(m, 'recover', Math.max(1, rebirth.windup));
+      return;
+    }
+    this.setState(m, 'dead', 0);
+    m.aggro = false;
+    m.targetPlayerId = null;
+    m.deadTime = 0;
+    events.push({ type: 'monsterTelegraphClear', monsterId: m.id });
+
+    // "Phân tách": split into two small copies.
+    const splits =
+      !m.split &&
+      !m.summoned &&
+      m.def.skills.some((id) => MONSTER_SKILLS.get(id)?.kind === 'Triệu hồi' && /khi chết/i.test(MONSTER_SKILLS.get(id)!.effect));
+    if (splits) {
+      for (let i = 0; i < 2; i++) {
+        const c = this.spawnOne(m.def, m.x + (i ? 0.8 : -0.8), m.z, m.packId, false, true, m.level, events);
+        if (c) this.provoke(c, attackerId);
+      }
+    }
+
+    const killerId = isEnvironmentAttacker(attackerId) ? null : attackerId;
+    const loot = m.summoned ? [] : rollDrops(m.def.dropTable, this.rand);
+    const exp = killerId && !m.expAwarded ? monsterExpReward(m.def.id, m.level) : 0;
+    if (exp > 0) m.expAwarded = true;
+    events.push({
+      type: 'monsterKilled',
+      monsterId: m.id,
+      def: m.def,
+      level: m.level,
+      x: m.x,
+      y: m.y,
+      z: m.z,
+      height: m.height,
+      killerId,
+      loot,
+      exp,
+    });
+  }
+
+  private setState(m: MonsterState, state: MonsterAiState, duration: number): void {
+    m.aiState = state;
+    m.stateTime = 0;
+    m.stateDuration = duration;
+  }
+
+  private warnInvalidLevelData(def: MonsterDef): void {
+    if (this.warnedLevelData.has(def.id)) return;
+    this.warnedLevelData.add(def.id);
+    const msg = `[MonsterSim] Skipping ${def.id}: unsupported tier or missing/invalid level stats.`;
+    if (this.onWarn) this.onWarn(msg);
+  }
+
+  private spawnOne(
+    def: MonsterDef,
+    x: number,
+    z: number,
+    packId: number,
+    summoned: boolean,
+    split = false,
+    level?: number,
+    events?: MonsterSimEvent[],
+  ): MonsterState | null {
+    const spawnLevel =
+      level ??
+      (def.levelMax >= def.levelMin
+        ? def.levelMin + Math.floor(this.rand() * (def.levelMax - def.levelMin + 1))
+        : def.levelMin);
+    const stats = monsterStatsAtLevel(def.id, spawnLevel);
+    if (!stats) {
+      this.warnInvalidLevelData(def);
+      return null;
+    }
+    const id = `mon_${this.nextId++}`;
+    const m = new MonsterState(id, def, packId, summoned, split, stats);
+    m.x = m.homeX = x;
+    m.z = m.homeZ = z;
+    m.yaw = this.rand() * Math.PI * 2;
+    m.wanderX = x;
+    m.wanderZ = z;
+    this.setState(m, def.behavior === 'Phục kích' ? 'hidden' : 'idle', 0);
+    this.syncY(m);
+    this.monsters.push(m);
+    this.byId.set(m.id, m);
+    events?.push({ type: 'monsterSpawned', monster: m });
+    return m;
+  }
+
+  private remove(m: MonsterState, events: MonsterSimEvent[]): void {
+    const i = this.monsters.indexOf(m);
+    if (i >= 0) this.monsters.splice(i, 1);
+    this.byId.delete(m.id);
+    events.push({ type: 'monsterRemoved', monsterId: m.id });
+  }
+
+  // --------------------------------------------------------------------------- spawning
+
+  private groundOk(def: MonsterDef, x: number, z: number, forSpawn = false): boolean {
+    const depth = getWalkableWaterDepth(x, z, this.seed);
+    if (def.category === 'Thủy quái') return depth > 1.5;
+    // Land monsters spawn on dry ground (or very shallow edge), and can wade up to MAX_WADE_DEPTH (0.8 m)
+    return forSpawn ? depth <= 0.05 : depth <= MAX_WADE_DEPTH;
+  }
+
+  private trySpawn(
+    anchor: MonsterPlayerTarget,
+    alivePlayers: readonly MonsterPlayerTarget[],
+    night: boolean,
+    events: MonsterSimEvent[],
+  ): void {
+    const region = getRegionAt(anchor.x, anchor.z, this.seed);
+    if (!region) return;
+    const nearCount = this.monsters.filter(
+      (m) =>
+        m.alive &&
+        !m.summoned &&
+        Math.hypot(m.x - anchor.x, m.z - anchor.z) <= MONSTER_SIM_CONSTANTS.despawnDist,
+    ).length;
+    if (nearCount >= MONSTER_SIM_CONSTANTS.maxAlivePerPlayer) return;
+
+    const hasNearbyBoss = this.monsters.some(
+      (m) =>
+        m.alive &&
+        m.isBoss &&
+        Math.hypot(m.x - anchor.x, m.z - anchor.z) <= MONSTER_SIM_CONSTANTS.despawnDist,
+    );
+    const table = spawnTable(region, night).filter((s) => {
+      const def = MONSTERS.get(s.monster)!;
+      if (def.tier > 8 || !monsterStatsAtLevel(def.id, def.levelMin)) {
+        this.warnInvalidLevelData(def);
+        return false;
+      }
+      if (def.tier < BOSS_TIER) return true;
+      // Region boss: one at a time, and only one boss of any kind around the player.
+      return !hasNearbyBoss;
+    });
+    const entry = pickWeighted(table, this.rand);
+    if (!entry) return;
+    const def = MONSTERS.get(entry.monster)!;
+
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const a = this.rand() * Math.PI * 2;
+      const d =
+        MONSTER_SIM_CONSTANTS.spawnMinDist +
+        this.rand() * (MONSTER_SIM_CONSTANTS.spawnMaxDist - MONSTER_SIM_CONSTANTS.spawnMinDist);
+      const x = anchor.x + Math.sin(a) * d;
+      const z = anchor.z + Math.cos(a) * d;
+      if (getHubMask(x, z) > 0.05 || isInTown(x, z, 1.6)) continue; // never inside Hub City or a town
+      if (getRegionAt(x, z, this.seed) !== region) continue;
+      if (!this.groundOk(def, x, z, true)) continue;
+      // In multiplayer, avoid spawning right on top of another player.
+      if (alivePlayers.length > 1) {
+        const nearest = this.nearestDistanceToPlayers(x, z, alivePlayers);
+        if (nearest < MONSTER_SIM_CONSTANTS.spawnMinDist * 0.95) continue;
+      }
+      const pack = ++this.packCounter;
+      const n =
+        def.tier >= BOSS_TIER
+          ? 1
+          : entry.packMin + Math.floor(this.rand() * (entry.packMax - entry.packMin + 1));
+      for (let i = 0; i < n; i++) {
+        const ox = i === 0 ? 0 : (this.rand() - 0.5) * 8;
+        const oz = i === 0 ? 0 : (this.rand() - 0.5) * 8;
+        if (this.groundOk(def, x + ox, z + oz)) {
+          this.spawnOne(def, x + ox, z + oz, pack, false, false, undefined, events);
+        }
+      }
+      return;
+    }
+  }
+
+  // --------------------------------------------------------------------------- targeting helpers
+
+  private nearestDistanceToPlayers(x: number, z: number, players: readonly MonsterPlayerTarget[]): number {
+    let best = Infinity;
+    for (const p of players) {
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+
+  private pickNearestAlivePlayer(
+    x: number,
+    z: number,
+    alivePlayers: readonly MonsterPlayerTarget[],
+  ): { player: MonsterPlayerTarget; dist: number } | null {
+    let best: MonsterPlayerTarget | null = null;
+    let bestDist = Infinity;
+    for (const p of alivePlayers) {
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (d < bestDist) {
+        bestDist = d;
+        best = p;
+      }
+    }
+    return best ? { player: best, dist: bestDist } : null;
+  }
+
+  private resolveTarget(
+    m: MonsterState,
+    alivePlayers: readonly MonsterPlayerTarget[],
+    playerById: ReadonlyMap<string, MonsterPlayerTarget>,
+    maxDist = Infinity,
+  ): { player: MonsterPlayerTarget; dist: number } | null {
+    if (m.targetPlayerId) {
+      const cur = playerById.get(m.targetPlayerId);
+      if (cur && cur.alive) {
+        const dist = Math.hypot(cur.x - m.x, cur.z - m.z);
+        if (dist <= maxDist) return { player: cur, dist };
+      }
+    }
+    const nearest = this.pickNearestAlivePlayer(m.x, m.z, alivePlayers);
+    if (nearest && nearest.dist <= maxDist) {
+      m.targetPlayerId = nearest.player.id;
+      return nearest;
+    }
+    return null;
+  }
+
+  // --------------------------------------------------------------------------- per-monster AI step
+
+  private updateMonster(
+    m: MonsterState,
+    dt: number,
+    _orderedPlayers: readonly MonsterPlayerTarget[],
+    alivePlayers: readonly MonsterPlayerTarget[],
+    playerById: ReadonlyMap<string, MonsterPlayerTarget>,
+    events: MonsterSimEvent[],
+  ): void {
+    m.stateTime += dt;
+    m.moveSpeed = 0;
+    m.buffLeft = Math.max(0, m.buffLeft - dt);
+    if (m.buffLeft <= 0) m.buffDamage = m.buffSpeed = 0;
+    m.invulnLeft = Math.max(0, m.invulnLeft - dt);
+    for (const [k, v] of m.cooldowns) m.cooldowns.set(k, Math.max(0, v - dt));
+
+    if (m.vx !== 0 || m.vz !== 0) {
+      this.moveBy(m, m.vx * dt, m.vz * dt);
+      const k = Math.exp(-7 * dt);
+      m.vx *= k;
+      m.vz *= k;
+      if (Math.abs(m.vx) + Math.abs(m.vz) < 0.05) m.vx = m.vz = 0;
+    }
+
+    switch (m.aiState) {
+      case 'dead':
+        m.deadTime += dt;
+        this.syncY(m);
+        return;
+      case 'knockdown':
+        if (m.stateTime >= m.stateDuration) {
+          this.setState(m, m.aggro ? 'chase' : 'idle', 0);
+        }
+        this.syncY(m);
+        return;
+      case 'flinch':
+        if (m.stateTime >= m.stateDuration) {
+          this.setState(m, m.aggro ? 'chase' : 'idle', 0);
+        }
+        this.syncY(m);
+        return;
+      case 'hidden': {
+        const nearest = this.pickNearestAlivePlayer(m.x, m.z, alivePlayers);
+        if (nearest && nearest.dist < m.def.detectRange * 0.6) {
+          m.aggro = true;
+          this.provoke(m, nearest.player.id);
+          m.cooldowns.clear(); // ambush: first strike is ready immediately
+        }
+        this.syncY(m);
+        return;
+      }
+      case 'idle':
+        this.updateIdle(m, dt, alivePlayers);
+        this.syncY(m);
+        return;
+      case 'return': {
+        const hx = m.homeX - m.x;
+        const hz = m.homeZ - m.z;
+        const hd = Math.hypot(hx, hz);
+        if (hd < 2) {
+          m.vitals.hp = m.vitals.maxHp; // reset like most action RPGs
+          m.targetPlayerId = null;
+          this.setState(m, m.def.behavior === 'Phục kích' ? 'hidden' : 'idle', 0);
+          this.syncY(m);
+          return;
+        }
+        this.walkToward(m, hx / hd, hz / hd, this.speedOf(m) * 1.2, dt, true);
+        this.syncY(m);
+        return;
+      }
+      case 'flee': {
+        const targetInfo = this.resolveTarget(m, alivePlayers, playerById);
+        const dist = targetInfo ? targetInfo.dist : Infinity;
+        if (targetInfo && dist > 1) {
+          const dx = targetInfo.player.x - m.x;
+          const dz = targetInfo.player.z - m.z;
+          this.walkToward(m, -dx / dist, -dz / dist, this.speedOf(m) * 1.1, dt, true);
+        }
+        if (m.stateTime > 6 || dist > 50) {
+          m.aggro = false;
+          m.targetPlayerId = null;
+          this.setState(m, 'return', 0);
+        }
+        this.syncY(m);
+        return;
+      }
+      case 'chase':
+        this.updateChase(m, dt, alivePlayers, playerById, events);
+        this.syncY(m);
+        return;
+      case 'windup':
+        this.updateWindup(m, dt, alivePlayers, playerById, events);
+        this.syncY(m);
+        return;
+      case 'dash':
+        this.updateDash(m, dt, alivePlayers, events);
+        this.syncY(m);
+        return;
+      case 'recover':
+        if (m.stateTime >= m.stateDuration) {
+          this.setState(m, m.aggro ? 'chase' : 'idle', 0);
+        }
+        this.syncY(m);
+        return;
+    }
+  }
+
+  private speedOf(m: MonsterState): number {
+    return Math.max(0.5, m.def.speed) * (1 + m.buffSpeed);
+  }
+
+  private updateIdle(m: MonsterState, dt: number, alivePlayers: readonly MonsterPlayerTarget[]): void {
+    const b = m.def.behavior;
+    if (b === 'Hung hăng' || b === 'Bầy đàn' || b === 'Canh giữ') {
+      let noticed: MonsterPlayerTarget | null = null;
+      let noticedDist = Infinity;
+      for (const p of alivePlayers) {
+        const dist = Math.hypot(p.x - m.x, p.z - m.z);
+        if (dist >= m.def.detectRange) continue;
+        if (b === 'Canh giữ' && Math.hypot(p.x - m.homeX, p.z - m.homeZ) >= m.def.detectRange * 1.5) continue;
+        if (dist < noticedDist) {
+          noticedDist = dist;
+          noticed = p;
+        }
+      }
+      if (noticed) {
+        this.provoke(m, noticed.id);
+        return;
+      }
+    }
+
+    // Wander near home.
+    m.wanderWait -= dt;
+    const wx = m.wanderX - m.x;
+    const wz = m.wanderZ - m.z;
+    const wd = Math.hypot(wx, wz);
+    if (wd < 1 || m.wanderWait < -8) {
+      if (m.wanderWait <= 0) {
+        const r = 4 + m.height * 2;
+        m.wanderX = m.homeX + (this.rand() - 0.5) * 2 * r;
+        m.wanderZ = m.homeZ + (this.rand() - 0.5) * 2 * r;
+        m.wanderWait = 2 + this.rand() * 5;
+      }
+      return;
+    }
+    this.walkToward(m, wx / wd, wz / wd, this.speedOf(m) * 0.35, dt, true);
+  }
+
+  private updateChase(
+    m: MonsterState,
+    dt: number,
+    alivePlayers: readonly MonsterPlayerTarget[],
+    playerById: ReadonlyMap<string, MonsterPlayerTarget>,
+    events: MonsterSimEvent[],
+  ): void {
+    const leash = Math.max(45, m.def.detectRange * 3, m.height * 4);
+    const guardTooFar =
+      m.def.behavior === 'Canh giữ' && Math.hypot(m.x - m.homeX, m.z - m.homeZ) > m.def.detectRange * 2.5;
+    const targetInfo = guardTooFar ? null : this.resolveTarget(m, alivePlayers, playerById, leash);
+    if (!targetInfo) {
+      m.aggro = false;
+      m.targetPlayerId = null;
+      this.setState(m, 'return', 0);
+      return;
+    }
+    if (m.def.behavior === 'Bỏ chạy' && m.vitals.hp < m.vitals.maxHp * 0.4) {
+      this.setState(m, 'flee', 0);
+      return;
+    }
+    const target = targetInfo.player;
+    const dx = target.x - m.x;
+    const dz = target.z - m.z;
+    const dist = targetInfo.dist;
+    this.face(m, dx, dz, dt, 8);
+    const pick = this.chooseSkill(m, dist);
+    if (pick) {
+      this.startSkill(m, pick, target, events);
+      return;
+    }
+    const stop = m.radius + 0.9;
+    if (dist > stop) this.walkToward(m, dx / dist, dz / dist, this.speedOf(m), dt, false);
+  }
+
+  /** Effective reach of a skill measured from the monster's centre to the player's centre. */
+  private reach(m: MonsterState, s: MonsterSkillDef, shape: SkillShape): number {
+    switch (s.kind) {
+      case 'Cận chiến':
+        return s.range + m.radius + 0.4;
+      case 'Lao tới':
+      case 'Phóng':
+        return Math.max(s.range, m.radius + 2);
+      case 'Vùng':
+        return s.range > 0 ? s.range + (shape.radius ?? 0) : (shape.radius ?? 4) + m.radius * 0.5;
+      default:
+        return Infinity;
+    }
+  }
+
+  private chooseSkill(m: MonsterState, dist: number): MonsterSkillDef | null {
+    const ready: MonsterSkillDef[] = [];
+    for (const id of m.def.skills) {
+      const s = MONSTER_SKILLS.get(id);
+      if (!s || (m.cooldowns.get(id) ?? 0) > 0) continue;
+      const lowHp = m.vitals.hp < m.vitals.maxHp * 0.5;
+      if (s.kind === 'Buff') {
+        if (/giả dạng|trông như/i.test(s.effect)) continue; // passive disguise, used for ambushes
+        const b = parseBuff(s.effect);
+        if (b.damage > 0 && s.cooldown >= 25 && (!lowHp || m.usedRage)) continue; // rage: once, when hurt
+        if (dist > 30) continue;
+        ready.push(s);
+        continue;
+      }
+      if (s.kind === 'Hồi máu') {
+        if (/hồi sinh/i.test(s.effect) || !lowHp) continue;
+        ready.push(s);
+        continue;
+      }
+      if (s.kind === 'Triệu hồi') {
+        if (/khi chết/i.test(s.effect) || m.summoned || m.split) continue;
+        if (dist < 25) ready.push(s);
+        continue;
+      }
+      if (s.damageMult <= 0 && !dotOf(s.effect) && !/trói|hóa đá|choáng|mù|mê/i.test(s.effect)) continue;
+      if (dist <= this.reach(m, s, parseSkillArea(s.area))) ready.push(s);
+    }
+    if (ready.length) return ready[Math.floor(this.rand() * ready.length)];
+    if ((m.cooldowns.get(MONSTER_BASIC_ATTACK.id) ?? 0) <= 0 && dist <= this.reach(m, MONSTER_BASIC_ATTACK, {})) {
+      return MONSTER_BASIC_ATTACK;
+    }
+    return null;
+  }
+
+  private startSkill(m: MonsterState, s: MonsterSkillDef, target: MonsterPlayerTarget, events: MonsterSimEvent[]): void {
+    m.skill = s;
+    m.shape = parseSkillArea(s.area);
+    m.hitDone = false;
+    m.cooldowns.set(s.id, Math.max(0.5, s.cooldown));
+    if (s.kind === 'Buff' && parseBuff(s.effect).damage > 0) m.usedRage = true;
+    // Area skills aimed at range lock onto where the player stands now (dodge out of the circle).
+    m.aimX = target.x;
+    m.aimZ = target.z;
+    this.setState(m, 'windup', Math.max(0.2, s.windup));
+    events.push({ type: 'monsterTelegraphStart', monsterId: m.id });
+  }
+
+  private updateWindup(
+    m: MonsterState,
+    dt: number,
+    alivePlayers: readonly MonsterPlayerTarget[],
+    playerById: ReadonlyMap<string, MonsterPlayerTarget>,
+    events: MonsterSimEvent[],
+  ): void {
+    const s = m.skill ?? MONSTER_BASIC_ATTACK;
+    const targetInfo = this.resolveTarget(m, alivePlayers, playerById);
+    if (targetInfo && (s.kind !== 'Vùng' || s.range === 0)) {
+      this.face(m, targetInfo.player.x - m.x, targetInfo.player.z - m.z, dt, 5);
+    }
+    const u = Math.min(1, m.stateTime / Math.max(0.01, m.stateDuration));
+    if (u < 1) return;
+    events.push({ type: 'monsterTelegraphClear', monsterId: m.id });
+    this.execute(m, s, targetInfo?.player ?? null, alivePlayers, events);
+  }
+
+  /** Monster body as an attack origin, with heights so melee respects the multi-layer world. */
+  private attackOrigin(m: MonsterState): { x: number; z: number; y: number; height: number } {
+    return { x: m.x, z: m.z, y: m.y, height: m.height };
+  }
+
+  private playerBody(target: MonsterPlayerTarget) {
+    return {
+      id: target.id,
+      x: target.x,
+      z: target.z,
+      y: target.y,
+      height: target.height ?? DEFAULT_BODY_HEIGHT,
+      radius: target.radius,
+      alive: target.alive,
+    };
+  }
+
+  private damageOf(m: MonsterState, s: MonsterSkillDef, target: MonsterPlayerTarget): DamageOutput {
+    return computeDamage({
+      base: m.stats.atk * Math.max(0, s.damageMult),
+      bonuses: [m.buffDamage],
+      targetDef: target.defense,
+    });
+  }
+
+  private schedulePlayerDot(playerId: string, name: string, perTick: number, seconds: number, keepAcc: boolean): void {
+    let map = this.dots.get(playerId);
+    if (!map) {
+      map = new Map();
+      this.dots.set(playerId, map);
+    }
+    const cur = map.get(name);
+    map.set(name, {
+      label: name,
+      perTick: Math.max(perTick, keepAcc ? (cur?.perTick ?? 0) : 0),
+      left: Math.max(seconds, keepAcc ? (cur?.left ?? 0) : 0),
+      acc: keepAcc ? (cur?.acc ?? 0) : 0,
+    });
+  }
+
+  private hitPlayer(
+    m: MonsterState,
+    s: MonsterSkillDef,
+    target: MonsterPlayerTarget,
+    hit: DamageOutput,
+    fromX: number,
+    fromZ: number,
+    events: MonsterSimEvent[],
+  ): void {
+    if (!target.alive) return;
+    if (s.damageMult <= 0 && !dotOf(s.effect)) {
+      if (s.effect) {
+        events.push({
+          type: 'monsterTextFx',
+          x: target.x,
+          y: target.y + 2.2,
+          z: target.z,
+          text: s.effect,
+          kind: 'kill',
+        });
+      }
+      return;
+    }
+    if (target.invulnerable) return;
+    const dx = target.x - fromX;
+    const dz = target.z - fromZ;
+    const d = Math.hypot(dx, dz) || 1;
+    let statusText: string | undefined;
+    if (!hit.blocked) {
+      const dot = dotOf(s.effect);
+      if (dot && s.effectSeconds > 0) {
+        const rawHit = m.stats.atk * Math.max(1, s.damageMult) * (1 + m.buffDamage);
+        const perTick = Math.max(0, rawHit * dot.perSecond * 0.5);
+        this.schedulePlayerDot(target.id, dot.name, perTick, s.effectSeconds, true);
+      } else if (s.effect && !dot) {
+        statusText = s.effect.split(/[,(]/)[0].trim();
+      }
+    }
+    events.push({
+      type: 'monsterHitPlayer',
+      monsterId: m.id,
+      playerId: target.id,
+      damage: hit.amount,
+      isCrit: hit.isCrit,
+      blocked: hit.blocked,
+      dirX: dx / d,
+      dirZ: dz / d,
+      knockback: Math.max(2, s.knockback),
+      reaction: reactionOf(s.reaction),
+      element: s.element,
+      statusText,
+    });
+  }
+
+  private execute(
+    m: MonsterState,
+    s: MonsterSkillDef,
+    primaryTarget: MonsterPlayerTarget | null,
+    alivePlayers: readonly MonsterPlayerTarget[],
+    events: MonsterSimEvent[],
+  ): void {
+    switch (s.kind) {
+      case 'Cận chiến': {
+        const arc = m.shape.arc ?? Math.PI * 0.55;
+        const range = s.range + m.radius;
+        events.push({
+          type: 'monsterSlashFx',
+          x: m.x,
+          y: m.y + Math.min(2, m.height * 0.5),
+          z: m.z,
+          yaw: m.yaw,
+          range,
+          arc,
+          element: s.element,
+        });
+        for (const p of alivePlayers) {
+          if (isHit(this.attackOrigin(m), m.yaw, { range, arc }, this.playerBody(p))) {
+            this.hitPlayer(m, s, p, this.damageOf(m, s, p), m.x, m.z, events);
+          }
+        }
+        this.setState(m, 'recover', 0.55);
+        break;
+      }
+      case 'Lao tới':
+        this.setState(m, 'dash', 0.4);
+        break;
+      case 'Phóng': {
+        if (primaryTarget) {
+          const n = Math.max(1, Math.min(5, m.shape.count ?? 1));
+          for (let i = 0; i < n; i++) {
+            this.fireProjectile(m, s, primaryTarget, (i - (n - 1) / 2) * 0.18, events);
+          }
+        }
+        this.setState(m, 'recover', 0.45);
+        break;
+      }
+      case 'Vùng': {
+        if (m.shape.arc !== undefined && s.range > 0) {
+          // cone breath / gust
+          const arc = m.shape.arc;
+          events.push({
+            type: 'monsterSlashFx',
+            x: m.x,
+            y: m.y + 0.6,
+            z: m.z,
+            yaw: m.yaw,
+            range: s.range + m.radius,
+            arc,
+            element: s.element,
+          });
+          for (const p of alivePlayers) {
+            if (isHit(this.attackOrigin(m), m.yaw, { range: s.range + m.radius, arc }, this.playerBody(p))) {
+              this.hitPlayer(m, s, p, this.damageOf(m, s, p), m.x, m.z, events);
+            }
+          }
+        } else {
+          const r = m.shape.radius ?? 4;
+          const points = Math.max(1, Math.min(6, m.shape.count ?? 1));
+          const hitSet = new Set<string>();
+          for (let i = 0; i < points; i++) {
+            const cx = s.range > 0 ? m.aimX + (i ? (this.rand() - 0.5) * r * 3 : 0) : m.x;
+            const cz = s.range > 0 ? m.aimZ + (i ? (this.rand() - 0.5) * r * 3 : 0) : m.z;
+            // A ground area hits what stands near that ground (not a player on a platform above it)
+            const areaY = s.range > 0 ? getWalkableSurfaceHeight(cx, cz, this.seed) : m.y;
+            events.push({
+              type: 'monsterSlashFx',
+              x: cx,
+              y: areaY + 0.3,
+              z: cz,
+              yaw: 0,
+              range: r + (s.range > 0 ? 0 : m.radius),
+              arc: Math.PI * 2,
+              element: s.element,
+            });
+            const areaH = s.range > 0 ? 0.5 : m.height;
+            for (const p of alivePlayers) {
+              if (hitSet.has(p.id)) continue;
+              if (
+                Math.hypot(p.x - cx, p.z - cz) <= r + p.radius + (s.range > 0 ? 0 : m.radius) &&
+                verticalGap(areaY, areaH, p.y, p.height ?? DEFAULT_BODY_HEIGHT) <= MELEE_VERTICAL_REACH
+              ) {
+                hitSet.add(p.id);
+                this.hitPlayer(m, s, p, this.damageOf(m, s, p), cx, cz, events);
+              }
+            }
+            // Match single-player behavior when only one player exists: stop spawning remaining points once hit.
+            if (alivePlayers.length === 1 && hitSet.size === 1) break;
+          }
+        }
+        this.setState(m, 'recover', 0.6);
+        break;
+      }
+      case 'Buff': {
+        const b = parseBuff(s.effect);
+        if (/xuất hiện sau lưng/i.test(s.effect) && primaryTarget) {
+          // blink behind the player
+          const ang = Math.atan2(m.x - primaryTarget.x, m.z - primaryTarget.z) + Math.PI;
+          const bx = primaryTarget.x - Math.sin(ang) * (m.radius + 1.5);
+          const bz = primaryTarget.z - Math.cos(ang) * (m.radius + 1.5);
+          if (this.groundOk(m.def, bx, bz)) {
+            m.x = bx;
+            m.z = bz;
+          }
+        }
+        m.buffDamage = Math.max(m.buffDamage, b.damage);
+        m.buffSpeed = Math.max(m.buffSpeed, b.speed);
+        m.buffLeft = Math.max(m.buffLeft, s.effectSeconds || 8);
+        if (b.invulnerable) m.invulnLeft = s.effectSeconds || 2;
+        if (/cả bầy/i.test(s.effect)) {
+          for (const o of this.monsters) {
+            if (o.packId === m.packId && o.alive) {
+              o.buffDamage = Math.max(o.buffDamage, b.damage || 0.2);
+              o.buffLeft = Math.max(o.buffLeft, s.effectSeconds || 8);
+            }
+          }
+        }
+        events.push({ type: 'monsterTextFx', x: m.x, y: m.y + m.height + 0.2, z: m.z, text: s.name, kind: 'heavy' });
+        this.setState(m, 'recover', 0.3);
+        break;
+      }
+      case 'Hồi máu': {
+        const heal = Math.round(m.vitals.maxHp * parseHealFraction(s.effect));
+        m.vitals.hp = Math.min(m.vitals.maxHp, m.vitals.hp + heal);
+        events.push({ type: 'monsterTextFx', x: m.x, y: m.y + m.height + 0.2, z: m.z, text: `+${heal}`, kind: 'normal' });
+        this.setState(m, 'recover', 0.3);
+        break;
+      }
+      case 'Triệu hồi': {
+        const n = Math.max(1, Math.min(4, m.shape.count ?? 2));
+        // Undead summoners raise the weakest undead of the data; others call their own kind.
+        const kind =
+          s.element === 'Tử Linh'
+            ? [...MONSTERS.values()].filter((d) => d.category === 'Bất tử hoang dã').sort((a, b) => a.tier - b.tier)[0] ?? m.def
+            : m.def;
+        const illusion = /ảo|không gây sát thương/i.test(s.effect);
+        for (let i = 0; i < n; i++) {
+          const a = this.rand() * Math.PI * 2;
+          const c = this.spawnOne(kind, m.x + Math.sin(a) * (m.radius + 2), m.z + Math.cos(a) * (m.radius + 2), m.packId, true, false, undefined, events);
+          if (c) {
+            if (illusion) {
+              c.vitals.hp = c.vitals.maxHp = 1;
+              c.cooldowns.set(MONSTER_BASIC_ATTACK.id, 999);
+              for (const id of c.def.skills) c.cooldowns.set(id, 999);
+            }
+            this.provoke(c, m.targetPlayerId);
+          }
+        }
+        events.push({ type: 'monsterTextFx', x: m.x, y: m.y + m.height + 0.2, z: m.z, text: s.name, kind: 'heavy' });
+        this.setState(m, 'recover', 0.5);
+        break;
+      }
+      default:
+        this.setState(m, 'recover', 0.3);
+    }
+  }
+
+  private updateDash(
+    m: MonsterState,
+    dt: number,
+    alivePlayers: readonly MonsterPlayerTarget[],
+    events: MonsterSimEvent[],
+  ): void {
+    const s = m.skill ?? MONSTER_BASIC_ATTACK;
+    const speed = Math.max(8, s.range / 0.4);
+    m.moveSpeed = speed;
+    this.moveBy(m, Math.sin(m.yaw) * speed * dt, Math.cos(m.yaw) * speed * dt);
+    if (!m.hitDone) {
+      for (const p of alivePlayers) {
+        if (
+          Math.hypot(p.x - m.x, p.z - m.z) < m.radius + p.radius + 0.8 &&
+          verticalGap(m.y, m.height, p.y, p.height ?? DEFAULT_BODY_HEIGHT) <= MELEE_VERTICAL_REACH
+        ) {
+          m.hitDone = true;
+          this.hitPlayer(m, s, p, this.damageOf(m, s, p), m.x, m.z, events);
+          break;
+        }
+      }
+    }
+    if (m.stateTime >= m.stateDuration) this.setState(m, 'recover', 0.6);
+  }
+
+  private fireProjectile(
+    m: MonsterState,
+    s: MonsterSkillDef,
+    target: MonsterPlayerTarget,
+    spread: number,
+    events: MonsterSimEvent[],
+  ): void {
+    const y = m.y + Math.min(m.height * 0.6, 3);
+    const a = Math.atan2(target.x - m.x, target.z - m.z) + spread;
+    // Aim in 3D at the player's chest: shots climb to a player on high ground and dive at one below
+    const h = Math.max(0.5, Math.hypot(target.x - m.x, target.z - m.z) - m.radius);
+    const targetH = target.height ?? DEFAULT_BODY_HEIGHT;
+    const pitch = Math.atan2(target.y + targetH * 0.6 - y, h);
+    const speed = 16;
+    const projectile: MonsterProjectileState = {
+      id: `mproj_${this.nextProjectileId++}`,
+      monsterId: m.id,
+      tier: m.def.tier,
+      x: m.x + Math.sin(a) * m.radius,
+      y,
+      z: m.z + Math.cos(a) * m.radius,
+      dx: Math.sin(a) * Math.cos(pitch),
+      dy: Math.sin(pitch),
+      dz: Math.cos(a) * Math.cos(pitch),
+      speed,
+      left: Math.max(10, s.range + 4) / speed,
+      rawBase: m.stats.atk * Math.max(0, s.damageMult),
+      buffDamage: m.buffDamage,
+      rawAtk: m.stats.atk,
+      splash: m.shape.splash ?? 0,
+      skill: s,
+    };
+    this.projectiles.push(projectile);
+    events.push({ type: 'monsterProjectileSpawned', projectile });
+  }
+
+  private updateProjectiles(
+    dt: number,
+    alivePlayers: readonly MonsterPlayerTarget[],
+    events: MonsterSimEvent[],
+  ): void {
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+      p.x += p.dx * p.speed * dt;
+      p.y += p.dy * p.speed * dt;
+      p.z += p.dz * p.speed * dt;
+      p.left -= dt;
+
+      // Check direct hit against alive players in deterministic ID order (pick nearest)
+      let directHit: MonsterPlayerTarget | null = null;
+      let bestDist = Infinity;
+      for (const target of alivePlayers) {
+        const top = target.y + (target.height ?? DEFAULT_BODY_HEIGHT);
+        const gapY = p.y < target.y ? target.y - p.y : p.y > top ? p.y - top : 0;
+        const d3 = Math.hypot(Math.hypot(target.x - p.x, target.z - p.z), gapY);
+        if (d3 < target.radius + 0.5 && d3 < bestDist) {
+          bestDist = d3;
+          directHit = target;
+        }
+      }
+
+      // Terrain and mesh-landmark bodies stop a shot (no hitting a player through a floating platform)
+      if (directHit || p.left <= 0 || isWorldSolid(p.x, p.y, p.z, this.seed)) {
+        const fromX = p.x - p.dx;
+        const fromZ = p.z - p.dz;
+        for (const target of alivePlayers) {
+          const top = target.y + (target.height ?? DEFAULT_BODY_HEIGHT);
+          const gapY = p.y < target.y ? target.y - p.y : p.y > top ? p.y - top : 0;
+          const inSplash = p.splash > 0 && Math.hypot(Math.hypot(target.x - p.x, target.z - p.z), gapY) <= p.splash + target.radius;
+          if (target === directHit || inSplash) {
+            this.hitPlayerFromProjectile(p, target, fromX, fromZ, events);
+          }
+        }
+        if (p.splash > 0) {
+          events.push({
+            type: 'monsterSlashFx',
+            x: p.x,
+            y: p.y,
+            z: p.z,
+            yaw: 0,
+            range: p.splash,
+            arc: Math.PI * 2,
+            element: p.skill.element,
+          });
+        }
+        events.push({
+          type: 'monsterProjectileRemoved',
+          projectileId: p.id,
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          splash: p.splash,
+          element: p.skill.element,
+        });
+        this.projectiles.splice(i, 1);
+      }
+    }
+  }
+
+  private hitPlayerFromProjectile(
+    p: MonsterProjectileState,
+    target: MonsterPlayerTarget,
+    fromX: number,
+    fromZ: number,
+    events: MonsterSimEvent[],
+  ): void {
+    if (!target.alive || target.invulnerable) return;
+    const d = Math.hypot(target.x - fromX, target.z - fromZ) || 1;
+    const hit = computeDamage({ base: p.rawBase, bonuses: [p.buffDamage], targetDef: target.defense });
+    if (!hit.blocked) {
+      const dot = dotOf(p.skill.effect);
+      if (dot && p.skill.effectSeconds > 0) {
+        const rawHit = Math.max(p.rawBase * (1 + p.buffDamage), p.rawAtk);
+        this.schedulePlayerDot(target.id, dot.name, Math.max(0, rawHit * dot.perSecond * 0.5), p.skill.effectSeconds, false);
+      }
+    }
+    events.push({
+      type: 'monsterHitPlayer',
+      monsterId: p.monsterId,
+      playerId: target.id,
+      damage: hit.amount,
+      isCrit: hit.isCrit,
+      blocked: hit.blocked,
+      dirX: (target.x - fromX) / d,
+      dirZ: (target.z - fromZ) / d,
+      knockback: Math.max(2, p.skill.knockback),
+      reaction: reactionOf(p.skill.reaction),
+      element: p.skill.element,
+    });
+  }
+
+  private updateDots(
+    dt: number,
+    orderedPlayers: readonly MonsterPlayerTarget[],
+    playerById: ReadonlyMap<string, MonsterPlayerTarget>,
+    events: MonsterSimEvent[],
+  ): void {
+    // Clean up DoTs for players that are absent or dead
+    for (const playerId of [...this.dots.keys()]) {
+      const p = playerById.get(playerId);
+      if (!p || !p.alive) this.dots.delete(playerId);
+    }
+    // Tick DoTs in deterministic player ID order
+    for (const target of orderedPlayers) {
+      if (!target.alive) continue;
+      const map = this.dots.get(target.id);
+      if (!map) continue;
+      for (const [k, d] of map) {
+        d.left -= dt;
+        d.acc += dt;
+        while (d.acc >= 0.5) {
+          d.acc -= 0.5;
+          const dmg = computeDamage({ base: d.perTick, targetDef: target.defense, isDot: true }).amount;
+          events.push({ type: 'monsterDotPlayer', playerId: target.id, damage: dmg, label: d.label });
+        }
+        if (d.left <= 0) map.delete(k);
+      }
+      if (map.size === 0) this.dots.delete(target.id);
+    }
+  }
+
+  // --------------------------------------------------------------------------- movement
+
+  private face(m: MonsterState, dx: number, dz: number, dt: number, rate: number): void {
+    let diff = Math.atan2(dx, dz) - m.yaw;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    m.yaw += diff * Math.min(1, dt * rate);
+  }
+
+  private walkToward(m: MonsterState, ux: number, uz: number, speed: number, dt: number, turn = true): void {
+    if (turn) this.face(m, ux, uz, dt, 6);
+    this.moveBy(m, ux * speed * dt, uz * speed * dt);
+    m.moveSpeed = speed;
+  }
+
+  private moveBy(m: MonsterState, dx: number, dz: number): void {
+    const nx = m.x + dx;
+    const nz = m.z + dz;
+    if (!this.groundOk(m.def, nx, nz)) return; // land monsters stay out of deep water, sea monsters stay in it
+    if (getHubMask(nx, nz) > 0.05 && getHubMask(m.x, m.z) <= 0.05) return; // do not walk into Hub City
+    if (isInTown(nx, nz) && !isInTown(m.x, m.z)) return; // nor into a town
+    m.x = nx;
+    m.z = nz;
+    if (m.radius < 2 && this.colliders) {
+      const p = { x: m.x, y: m.y, z: m.z };
+      this.colliders.resolveHorizontal(p, m.radius, Math.min(4, m.height));
+      m.x = p.x;
+      m.z = p.z;
+    }
+  }
+
+  private syncY(m: MonsterState): void {
+    m.y = m.aquatic
+      ? getWaterSurfaceHeight(m.x, m.z) - Math.min(1.5, m.height * 0.2)
+      : getWalkableSurfaceHeight(m.x, m.z, this.seed);
+  }
+
+  // --------------------------------------------------------------------------- deterministic state hash
+
+  /** FNV-1a 32-bit hash over all monsters, projectiles, player DoTs, and RNG state. */
+  stateHash(): number {
+    let h = 2166136261;
+    const mixStr = (s: string) => {
+      for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      h ^= 124; // '|'
+      h = Math.imul(h, 16777619);
+    };
+    const mixNum = (n: number) => {
+      const q = Math.round((Number.isFinite(n) ? n : 0) * 1e6);
+      mixStr(String(q));
+    };
+
+    mixNum(this.rngState);
+    mixNum(this.spawnTimer);
+    mixNum(this.spawnPlayerCursor);
+    mixNum(this.packCounter);
+    mixNum(this.nextId);
+    mixNum(this.nextProjectileId);
+    mixNum(this.monsters.length);
+
+    for (const m of this.monsters) {
+      mixStr(m.id);
+      mixStr(m.def.id);
+      mixNum(m.level);
+      mixNum(m.x);
+      mixNum(m.y);
+      mixNum(m.z);
+      mixNum(m.yaw);
+      mixNum(m.vx);
+      mixNum(m.vz);
+      mixNum(m.vitals.hp);
+      mixNum(m.vitals.maxHp);
+      mixStr(m.aiState);
+      mixNum(m.stateTime);
+      mixNum(m.stateDuration);
+      mixNum(m.aggro ? 1 : 0);
+      mixStr(m.targetPlayerId ?? '');
+      mixNum(m.buffDamage);
+      mixNum(m.buffSpeed);
+      mixNum(m.buffLeft);
+      mixNum(m.invulnLeft);
+      mixNum(m.revived ? 1 : 0);
+      mixNum(m.deadTime);
+      mixStr(m.skill?.id ?? '');
+      mixNum(m.aimX);
+      mixNum(m.aimZ);
+      mixNum(m.hitDone ? 1 : 0);
+      const cdKeys = [...m.cooldowns.keys()].sort();
+      for (const k of cdKeys) {
+        mixStr(k);
+        mixNum(m.cooldowns.get(k) ?? 0);
+      }
+    }
+
+    mixNum(this.projectiles.length);
+    for (const p of this.projectiles) {
+      mixStr(p.id);
+      mixNum(p.x);
+      mixNum(p.y);
+      mixNum(p.z);
+      mixNum(p.dx);
+      mixNum(p.dy);
+      mixNum(p.dz);
+      mixNum(p.left);
+      mixNum(p.rawBase);
+      mixNum(p.splash);
+    }
+
+    const dotPlayerIds = [...this.dots.keys()].sort();
+    mixNum(dotPlayerIds.length);
+    for (const pid of dotPlayerIds) {
+      mixStr(pid);
+      const map = this.dots.get(pid)!;
+      const names = [...map.keys()].sort();
+      for (const name of names) {
+        const d = map.get(name)!;
+        mixStr(name);
+        mixNum(d.perTick);
+        mixNum(d.left);
+        mixNum(d.acc);
+      }
+    }
+
+    return h >>> 0;
+  }
+}
