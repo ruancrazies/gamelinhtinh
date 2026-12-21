@@ -114,6 +114,24 @@ export const MAX_LEVEL = LEVELING.maxLevel;
 export const applyDefToMonsters = true;
 /** Refill HP and MP after a level-up. */
 export const levelUpRestore = true;
+/**
+ * Temporary playtest boost for monster ATK (tạm) while monster stats in Excel / game_data.json
+ * are not yet rebalanced for the GDD Ch.4 flat-DEF formula.
+ * Per-tier multipliers (tiers 1–8) target ~40→6 monster hits to down a same-level baseline player
+ * (matching docs/balance/qa-balance-curve.md) and eliminate 0-damage Tier 1–2 hits on player DEF.
+ * Flip to `false` (or remove) once workbook numbers are finalized.
+ */
+export const useTempMonsterTuning = true;
+export const TEMP_MONSTER_ATK_MULT: Readonly<Record<number, number>> = {
+  1: 4.25,
+  2: 4.0,
+  3: 4.5,
+  4: 5.25,
+  5: 7.0,
+  6: 6.5,
+  7: 6.0,
+  8: 6.25,
+};
 
 const boundedLevel = (level: number): number => Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number.isFinite(level) ? level : 1)));
 const curve = (c: { base: number; linear: number; quadratic: number }, level: number): number => {
@@ -237,10 +255,11 @@ function getMonsterAtLevel(speciesId: string, level: number): MonsterLevelStats 
   if (!tier || tier.hp <= 0 || tier.damage <= 0 || tier.def <= 0 || tier.exp <= 0) return null;
   const safeLevel = Math.max(species.levelMin, Math.min(species.levelMax, Math.floor(Number.isFinite(level) ? level : species.levelMin)));
   const delta = safeLevel - species.levelMin;
+  const tempAtkMult = useTempMonsterTuning ? (TEMP_MONSTER_ATK_MULT[species.tier] ?? 1) : 1;
   return {
     level: safeLevel,
     maxHp: Math.max(1, Math.round(tier.hp * species.hpMult * (1 + LEVELING.monsterGrowth.hp * delta))),
-    atk: Math.max(1, Math.round(tier.damage * species.damageMult * (1 + LEVELING.monsterGrowth.atk * delta))),
+    atk: Math.max(1, Math.round(tier.damage * species.damageMult * (1 + LEVELING.monsterGrowth.atk * delta) * tempAtkMult)),
     def: Math.max(1, Math.round(tier.def * (1 + LEVELING.monsterGrowth.def * delta))),
     exp: Math.max(1, Math.round(tier.exp * (1 + LEVELING.monsterGrowth.exp * delta))),
     title: tier.title,
