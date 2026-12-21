@@ -38,9 +38,9 @@ export interface PredictionErrorMetrics {
 }
 
 export interface NetEmulationOptions {
-  /** Artificial one-way latency in milliseconds (applied to both send and receive, so RTT ≈ 2 × latencyMs). */
-  readonly latencyMs: number;
-  /** Uniform ±jitter in milliseconds added to each delayed packet. */
+  /** Artificial round-trip latency in milliseconds (split half on send, half on receive). Dev-only. */
+  readonly rttMs: number;
+  /** Uniform ±jitter in milliseconds per direction. Dev-only. */
   readonly jitterMs: number;
 }
 
@@ -120,7 +120,7 @@ export class OnlineSession {
     this.playerSim = opts.playerSim;
     this.colliders = opts.colliders;
     this.colliderAt = makeSpellColliderProbe(opts.colliders);
-    this.emulation = opts.emulation ?? { latencyMs: 0, jitterMs: 0 };
+    this.emulation = opts.emulation ?? { rttMs: 0, jitterMs: 0 };
     this.onJoined = opts.onJoined;
     this.onFirstSelfSnapshot = opts.onFirstSelfSnapshot;
     this.onStatusChange = opts.onStatusChange;
@@ -128,7 +128,7 @@ export class OnlineSession {
 
   setEmulation(emulation: NetEmulationOptions): void {
     this.emulation = {
-      latencyMs: Math.max(0, Number.isFinite(emulation.latencyMs) ? emulation.latencyMs : 0),
+      rttMs: Math.max(0, Number.isFinite(emulation.rttMs) ? emulation.rttMs : 0),
       jitterMs: Math.max(0, Number.isFinite(emulation.jitterMs) ? emulation.jitterMs : 0),
     };
   }
@@ -294,10 +294,11 @@ export class OnlineSession {
   }
 
   private sampleEmulatedDelayMs(): number {
-    const { latencyMs, jitterMs } = this.emulation;
-    if (latencyMs <= 0 && jitterMs <= 0) return 0;
+    const { rttMs, jitterMs } = this.emulation;
+    if (rttMs <= 0 && jitterMs <= 0) return 0;
+    const oneWay = rttMs * 0.5;
     const jitter = jitterMs > 0 ? (Math.random() * 2 - 1) * jitterMs : 0;
-    return Math.max(0, Math.round(latencyMs + jitter));
+    return Math.max(0, Math.round(oneWay + jitter));
   }
 
   private sendMessage(msg: ClientMessage): void {

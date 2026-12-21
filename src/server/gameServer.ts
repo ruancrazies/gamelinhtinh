@@ -455,15 +455,17 @@ export class GameServer {
         }
         session.lastHeldInput = stripEdgeInputs(queued.input);
         inputs.set(pid, queued.input);
-      } else if (session.lastHeldInput) {
+      } else {
         session.lastInputTicks += 1;
         const log = session.pendingInputTickLog;
         if (log.length > 0 && log[log.length - 1][0] === session.lastInputSeq) {
           log[log.length - 1][1] += 1;
-        } else if (session.lastInputSeq >= 0) {
+        } else {
           log.push([session.lastInputSeq, 1]);
         }
-        inputs.set(pid, session.lastHeldInput);
+        if (session.lastHeldInput) {
+          inputs.set(pid, session.lastHeldInput);
+        }
       }
     }
 

@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 /**
  * Hub City Client Entrypoint — Interactive Camera Inspect System (Orbit + Free-Fly,
  * Smooth Bookmark Lerp, Wireframe/HUD/PNG Hotkeys, ToD & Quality Controls)
@@ -99,6 +100,9 @@ const urlHideHudParam = urlParams.get('hud') === '0';
 const urlServerParam = urlParams.get('server')?.trim() || null;
 const urlNameParam = urlParams.get('name')?.trim() || undefined;
 const isOnlineMode = urlServerParam !== null;
+// Dev-only network emulation (?netLatency=<rttMs>&netJitter=<jitterMs>); always 0 in production builds.
+const devNetRttMs = import.meta.env.DEV ? Math.max(0, Number(urlParams.get('netLatency') ?? 0) || 0) : 0;
+const devNetJitterMs = import.meta.env.DEV ? Math.max(0, Number(urlParams.get('netJitter') ?? 0) || 0) : 0;
 const parseBoolParam = (key: string): boolean | undefined => {
   const v = urlParams.get(key);
   if (v === '1' || v === 'true') return true;
@@ -1870,6 +1874,7 @@ const onlineSession: OnlineSession | null = urlServerParam
       name: urlNameParam,
       playerSim,
       colliders: colliderGrid,
+      emulation: import.meta.env.DEV ? { rttMs: devNetRttMs, jitterMs: devNetJitterMs } : { rttMs: 0, jitterMs: 0 },
       onStatusChange: (status, detail) => updateOnlineBanner(status, detail),
       onFirstSelfSnapshot: (snap) => {
         const s = snap.selfState;
@@ -2025,8 +2030,13 @@ function animate(): void {
     const monsterCountHud = onlineWorldView
       ? onlineWorldView.monsterCount
       : monsters.monsters.filter((m) => m.alive).length;
+    const emul = onlineSession?.currentEmulation;
+    const emulTag =
+      import.meta.env.DEV && onlineSession && emul && (emul.rttMs > 0 || emul.jitterMs > 0)
+        ? ` | Net ${emul.rttMs}ms±${emul.jitterMs}ms (err p95=${onlineSession.getPredictionMetrics().p95ErrorM.toFixed(2)}m)`
+        : '';
     const onlineTag = onlineSession
-      ? ` | ONLINE (${onlineSession.playerId ?? '...'}, +${onlineWorldView?.remotePlayerCount ?? 0} người)`
+      ? ` | ONLINE (${onlineSession.playerId ?? '...'}, +${onlineWorldView?.remotePlayerCount ?? 0} người)${emulTag}`
       : '';
     playTag = ` | ${placeLabel}${onlineTag} | Combo: ${player.comboStep}/3 | Hit: ${s.hits} | Dmg: ${Math.round(s.totalDamage)} | KO: ${s.kills} | EXP: ${inventory.exp} | Quái: ${monsterCountHud}`;
     progressHud.update(player.progress);

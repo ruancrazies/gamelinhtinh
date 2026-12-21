@@ -18,6 +18,8 @@ import {
 export interface BotClientOptions {
   readonly url: string;
   readonly name?: string;
+  /** Dev/test-only artificial round-trip latency (ms) and ±jitter (ms per direction). */
+  readonly emulation?: { readonly rttMs: number; readonly jitterMs: number; readonly seed?: number };
 }
 
 export class BotClient {
@@ -37,10 +39,30 @@ export class BotClient {
 
   private ws: WebSocket | null = null;
   private connectedAtMs = 0;
+  private readonly emulation: { readonly rttMs: number; readonly jitterMs: number };
+  private jitterRngState: number;
+  private readonly pendingTimers = new Set<ReturnType<typeof setTimeout>>();
 
   constructor(opts: BotClientOptions) {
     this.url = opts.url;
     this.name = opts.name ?? 'bot';
+    this.emulation = {
+      rttMs: Math.max(0, opts.emulation?.rttMs ?? 0),
+      jitterMs: Math.max(0, opts.emulation?.jitterMs ?? 0),
+    };
+    this.jitterRngState = ((opts.emulation?.seed ?? 1337) ^ 0x9e3779b9) >>> 0;
+  }
+
+  private sampleDelayMs(): number {
+    if (this.emulation.rttMs <= 0 && this.emulation.jitterMs <= 0) return 0;
+    this.jitterRngState = (this.jitterRngState + 0x6d2b79f5) >>> 0;
+    let t = this.jitterRngState;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    const u = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    const oneWay = this.emulation.rttMs * 0.5;
+    const jitter = (u * 2 - 1) * this.emulation.jitterMs;
+    return Math.max(0, Math.round(oneWay + jitter));
   }
 
   get isOpen(): boolean {
@@ -76,7 +98,18 @@ export class BotClient {
         clearTimeout(timer);
         reject(err);
       });
-      ws.on('message', (data: RawData) => this.handleMessage(data));
+      ws.on('message', (data: RawData) => {
+        const delay = this.sampleDelayMs();
+        if (delay > 0) {
+          const t = setTimeout(() => {
+            this.pendingTimers.delete(t);
+            if (this.ws === ws) this.handleMessage(data);
+          }, delay);
+          this.pendingTimers.add(t);
+        } else {
+          this.handleMessage(data);
+        }
+      });
     });
   }
 
@@ -91,8 +124,18 @@ export class BotClient {
   }
 
   sendRaw(payload: string): void {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
-    this.ws.send(payload);
+    const ws = this.ws;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    const delay = this.sampleDelayMs();
+    if (delay > 0) {
+      const t = setTimeout(() => {
+        this.pendingTimers.delete(t);
+        if (this.ws === ws && ws.readyState === WebSocket.OPEN) ws.send(payload);
+      }, delay);
+      this.pendingTimers.add(t);
+    } else {
+      ws.send(payload);
+    }
   }
 
   sendInput(input: InputFrame): number {
@@ -122,6 +165,8 @@ export class BotClient {
   }
 
   disconnect(): void {
+    for (const t of this.pendingTimers) clearTimeout(t);
+    this.pendingTimers.clear();
     if (!this.ws) return;
     try {
       this.ws.close();

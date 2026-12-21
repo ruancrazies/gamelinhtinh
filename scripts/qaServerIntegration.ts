@@ -272,6 +272,16 @@ async function main(): Promise<void> {
       const dt = 1 / 30;
       const seenSeq = new Set<number>();
       for (const [seq, ticks] of allLogEntries) {
+        if (seq < 0) {
+          for (let k = 0; k < ticks; k++) {
+            reconSim.step(
+              { moveX: 0, moveZ: 0, sprint: false, jump: false, camYaw: reconSim.camYaw, camPitch: reconSim.camPitch },
+              dt,
+              { colliders: grid, targets: [] },
+            );
+          }
+          continue;
+        }
         const original = sentBySeq.get(seq);
         assert.ok(original, `missing local sent input for seq ${seq}`);
         for (let k = 0; k < ticks; k++) {
@@ -538,6 +548,95 @@ async function main(): Promise<void> {
     console.log(
       `      [10 bots] ticks=${b10.metrics.tickCount} | p50=${b10.metrics.tickP50Ms.toFixed(3)} ms | p99=${b10.metrics.tickP99Ms.toFixed(3)} ms | max=${b10.metrics.tickMaxMs.toFixed(3)} ms | tx=${b10.metrics.avgBytesPerPlayerPerSec.toFixed(0)} B/s/player (rx=${b10.avgBotRxBytesPerSec.toFixed(0)} B/s) | monsters=${b10.metrics.activeMonsters}`,
     );
+  });
+
+  // 5. Prediction / reconciliation drift benchmark under 0 ms, 80 ms, and 150 ms dev latency + jitter
+  await test('Prediction error measured under 0 ms, 80 ms, and 150 ms simulated RTT + jitter', async () => {
+    const scenarios = [
+      { label: '0ms (0ms jitter)', rttMs: 0, jitterMs: 0 },
+      { label: '80ms (±12ms jitter)', rttMs: 80, jitterMs: 12 },
+      { label: '150ms (±25ms jitter)', rttMs: 150, jitterMs: 25 },
+    ];
+    const pct = (sorted: readonly number[], p: number) =>
+      sorted.length === 0 ? 0 : sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))];
+
+    for (const sc of scenarios) {
+      const server = new GameServer(grid, {
+        host: '127.0.0.1',
+        port: 0,
+        tickHz: 30,
+        snapshotHz: 15,
+        simulateMonsters: false,
+        defaultSpawn: { x: OUTDOOR_SPAWN.x, z: OUTDOOR_SPAWN.z, yaw: Math.PI },
+      });
+      const addr = await server.start();
+      const url = `ws://${addr.host}:${addr.port}`;
+      const bot = new BotClient({
+        url,
+        name: 'PredBot',
+        emulation: { rttMs: sc.rttMs, jitterMs: sc.jitterMs, seed: 4242 + sc.rttMs },
+      });
+      try {
+        await bot.connect();
+        const pid = await bot.join();
+        await bot.waitUntil(() => bot.latestSnapshot?.selfState !== undefined, 4000, 'initial selfState');
+
+        const localSim = new PlayerSim({ seed: DEFAULT_SEED, id: pid });
+        localSim.restoreState(bot.latestSnapshot!.selfState!);
+        const pending: Array<{ seq: number; input: InputFrame }> = [];
+        const errors: number[] = [];
+        let lastServerTick = bot.latestSnapshot!.tick;
+        const fixedDt = 1 / 30;
+
+        bot.onSnapshot = (snap) => {
+          if (!snap.selfState || snap.tick <= lastServerTick) return;
+          lastServerTick = snap.tick;
+          const predX = localSim.x;
+          const predY = localSim.y;
+          const predZ = localSim.z;
+          localSim.restoreState(snap.selfState);
+          while (pending.length > 0 && pending[0].seq <= snap.lastInputSeq) pending.shift();
+          for (const entry of pending) {
+            localSim.step(entry.input, fixedDt, { colliders: grid, targets: [] });
+          }
+          const err = Math.hypot(predX - localSim.x, predY - localSim.y, predZ - localSim.z);
+          errors.push(err);
+        };
+
+        // Run 90 ticks (3 seconds @ 30 Hz) of active movement, sprint, turns, jump, and dodge
+        for (let t = 0; t < 90; t++) {
+          const input: InputFrame = {
+            moveX: t % 40 < 20 ? 0.35 : -0.35,
+            moveZ: -1,
+            sprint: t >= 15 && t < 60,
+            jump: t === 25,
+            camYaw: Math.PI + Math.sin(t * 0.06) * 0.4,
+            camPitch: 0.25,
+            dodgePressed: t === 50,
+          };
+          const seq = bot.sendInput(input);
+          pending.push({ seq, input });
+          localSim.step(input, fixedDt, { colliders: grid, targets: [] });
+          await new Promise((r) => setTimeout(r, 33));
+        }
+        await new Promise((r) => setTimeout(r, sc.rttMs + 120));
+        bot.onSnapshot = null;
+
+        assert.ok(errors.length >= 10, `${sc.label}: expected >= 10 reconciliation samples (got ${errors.length})`);
+        const sorted = [...errors].sort((a, b) => a - b);
+        const mean = sorted.reduce((a, b) => a + b, 0) / sorted.length;
+        const p50 = pct(sorted, 50);
+        const p95 = pct(sorted, 95);
+        const max = sorted[sorted.length - 1];
+        assert.ok(p95 < 2.5, `${sc.label}: p95 prediction error too high (${p95.toFixed(3)} m)`);
+        console.log(
+          `      [Pred ${sc.label.padEnd(20)}] samples=${errors.length} | mean=${mean.toFixed(3)} m | p50=${p50.toFixed(3)} m | p95=${p95.toFixed(3)} m | max=${max.toFixed(3)} m`,
+        );
+      } finally {
+        bot.disconnect();
+        await server.stop();
+      }
+    }
   });
 
   console.log(`\n${passed} server integration & benchmark tests passed.`);
