@@ -42,6 +42,7 @@ import {
   type SkillShape,
 } from '@shared/gameData';
 import { applyDefToMonsters, monsterExpReward, monsterStatsAtLevel, type MonsterLevelStats } from '@shared/leveling';
+import { monsterBodyMetrics, type MonsterBodyPlan } from '@shared/monsterMetrics';
 import { getWalkableSurfaceHeight } from '@shared/terrainMath';
 import { getHubMask, getRegionAt } from '@shared/worldTerrain';
 import { getWalkableWaterDepth, getWaterSurfaceHeight, MAX_WADE_DEPTH } from '@shared/worldWater';
@@ -106,7 +107,10 @@ export class Monster implements Combatant {
   readonly body: MonsterBody;
   readonly level: number;
   readonly stats: MonsterLevelStats;
+  readonly plan: MonsterBodyPlan;
+  readonly height: number;
   readonly radius: number;
+  readonly poise: 0 | 1 | 2;
   readonly vitals: { hp: number; maxHp: number };
   x = 0;
   y = 0;
@@ -157,12 +161,16 @@ export class Monster implements Combatant {
   ) {
     this.id = `mon_${nextId++}`;
     const scale = split ? 0.6 : 1;
+    const metrics = monsterBodyMetrics(def, scale);
+    this.plan = metrics.plan;
+    this.height = metrics.height;
+    this.radius = metrics.radius;
+    this.poise = metrics.poise;
     this.body = new MonsterBody(def, scale);
     this.stats = stats;
     this.level = stats.level;
     const hp = Math.max(1, Math.round(this.stats.maxHp * (split ? 0.5 : 1)));
     this.vitals = { hp, maxHp: hp };
-    this.radius = Math.min(12, Math.max(0.3, this.body.height * (this.body.plan === 'humanoid' ? 0.22 : 0.4)));
 
     this.plate = document.createElement('div');
     this.plate.style.cssText =
@@ -192,10 +200,6 @@ export class Monster implements Combatant {
     else this.body.setFlash(this.flash);
   }
 
-  get height(): number {
-    return this.body.height;
-  }
-
   get defense(): number {
     return applyDefToMonsters ? this.stats.def : 0;
   }
@@ -210,13 +214,6 @@ export class Monster implements Combatant {
 
   get aquatic(): boolean {
     return this.def.category === 'Thủy quái';
-  }
-
-  /** Large or high-tier monsters shrug off small hit reactions. */
-  get poise(): 0 | 1 | 2 {
-    if (this.isBoss || this.body.height > 8) return 2;
-    if (this.def.tier >= 4 || this.body.height > 3.5) return 1;
-    return 0;
   }
 }
 

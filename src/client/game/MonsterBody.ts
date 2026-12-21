@@ -6,9 +6,12 @@
  */
 import * as THREE from 'three';
 import type { MonsterDef } from '@shared/gameData';
+import { MAX_VISUAL_HEIGHT, monsterBodyMetrics, type MonsterBodyPlan } from '@shared/monsterMetrics';
 import { Humanoid } from './Humanoid';
 
-type Plan = 'beast' | 'insect' | 'plant' | 'humanoid' | 'elemental' | 'serpent';
+export { MAX_VISUAL_HEIGHT };
+
+type Plan = MonsterBodyPlan;
 
 const ELEMENT_COLOR: Record<string, number> = {
   'Hỏa': 0xd8552a,
@@ -24,22 +27,19 @@ const ELEMENT_COLOR: Record<string, number> = {
   'Triệu hồi': 0xa08050,
 };
 
-const CATEGORY: Record<string, { plan: Plan; color: number }> = {
-  'Thú quái': { plan: 'beast', color: 0x6e5a46 },
-  'Trùng quái': { plan: 'insect', color: 0x3e4a30 },
-  'Thực quái': { plan: 'plant', color: 0x4a7a3a },
-  'Bất tử hoang dã': { plan: 'humanoid', color: 0xcfc8b0 },
-  'Nguyên tố quái': { plan: 'elemental', color: 0x9aa0b0 },
-  'Thủy quái': { plan: 'serpent', color: 0x2f6a8a },
-  'Long thú': { plan: 'serpent', color: 0x4a6a4a },
-  'Cự thú': { plan: 'humanoid', color: 0x8a8070 },
-  'Ma quái': { plan: 'humanoid', color: 0x8a2a2a },
-  'Yêu quái': { plan: 'humanoid', color: 0xc0a080 },
-  'Á nhân hoang dã': { plan: 'humanoid', color: 0x7a8a5a },
+const CATEGORY_COLOR: Record<string, number> = {
+  'Thú quái': 0x6e5a46,
+  'Trùng quái': 0x3e4a30,
+  'Thực quái': 0x4a7a3a,
+  'Bất tử hoang dã': 0xcfc8b0,
+  'Nguyên tố quái': 0x9aa0b0,
+  'Thủy quái': 0x2f6a8a,
+  'Long thú': 0x4a6a4a,
+  'Cự thú': 0x8a8070,
+  'Ma quái': 0x8a2a2a,
+  'Yêu quái': 0xc0a080,
+  'Á nhân hoang dã': 0x7a8a5a,
 };
-
-/** Visual height is capped so 100 m+ titans still fit on screen; gameplay uses the real number. */
-export const MAX_VISUAL_HEIGHT = 40;
 
 const tone = (c: number, dl: number, ds = 0) => new THREE.Color(c).offsetHSL(0, ds, dl).getHex();
 
@@ -62,15 +62,16 @@ export class MonsterBody {
   private humanoid: Humanoid | null = null;
 
   constructor(def: MonsterDef, scale = 1) {
-    const cat = CATEGORY[def.category] ?? { plan: 'beast' as Plan, color: 0x6e5a46 };
-    this.plan = cat.plan;
-    this.height = Math.min(MAX_VISUAL_HEIGHT, Math.max(0.3, def.height)) * scale;
+    const metrics = monsterBodyMetrics(def, scale);
+    const catColor = CATEGORY_COLOR[def.category] ?? 0x6e5a46;
+    this.plan = metrics.plan;
+    this.height = metrics.height;
     const elem = ELEMENT_COLOR[def.element];
     // Body colour: category base, nudged toward the element colour so a fire wolf looks warmer than a plain one.
-    const base = cat.plan === 'elemental' ? elem ?? cat.color : elem ? new THREE.Color(cat.color).lerp(new THREE.Color(elem), 0.25).getHex() : cat.color;
+    const base = this.plan === 'elemental' ? elem ?? catColor : elem ? new THREE.Color(catColor).lerp(new THREE.Color(elem), 0.25).getHex() : catColor;
     const accent = elem ?? tone(base, -0.15);
     this.group.add(this.root);
-    switch (cat.plan) {
+    switch (this.plan) {
       case 'beast':
         this.buildBeast(def, base, accent);
         break;

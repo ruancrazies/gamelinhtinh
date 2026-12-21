@@ -6,6 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import {
+  BOSS_TIER,
   dotOf,
   elementMultiplier,
   GAME_DATA,
@@ -23,6 +24,7 @@ import {
   spawnTable,
   TIERS,
 } from '../src/shared/gameData.ts';
+import { MAX_VISUAL_HEIGHT, monsterBodyMetrics, type MonsterBodyPlan } from '../src/shared/monsterMetrics.ts';
 import { REGIONS } from '../src/shared/regions.ts';
 
 let passed = 0;
@@ -161,6 +163,37 @@ test('Chọn theo trọng số và rơi đồ: ổn định với cùng seed, đ
         const rows = GAME_DATA.drops.filter((d) => d.table === table && d.item === l.item);
         assert.ok(rows.some((d) => l.count >= d.min && l.count <= d.max), `${l.item} ×${l.count}`);
       }
+    }
+  }
+});
+
+test('Thông số thân quái (dáng, chiều cao, bán kính, poise) khớp tuyệt đối công thức MonsterBody cũ cho mọi loài', () => {
+  const legacyPlanByCategory: Record<string, MonsterBodyPlan> = {
+    'Thú quái': 'beast',
+    'Trùng quái': 'insect',
+    'Thực quái': 'plant',
+    'Bất tử hoang dã': 'humanoid',
+    'Nguyên tố quái': 'elemental',
+    'Thủy quái': 'serpent',
+    'Long thú': 'serpent',
+    'Cự thú': 'humanoid',
+    'Ma quái': 'humanoid',
+    'Yêu quái': 'humanoid',
+    'Á nhân hoang dã': 'humanoid',
+  };
+  for (const m of GAME_DATA.monsters) {
+    for (const scale of [1, 0.6]) {
+      const got = monsterBodyMetrics(m, scale);
+      const expectedPlan: MonsterBodyPlan = legacyPlanByCategory[m.category] ?? 'beast';
+      const expectedHeight = Math.min(MAX_VISUAL_HEIGHT, Math.max(0.3, m.height)) * scale;
+      const expectedRadius = Math.min(12, Math.max(0.3, expectedHeight * (expectedPlan === 'humanoid' ? 0.22 : 0.4)));
+      const expectedPoise: 0 | 1 | 2 =
+        m.tier >= BOSS_TIER || expectedHeight > 8 ? 2 : m.tier >= 4 || expectedHeight > 3.5 ? 1 : 0;
+
+      assert.equal(got.plan, expectedPlan, `${m.id} (scale=${scale}): plan`);
+      assert.equal(got.height, expectedHeight, `${m.id} (scale=${scale}): height`);
+      assert.equal(got.radius, expectedRadius, `${m.id} (scale=${scale}): radius`);
+      assert.equal(got.poise, expectedPoise, `${m.id} (scale=${scale}): poise`);
     }
   }
 });
