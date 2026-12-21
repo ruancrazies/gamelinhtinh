@@ -172,6 +172,7 @@ export function buildBotHunterInput(
   target: MonsterSnapshot | null,
   tick: number,
   orbitAngleOffset = 0,
+  allowAttack = true,
 ): InputFrame {
   if (!self) {
     return { moveX: 0, moveZ: 0, sprint: false, jump: false, camYaw: 0, camPitch: 0.25 };
@@ -186,19 +187,24 @@ export function buildBotHunterInput(
   const dist = Math.hypot(dx, dz);
   // PlayerSim forward from camYaw with moveZ = -1 is (-sin(camYaw), -cos(camYaw))
   const camYaw = Math.atan2(-dx, -dz);
-  const inMelee = dist <= 2.3;
-  const inSpell = dist > 2.5 && dist <= 18;
-  const swing = inMelee && tick % 6 === 0;
-  const cast = inSpell && tick % 30 === 0;
+  const inMelee = dist <= 2.6;
+  const inSpell = dist > 2.4 && dist <= 24;
+  const swing = allowAttack && inMelee && tick % 5 === 0;
+  // Slot 1 = Ma Lực Đạn (fast 28 m/s bolt, low cooldown), Slot 0 = Hỏa Cầu (orb + burn)
+  let spellPresses: number[] | undefined;
+  if (allowAttack && inSpell) {
+    if (tick % 18 === 0) spellPresses = [0];
+    else if (tick % 12 === 6) spellPresses = [1];
+  }
   return {
     moveX: 0,
     moveZ: inMelee ? 0 : -1,
-    sprint: dist > 6,
+    sprint: dist > 4,
     jump: false,
     camYaw,
-    camPitch: 0.2,
+    camPitch: 0.25,
     attackPressed: swing,
     attackReleased: swing,
-    spellPresses: cast ? [0] : undefined,
+    spellPresses,
   };
 }

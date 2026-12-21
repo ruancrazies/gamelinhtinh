@@ -249,8 +249,8 @@ async function main(): Promise<void> {
       tickHz: 30,
       snapshotHz: 15,
       defaultSpawn: { x: OUTDOOR_SPAWN.x, z: OUTDOOR_SPAWN.z, yaw: Math.PI },
-      // Level 15 lets 2 bots defeat a Region 1 monster quickly while testing natural combat & server EXP
-      defaultPlayerLevel: 15,
+      // Level 30 lets 2 bots defeat Region 1's Tier-3 Cockatrice (1800 HP) in ~5s without 1-shotting it
+      defaultPlayerLevel: 30,
     });
     const addr = await server.start();
     assert.equal(addr.host, '127.0.0.1', 'server must bind to localhost by default');
@@ -292,15 +292,27 @@ async function main(): Promise<void> {
       );
       const sharedTargetId = candidates[0].id;
 
-      // Drive both bots to converge on and attack `sharedTargetId` until it dies
+      // Drive both bots to converge on and attack `sharedTargetId` until it dies.
+      // Coordinate fire briefly so the first bot to hit waits for its partner to also land a hit
+      // before finishing a low-HP target (eliminates OS timer race flakiness).
       let killed = false;
       let t = 0;
-      const maxTicks = 450; // up to 15 seconds
+      const maxTicks = 750; // up to 25 seconds headroom
       while (!killed && t < maxTicks) {
         const m1 = bot1.latestSnapshot?.monsters.find((m) => m.id === sharedTargetId) ?? null;
         const m2 = bot2.latestSnapshot?.monsters.find((m) => m.id === sharedTargetId) ?? null;
-        bot1.sendInput(buildBotHunterInput(bot1.selfSnapshot, m1, t, 0));
-        bot2.sendInput(buildBotHunterInput(bot2.selfSnapshot, m2, t, 0.4));
+        const b1Hit = bot1.events.some(
+          (e) => e.kind === 'damage' && e.attackerId === id1 && e.targetId === sharedTargetId,
+        );
+        const b2Hit = bot1.events.some(
+          (e) => e.kind === 'damage' && e.attackerId === id2 && e.targetId === sharedTargetId,
+        );
+        const lowHp = (m1?.hp ?? 999) <= (m1?.maxHp ?? 999) * 0.5;
+        const b1CanAttack = !b1Hit || b2Hit || !lowHp;
+        const b2CanAttack = !b2Hit || b1Hit || !lowHp;
+
+        bot1.sendInput(buildBotHunterInput(bot1.selfSnapshot, m1, t, 0, b1CanAttack));
+        bot2.sendInput(buildBotHunterInput(bot2.selfSnapshot, m2, t, 0.4, b2CanAttack));
         killed = bot1.events.some((e) => e.kind === 'monsterKilled' && e.monsterId === sharedTargetId);
         t++;
         await new Promise((r) => setTimeout(r, 33));
