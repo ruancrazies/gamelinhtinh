@@ -1,36 +1,31 @@
 /**
- * Client runtime for spells (GDD Ch.1 + Ch.4). Rules (mana, cooldowns, hold-to-cast, projectile
- * stepping) live in `@shared/spells`; this class turns the cast events into projectiles, particles,
- * damage on NPCs and the burn status.
+ * Client presentation & FX layer for spells.
+ *
+ * All simulation (projectiles, splash explosions, flame-stream cone ticks, burn DoTs, damage &
+ * blocked-hit rules, PvP filtering) lives in `@shared/spellSim`. This class owns Three.js particle
+ * pools, explosion flashes, projectile meshes, hand flame light, lock-on reticle, and `CombatFx` /
+ * `CombatFeel` rendering.
  */
 import * as THREE from 'three';
 import type { ColliderGrid } from '@shared/collision';
+import type { AimSolution } from '@shared/aiming';
+import { DEFAULT_PVP_ENABLED, type AttackerId } from '@shared/combat';
+import { getSpellPresentation, type CastEvent, type SpellRule } from '@shared/spells';
 import {
-  canAttackTarget,
-  computeDamage,
-  DEFAULT_PVP_ENABLED,
-  findHits,
-  type AttackerId,
-  type CombatTarget,
-} from '@shared/combat';
-import { MUZZLE_FORWARD, MUZZLE_HEIGHT, type AimSolution } from '@shared/aiming';
-import { isWorldSolid, segmentClear } from '@shared/walkPhysics';
-import {
-  computeSpellDamage,
-  getSpellPresentation,
-  SPELL_POWER,
-  stepProjectile,
-  targetsInRadius,
-  type CastEvent,
-  type ProjectileState,
-  type SpellRule,
-  type SpellTier,
-} from '@shared/spells';
-import { BASE_COMBAT_STATS, type PlayerLevelStats } from '@shared/leveling';
+  DEFAULT_SPELL_ATTACKER_STATS,
+  makeSpellColliderProbe,
+  SpellSim,
+  type SpellAttackerStats,
+  type SpellProjectileSimState,
+  type SpellSimEnv,
+  type SpellSimEvent,
+} from '@shared/spellSim';
 import type { Combatant, CombatWorld } from './CombatWorld';
 import type { CombatFx } from './CombatFx';
 import type { CombatFeel, HitFeelKind } from './CombatFeel';
 import type { PlayerStats } from './PlayerController';
+
+export type { SpellAttackerStats };
 
 /** Where and in which direction the caster stands. */
 export interface CastContext {
@@ -43,7 +38,6 @@ export interface CastContext {
   /** 3D aim solved at cast time (`@shared/aiming`); projectiles fly along it. */
   aim?: AimSolution | null;
 }
-
 
 interface Particle {
   mesh: THREE.Mesh;
@@ -71,24 +65,15 @@ interface Flash {
   radius: number;
 }
 
-interface LiveProjectile {
-  spell: SpellRule;
-  tier: SpellTier;
-  state: ProjectileState;
-  group: THREE.Group;
-  mats: THREE.MeshBasicMaterial[];
+interface ProjectileVisual {
+  readonly proj: SpellProjectileSimState;
+  readonly group: THREE.Group;
+  readonly mats: THREE.MeshBasicMaterial[];
   trailAcc: number;
-}
-
-interface Burning {
-  left: number;
-  acc: number;
-  dps: number;
 }
 
 const POOL_SIZE = 280;
 const FLASH_POOL_SIZE = 12;
-const BURN_TICK = 0.5;
 const HAND_FORWARD = 0.7;
 const HAND_HEIGHT = 1.25;
 
@@ -98,23 +83,14 @@ const C_FIRE_COLD = new THREE.Color(0xc2300d);
 const C_PURE_HOT = new THREE.Color(0xf2e6ff);
 const C_PURE_COLD = new THREE.Color(0x6a3fd1);
 
-export type SpellAttackerStats = Pick<PlayerLevelStats, 'atk' | 'armorPenetration' | 'critChance' | 'critDamage'>;
-
-const DEFAULT_ATTACKER_STATS: SpellAttackerStats = {
-  atk: SPELL_POWER,
-  armorPenetration: BASE_COMBAT_STATS.armorPenetration,
-  critChance: BASE_COMBAT_STATS.critChance,
-  critDamage: BASE_COMBAT_STATS.critDamage,
-};
-
 export class SpellSystem {
+  readonly sim: SpellSim;
   readonly group = new THREE.Group();
+  readonly colliderAt: (x: number, y: number, z: number) => boolean;
 
   private readonly particles: Particle[] = [];
   private readonly flashes: Flash[] = [];
-  private readonly projectiles: LiveProjectile[] = [];
-  private readonly burning = new Map<Combatant, Burning>();
-  private readonly streamAcc = new Map<Combatant, number>();
+  private readonly projectileVisuals = new Map<string, ProjectileVisual>();
   private readonly handLight = new THREE.PointLight(0xffa24a, 0, 12, 2);
 
   private readonly particleGeo = new THREE.IcosahedronGeometry(0.5, 0);
@@ -128,26 +104,28 @@ export class SpellSystem {
   private readonly lastCasterPos = new THREE.Vector3();
   private readonly tmpAt = new THREE.Vector3();
   private readonly tmpDir = new THREE.Vector3();
-  private streaming: SpellRule | null = null;
-  private pulseTimer = 0;
-  private handFlame = false;
   private emitAcc = 0;
   private flameAcc = 0;
   private readonly aimMarker: THREE.Mesh;
   /** Set by `showAim`; a frame without it hides the reticle (left play mode, dead...). */
   private aimFresh = false;
-  /** World seed for terrain / landmark solidity (projectiles and line of sight). */
-  worldSeed = 0;
+  /** True when `WorldSim` owns stepping `this.sim` and applies damage externally. */
+  private readonly externalSim: boolean;
 
   constructor(
     private readonly npcs: CombatWorld,
-    private readonly colliders: ColliderGrid,
+    colliders: ColliderGrid,
     private readonly fx: CombatFx,
     private readonly stats: PlayerStats,
-    private readonly attackerStats: () => SpellAttackerStats = () => DEFAULT_ATTACKER_STATS,
+    private readonly attackerStats: () => SpellAttackerStats = () => DEFAULT_SPELL_ATTACKER_STATS,
     private readonly attackerId: AttackerId = 'player_1',
     private readonly pvpEnabled: () => boolean = () => DEFAULT_PVP_ENABLED,
+    existingSim?: SpellSim,
   ) {
+    this.externalSim = existingSim !== undefined;
+    this.sim = existingSim ?? new SpellSim(0);
+    this.colliderAt = makeSpellColliderProbe(colliders) ?? (() => false);
+
     for (let i = 0; i < POOL_SIZE; i++) {
       const mat = new THREE.MeshBasicMaterial({
         color: 0xffffff,
@@ -207,6 +185,14 @@ export class SpellSystem {
     this.group.add(this.aimMarker);
   }
 
+  get worldSeed(): number {
+    return this.sim.worldSeed;
+  }
+
+  set worldSeed(seed: number) {
+    this.sim.worldSeed = seed;
+  }
+
   setFeel(feel: CombatFeel): void {
     this.feel = feel;
   }
@@ -224,69 +210,96 @@ export class SpellSystem {
 
   /** True while a flame stream is being sprayed (the player controller locks facing to the camera). */
   get isStreaming(): boolean {
-    return this.streaming !== null;
+    return this.sim.isStreaming(this.attackerId);
   }
 
   /** Clears everything in flight (death / leaving play mode). */
   reset(): void {
-    for (const p of this.projectiles) this.removeProjectileMesh(p);
-    this.projectiles.length = 0;
-    this.streaming = null;
-    this.handFlame = false;
-    this.burning.clear();
-    this.streamAcc.clear();
+    const evs = this.externalSim ? this.sim.clearCaster(this.attackerId) : this.sim.reset();
+    this.renderSimEvents(evs, false);
     this.handLight.intensity = 0;
   }
 
   // -------------------------------------------------------------------------------------------
-  // Cast events
+  // Cast events & standalone update (used when SpellSystem drives its own SpellSim)
   // -------------------------------------------------------------------------------------------
+
+  private buildEnv(): { env: SpellSimEnv; byId: Map<string, Combatant> } {
+    const list = this.npcs.npcs;
+    const byId = new Map<string, Combatant>();
+    for (const c of list) byId.set(c.id, c);
+    return {
+      byId,
+      env: {
+        targets: list,
+        elementMult: (id, el) => {
+          const c = byId.get(id);
+          return c ? this.npcs.elementMult(c, el) : 1;
+        },
+        colliderAt: this.colliderAt,
+        pvpEnabled: this.pvpEnabled(),
+      },
+    };
+  }
 
   handle(ev: CastEvent, ctx: CastContext, now: number): void {
     this.now = now;
     this.lastCasterPos.set(ctx.x, ctx.y, ctx.z);
-    switch (ev.type) {
-      case 'cast':
-        if (ev.spell.projectile) this.spawnProjectile(ev.spell, ev.tier, ctx);
-        break;
-      case 'holdStart':
-        if (ev.spell.form === 'stream') {
-          this.streaming = ev.spell;
-          this.pulseTimer = 0;
-        } else if (ev.spell.form === 'utility') {
-          this.handFlame = true;
-        }
-        break;
-      case 'holdTick':
-        if (ev.spell.stream) this.streamTick(ev.spell, ev.tier, ctx);
-        break;
-      case 'holdEnd':
-        if (ev.spell.form === 'stream') {
-          this.streaming = null;
-          this.flushStreamText();
-        } else if (ev.spell.form === 'utility') {
-          this.handFlame = false;
-        }
-        break;
-      case 'fail':
-        if (ev.reason === 'no_mana') {
-          this.fx.spawnText('Hết ma năng', new THREE.Vector3(ctx.x, ctx.y + 2.3, ctx.z), 'normal');
-        }
-        break;
-    }
+    if (this.externalSim) return;
+    const { env, byId } = this.buildEnv();
+    const simEvents = this.sim.handleCastEvent(
+      ev,
+      {
+        casterId: this.attackerId,
+        x: ctx.x,
+        y: ctx.y,
+        z: ctx.z,
+        yaw: ctx.yaw,
+        pitch: ctx.pitch,
+        aim: ctx.aim,
+        attackerStats: this.attackerStats(),
+      },
+      env,
+    );
+    this.renderSimEvents(simEvents, true, byId);
   }
-
-  // -------------------------------------------------------------------------------------------
-  // Per-frame update
-  // -------------------------------------------------------------------------------------------
 
   update(dt: number, now: number, ctx: CastContext): void {
     this.now = now;
     this.lastCasterPos.set(ctx.x, ctx.y, ctx.z);
+    if (!this.externalSim) {
+      const { env, byId } = this.buildEnv();
+      const simEvents = this.sim.step(dt, env);
+      this.renderSimEvents(simEvents, true, byId);
+    }
+    this.updateVisuals(dt, now, ctx);
+  }
+
+  /**
+   * Consumes `SpellSimEvent`s already resolved by `WorldSim` (so damage has already been applied
+   * to targets) and triggers purely visual feedback (meshes, bursts, floating numbers, feel).
+   */
+  applyExternalEvents(
+    events: readonly SpellSimEvent[],
+    now: number,
+    casterPos: { x: number; y: number; z: number },
+    damageResults?: ReadonlyMap<SpellSimEvent, { damage: number; killed: boolean }>,
+  ): void {
+    this.now = now;
+    this.lastCasterPos.set(casterPos.x, casterPos.y, casterPos.z);
+    const byId = new Map<string, Combatant>();
+    for (const c of this.npcs.npcs) byId.set(c.id, c);
+    this.renderSimEvents(events, false, byId, damageResults);
+  }
+
+  /** Advances purely client-side presentation: projectile mesh trails, burn embers, particles, flashes, hand light. */
+  updateVisuals(dt: number, now: number, ctx: CastContext): void {
+    this.now = now;
+    this.lastCasterPos.set(ctx.x, ctx.y, ctx.z);
     if (!this.aimFresh) this.aimMarker.visible = false;
     this.aimFresh = false;
-    this.updateProjectiles(dt);
-    this.updateBurning(dt);
+    this.updateProjectileVisuals(dt);
+    this.emitBurnEmbers(dt);
     this.emitStreamParticles(dt, ctx);
     this.updateHandFlame(dt, now, ctx);
     this.updateParticles(dt);
@@ -294,179 +307,198 @@ export class SpellSystem {
   }
 
   // -------------------------------------------------------------------------------------------
-  // Damage helpers
+  // Event rendering (+ optional local damage application when standalone)
+  // -------------------------------------------------------------------------------------------
+
+  private renderSimEvents(
+    events: readonly SpellSimEvent[],
+    applyDamageLocally: boolean,
+    byId?: ReadonlyMap<string, Combatant>,
+    externalResults?: ReadonlyMap<SpellSimEvent, { damage: number; killed: boolean }>,
+  ): void {
+    if (!events.length) return;
+    let map = byId;
+    const findTarget = (id: string): Combatant | undefined => {
+      if (!map) {
+        const m = new Map<string, Combatant>();
+        for (const c of this.npcs.npcs) m.set(c.id, c);
+        map = m;
+      }
+      return map.get(id);
+    };
+
+    for (const ev of events) {
+      switch (ev.type) {
+        case 'spellCastFail':
+          if (ev.casterId === this.attackerId && ev.reason === 'no_mana') {
+            this.fx.spawnText('Hết ma năng', new THREE.Vector3(ev.x, ev.y + 2.3, ev.z), 'normal');
+          }
+          break;
+        case 'spellProjectileSpawned':
+          this.spawnProjectileVisual(ev.projectile, ev.casterYaw);
+          break;
+        case 'spellProjectileImpact': {
+          this.removeProjectileVisual(ev.projectileId);
+          const [hot, cold] = this.palette(ev.spell);
+          const burst = ev.splashRadius > 0 ? 24 : 10;
+          for (let k = 0; k < burst; k++) {
+            const a = Math.random() * Math.PI * 2;
+            const s = 1.5 + Math.random() * (ev.splashRadius > 0 ? 4.5 : 3);
+            this.emit(
+              ev.x,
+              ev.y,
+              ev.z,
+              Math.cos(a) * s,
+              0.5 + Math.random() * 2.5,
+              Math.sin(a) * s,
+              0.35 + Math.random() * 0.25,
+              0.3,
+              0.05,
+              hot,
+              cold,
+              1.5,
+            );
+          }
+          this.spawnFlash(ev.x, ev.y, ev.z, ev.splashRadius > 0 ? ev.splashRadius : 0.8, this.colorOf(ev.spell));
+          if (!ev.hitAny) {
+            this.tmpAt.set(ev.x, ev.y, ev.z);
+            this.tmpDir.set(-ev.dirX, ev.splashRadius > 0 ? 0.6 : 0.4, -ev.dirZ);
+            this.feel?.onHit({
+              kind: ev.splashRadius > 0 ? 'spell_big' : 'spell_small',
+              at: this.tmpAt,
+              dir: this.tmpDir,
+              target: null,
+              element: ev.spell.element,
+              colorHex: this.colorOf(ev.spell),
+              viewerPos: this.lastCasterPos,
+            });
+          }
+          break;
+        }
+        case 'spellProjectileExpired': {
+          this.removeProjectileVisual(ev.projectileId);
+          const [hot, cold] = this.palette(ev.spell);
+          for (let k = 0; k < 5; k++) {
+            this.emit(
+              ev.x,
+              ev.y,
+              ev.z,
+              (Math.random() - 0.5) * 2,
+              Math.random() * 1.2,
+              (Math.random() - 0.5) * 2,
+              0.3,
+              0.25,
+              0.05,
+              hot,
+              cold,
+            );
+          }
+          break;
+        }
+        case 'spellHit': {
+          const npc = findTarget(ev.targetId);
+          if (!npc) break;
+          let dealt = ev.damage;
+          let killed = false;
+          if (applyDamageLocally) {
+            if (ev.mode === 'burn' || ev.mode === 'stream_tick') {
+              const res = this.npcs.applyDot(npc, ev.damage, this.now, ev.attackerId);
+              dealt = res.damage;
+              killed = res.killed;
+            } else {
+              const { result } = this.npcs.applyHit(
+                npc,
+                ev.damage,
+                ev.reaction,
+                ev.dirX,
+                ev.dirZ,
+                ev.knockback,
+                this.now,
+                ev.attackerId,
+                ev.blocked,
+              );
+              dealt = result.damage;
+              killed = result.killed;
+            }
+            if (killed) this.sim.notifyTargetKilled(ev.targetId);
+          } else {
+            const ext = externalResults?.get(ev);
+            if (ext) {
+              dealt = ext.damage;
+              killed = ext.killed;
+            }
+          }
+
+          if (ev.attackerId === this.attackerId) {
+            if (ev.mode === 'projectile' || ev.mode === 'splash' || ev.mode === 'stream_pulse') {
+              this.stats.hits++;
+            }
+            this.stats.totalDamage += dealt;
+            if (killed) this.stats.kills++;
+          }
+
+          this.tmpAt.set(npc.x, npc.y + npc.height + 0.1, npc.z);
+          if (ev.mode === 'projectile' || ev.mode === 'splash') {
+            this.fx.spawnText(
+              ev.blocked ? 'Chặn' : String(Math.round(dealt)),
+              this.tmpAt,
+              !ev.blocked && ev.element === 'Hoa' ? 'heavy' : 'normal',
+            );
+          } else if (ev.mode === 'burn') {
+            this.fx.spawnText(String(Math.round(dealt)), this.tmpAt, 'normal');
+          } else if (ev.mode === 'stream_pulse' && ev.blocked) {
+            this.fx.spawnText('Chặn', this.tmpAt, 'normal');
+          }
+
+          if (killed) {
+            this.fx.spawnText('KO', { x: this.tmpAt.x, y: this.tmpAt.y + 0.45, z: this.tmpAt.z }, 'kill');
+          }
+
+          if (!ev.blocked && ev.mode !== 'burn' && (ev.mode !== 'stream_tick' || killed)) {
+            const feelKind: HitFeelKind = killed
+              ? 'kill'
+              : ev.isBig
+                ? 'spell_big'
+                : ev.reaction === 'knockdown' && ev.mode !== 'stream_pulse'
+                  ? 'heavy'
+                  : 'spell_small';
+            this.tmpAt.set(npc.x, npc.y + npc.height * 0.58, npc.z);
+            this.tmpDir.set(ev.dirX, 0.25, ev.dirZ);
+            this.feel?.onHit({
+              kind: feelKind,
+              at: this.tmpAt,
+              dir: this.tmpDir,
+              target: npc,
+              damage: dealt,
+              element: ev.element,
+              colorHex: ev.spell ? this.colorOf(ev.spell) : 0xff7a1f,
+              viewerPos: this.lastCasterPos,
+            });
+          }
+          break;
+        }
+        case 'spellStreamTextFlush': {
+          const npc = findTarget(ev.targetId);
+          if (npc && ev.totalDamage > 0) {
+            this.fx.spawnText(String(Math.round(ev.totalDamage)), new THREE.Vector3(npc.x, npc.y + npc.height + 0.1, npc.z), 'heavy');
+          }
+          break;
+        }
+      }
+    }
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Visual helpers (meshes, particles, flashes, hand light)
   // -------------------------------------------------------------------------------------------
 
   private colorOf(spell: SpellRule): number {
     return getSpellPresentation(spell.id)?.color ?? 0xffffff;
   }
 
-  private damageNpc(npc: Combatant, spell: SpellRule, tier: SpellTier, mult: number, dirX: number, dirZ: number, knockMult: number): void {
-    const attacker = this.attackerStats();
-    const hit = computeSpellDamage(spell, attacker.atk, {
-      tier,
-      mult,
-      elementMult: this.npcs.elementMult(npc, spell.element),
-      targetDef: npc.defense,
-      armorPenetration: attacker.armorPenetration,
-      critChance: attacker.critChance,
-      critDamage: attacker.critDamage,
-      reduction: npc.reduction,
-      rand: Math.random,
-    });
-    const { result } = this.npcs.applyHit(npc, hit.amount, spell.reaction, dirX, dirZ, spell.knockback * knockMult, this.now, this.attackerId, hit.blocked);
-    this.stats.hits++;
-    this.stats.totalDamage += result.damage;
-    this.tmpAt.set(npc.x, npc.y + npc.height + 0.1, npc.z);
-    this.fx.spawnText(
-      hit.blocked ? 'Chặn' : String(Math.round(result.damage)),
-      this.tmpAt,
-      !hit.blocked && spell.element === 'Hoa' ? 'heavy' : 'normal',
-    );
-    this.afterDamage(npc, spell, result.killed, this.tmpAt, hit.blocked);
-
-    if (!hit.blocked) {
-      const isBig = (spell.projectile?.splashRadius ?? 0) > 0;
-      const feelKind: HitFeelKind = result.killed
-        ? 'kill'
-        : isBig
-          ? 'spell_big'
-          : spell.reaction === 'knockdown'
-            ? 'heavy'
-            : 'spell_small';
-      this.tmpAt.set(npc.x, npc.y + npc.height * 0.58, npc.z);
-      this.tmpDir.set(dirX, 0.25, dirZ);
-      this.feel?.onHit({
-        kind: feelKind,
-        at: this.tmpAt,
-        dir: this.tmpDir,
-        target: npc,
-        damage: result.damage,
-        element: spell.element,
-        colorHex: this.colorOf(spell),
-        viewerPos: this.lastCasterPos,
-      });
-    }
-  }
-
-  private afterDamage(npc: Combatant, spell: SpellRule, killed: boolean, at: { x: number; y: number; z: number }, blocked = false): void {
-    if (killed) {
-      this.stats.kills++;
-      this.burning.delete(npc);
-      this.streamAcc.delete(npc);
-      this.fx.spawnText('KO', { x: at.x, y: at.y + 0.45, z: at.z }, 'kill');
-    } else if (spell.burn && !blocked) {
-      this.ignite(npc, spell.burn.dps, spell.burn.seconds);
-    }
-  }
-
-  private ignite(npc: Combatant, dps: number, seconds: number): void {
-    const cur = this.burning.get(npc);
-    if (!cur) {
-      this.burning.set(npc, { left: seconds, acc: 0, dps });
-    } else {
-      cur.left = Math.max(cur.left, seconds);
-      cur.dps = Math.max(cur.dps, dps);
-    }
-  }
-
-  private updateBurning(dt: number): void {
-    for (const [npc, b] of this.burning) {
-      if (!npc.alive) {
-        this.burning.delete(npc);
-        continue;
-      }
-      b.left -= dt;
-      b.acc += dt;
-      // Embers above the burning NPC.
-      if (Math.random() < dt * 16) {
-        this.emit(
-          npc.x + (Math.random() - 0.5) * 0.5,
-          npc.y + npc.height * (0.4 + Math.random() * 0.6),
-          npc.z + (Math.random() - 0.5) * 0.5,
-          0,
-          1.2 + Math.random() * 0.8,
-          0,
-          0.5,
-          0.14,
-          0.04,
-          C_FIRE_MID,
-          C_FIRE_COLD,
-        );
-      }
-      while (b.acc >= BURN_TICK) {
-        b.acc -= BURN_TICK;
-        const hit = computeDamage({
-          base: b.dps * BURN_TICK,
-          targetDef: npc.defense,
-          elementMult: this.npcs.elementMult(npc, 'Hoa'),
-          reduction: npc.reduction,
-          isDot: true,
-        });
-        const res = this.npcs.applyDot(npc, hit.amount, this.now, this.attackerId);
-        this.stats.totalDamage += res.damage;
-        const at = new THREE.Vector3(npc.x, npc.y + npc.height + 0.1, npc.z);
-        this.fx.spawnText(String(Math.round(res.damage)), at, 'normal');
-        if (res.killed) {
-          this.stats.kills++;
-          this.fx.spawnText('KO', at.clone().add(new THREE.Vector3(0, 0.45, 0)), 'kill');
-          this.burning.delete(npc);
-          break;
-        }
-      }
-      if (b.left <= 0) this.burning.delete(npc);
-    }
-  }
-
-  // -------------------------------------------------------------------------------------------
-  // World blocking
-  // -------------------------------------------------------------------------------------------
-
-  /** Colliders only (buildings, walls, pillars), at height y. */
-  readonly colliderAt = (x: number, y: number, z: number): boolean => {
-    const p = { x, y, z };
-    this.colliders.resolveHorizontal(p, 0.12, 0.2);
-    return Math.abs(p.x - x) + Math.abs(p.z - z) > 1e-4;
-  };
-
-  /** Colliders, terrain and mesh-landmark bodies. */
-  private blockedAt(x: number, z: number, y: number): boolean {
-    return this.colliderAt(x, y, z) || isWorldSolid(x, y, z, this.worldSeed);
-  }
-
-  /** Line of sight from the caster's hand to the target's chest (3D: over a ledge, under a platform...). */
-  private lineBlocked(ctx: CastContext, t: CombatTarget): boolean {
-    const npc = t as Combatant;
-    return !segmentClear(ctx.x, ctx.y + MUZZLE_HEIGHT, ctx.z, npc.x, npc.y + npc.height * 0.6, npc.z, this.worldSeed, this.colliderAt, 0.8);
-  }
-
-  // -------------------------------------------------------------------------------------------
-  // Projectiles (Hỏa Cầu, Ma Lực Đạn)
-  // -------------------------------------------------------------------------------------------
-
-  private spawnProjectile(spell: SpellRule, tier: SpellTier, ctx: CastContext): void {
+  private spawnProjectileVisual(proj: SpellProjectileSimState, casterYaw: number): void {
+    const { spell, state } = proj;
     const def = spell.projectile!;
-    // Leaves the hand along the solved 3D aim (towards a locked target, or the look direction)
-    const fx = Math.sin(ctx.yaw);
-    const fz = Math.cos(ctx.yaw);
-    const pitch = ctx.pitch ?? 0;
-    const dirX = ctx.aim ? ctx.aim.dirX : fx * Math.cos(pitch);
-    const dirY = ctx.aim ? ctx.aim.dirY : Math.sin(pitch);
-    const dirZ = ctx.aim ? ctx.aim.dirZ : fz * Math.cos(pitch);
-    const y = ctx.y + MUZZLE_HEIGHT;
-    const state: ProjectileState = {
-      x: ctx.x + fx * MUZZLE_FORWARD,
-      y,
-      z: ctx.z + fz * MUZZLE_FORWARD,
-      dirX,
-      dirY,
-      dirZ,
-      speed: def.speed,
-      traveled: 0,
-      range: def.range,
-      radius: def.radius,
-    };
-
     const group = new THREE.Group();
     const mats: THREE.MeshBasicMaterial[] = [];
     const additive = (color: number, opacity: number): THREE.MeshBasicMaterial => {
@@ -495,220 +527,83 @@ export class SpellSystem {
       glow.scale.set(0.13, 1.7, 0.13);
       glow.rotation.x = Math.PI / 2;
       group.add(core, glow);
-      group.rotation.set(-Math.asin(Math.max(-1, Math.min(1, dirY))), Math.atan2(dirX, dirZ), 0, 'YXZ');
+      group.rotation.set(-Math.asin(Math.max(-1, Math.min(1, state.dirY ?? 0))), Math.atan2(state.dirX, state.dirZ), 0, 'YXZ');
     }
+    const y = state.y ?? 0;
     group.position.set(state.x, y, state.z);
     this.group.add(group);
-    this.projectiles.push({ spell, tier, state, group, mats, trailAcc: 0 });
+    this.projectileVisuals.set(proj.id, { proj, group, mats, trailAcc: 0 });
 
     // Muzzle burst.
     const [hot, cold] = this.palette(spell);
     for (let i = 0; i < 7; i++) {
-      const a = ctx.yaw + (Math.random() - 0.5) * 0.9;
+      const a = casterYaw + (Math.random() - 0.5) * 0.9;
       const s = 3 + Math.random() * 3;
       this.emit(state.x, y, state.z, Math.sin(a) * s, (Math.random() - 0.3) * 1.5, Math.cos(a) * s, 0.25, 0.22, 0.05, hot, cold);
     }
   }
 
-  private eligibleTargets(): Combatant[] {
-    const pvp = this.pvpEnabled();
-    return this.npcs.npcs.filter((t) => canAttackTarget(this.attackerId, 'player', t, pvp));
+  private removeProjectileVisual(id: string): void {
+    const pv = this.projectileVisuals.get(id);
+    if (!pv) return;
+    this.group.remove(pv.group);
+    for (const m of pv.mats) m.dispose();
+    this.projectileVisuals.delete(id);
   }
 
-  private updateProjectiles(dt: number): void {
-    const targets = this.eligibleTargets();
-    for (let i = this.projectiles.length - 1; i >= 0; i--) {
-      const p = this.projectiles[i];
-      const step = stepProjectile(p.state, dt, targets, (x, z, y) => this.blockedAt(x, z, y ?? 0));
-      const py = p.state.y ?? 0;
-      p.group.position.set(p.state.x, py, p.state.z);
-
-      // Trail.
-      const [hot, cold] = this.palette(p.spell);
-      p.trailAcc += dt * (p.spell.form === 'orb' ? 70 : 90);
-      while (p.trailAcc >= 1) {
-        p.trailAcc -= 1;
+  private updateProjectileVisuals(dt: number): void {
+    for (const pv of this.projectileVisuals.values()) {
+      const { proj } = pv;
+      const py = proj.state.y ?? 0;
+      pv.group.position.set(proj.state.x, py, proj.state.z);
+      const [hot, cold] = this.palette(proj.spell);
+      pv.trailAcc += dt * (proj.spell.form === 'orb' ? 70 : 90);
+      while (pv.trailAcc >= 1) {
+        pv.trailAcc -= 1;
         this.emit(
-          p.state.x - p.state.dirX * Math.random() * 0.6 + (Math.random() - 0.5) * 0.15,
-          py - (p.state.dirY ?? 0) * Math.random() * 0.6 + (Math.random() - 0.5) * 0.15,
-          p.state.z - p.state.dirZ * Math.random() * 0.6 + (Math.random() - 0.5) * 0.15,
+          proj.state.x - proj.state.dirX * Math.random() * 0.6 + (Math.random() - 0.5) * 0.15,
+          py - (proj.state.dirY ?? 0) * Math.random() * 0.6 + (Math.random() - 0.5) * 0.15,
+          proj.state.z - proj.state.dirZ * Math.random() * 0.6 + (Math.random() - 0.5) * 0.15,
           (Math.random() - 0.5) * 0.6,
-          (Math.random() - 0.5) * 0.6 + (p.spell.form === 'orb' ? 0.5 : 0),
+          (Math.random() - 0.5) * 0.6 + (proj.spell.form === 'orb' ? 0.5 : 0),
           (Math.random() - 0.5) * 0.6,
-          p.spell.form === 'orb' ? 0.4 : 0.22,
-          p.spell.form === 'orb' ? 0.3 : 0.14,
+          proj.spell.form === 'orb' ? 0.4 : 0.22,
+          proj.spell.form === 'orb' ? 0.3 : 0.14,
           0.02,
           hot,
           cold,
         );
       }
-
-      if (step.hit || step.blocked) {
-        this.impact(p, step.hit as Combatant | null);
-        this.removeProjectileMesh(p);
-        this.projectiles.splice(i, 1);
-      } else if (step.expired) {
-        for (let k = 0; k < 5; k++) {
-          this.emit(p.state.x, py, p.state.z, (Math.random() - 0.5) * 2, Math.random() * 1.2, (Math.random() - 0.5) * 2, 0.3, 0.25, 0.05, hot, cold);
-        }
-        this.removeProjectileMesh(p);
-        this.projectiles.splice(i, 1);
-      }
     }
   }
 
-  private impact(p: LiveProjectile, direct: Combatant | null): void {
-    const { spell, state } = p;
-    const def = spell.projectile!;
-    // Pull the impact point slightly back so it does not sit inside a wall.
-    const ix = state.x - state.dirX * 0.15;
-    const iy = (state.y ?? 0) - (state.dirY ?? 0) * 0.15;
-    const iz = state.z - state.dirZ * 0.15;
-    const [hot, cold] = this.palette(spell);
-
-    const burst = def.splashRadius > 0 ? 24 : 10;
-    for (let k = 0; k < burst; k++) {
-      const a = Math.random() * Math.PI * 2;
-      const s = 1.5 + Math.random() * (def.splashRadius > 0 ? 4.5 : 3);
-      this.emit(ix, iy, iz, Math.cos(a) * s, 0.5 + Math.random() * 2.5, Math.sin(a) * s, 0.35 + Math.random() * 0.25, 0.3, 0.05, hot, cold, 1.5);
-    }
-    this.spawnFlash(ix, iy, iz, def.splashRadius > 0 ? def.splashRadius : 0.8, this.colorOf(spell));
-
-    let hitAny = false;
-    if (direct) {
-      this.damageNpc(direct, spell, p.tier, 1, state.dirX, state.dirZ, 1);
-      hitAny = true;
-    }
-    if (def.splashRadius > 0) {
-      for (const t of targetsInRadius(ix, iz, def.splashRadius, this.eligibleTargets(), iy)) {
-        if (t === direct) continue;
-        const npc = t as Combatant;
-        let dx = npc.x - ix;
-        let dz = npc.z - iz;
-        const d = Math.hypot(dx, dz);
-        if (d < 0.001) {
-          dx = state.dirX;
-          dz = state.dirZ;
-        } else {
-          dx /= d;
-          dz /= d;
-        }
-        this.damageNpc(npc, spell, p.tier, def.splashMult, dx, dz, 0.6);
-        hitAny = true;
-      }
-      // Explosion still shakes & sparks when hitting ground / walls with no targets inside
-      if (!hitAny) {
-        this.tmpAt.set(ix, iy, iz);
-        this.tmpDir.set(-state.dirX, 0.6, -state.dirZ);
-        this.feel?.onHit({
-          kind: 'spell_big',
-          at: this.tmpAt,
-          dir: this.tmpDir,
-          target: null,
-          element: spell.element,
-          colorHex: this.colorOf(spell),
-          viewerPos: this.lastCasterPos,
-        });
-      }
-    } else if (!hitAny) {
-      // Bolt hit wall/ground: emit small sparks at impact without target flash
-      this.tmpAt.set(ix, iy, iz);
-      this.tmpDir.set(-state.dirX, 0.4, -state.dirZ);
-      this.feel?.onHit({
-        kind: 'spell_small',
-        at: this.tmpAt,
-        dir: this.tmpDir,
-        target: null,
-        element: spell.element,
-        colorHex: this.colorOf(spell),
-        viewerPos: this.lastCasterPos,
-      });
-    }
-  }
-
-  private removeProjectileMesh(p: LiveProjectile): void {
-    this.group.remove(p.group);
-    for (const m of p.mats) m.dispose();
-  }
-
-  // -------------------------------------------------------------------------------------------
-  // Flame stream (Phun Lửa)
-  // -------------------------------------------------------------------------------------------
-
-  private streamTick(spell: SpellRule, tier: SpellTier, ctx: CastContext): void {
-    const st = spell.stream!;
-    this.pulseTimer += st.tickInterval;
-    const pulse = this.pulseTimer >= st.pulseInterval;
-    if (pulse) this.pulseTimer -= st.pulseInterval;
-
-    // 3D cone along the look pitch: from a ledge the flame reaches down, but not through the ledge
-    const hits = findHits({ x: ctx.x, y: ctx.y, z: ctx.z, height: 1.75 }, ctx.yaw, { ...st, pitch: ctx.pitch ?? 0 }, this.eligibleTargets()).filter(
-      (t) => !this.lineBlocked(ctx, t),
-    );
-    for (const t of hits) {
-      const npc = t as Combatant;
-      const dx = npc.x - ctx.x;
-      const dz = npc.z - ctx.z;
-      const d = Math.hypot(dx, dz) || 1;
-      const attacker = this.attackerStats();
-      const hit = computeSpellDamage(spell, attacker.atk, {
-        tier,
-        elementMult: this.npcs.elementMult(npc, spell.element),
-        targetDef: npc.defense,
-        armorPenetration: attacker.armorPenetration,
-        critChance: attacker.critChance,
-        critDamage: attacker.critDamage,
-        reduction: npc.reduction,
-        rand: Math.random,
-      });
-      if (hit.blocked) {
-        if (pulse) {
-          this.npcs.applyHit(npc, 0, spell.reaction, dx / d, dz / d, 0, this.now, this.attackerId, true);
-          this.stats.hits++;
-          if ((this.streamAcc.get(npc) ?? 0) <= 0) {
-            this.fx.spawnText('Chặn', new THREE.Vector3(npc.x, npc.y + npc.height + 0.1, npc.z), 'normal');
-          }
-        }
-        continue;
-      }
-      const res = pulse
-        ? this.npcs.applyHit(npc, hit.amount, spell.reaction, dx / d, dz / d, spell.knockback, this.now, this.attackerId, false).result
-        : this.npcs.applyDot(npc, hit.amount, this.now, this.attackerId);
-      if (pulse) this.stats.hits++;
-      this.stats.totalDamage += res.damage;
-      this.streamAcc.set(npc, (this.streamAcc.get(npc) ?? 0) + res.damage);
-      this.tmpAt.set(npc.x, npc.y + npc.height + 0.1, npc.z);
-      this.afterDamage(npc, spell, res.killed, this.tmpAt, false);
-      if (pulse || res.killed) {
-        this.tmpAt.set(npc.x, npc.y + npc.height * 0.58, npc.z);
-        this.tmpDir.set(dx / d, 0.25, dz / d);
-        this.feel?.onHit({
-          kind: res.killed ? 'kill' : 'spell_small',
-          at: this.tmpAt,
-          dir: this.tmpDir,
-          target: npc,
-          damage: res.damage,
-          element: spell.element,
-          colorHex: this.colorOf(spell),
-          viewerPos: this.lastCasterPos,
-        });
+  private emitBurnEmbers(dt: number): void {
+    if (this.sim.burning.size === 0) return;
+    const byId = new Map<string, Combatant>();
+    for (const c of this.npcs.npcs) byId.set(c.id, c);
+    for (const targetId of this.sim.burning.keys()) {
+      const npc = byId.get(targetId);
+      if (!npc || !npc.alive) continue;
+      if (Math.random() < dt * 16) {
+        this.emit(
+          npc.x + (Math.random() - 0.5) * 0.5,
+          npc.y + npc.height * (0.4 + Math.random() * 0.6),
+          npc.z + (Math.random() - 0.5) * 0.5,
+          0,
+          1.2 + Math.random() * 0.8,
+          0,
+          0.5,
+          0.14,
+          0.04,
+          C_FIRE_MID,
+          C_FIRE_COLD,
+        );
       }
     }
-    if (pulse) this.flushStreamText();
-  }
-
-  /** Shows the damage accumulated per target as one number instead of one per tick. */
-  private flushStreamText(): void {
-    for (const [npc, total] of this.streamAcc) {
-      if (total > 0) {
-        this.fx.spawnText(String(Math.round(total)), new THREE.Vector3(npc.x, npc.y + npc.height + 0.1, npc.z), 'heavy');
-      }
-    }
-    this.streamAcc.clear();
   }
 
   private emitStreamParticles(dt: number, ctx: CastContext): void {
-    const spell = this.streaming;
+    const spell = this.sim.streamingSpell(this.attackerId);
     if (!spell || !spell.stream) return;
     this.emitAcc += dt * 150;
     const ox = ctx.x + Math.sin(ctx.yaw) * HAND_FORWARD;
@@ -738,18 +633,15 @@ export class SpellSystem {
     }
   }
 
-  // -------------------------------------------------------------------------------------------
-  // Hand flame (Đốm Lửa)
-  // -------------------------------------------------------------------------------------------
-
   private updateHandFlame(dt: number, now: number, ctx: CastContext): void {
+    const active = this.sim.hasHandFlame(this.attackerId);
     const hx = ctx.x + Math.sin(ctx.yaw) * HAND_FORWARD;
     const hz = ctx.z + Math.cos(ctx.yaw) * HAND_FORWARD;
     const hy = ctx.y + HAND_HEIGHT + 0.15;
     this.handLight.position.set(hx, hy + 0.2, hz);
-    const target = this.handFlame ? 28 + Math.sin(now * 37) * 4 + Math.sin(now * 23) * 3 : 0;
+    const target = active ? 28 + Math.sin(now * 37) * 4 + Math.sin(now * 23) * 3 : 0;
     this.handLight.intensity += (target - this.handLight.intensity) * Math.min(1, dt * 12);
-    if (!this.handFlame) return;
+    if (!active) return;
     this.flameAcc += dt * 45;
     while (this.flameAcc >= 1) {
       this.flameAcc -= 1;
@@ -768,10 +660,6 @@ export class SpellSystem {
       );
     }
   }
-
-  // -------------------------------------------------------------------------------------------
-  // Particles / flashes
-  // -------------------------------------------------------------------------------------------
 
   private palette(spell: SpellRule): [THREE.Color, THREE.Color] {
     return spell.element === 'Hoa' ? [C_FIRE_HOT, C_FIRE_COLD] : [C_PURE_HOT, C_PURE_COLD];

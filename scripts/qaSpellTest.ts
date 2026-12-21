@@ -25,7 +25,13 @@ import {
   type ProjectileState,
   type SpellRule,
 } from '../src/shared/spells.ts';
-import { isHit, type CombatTarget } from '../src/shared/combat.ts';
+import { isHit, type CombatTarget, type Damageable } from '../src/shared/combat.ts';
+import {
+  DEFAULT_SPELL_ATTACKER_STATS,
+  SpellSim,
+  type SpellCastContext,
+  type SpellSimEvent,
+} from '../src/shared/spellSim.ts';
 
 let passed = 0;
 function test(name: string, fn: () => void): void {
@@ -441,6 +447,107 @@ test('Melee needs the bodies to overlap in height; an aimed cone follows its pit
   const fromLedge = body3(0, 4, 0);
   assert.equal(isHit(fromLedge, 0, { range: 7, arc: Math.PI * 0.3, pitch: 0 }, far), false);
   assert.equal(isHit(fromLedge, 0, { range: 7, arc: Math.PI * 0.3, pitch: -0.7 }, far), true);
+});
+
+// --- SpellSim headless tests (multi-caster, splash, stream, burn, blocked, PvP off by default) ---
+
+function makeDamageable(id: string, kind: 'monster' | 'player', x: number, z: number, def = 0, hp = 200): Damageable {
+  return {
+    id,
+    kind,
+    x,
+    y: 0,
+    z,
+    radius: 0.45,
+    height: 1.75,
+    alive: true,
+    defense: def,
+    reduction: 0,
+    vitals: { hp, maxHp: hp },
+  };
+}
+
+test('SpellSim: projectile direct + splash + burn DoT with attackerId, blocked hit skips burn', () => {
+  const sim = new SpellSim(777);
+  const softDirect = makeDamageable('m_direct', 'monster', 0, 5, 0, 200);
+  const softSplash = makeDamageable('m_splash', 'monster', 1.2, 5, 0, 200);
+  const tankSplash = makeDamageable('m_tank', 'monster', -1.2, 5, 9999, 200);
+  const env = { targets: [softDirect, softSplash, tankSplash], colliderAt: () => false };
+
+  const ctx: SpellCastContext = {
+    casterId: 'player_1',
+    x: 0,
+    y: 0,
+    z: 0,
+    yaw: 0,
+    pitch: 0,
+    attackerStats: DEFAULT_SPELL_ATTACKER_STATS,
+  };
+
+  const spawnEvs = sim.handleCastEvent({ type: 'cast', slot: 0, spell: SPELL_BOOK.hoa_cau, tier: 1 }, ctx, env);
+  assert.equal(spawnEvs.length, 1);
+  assert.equal(spawnEvs[0].type, 'spellProjectileSpawned');
+
+  // Step until impact (~0.3s at 17 m/s over ~4.5 m)
+  const hitEvs: SpellSimEvent[] = [];
+  for (let i = 0; i < 20; i++) hitEvs.push(...sim.step(0.05, env));
+
+  const directHit = hitEvs.find((e) => e.type === 'spellHit' && e.targetId === 'm_direct');
+  const splashHit = hitEvs.find((e) => e.type === 'spellHit' && e.targetId === 'm_splash');
+  const tankHit = hitEvs.find((e) => e.type === 'spellHit' && e.targetId === 'm_tank');
+  assert.ok(directHit && directHit.type === 'spellHit' && !directHit.blocked && directHit.damage > 0 && directHit.attackerId === 'player_1');
+  assert.ok(splashHit && splashHit.type === 'spellHit' && !splashHit.blocked && splashHit.mode === 'splash' && splashHit.damage > 0);
+  assert.ok(tankHit && tankHit.type === 'spellHit' && tankHit.blocked && tankHit.damage === 0 && tankHit.knockback === 0);
+
+  // Blocked target must NOT be burning; soft targets must burn and tick DoT bypassing DEF
+  assert.equal(sim.burning.has('m_direct'), true);
+  assert.equal(sim.burning.has('m_splash'), true);
+  assert.equal(sim.burning.has('m_tank'), false, 'blocked hit must not ignite burn');
+
+  const burnEvs: SpellSimEvent[] = [];
+  for (let i = 0; i < 15; i++) burnEvs.push(...sim.step(0.05, env));
+  assert.ok(
+    burnEvs.some((e) => e.type === 'spellHit' && e.mode === 'burn' && e.targetId === 'm_direct' && e.attackerId === 'player_1' && e.damage > 0),
+    'burn DoT should emit spellHit with original attackerId',
+  );
+});
+
+test('SpellSim: simultaneous multi-caster flame streams + PvP disabled by default and opt-in when enabled', () => {
+  const sim = new SpellSim(999);
+  const p1 = makeDamageable('player_1', 'player', 0, 0, 0, 200);
+  const p2 = makeDamageable('player_2', 'player', 0, 3, 0, 200);
+  const monA = makeDamageable('mon_a', 'monster', 0, 3.5, 0, 200);
+  const monB = makeDamageable('mon_b', 'monster', 10, 3.5, 0, 200);
+
+  const ctx1: SpellCastContext = { casterId: 'player_1', x: 0, y: 0, z: 0, yaw: 0, pitch: 0, attackerStats: DEFAULT_SPELL_ATTACKER_STATS };
+  const ctx2: SpellCastContext = { casterId: 'player_2', x: 10, y: 0, z: 0, yaw: 0, pitch: 0, attackerStats: DEFAULT_SPELL_ATTACKER_STATS };
+
+  const envPvpOff = { targets: [p1, p2, monA, monB], colliderAt: () => false };
+  sim.handleCastEvent({ type: 'holdStart', slot: 2, spell: SPELL_BOOK.phun_lua, tier: 1 }, ctx1, envPvpOff);
+  sim.handleCastEvent({ type: 'holdStart', slot: 2, spell: SPELL_BOOK.phun_lua, tier: 1 }, ctx2, envPvpOff);
+  assert.equal(sim.isStreaming('player_1'), true);
+  assert.equal(sim.isStreaming('player_2'), true);
+
+  const evs1 = sim.handleCastEvent({ type: 'holdTick', slot: 2, spell: SPELL_BOOK.phun_lua, tier: 1 }, ctx1, envPvpOff);
+  const evs2 = sim.handleCastEvent({ type: 'holdTick', slot: 2, spell: SPELL_BOOK.phun_lua, tier: 1 }, ctx2, envPvpOff);
+  assert.ok(evs1.some((e) => e.type === 'spellHit' && e.attackerId === 'player_1' && e.targetId === 'mon_a'));
+  assert.ok(!evs1.some((e) => e.type === 'spellHit' && e.targetId === 'player_2'), 'PvP off by default: stream must not hit player_2');
+  assert.ok(evs2.some((e) => e.type === 'spellHit' && e.attackerId === 'player_2' && e.targetId === 'mon_b'));
+
+  // With PvP enabled, player_1 stream hits player_2 (and never self)
+  const envPvpOn = { targets: [p1, p2, monA, monB], colliderAt: () => false, pvpEnabled: true };
+  const evsPvp = sim.handleCastEvent({ type: 'holdTick', slot: 2, spell: SPELL_BOOK.phun_lua, tier: 1 }, ctx1, envPvpOn);
+  assert.ok(evsPvp.some((e) => e.type === 'spellHit' && e.attackerId === 'player_1' && e.targetId === 'player_2'), 'PvP enabled: stream hits player_2');
+  assert.ok(!evsPvp.some((e) => e.type === 'spellHit' && e.targetId === 'player_1'), 'never self-hit');
+
+  // Identical seeds + actions produce identical SpellSim stateHash
+  const simCopy = new SpellSim(999);
+  simCopy.handleCastEvent({ type: 'holdStart', slot: 2, spell: SPELL_BOOK.phun_lua, tier: 1 }, ctx1, envPvpOff);
+  simCopy.handleCastEvent({ type: 'holdStart', slot: 2, spell: SPELL_BOOK.phun_lua, tier: 1 }, ctx2, envPvpOff);
+  simCopy.handleCastEvent({ type: 'holdTick', slot: 2, spell: SPELL_BOOK.phun_lua, tier: 1 }, ctx1, envPvpOff);
+  simCopy.handleCastEvent({ type: 'holdTick', slot: 2, spell: SPELL_BOOK.phun_lua, tier: 1 }, ctx2, envPvpOff);
+  simCopy.handleCastEvent({ type: 'holdTick', slot: 2, spell: SPELL_BOOK.phun_lua, tier: 1 }, ctx1, envPvpOn);
+  assert.equal(sim.stateHash(), simCopy.stateHash(), 'SpellSim stateHash must be deterministic');
 });
 
 console.log(`\n${passed} tests passed`);
