@@ -1,0 +1,440 @@
+/**
+ * Authoritative world simulation (`WorldSim`) in `src/shared`.
+ * Pure TypeScript — zero Three.js, zero DOM, zero `Math.random`.
+ *
+ * Orchestrates `PlayerSim` (per `playerId`), `SpellSim`, and `MonsterSim` in a fixed, deterministic
+ * order at a fixed time step:
+ *   1. `PlayerSim` (sorted by `playerId`) — movement, dodge, combo melee hits, spell cast events
+ *   2. `SpellSim` — projectiles, splash explosions, flame-stream ticks, burn DoTs
+ *   3. `MonsterSim` — spawning/despawning, AI, skills, monster projectiles, player DoTs
+ *
+ * Both the offline client and the future multiplayer server run this exact simulation loop.
+ */
+import {
+  DEFAULT_PVP_ENABLED,
+  type AttackerId,
+  type Damageable,
+  type DamageResult,
+  type HitReaction,
+} from './combat.ts';
+import {
+  MonsterSim,
+  type MonsterSimEvent,
+  type MonsterSimOptions,
+} from './monsterSim.ts';
+import {
+  PlayerSim,
+  type InputFrame,
+  type PlayerSimEnv,
+  type PlayerSimOptions,
+  type SimEvent,
+} from './playerSim.ts';
+import {
+  makeSpellColliderProbe,
+  SpellSim,
+  type SpellSimEnv,
+  type SpellSimEvent,
+} from './spellSim.ts';
+import type { HorizontalResolver } from './walkPhysics.ts';
+
+export const WORLD_SIM_FIXED_DT = 1 / 30;
+export const WORLD_SIM_MAX_SUBSTEPS = 4;
+
+export type WorldInputs =
+  | Readonly<Record<string, InputFrame | undefined>>
+  | ReadonlyMap<string, InputFrame>;
+
+export interface WorldSimOptions {
+  seed: number;
+  colliders?: HorizontalResolver | null;
+  /** Fixed step size in seconds (defaults to `1 / 30`). */
+  fixedDt?: number;
+  /** Global PvP toggle (defaults to `false`; zone rules arrive in Phase 4). */
+  pvpEnabled?: boolean;
+  monsterOptions?: MonsterSimOptions;
+}
+
+/**
+ * Optional per-step hooks allowing hosts with non-extracted entities (e.g. client `NpcManager` /
+ * `TownPopulation` before NPC extraction) to participate as damageable targets cleanly.
+ */
+export interface WorldStepOptions {
+  night?: boolean;
+  /** Set `false` while paused or outside Play mode to skip monster spawning/AI. */
+  simulateMonsters?: boolean;
+  pvpEnabled?: boolean;
+  extraTargets?: readonly Damageable[];
+  extraElementMult?: (targetId: string, element: string) => number;
+  applyExternalHit?: (
+    targetId: string,
+    damage: number,
+    reaction: HitReaction,
+    dirX: number,
+    dirZ: number,
+    knockback: number,
+    now: number,
+    attackerId: AttackerId,
+    blocked: boolean,
+  ) => DamageResult | null;
+  applyExternalDot?: (
+    targetId: string,
+    damage: number,
+    now: number,
+    attackerId: AttackerId,
+  ) => DamageResult | null;
+}
+
+export type WorldSimEvent =
+  | { kind: 'player'; playerId: string; event: SimEvent; damageResult?: DamageResult }
+  | { kind: 'spell'; event: SpellSimEvent; damageResult?: DamageResult }
+  | { kind: 'monster'; event: MonsterSimEvent };
+
+function lookupInput(inputs: WorldInputs, playerId: string): InputFrame | undefined {
+  if (inputs instanceof Map) return inputs.get(playerId);
+  return (inputs as Readonly<Record<string, InputFrame | undefined>>)[playerId];
+}
+
+function neutralInput(p: PlayerSim): InputFrame {
+  return {
+    moveX: 0,
+    moveZ: 0,
+    sprint: false,
+    jump: false,
+    camYaw: p.camYaw,
+    camPitch: p.camPitch,
+  };
+}
+
+export class WorldSim {
+  readonly seed: number;
+  readonly fixedDt: number;
+  readonly players = new Map<string, PlayerSim>();
+  readonly spells: SpellSim;
+  readonly monsters: MonsterSim;
+  pvpEnabled: boolean;
+
+  /** Accumulated simulation time (s). */
+  now = 0;
+  /** Monotonic fixed-step tick counter. */
+  tick = 0;
+
+  private accumulator = 0;
+  private readonly colliders: HorizontalResolver | null;
+  private readonly colliderAt: ((x: number, y: number, z: number) => boolean) | undefined;
+
+  constructor(opts: WorldSimOptions) {
+    this.seed = opts.seed;
+    this.fixedDt = opts.fixedDt ?? WORLD_SIM_FIXED_DT;
+    this.pvpEnabled = opts.pvpEnabled ?? DEFAULT_PVP_ENABLED;
+    this.colliders = opts.colliders ?? null;
+    this.colliderAt = makeSpellColliderProbe(this.colliders);
+    this.spells = new SpellSim(opts.seed);
+    this.monsters = new MonsterSim(opts.seed, this.colliders, opts.monsterOptions);
+  }
+
+  /** Creates and registers a `PlayerSim` owned by this `WorldSim`. */
+  addPlayer(opts: Omit<PlayerSimOptions, 'seed'> & { id: string }): PlayerSim {
+    if (this.players.has(opts.id)) {
+      throw new Error(`Player "${opts.id}" already exists in WorldSim`);
+    }
+    const sim = new PlayerSim({
+      ...opts,
+      seed: this.seed,
+      combatRngSeed: opts.combatRngSeed ?? ((this.seed ^ hashString(opts.id) ^ 0x51a7e123) >>> 0),
+    });
+    this.players.set(opts.id, sim);
+    return sim;
+  }
+
+  removePlayer(playerId: string): WorldSimEvent[] {
+    this.players.delete(playerId);
+    const sEvs = this.spells.clearCaster(playerId);
+    return sEvs.map((event) => ({ kind: 'spell', event }));
+  }
+
+  getPlayer(playerId: string): PlayerSim | undefined {
+    return this.players.get(playerId);
+  }
+
+  /**
+   * Advances the simulation by `frameDt` seconds using fixed-dt substeps (`this.fixedDt`).
+   * `collectInputs` is invoked once per fixed substep so edge-triggered inputs are never dropped
+   * on high-refresh displays and never double-fired on lag spikes.
+   */
+  advance(
+    frameDt: number,
+    collectInputs: () => WorldInputs,
+    opts: WorldStepOptions = {},
+    maxSubSteps = WORLD_SIM_MAX_SUBSTEPS,
+  ): WorldSimEvent[] {
+    const safeFrameDt = Number.isFinite(frameDt) ? Math.max(0, frameDt) : 0;
+    this.accumulator = Math.min(this.accumulator + safeFrameDt, this.fixedDt * maxSubSteps);
+    const out: WorldSimEvent[] = [];
+    let steps = 0;
+    while (this.accumulator >= this.fixedDt - 1e-9 && steps < maxSubSteps) {
+      this.accumulator -= this.fixedDt;
+      if (this.accumulator < 0) this.accumulator = 0;
+      const evs = this.step(collectInputs(), this.fixedDt, opts);
+      for (const e of evs) out.push(e);
+      steps++;
+    }
+    return out;
+  }
+
+  /**
+   * Executes one exact fixed simulation step in canonical order:
+   *   1. `PlayerSim` (sorted by `playerId`)
+   *   2. `SpellSim` (projectiles, splashes, stream ticks, burn DoTs)
+   *   3. `MonsterSim` (spawning, AI, skills, projectiles, player DoTs)
+   */
+  step(inputs: WorldInputs, dt: number = this.fixedDt, opts: WorldStepOptions = {}): WorldSimEvent[] {
+    const out: WorldSimEvent[] = [];
+    this.now += dt;
+    this.tick++;
+
+    const pvp = opts.pvpEnabled ?? this.pvpEnabled;
+    const night = opts.night ?? false;
+    const simulateMonsters = opts.simulateMonsters ?? true;
+    const extraTargets = opts.extraTargets ?? [];
+
+    const orderedPlayers = [...this.players.values()].sort((a, b) =>
+      a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+    );
+
+    const buildTargets = (): Damageable[] => [...this.monsters.monsters, ...orderedPlayers, ...extraTargets];
+    const elementMult = (targetId: string, element: string): number => {
+      const m = this.monsters.getMonster(targetId);
+      if (m) return this.monsters.elementMult(m, element);
+      return opts.extraElementMult ? opts.extraElementMult(targetId, element) : 1;
+    };
+
+    // ------------------------------------------------------------------------- 1. PlayerSim phase
+    for (const player of orderedPlayers) {
+      const input = lookupInput(inputs, player.id) ?? neutralInput(player);
+      const pEnv: PlayerSimEnv = {
+        colliders: this.colliders,
+        targets: buildTargets(),
+        elementMult,
+        colliderAt: this.colliderAt,
+        pvpEnabled: pvp,
+      };
+      const pEvents = player.step(input, dt, pEnv);
+      for (const ev of pEvents) {
+        if (ev.type === 'attackHit') {
+          const h = ev.hit;
+          const damageResult = this.applyDamageToTarget(
+            h.targetId,
+            h.damage,
+            h.reaction,
+            h.dirX,
+            h.dirZ,
+            h.knockback,
+            h.attackerId,
+            h.blocked,
+            false,
+            undefined,
+            opts,
+            out,
+          );
+          out.push({ kind: 'player', playerId: player.id, event: ev, damageResult: damageResult ?? undefined });
+        } else if (ev.type === 'spellEvent') {
+          out.push({ kind: 'player', playerId: player.id, event: ev });
+          const sEnv: SpellSimEnv = {
+            targets: buildTargets(),
+            elementMult,
+            colliderAt: this.colliderAt,
+            pvpEnabled: pvp,
+          };
+          const castEvs = this.spells.handleCastEvent(
+            ev.event,
+            {
+              casterId: player.id,
+              x: ev.x,
+              y: ev.y,
+              z: ev.z,
+              yaw: ev.yaw,
+              pitch: ev.pitch,
+              aim: ev.aim,
+              attackerStats: player.levelStats,
+            },
+            sEnv,
+          );
+          this.routeSpellEvents(castEvs, opts, out);
+        } else {
+          out.push({ kind: 'player', playerId: player.id, event: ev });
+        }
+      }
+    }
+
+    // ------------------------------------------------------------------------- 2. SpellSim phase
+    const spellEnv: SpellSimEnv = {
+      targets: buildTargets(),
+      elementMult,
+      colliderAt: this.colliderAt,
+      pvpEnabled: pvp,
+    };
+    const spellEvents = this.spells.step(dt, spellEnv);
+    this.routeSpellEvents(spellEvents, opts, out);
+
+    // ------------------------------------------------------------------------- 3. MonsterSim phase
+    const monsterEvents = this.monsters.step(dt, this.now, orderedPlayers, night, simulateMonsters);
+    for (const ev of monsterEvents) {
+      out.push({ kind: 'monster', event: ev });
+      if (ev.type === 'monsterHitPlayer') {
+        const target = this.players.get(ev.playerId);
+        if (target) {
+          const res = target.receiveHit(
+            ev.damage,
+            ev.dirX,
+            ev.dirZ,
+            ev.knockback,
+            ev.reaction,
+            ev.element,
+            ev.blocked,
+          );
+          for (const pe of res.events) {
+            out.push({ kind: 'player', playerId: target.id, event: pe });
+          }
+        }
+      } else if (ev.type === 'monsterDotPlayer') {
+        const target = this.players.get(ev.playerId);
+        if (target) {
+          const pevs = target.receiveDot(ev.damage, ev.label);
+          for (const pe of pevs) {
+            out.push({ kind: 'player', playerId: target.id, event: pe });
+          }
+        }
+      }
+    }
+
+    return out;
+  }
+
+  // --------------------------------------------------------------------------- internal hit routing
+
+  private routeSpellEvents(
+    events: readonly SpellSimEvent[],
+    opts: WorldStepOptions,
+    out: WorldSimEvent[],
+  ): void {
+    for (const ev of events) {
+      if (ev.type === 'spellHit') {
+        const isDotMode = ev.mode === 'burn' || ev.mode === 'stream_tick';
+        const damageResult = this.applyDamageToTarget(
+          ev.targetId,
+          ev.damage,
+          ev.reaction,
+          ev.dirX,
+          ev.dirZ,
+          ev.knockback,
+          ev.attackerId,
+          ev.blocked,
+          isDotMode,
+          ev.mode === 'burn' ? 'Bỏng' : ev.element,
+          opts,
+          out,
+        );
+        out.push({ kind: 'spell', event: ev, damageResult: damageResult ?? undefined });
+      } else {
+        out.push({ kind: 'spell', event: ev });
+      }
+    }
+  }
+
+  private applyDamageToTarget(
+    targetId: string,
+    damage: number,
+    reaction: HitReaction,
+    dirX: number,
+    dirZ: number,
+    knockback: number,
+    attackerId: AttackerId,
+    blocked: boolean,
+    isDot: boolean,
+    labelOrElement: string | undefined,
+    opts: WorldStepOptions,
+    out: WorldSimEvent[],
+  ): DamageResult | null {
+    // 1) Monster owned by MonsterSim
+    const monster = this.monsters.getMonster(targetId);
+    if (monster) {
+      const res = isDot
+        ? this.monsters.applyDot(monster, damage, this.now, attackerId)
+        : this.monsters.applyHit(monster, damage, reaction, dirX, dirZ, knockback, this.now, attackerId, blocked);
+      if (res.result.killed) this.spells.notifyTargetKilled(targetId);
+      for (const me of res.events) out.push({ kind: 'monster', event: me });
+      return res.result;
+    }
+
+    // 2) Player owned by WorldSim (PvP)
+    const targetPlayer = this.players.get(targetId);
+    if (targetPlayer) {
+      const hpBefore = targetPlayer.vitals.hp;
+      if (isDot) {
+        const pevs = targetPlayer.receiveDot(damage, labelOrElement || 'Bỏng');
+        for (const pe of pevs) out.push({ kind: 'player', playerId: targetPlayer.id, event: pe });
+        const dealt = Math.max(0, hpBefore - targetPlayer.vitals.hp);
+        const killed = !targetPlayer.alive;
+        if (killed) this.spells.notifyTargetKilled(targetId);
+        return { damage: dealt, hp: targetPlayer.vitals.hp, killed };
+      }
+      const res = targetPlayer.receiveHit(damage, dirX, dirZ, knockback, reaction, labelOrElement, blocked);
+      for (const pe of res.events) out.push({ kind: 'player', playerId: targetPlayer.id, event: pe });
+      const dealt = Math.max(0, hpBefore - targetPlayer.vitals.hp);
+      const killed = !targetPlayer.alive;
+      if (killed) this.spells.notifyTargetKilled(targetId);
+      return { damage: dealt, hp: targetPlayer.vitals.hp, killed };
+    }
+
+    // 3) External target (e.g. client-side NPCs until NpcManager is extracted)
+    if (isDot && opts.applyExternalDot) {
+      const res = opts.applyExternalDot(targetId, damage, this.now, attackerId);
+      if (res?.killed) this.spells.notifyTargetKilled(targetId);
+      return res;
+    }
+    if (!isDot && opts.applyExternalHit) {
+      const res = opts.applyExternalHit(targetId, damage, reaction, dirX, dirZ, knockback, this.now, attackerId, blocked);
+      if (res?.killed) this.spells.notifyTargetKilled(targetId);
+      return res;
+    }
+    return null;
+  }
+
+  // --------------------------------------------------------------------------- deterministic state hash
+
+  /** Combined FNV-1a 32-bit hash over `WorldSim` clock, all `PlayerSim`s, `SpellSim`, and `MonsterSim`. */
+  stateHash(): number {
+    let h = 2166136261;
+    const mixNum = (n: number) => {
+      h ^= n >>> 0;
+      h = Math.imul(h, 16777619) >>> 0;
+    };
+    const mixStr = (s: string) => {
+      for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619) >>> 0;
+      }
+    };
+
+    mixNum(this.tick);
+    mixNum(Math.round(this.now * 1e6));
+    const ordered = [...this.players.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    mixNum(ordered.length);
+    for (const p of ordered) {
+      mixStr(p.id);
+      mixNum(p.stateHash());
+    }
+    mixNum(this.spells.stateHash());
+    mixNum(this.monsters.stateHash());
+    return h >>> 0;
+  }
+}
+
+function hashString(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}

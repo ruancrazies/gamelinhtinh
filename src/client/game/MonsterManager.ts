@@ -159,13 +159,44 @@ export class MonsterManager implements CombatantSource {
     overlayParent: HTMLElement,
     private readonly fx: CombatFx,
     private readonly events: MonsterEvents,
+    existingSim?: MonsterSim,
   ) {
-    this.sim = new MonsterSim(seed, colliders, {
-      onWarn: (msg) => console.warn(msg),
-    });
+    this.sim =
+      existingSim ??
+      new MonsterSim(seed, colliders, {
+        onWarn: (msg) => console.warn(msg),
+      });
     this.layer = document.createElement('div');
     this.layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:14;';
     overlayParent.appendChild(this.layer);
+  }
+
+  /** Triggers white hit-flash on a monster view when damage was applied externally (by `WorldSim`). */
+  flashMonster(monsterId: string, intensity: number): void {
+    const view = this.views.get(monsterId);
+    if (view) view.flash = Math.max(view.flash, intensity);
+  }
+
+  /** Applies `MonsterSimEvent`s already stepped by `WorldSim` (skips re-applying damage to players). */
+  applyExternalEvents(
+    events: readonly MonsterSimEvent[],
+    playerPositions?: ReadonlyMap<string, { x: number; y: number; z: number }>,
+  ): void {
+    this.handleEvents(events, null, playerPositions);
+  }
+
+  /** Updates Three.js monster bodies, animations, telegraphs, projectile meshes, and HP plates after `WorldSim` steps. */
+  updatePresentation(dt: number, now: number, camera: THREE.PerspectiveCamera, simulate: boolean): void {
+    if (simulate) {
+      for (const m of this.monsters) {
+        this.updateVisuals(m, dt, now);
+      }
+      for (const pv of this.projectileViews.values()) {
+        pv.mesh.position.set(pv.state.x, pv.state.y, pv.state.z);
+      }
+    }
+    for (const m of this.monsters) this.syncTransform(m);
+    this.updatePlates(camera, now);
   }
 
   setFeel(feel: CombatFeel): void {
@@ -272,6 +303,7 @@ export class MonsterManager implements CombatantSource {
   private handleEvents(
     events: readonly MonsterSimEvent[],
     targetsById: ReadonlyMap<string, MonsterTarget> | null,
+    externalPlayerPositions?: ReadonlyMap<string, { x: number; y: number; z: number }>,
   ): void {
     for (const ev of events) {
       switch (ev.type) {
@@ -352,18 +384,22 @@ export class MonsterManager implements CombatantSource {
         }
         case 'monsterHitPlayer': {
           const target = targetsById?.get(ev.playerId);
-          if (!target) break;
-          const landed = target.receiveHit(
-            ev.damage,
-            ev.dirX,
-            ev.dirZ,
-            ev.knockback,
-            ev.reaction,
-            ev.element,
-            ev.blocked,
-          );
-          if (landed && !ev.blocked && ev.statusText) {
-            this.fx.spawnText(ev.statusText, new THREE.Vector3(target.x, target.y + 2.4, target.z), 'heavy');
+          if (target) {
+            const landed = target.receiveHit(
+              ev.damage,
+              ev.dirX,
+              ev.dirZ,
+              ev.knockback,
+              ev.reaction,
+              ev.element,
+              ev.blocked,
+            );
+            if (landed && !ev.blocked && ev.statusText) {
+              this.fx.spawnText(ev.statusText, new THREE.Vector3(target.x, target.y + 2.4, target.z), 'heavy');
+            }
+          } else if (!ev.blocked && ev.statusText) {
+            const pos = externalPlayerPositions?.get(ev.playerId);
+            if (pos) this.fx.spawnText(ev.statusText, new THREE.Vector3(pos.x, pos.y + 2.4, pos.z), 'heavy');
           }
           break;
         }

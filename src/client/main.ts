@@ -37,6 +37,11 @@ import { CombatFeel } from './game/CombatFeel';
 import { NpcManager } from './game/NpcManager';
 import { CombatWorld } from './game/CombatWorld';
 import { MonsterManager, type Monster } from './game/MonsterManager';
+import { WorldSim, type WorldSimEvent, type WorldStepOptions } from '@shared/worldSim';
+import type { MonsterSimEvent } from '@shared/monsterSim';
+import type { SimEvent } from '@shared/playerSim';
+import type { SpellSimEvent } from '@shared/spellSim';
+import type { DamageResult } from '@shared/combat';
 import { TownPopulation } from './game/TownPopulation';
 import { DroppedBags, Inventory, InventoryPanel, lootLabel } from './game/Inventory';
 import { PlayerController } from './game/PlayerController';
@@ -311,14 +316,28 @@ inventory.restoreLifetimeExp(savedProgress.lifetimeExp);
 let grantPlayerExperience: (monster: Monster, baseExp: number) => void = () => {};
 const droppedBags = new DroppedBags(seed);
 scene.add(droppedBags.group);
-const monsters = new MonsterManager(seed, colliderGrid, appEl, combatFx, {
-  onKill: (m, loot, baseExp, killerId) => {
-    inventory.add(loot);
-    if (baseExp > 0 && killerId === player.id) grantPlayerExperience(m, baseExp);
-    const at = new THREE.Vector3(m.x, m.y + m.height + 0.9, m.z);
-    loot.forEach((l, i) => combatFx.spawnText(lootLabel(l), at.clone().add(new THREE.Vector3(0, 0.45 * (i + 1), 0)), 'heavy'));
-  },
+const worldSim = new WorldSim({
+  seed,
+  colliders: colliderGrid,
+  fixedDt: 1 / 60,
+  monsterOptions: { onWarn: (msg) => console.warn(msg) },
 });
+const playerSim = worldSim.addPlayer({ id: 'player_1', initialProgress: savedProgress.progress });
+const monsters = new MonsterManager(
+  seed,
+  colliderGrid,
+  appEl,
+  combatFx,
+  {
+    onKill: (m, loot, baseExp, killerId) => {
+      inventory.add(loot);
+      if (baseExp > 0 && killerId === player.id) grantPlayerExperience(m, baseExp);
+      const at = new THREE.Vector3(m.x, m.y + m.height + 0.9, m.z);
+      loot.forEach((l, i) => combatFx.spawnText(lootLabel(l), at.clone().add(new THREE.Vector3(0, 0.45 * (i + 1), 0)), 'heavy'));
+    },
+  },
+  worldSim.monsters,
+);
 scene.add(monsters.group);
 monsters.setFeel(combatFeel);
 const townPeople = new TownPopulation(seed, colliderGrid, appEl);
@@ -326,8 +345,69 @@ townPeople.setFeel(combatFeel);
 scene.add(townPeople.group);
 const combatWorld = new CombatWorld([npcs, monsters, townPeople]);
 // Player model: Suisui skinned GLB, posed from the hidden Humanoid rig (see SuisuiAvatar).
-const player = new PlayerController(await SuisuiAvatar.create(1.65), seed, colliderGrid, combatWorld, combatFx, savedProgress.progress);
+const player = new PlayerController(
+  await SuisuiAvatar.create(1.65),
+  seed,
+  colliderGrid,
+  combatWorld,
+  combatFx,
+  savedProgress.progress,
+  { playerSim, spellSim: worldSim.spells },
+);
 player.setFeel(combatFeel);
+
+function buildWorldStepOptions(night: boolean): WorldStepOptions {
+  const extraTargets = [...npcs.npcs, ...townPeople.npcs];
+  const extraById = new Map<string, (typeof extraTargets)[number]>();
+  for (const t of extraTargets) extraById.set(t.id, t);
+  return {
+    night,
+    simulateMonsters: camMode === 'play',
+    extraTargets,
+    extraElementMult: (targetId, el) => {
+      const c = extraById.get(targetId);
+      return c ? combatWorld.elementMult(c, el) : 1;
+    },
+    applyExternalHit: (targetId, damage, reaction, dirX, dirZ, knockback, now, attackerId, blocked) => {
+      const c = extraById.get(targetId);
+      return c ? combatWorld.applyHit(c, damage, reaction, dirX, dirZ, knockback, now, attackerId, blocked).result : null;
+    },
+    applyExternalDot: (targetId, damage, now, attackerId) => {
+      const c = extraById.get(targetId);
+      return c ? combatWorld.applyDot(c, damage, now, attackerId) : null;
+    },
+  };
+}
+
+function dispatchWorldEvents(worldEvents: readonly WorldSimEvent[], now: number): void {
+  if (!worldEvents.length) return;
+  const monsterEvs: MonsterSimEvent[] = [];
+  const playerEvs: Array<{ event: SimEvent; damageResult?: DamageResult }> = [];
+  const spellEvs: SpellSimEvent[] = [];
+  const spellResults = new Map<SpellSimEvent, { damage: number; killed: boolean }>();
+
+  for (const we of worldEvents) {
+    if (we.kind === 'monster') {
+      monsterEvs.push(we.event);
+    } else if (we.kind === 'player' && we.playerId === player.id) {
+      playerEvs.push({ event: we.event, damageResult: we.damageResult });
+      if (we.event.type === 'attackHit' && !we.event.hit.blocked && (we.damageResult?.damage ?? 0) > 0) {
+        monsters.flashMonster(we.event.hit.targetId, 1);
+      }
+    } else if (we.kind === 'spell') {
+      spellEvs.push(we.event);
+      if (we.damageResult) spellResults.set(we.event, we.damageResult);
+      if (we.event.type === 'spellHit' && !we.event.blocked && (we.damageResult?.damage ?? 0) > 0) {
+        monsters.flashMonster(we.event.targetId, we.event.mode === 'burn' || we.event.mode === 'stream_tick' ? 0.5 : 1);
+      }
+    }
+  }
+
+  const playerPositions = new Map([[player.id, { x: playerSim.x, y: playerSim.y, z: playerSim.z }]]);
+  if (monsterEvs.length) monsters.applyExternalEvents(monsterEvs, playerPositions);
+  if (playerEvs.length) player.applyExternalEvents(playerEvs, now);
+  if (spellEvs.length) player.spells.applyExternalEvents(spellEvs, now, player.position, spellResults);
+}
 progressStorage.attach(player.progress, () => inventory.exp);
 const progressHud = new ProgressHud(appEl);
 let refreshProgressDebug = (): void => {};
@@ -1158,10 +1238,17 @@ async function jumpToShot(
     /** Advances one deterministic combat + camera + feel + fx + render frame (for QA shots & benchmarks). */
     stepCombatFrame: (dtSec = 1 / 60) => {
       const now = clock.elapsedTime + dtSec;
+      const isNight = sky.nightFactor > 0.5;
       npcs.update(dtSec, now, camera, player);
-      townPeople.update(dtSec, now, camera, player, true, sky.nightFactor > 0.5);
-      player.update(dtSec, now, keysDown);
-      monsters.update(dtSec, now, camera, player, sky.nightFactor > 0.5, camMode === 'play');
+      townPeople.update(dtSec, now, camera, player, true, isNight);
+      const worldEvs = worldSim.step(
+        { [player.id]: player.collectInputFrame(keysDown) },
+        dtSec,
+        buildWorldStepOptions(isNight),
+      );
+      dispatchWorldEvents(worldEvs, now);
+      player.updateVisuals(dtSec, now, keysDown);
+      monsters.updatePresentation(dtSec, now, camera, camMode === 'play');
       updateCamera(dtSec);
       combatFeel.update(dtSec, camera, camMode === 'play' && !qaFreeze && !transition.active);
       combatFx.update(dtSec * combatFeel.fxTimeScale, camera);
@@ -1748,10 +1835,17 @@ function animate(): void {
     meshLandmarks.updateDynamic(seed, worldTime(), colliderGrid);
     player.carryOnMovingLandmarks(safeDt);
   }
+  const isNight = sky.nightFactor > 0.5;
   npcs.update(safeDt, elapsed, camera, player);
-  townPeople.update(safeDt, elapsed, camera, player, true, sky.nightFactor > 0.5);
-  player.update(safeDt, elapsed, keysDown);
-  monsters.update(safeDt, elapsed, camera, player, sky.nightFactor > 0.5, camMode === 'play');
+  townPeople.update(safeDt, elapsed, camera, player, true, isNight);
+  const worldEvs = worldSim.advance(
+    safeDt,
+    () => ({ [player.id]: player.collectInputFrame(keysDown) }),
+    buildWorldStepOptions(isNight),
+  );
+  dispatchWorldEvents(worldEvs, elapsed);
+  player.updateVisuals(safeDt, elapsed, keysDown);
+  monsters.updatePresentation(safeDt, elapsed, camera, camMode === 'play');
   if (camMode === 'play' && player.alive) {
     const back = droppedBags.pickup(player.position.x, player.position.z, elapsed);
     if (back.length) {

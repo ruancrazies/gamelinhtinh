@@ -11,7 +11,7 @@ import type { ColliderGrid } from '@shared/collision';
 import { meshLandmarks } from '@shared/meshLandmarks';
 import { supportHeight } from '@shared/walkPhysics';
 import type { AimSolution } from '@shared/aiming';
-import { BASIC_COMBO, PLAYER_COMBAT, type Damageable, type DamageableKind, type HitReaction } from '@shared/combat';
+import { BASIC_COMBO, PLAYER_COMBAT, type Damageable, type DamageableKind, type DamageResult, type HitReaction } from '@shared/combat';
 import { type LevelUpResult, type PlayerProgress } from '@shared/leveling';
 import {
   PLAYER_SIM_CONSTANTS,
@@ -20,6 +20,7 @@ import {
   type PlayerSimEnv,
   type SimEvent,
 } from '@shared/playerSim';
+import type { SpellSim } from '@shared/spellSim';
 import { Humanoid } from './Humanoid';
 import { HumanoidAnimator, type HumanoidAction, type HumanoidAnimationState } from './HumanoidAnimator';
 import type { SuisuiAvatar } from './SuisuiAvatar';
@@ -82,9 +83,19 @@ export class PlayerController implements NpcTarget, Damageable {
     private readonly npcs: CombatWorld,
     private readonly fx: CombatFx,
     initialProgress: PlayerProgress = { level: 1, exp: 0 },
+    worldBinding?: { playerSim: PlayerSim; spellSim: SpellSim },
   ) {
-    this.sim = new PlayerSim({ seed, initialProgress });
-    this.spells = new SpellSystem(npcs, colliders, fx, this.stats, () => this.sim.levelStats, this.sim.id);
+    this.sim = worldBinding?.playerSim ?? new PlayerSim({ seed, initialProgress });
+    this.spells = new SpellSystem(
+      npcs,
+      colliders,
+      fx,
+      this.stats,
+      () => this.sim.levelStats,
+      this.sim.id,
+      undefined,
+      worldBinding?.spellSim,
+    );
     this.spells.worldSeed = seed;
     this.avatar = new Humanoid(HEIGHT, { skin: 0xe6bd98, shirt: 0xe9a93b, pants: 0x2b3350, hair: 0x2a1c14 });
     this.animator = new HumanoidAnimator(this.avatar);
@@ -228,16 +239,55 @@ export class PlayerController implements NpcTarget, Damageable {
   receiveHit(damage: number, dirX: number, dirZ: number, knockback = 4, reaction: HitReaction = 'flinch', element?: string, blocked = false): boolean {
     const { landed, events } = this.sim.receiveHit(damage, dirX, dirZ, knockback, reaction, element, blocked);
     if (!landed) return false;
-    this.handleSimEvents(events, 0);
+    this.handleSimEvents(
+      events.map((event) => ({ event })),
+      0,
+      true,
+    );
     return true;
   }
 
   receiveDot(damage: number, label: string): void {
     const events = this.sim.receiveDot(damage, label);
-    this.handleSimEvents(events, 0);
+    this.handleSimEvents(
+      events.map((event) => ({ event })),
+      0,
+      true,
+    );
   }
 
   // --------------------------------------------------------------------------- per-frame tick & presentation
+
+  /** Collects current keyboard + queued edge-triggered actions into one `InputFrame` for `WorldSim`. */
+  collectInputFrame(keys: ReadonlySet<string>): InputFrame {
+    return this.buildInputFrame(keys);
+  }
+
+  /** Renders `PlayerSim` events already stepped and damage-resolved by `WorldSim`. */
+  applyExternalEvents(
+    events: ReadonlyArray<{ event: SimEvent; damageResult?: DamageResult }>,
+    now: number,
+  ): void {
+    this.syncFromSim();
+    this.handleSimEvents(events, now, false);
+  }
+
+  /** Advances client-only visuals (avatar pose, sword, flash, spell particles/flashes) after `WorldSim` steps. */
+  updateVisuals(dt: number, now: number, keys: ReadonlySet<string>): void {
+    if (!this.sim.spawned) return;
+    this.syncFromSim();
+    this.spells.updateVisuals(dt, now, this.castContext());
+    this.flash = Math.max(0, this.flash - dt * 4);
+    this.avatar.setFlash(this.flash);
+    this.updatePresentation(dt, now, keys);
+    this.model.setFlash(this.feel?.suppressTargetFlash ? 0 : this.flash);
+    this.model.animate(
+      this.avatar,
+      this.anim,
+      { vy: this.sim.vy, dodgeBack: this.sim.dodgeBack, castHold: !!this.sim.caster.activeSpell },
+      this.swordPivot.rotation,
+    );
+  }
 
   update(dt: number, now: number, keys: ReadonlySet<string>): void {
     if (!this.sim.spawned) return;
@@ -246,7 +296,11 @@ export class PlayerController implements NpcTarget, Damageable {
     const env = this.buildEnv();
     const events = this.sim.step(frame, dt, env);
     this.syncFromSim();
-    this.handleSimEvents(events, now);
+    this.handleSimEvents(
+      events.map((event) => ({ event })),
+      now,
+      true,
+    );
 
     // Update client-side SpellSystem particles/projectiles/burn
     this.spells.update(dt, now, this.castContext());
@@ -304,8 +358,12 @@ export class PlayerController implements NpcTarget, Damageable {
     };
   }
 
-  private handleSimEvents(events: readonly SimEvent[], now: number): void {
-    if (!events.length) return;
+  private handleSimEvents(
+    entries: ReadonlyArray<{ event: SimEvent; damageResult?: DamageResult }>,
+    now: number,
+    applyDamageLocally: boolean,
+  ): void {
+    if (!entries.length) return;
     let targetMap: Map<string, Combatant> | null = null;
     const findCombatant = (id: string): Combatant | undefined => {
       if (!targetMap) {
@@ -315,7 +373,8 @@ export class PlayerController implements NpcTarget, Damageable {
       return targetMap.get(id);
     };
 
-    for (const ev of events) {
+    for (const entry of entries) {
+      const ev = entry.event;
       switch (ev.type) {
         case 'attackSlash':
           this.tmpSlashPos.set(ev.x, ev.y, ev.z);
@@ -325,7 +384,9 @@ export class PlayerController implements NpcTarget, Damageable {
           const h = ev.hit;
           const npc = findCombatant(h.targetId);
           if (!npc) break;
-          const { result } = this.npcs.applyHit(npc, h.damage, h.reaction, h.dirX, h.dirZ, h.knockback, now, h.attackerId, h.blocked);
+          const result: DamageResult = applyDamageLocally
+            ? this.npcs.applyHit(npc, h.damage, h.reaction, h.dirX, h.dirZ, h.knockback, now, h.attackerId, h.blocked).result
+            : entry.damageResult ?? { damage: h.damage, hp: npc.vitals.hp, killed: !npc.alive };
           this.stats.hits++;
           this.stats.totalDamage += result.damage;
           this.tmpTextAt.set(npc.x, npc.y + npc.height + 0.1, npc.z);
@@ -361,11 +422,13 @@ export class PlayerController implements NpcTarget, Damageable {
           break;
         }
         case 'spellEvent':
-          this.spells.handle(
-            ev.event,
-            { x: ev.x, y: ev.y, z: ev.z, yaw: ev.yaw, pitch: ev.pitch, aim: ev.aim },
-            now,
-          );
+          if (applyDamageLocally) {
+            this.spells.handle(
+              ev.event,
+              { x: ev.x, y: ev.y, z: ev.z, yaw: ev.yaw, pitch: ev.pitch, aim: ev.aim },
+              now,
+            );
+          }
           break;
         case 'playerBlocked':
           this.tmpTextAt.set(this.position.x, this.position.y + HEIGHT + 0.3, this.position.z);
