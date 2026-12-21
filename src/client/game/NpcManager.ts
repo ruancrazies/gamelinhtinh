@@ -13,7 +13,7 @@ import { Humanoid, type HumanoidColors } from './Humanoid';
 import type { Combatant, CombatantSource, DamageSource } from './CombatWorld';
 import type { CombatFeel } from './CombatFeel';
 import type { JobKind } from '@shared/worldTownLife';
-import type { BrainHost, TownBrain } from './NpcLife';
+import type { BrainHost, TownBrain } from '@shared/townBrain';
 
 /** `job`: following the town schedule (NpcLife); `home`: indoors, invisible. */
 type NpcState = 'walk' | 'wait' | 'flinch' | 'knockdown' | 'dead' | 'chase' | 'windup' | 'recover' | 'job' | 'home';
@@ -59,7 +59,7 @@ export interface NpcManagerOptions {
   roles?: NpcRole[];
   idPrefix?: string;
   /** Town life: one entry per NPC (job, slot, role, title). Replaces count / roles. */
-  brain?: TownBrain;
+  brain?: TownBrain<Npc>;
   jobs?: Array<{ job: JobKind; slot: number; role: NpcRole; title: string }>;
 }
 
@@ -196,8 +196,8 @@ export class NpcManager implements CombatantSource {
     return t instanceof Npc;
   }
   private readonly nodes = new Map<string, WaypointNode>();
-  private readonly brain: TownBrain | null;
-  private readonly host: BrainHost;
+  private readonly brain: TownBrain<Npc> | null;
+  private readonly host: BrainHost<Npc>;
   private readonly rng: SeededRNG;
   private readonly layer: HTMLDivElement;
   private readonly tmp = new THREE.Vector3();

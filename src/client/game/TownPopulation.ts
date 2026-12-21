@@ -14,8 +14,9 @@ import { townLife, type AnimalKind, type Farm, type JobKind } from '@shared/worl
 import type { WorldSite } from '@shared/worldSites';
 import type { Combatant, CombatantSource, DamageSource } from './CombatWorld';
 import type { CombatFeel } from './CombatFeel';
-import { HUB_ROLES, NpcManager, type NpcRole, type NpcTarget } from './NpcManager';
-import { JOB_TITLE, TownBrain } from './NpcLife';
+import { TownBrain } from '@shared/townBrain';
+import { HUB_ROLES, NpcManager, type Npc, type NpcRole, type NpcTarget } from './NpcManager';
+import { JOB_TITLE } from './NpcLife';
 
 const ACTIVATE_DIST = 260;
 
@@ -244,7 +245,7 @@ export class TownPopulation implements CombatantSource {
   private createTown(t: WorldSite): NpcManager {
     const life = townLife(t, this.seed);
     const waypoints = townWaypoints(t, this.seed);
-    const brain = new TownBrain(t, life, waypoints, () => this.night, this.seed ^ t.id.length);
+    const brain = new TownBrain<Npc>(t, life, waypoints, () => this.night, this.seed ^ t.id.length);
     const race = raceOf(t);
     const jobs: Array<{ job: JobKind; slot: number; role: NpcRole; title: string }> = [];
     for (const { job, count } of life.population) {

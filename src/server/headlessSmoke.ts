@@ -20,6 +20,9 @@ import {
 } from '@shared/walkPhysics';
 import { TERRAIN_BOUNDS } from '@shared/worldGrid';
 import { getWaterSurfaceHeight, isDeepWater } from '@shared/worldWater';
+import { TownBrain, type BrainHost, type TownNpc } from '@shared/townBrain';
+import { TOWNS, townWaypoints } from '@shared/worldTowns';
+import { townLife } from '@shared/worldTownLife';
 import { loadServerLandmarks, loadServerTerrain } from './worldLoader.ts';
 
 const TICK_HZ = 30;
@@ -106,6 +109,27 @@ for (let i = 0; i < STEPS; i++) {
 const simMs = performance.now() - tSim0;
 assert.ok(totalDistance > 20, `expected walker to move > 20 m, moved ${totalDistance.toFixed(2)} m`);
 assert.ok(jumps > 0 && landings >= jumps - 1, `expected jumps/landings (${jumps}/${landings})`);
+
+// 4. Verify shared TownBrain runs headlessly with minimal TownNpc interface
+const sampleTown = TOWNS[0];
+assert.ok(sampleTown, 'expected at least one town in TOWNS');
+const life = townLife(sampleTown, DEFAULT_SEED);
+const townWps = townWaypoints(sampleTown, DEFAULT_SEED);
+const brain = new TownBrain<TownNpc>(sampleTown, life, townWps, () => false, DEFAULT_SEED);
+const headlessNpc: TownNpc = { x: sampleTown.x, z: sampleTown.z, yaw: 0, speed: 1.3, walkPhase: 0 };
+let npcHidden = false;
+const host: BrainHost<TownNpc> = {
+  collide: () => {},
+  setHidden: (_n, h) => {
+    npcHidden = h;
+  },
+};
+brain.assign(headlessNpc, 'villager', 0);
+brain.init(headlessNpc);
+for (let i = 0; i < 60; i++) {
+  brain.update(headlessNpc, DT, i * DT, host, { x: sampleTown.x, z: sampleTown.z }, npcHidden);
+}
+assert.ok(Number.isFinite(headlessNpc.x) && Number.isFinite(headlessNpc.z), 'TownBrain NPC position must stay finite');
 
 console.log('Headless Server Smoke OK');
 console.log(`  game_data: ${GAME_DATA.monsters.length} monsters, ${GAME_DATA.tiers.length} tiers, ${GAME_DATA.skills.length} skills`);
