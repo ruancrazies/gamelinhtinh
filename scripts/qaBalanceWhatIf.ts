@@ -26,14 +26,18 @@ for (const level of [1, 10, 30, 55]) {
     base: scaleWeaponDamage(26, level) * attack.damageMult,
     reduction: species.reduction,
     elementMult: elementMultiplier(species, ''),
-  }));
+    model: 'legacyPercent',
+  }).amount);
   let remainingHp = monster.maxHp;
   let swordHits = 0;
-  while (remainingHp > 0) {
-    for (const damage of swordDamage) {
-      remainingHp -= damage;
-      swordHits++;
-      if (remainingHp <= 0) break;
+  const cycleDmg = swordDamage.reduce((s, d) => s + d, 0);
+  if (cycleDmg > 0) {
+    while (remainingHp > 0) {
+      for (const damage of swordDamage) {
+        remainingHp -= damage;
+        swordHits++;
+        if (remainingHp <= 0) break;
+      }
     }
   }
 
@@ -41,8 +45,9 @@ for (const level of [1, 10, 30, 55]) {
   const fireballDamage = spellDamageAtAttack(
     fireball,
     player.atk,
-    species.reduction,
+    0,
     elementMultiplier(species, fireball.element),
+    species.reduction,
   );
   const fireballCasts = Math.ceil(monster.maxHp / fireballDamage);
   const delta = monsterLevel - species.levelMin;

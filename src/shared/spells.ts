@@ -10,7 +10,7 @@
  *   basic_control — điều khiển nguyên tố cơ bản        (0 mana, near-zero combat value)
  *   small_scale   — chiêu quy mô nhỏ (phun lửa...)     (hold-to-cast, mana drained per second)
  */
-import type { CombatTarget, HitReaction } from './combat.ts';
+import type { CombatTarget, DamageOutput, HitReaction } from './combat.ts';
 import { computeDamage, DEFAULT_BODY_HEIGHT } from './combat.ts';
 import type { ElementType } from './types.ts';
 import { GAME_DATA } from './gameData.ts';
@@ -188,14 +188,54 @@ export const DEFAULT_LOADOUT: readonly (string | null)[] = ['hoa_cau', 'ma_luc_d
 /** Keyboard codes of the 5 spell slots (GDD Ch.4 "Điều khiển"). */
 export const SPELL_KEYS: readonly string[] = ['KeyQ', 'KeyE', 'KeyR', 'KeyT', 'KeyF'];
 
-/** Damage of a single hit/tick of `spell` after the target's reduction. */
-export function spellDamage(spell: SpellDef, reduction: number, mult = 1): number {
-  return spellDamageAtAttack(spell, SPELL_POWER, reduction, mult);
+export interface SpellDamageOptions {
+  /** Target flat DEF stat (0 = no defense). */
+  targetDef?: number;
+  /** Attacker armor penetration 0..1. */
+  armorPenetration?: number;
+  /** Optional percentage reduction (shields/buffs/species), 0..1. */
+  reduction?: number;
+  /** Element coefficient (1 = neutral). */
+  elementMult?: number;
+  /** Extra hit multiplier (e.g. splashMult). */
+  mult?: number;
+  /** Additive bonuses. */
+  bonuses?: readonly number[];
+  /** Attacker crit chance 0..1. */
+  critChance?: number;
+  /** Attacker crit damage bonus. */
+  critDamage?: number;
+  /** True for damage-over-time ticks that bypass DEF. */
+  isDot?: boolean;
+  /** Deterministic RNG for crit roll. */
+  rand?: () => number;
 }
 
-export function spellDamageAtAttack(spell: SpellDef, attack: number, reduction: number, mult = 1): number {
+/** Resolves a single hit/tick of `spell` through the unified `computeDamage` formula. */
+export function computeSpellDamage(spell: SpellDef, attack: number, opts: SpellDamageOptions = {}): DamageOutput {
   const tickScale = spell.stream ? spell.stream.tickInterval : 1;
-  return computeDamage({ base: attack * spell.damageMult * spell.tier * tickScale * mult, reduction });
+  return computeDamage({
+    base: attack * spell.damageMult * spell.tier * tickScale * (opts.mult ?? 1),
+    bonuses: opts.bonuses,
+    elementMult: opts.elementMult,
+    targetDef: opts.targetDef,
+    armorPenetration: opts.armorPenetration,
+    critChance: opts.critChance,
+    critDamage: opts.critDamage,
+    reduction: opts.reduction,
+    isDot: opts.isDot,
+    rand: opts.rand,
+  });
+}
+
+/** Damage amount of a single hit/tick of `spell` at default SPELL_POWER against flat `targetDef`. */
+export function spellDamage(spell: SpellDef, targetDef = 0, mult = 1, reduction = 0): number {
+  return spellDamageAtAttack(spell, SPELL_POWER, targetDef, mult, reduction);
+}
+
+/** Damage amount of a single hit/tick of `spell` at given `attack` against flat `targetDef`. */
+export function spellDamageAtAttack(spell: SpellDef, attack: number, targetDef = 0, mult = 1, reduction = 0): number {
+  return computeSpellDamage(spell, attack, { targetDef, mult, reduction }).amount;
 }
 
 // ---------------------------------------------------------------------------------------------

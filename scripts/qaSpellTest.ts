@@ -134,12 +134,13 @@ test('Đốm Lửa: free hold — no mana drain, no damage ticks', () => {
   assert.equal(SPELL_BOOK.dom_lua.damageMult, 0);
 });
 
-test('Damage numbers (reduction 0 and 0.2)', () => {
+test('Damage numbers (flat DEF 0 / 5 and percentage reduction 0.2)', () => {
   assert.equal(spellDamage(SPELL_BOOK.hoa_cau, 0), 24);
-  assert.equal(spellDamage(SPELL_BOOK.hoa_cau, 0.2), 19);
-  assert.equal(spellDamage(SPELL_BOOK.ma_luc_dan, 0), 14);
-  const tick = spellDamage(SPELL_BOOK.phun_lua, 0); // 24 × 1.5 × 0.12 = 4.32 → 4
-  near((tick / 0.12), 33, 4, 'Phun Lửa dps');
+  assert.equal(spellDamage(SPELL_BOOK.hoa_cau, 5), 19);
+  near(spellDamage(SPELL_BOOK.hoa_cau, 0, 1, 0.2), 19.2, 1e-9, 'Hỏa Cầu with 20% reduction');
+  near(spellDamage(SPELL_BOOK.ma_luc_dan, 0), 14.4, 1e-9, 'Ma Lực Đạn unrounded');
+  const tick = spellDamage(SPELL_BOOK.phun_lua, 0); // 24 × 1.5 × 0.12 = 4.32
+  near(tick / 0.12, 36, 1e-6, 'Phun Lửa dps');
 });
 
 const target = (x: number, z: number): CombatTarget => ({ id: 't', x, z, radius: 0.4, alive: true });

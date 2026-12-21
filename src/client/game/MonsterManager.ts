@@ -27,7 +27,7 @@ import {
   type MonsterSkillDef,
   type SkillShape,
 } from '@shared/gameData';
-import { applyDefToMonsters, damageReduction, monsterExpReward, monsterStatsAtLevel, type MonsterLevelStats } from '@shared/leveling';
+import { applyDefToMonsters, monsterExpReward, monsterStatsAtLevel, type MonsterLevelStats } from '@shared/leveling';
 import { getWalkableSurfaceHeight } from '@shared/terrainMath';
 import { getHubMask, getRegionAt } from '@shared/worldTerrain';
 import { getWalkableWaterDepth, getWaterSurfaceHeight, MAX_WADE_DEPTH } from '@shared/worldWater';
@@ -181,10 +181,12 @@ export class Monster implements Combatant {
     return this.body.height;
   }
 
+  get defense(): number {
+    return applyDefToMonsters ? this.stats.def : 0;
+  }
+
   get reduction(): number {
-    const speciesReduction = Math.min(0.9, Math.max(0, this.def.reduction));
-    const armorReduction = applyDefToMonsters ? damageReduction(this.stats.def, this.level) : 0;
-    return 1 - (1 - speciesReduction) * (1 - armorReduction);
+    return Math.min(0.9, Math.max(0, this.def.reduction));
   }
 
   get isBoss(): boolean {
@@ -214,7 +216,9 @@ interface Projectile {
   dz: number;
   speed: number;
   left: number;
-  damage: number;
+  rawBase: number;
+  buffDamage: number;
+  rawAtk: number;
   splash: number;
   skill: MonsterSkillDef;
 }
@@ -749,23 +753,28 @@ export class MonsterManager implements CombatantSource {
     return { id: 'player', x: target.x, z: target.z, y: target.y, height: DEFAULT_BODY_HEIGHT, radius: target.radius, alive: target.alive };
   }
 
-  private damageOf(m: Monster, s: MonsterSkillDef): number {
-    return computeDamage({ base: m.stats.atk * Math.max(0, s.damageMult), bonuses: [m.buffDamage] });
+  private damageOf(m: Monster, s: MonsterSkillDef, target: MonsterTarget): number {
+    return computeDamage({
+      base: m.stats.atk * Math.max(0, s.damageMult),
+      bonuses: [m.buffDamage],
+      targetDef: target.defense,
+    }).amount;
   }
 
   private hitPlayer(m: Monster, s: MonsterSkillDef, target: MonsterTarget, damage: number, fromX: number, fromZ: number): void {
-    if (damage <= 0 && !dotOf(s.effect)) {
+    if (s.damageMult <= 0 && !dotOf(s.effect)) {
       if (s.effect) this.fx.spawnText(s.effect, new THREE.Vector3(target.x, target.y + 2.2, target.z), 'kill');
       return;
     }
     const dx = target.x - fromX;
     const dz = target.z - fromZ;
     const d = Math.hypot(dx, dz) || 1;
-    const landed = target.receiveHit(Math.max(1, damage), dx / d, dz / d, Math.max(2, s.knockback), reactionOf(s.reaction), s.element);
+    const landed = target.receiveHit(damage, dx / d, dz / d, Math.max(2, s.knockback), reactionOf(s.reaction), s.element);
     if (!landed) return;
     const dot = dotOf(s.effect);
     if (dot && s.effectSeconds > 0) {
-      const perTick = Math.max(1, Math.round(Math.max(damage, m.stats.atk) * dot.perSecond * 0.5));
+      const rawHit = m.stats.atk * Math.max(1, s.damageMult) * (1 + m.buffDamage);
+      const perTick = Math.max(0, rawHit * dot.perSecond * 0.5);
       const cur = this.dots.get(dot.name);
       this.dots.set(dot.name, { label: dot.name, perTick: Math.max(perTick, cur?.perTick ?? 0), left: Math.max(s.effectSeconds, cur?.left ?? 0), acc: cur?.acc ?? 0 });
     } else if (s.effect && !dot) {
@@ -774,7 +783,6 @@ export class MonsterManager implements CombatantSource {
   }
 
   private execute(m: Monster, s: MonsterSkillDef, target: MonsterTarget): void {
-    const damage = this.damageOf(m, s);
     const color = ELEMENT_FX[s.element] ?? 0xfff1c9;
     switch (s.kind) {
       case 'Cận chiến': {
@@ -782,7 +790,7 @@ export class MonsterManager implements CombatantSource {
         const range = s.range + m.radius;
         this.fx.spawnSlash(new THREE.Vector3(m.x, m.y + Math.min(2, m.body.height * 0.5), m.z), m.yaw, range, arc, color);
         if (isHit(this.attackOrigin(m), m.yaw, { range, arc }, this.playerBody(target))) {
-          this.hitPlayer(m, s, target, damage, m.x, m.z);
+          this.hitPlayer(m, s, target, this.damageOf(m, s, target), m.x, m.z);
         }
         this.setState(m, 'recover', 0.55);
         break;
@@ -792,7 +800,7 @@ export class MonsterManager implements CombatantSource {
         break;
       case 'Phóng': {
         const n = Math.max(1, Math.min(5, m.shape.count ?? 1));
-        for (let i = 0; i < n; i++) this.fireProjectile(m, s, target, damage, (i - (n - 1) / 2) * 0.18);
+        for (let i = 0; i < n; i++) this.fireProjectile(m, s, target, (i - (n - 1) / 2) * 0.18);
         this.setState(m, 'recover', 0.45);
         break;
       }
@@ -802,7 +810,7 @@ export class MonsterManager implements CombatantSource {
           const arc = m.shape.arc;
           this.fx.spawnSlash(new THREE.Vector3(m.x, m.y + 0.6, m.z), m.yaw, s.range + m.radius, arc, color);
           if (isHit(this.attackOrigin(m), m.yaw, { range: s.range + m.radius, arc }, this.playerBody(target))) {
-            this.hitPlayer(m, s, target, damage, m.x, m.z);
+            this.hitPlayer(m, s, target, this.damageOf(m, s, target), m.x, m.z);
           }
         } else {
           const r = m.shape.radius ?? 4;
@@ -818,7 +826,7 @@ export class MonsterManager implements CombatantSource {
               Math.hypot(target.x - cx, target.z - cz) <= r + target.radius + (s.range > 0 ? 0 : m.radius) &&
               verticalGap(areaY, areaH, target.y, DEFAULT_BODY_HEIGHT) <= MELEE_VERTICAL_REACH
             ) {
-              this.hitPlayer(m, s, target, damage, cx, cz);
+              this.hitPlayer(m, s, target, this.damageOf(m, s, target), cx, cz);
               break;
             }
           }
@@ -901,12 +909,12 @@ export class MonsterManager implements CombatantSource {
       verticalGap(m.y, m.body.height, target.y, DEFAULT_BODY_HEIGHT) <= MELEE_VERTICAL_REACH
     ) {
       m.hitDone = true;
-      this.hitPlayer(m, s, target, this.damageOf(m, s), m.x, m.z);
+      this.hitPlayer(m, s, target, this.damageOf(m, s, target), m.x, m.z);
     }
     if (m.stateTime >= m.stateDuration) this.setState(m, 'recover', 0.6);
   }
 
-  private fireProjectile(m: Monster, s: MonsterSkillDef, target: MonsterTarget, damage: number, spread: number): void {
+  private fireProjectile(m: Monster, s: MonsterSkillDef, target: MonsterTarget, spread: number): void {
     const y = m.y + Math.min(m.body.height * 0.6, 3);
     const a = Math.atan2(target.x - m.x, target.z - m.z) + spread;
     // Aim in 3D at the player's chest: shots climb to a player on high ground and dive at one below
@@ -930,7 +938,9 @@ export class MonsterManager implements CombatantSource {
       dz: Math.cos(a) * Math.cos(pitch),
       speed,
       left: Math.max(10, s.range + 4) / speed,
-      damage,
+      rawBase: m.stats.atk * Math.max(0, s.damageMult),
+      buffDamage: m.buffDamage,
+      rawAtk: m.stats.atk,
       splash: m.shape.splash ?? 0,
       skill: s,
     });
@@ -970,10 +980,12 @@ export class MonsterManager implements CombatantSource {
 
   private hitPlayerFromProjectile(p: Projectile, target: MonsterTarget, fromX: number, fromZ: number): void {
     const d = Math.hypot(target.x - fromX, target.z - fromZ) || 1;
-    if (!target.receiveHit(p.damage, (target.x - fromX) / d, (target.z - fromZ) / d, Math.max(2, p.skill.knockback), reactionOf(p.skill.reaction), p.skill.element)) return;
+    const hit = computeDamage({ base: p.rawBase, bonuses: [p.buffDamage], targetDef: target.defense });
+    if (!target.receiveHit(hit.amount, (target.x - fromX) / d, (target.z - fromZ) / d, Math.max(2, p.skill.knockback), reactionOf(p.skill.reaction), p.skill.element)) return;
     const dot = dotOf(p.skill.effect);
     if (dot && p.skill.effectSeconds > 0) {
-      this.dots.set(dot.name, { label: dot.name, perTick: Math.max(1, Math.round(p.damage * dot.perSecond * 0.5)), left: p.skill.effectSeconds, acc: 0 });
+      const rawHit = Math.max(p.rawBase * (1 + p.buffDamage), p.rawAtk);
+      this.dots.set(dot.name, { label: dot.name, perTick: Math.max(0, rawHit * dot.perSecond * 0.5), left: p.skill.effectSeconds, acc: 0 });
     }
   }
 
@@ -987,7 +999,8 @@ export class MonsterManager implements CombatantSource {
       d.acc += dt;
       while (d.acc >= 0.5) {
         d.acc -= 0.5;
-        target.receiveDot(d.perTick, d.label);
+        const dmg = computeDamage({ base: d.perTick, targetDef: target.defense, isDot: true }).amount;
+        target.receiveDot(dmg, d.label);
       }
       if (d.left <= 0) this.dots.delete(k);
     }

@@ -130,24 +130,30 @@ for (const level of [1, 10, 30, 55]) {
   const player = statsAtLevel(level);
   const swordDamage = BASIC_COMBO.map((attack) => computeDamage({
     base: scaleWeaponDamage(26, level) * attack.damageMult,
+    targetDef: monster.def,
     reduction: species.reduction,
     elementMult: elementMultiplier(species, ''),
-  }));
-  let remaining = monster.maxHp;
-  let swordHits = 0;
-  while (remaining > 0) {
-    for (const damage of swordDamage) {
-      remaining -= damage;
-      swordHits++;
-      if (remaining <= 0) break;
+  }).amount);
+  const cycleDamage = swordDamage.reduce((sum, d) => sum + d, 0);
+  let swordHitsText = '∞';
+  if (cycleDamage > 0) {
+    let remaining = monster.maxHp;
+    let swordHits = 0;
+    while (remaining > 0) {
+      for (const damage of swordDamage) {
+        remaining -= damage;
+        swordHits++;
+        if (remaining <= 0) break;
+      }
     }
+    swordHitsText = String(swordHits);
   }
   const fireball = SPELL_BOOK.hoa_cau;
-  const fireballDamage = spellDamageAtAttack(fireball, player.atk, species.reduction, elementMultiplier(species, fireball.element));
-  const fireballCasts = Math.ceil(monster.maxHp / fireballDamage);
-  const takenPerHit = monster.atk * (1 - player.damageReduction);
-  const monsterHits = Math.ceil(player.maxHp / takenPerHit);
-  console.log(`${level} | ${tier.tier} | ${species.nameVi} Lv.${monsterLevel} | ${monster.maxHp} | ${swordHits} | ${fireballCasts} | ${monsterHits}`);
+  const fireballDamage = spellDamageAtAttack(fireball, player.atk, monster.def, elementMultiplier(species, fireball.element), species.reduction);
+  const fireballCastsText = fireballDamage > 0 ? String(Math.ceil(monster.maxHp / fireballDamage)) : '∞';
+  const takenPerHit = computeDamage({ base: monster.atk, targetDef: player.def }).amount;
+  const monsterHitsText = takenPerHit > 0 ? String(Math.ceil(player.maxHp / takenPerHit)) : '∞';
+  console.log(`${level} | ${tier.tier} | ${species.nameVi} Lv.${monsterLevel} | ${monster.maxHp} | ${swordHitsText} | ${fireballCastsText} | ${monsterHitsText}`);
 }
 
 console.log(`\n${passed} tests passed.`);

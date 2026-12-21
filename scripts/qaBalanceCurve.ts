@@ -39,14 +39,18 @@ const results = tiers.map((tier, index) => {
     base: scaleWeaponDamage(26, playerLevel) * attack.damageMult,
     reduction: species.reduction,
     elementMult: elementMultiplier(species, ''),
-  }));
+    model: 'legacyPercent',
+  }).amount);
   let hpLeft = monster.maxHp;
   let swordHits = 0;
-  while (hpLeft > 0) {
-    for (const damage of swordHitsDamage) {
-      hpLeft -= damage;
-      swordHits++;
-      if (hpLeft <= 0) break;
+  const cycleDmg = swordHitsDamage.reduce((s, d) => s + d, 0);
+  if (cycleDmg > 0) {
+    while (hpLeft > 0) {
+      for (const damage of swordHitsDamage) {
+        hpLeft -= damage;
+        swordHits++;
+        if (hpLeft <= 0) break;
+      }
     }
   }
 

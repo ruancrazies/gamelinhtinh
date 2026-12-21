@@ -5,6 +5,7 @@
  *
  * All numbers marked (tạm) in the GDD are tunable prototype values.
  */
+import { BASE_COMBAT_STATS, damageReduction } from './leveling.ts';
 
 /** Hit reaction tiers (GDD "Phản ứng khi trúng đòn"). */
 export type HitReaction = 'flinch' | 'stun' | 'knockdown';
@@ -70,6 +71,15 @@ export const NPC_ATTACK = {
   guardAlertRadius: 20,
 } as const;
 
+/**
+ * Damage mitigation model.
+ * - 'flatDef': GDD Ch.4 formula (flat DEF subtraction, no damage floor). Active gameplay model.
+ * - 'legacyPercent': old DEF / (DEF + 466 + 24 * L) formula kept TEMPORARILY for QA comparison only;
+ *   do NOT use in gameplay — will be removed after combat numbers are rebalanced.
+ */
+export type DamageModel = 'flatDef' | 'legacyPercent';
+export const DAMAGE_MODEL: DamageModel = 'flatDef';
+
 export interface DamageInput {
   /** Base damage: skill/basic attack × character stat. */
   base: number;
@@ -77,19 +87,91 @@ export interface DamageInput {
   bonuses?: readonly number[];
   /** Element coefficient (1 = neutral). */
   elementMult?: number;
-  /** Damage reduction from armour/gear, 0..1. */
+  /** Target flat DEF stat (0 = no defense). Ignored when `isDot` is true. */
+  targetDef?: number;
+  /** Target level — used ONLY when `model === 'legacyPercent'` (temporary QA comparison). */
+  targetLevel?: number;
+  /** Attacker armor penetration 0..1: fraction of target DEF ignored. */
+  armorPenetration?: number;
+  /** Attacker critical hit chance 0..1. */
+  critChance?: number;
+  /** Attacker critical damage bonus (e.g. 0.5 => 150% pre-DEF damage on crit). */
+  critDamage?: number;
+  /** Damage over time (burn, poison, bleed...): bypasses DEF completely. */
+  isDot?: boolean;
+  /** Optional percentage damage reduction applied last (shields, buffs, species reduction), 0..1. */
   reduction?: number;
+  /** Deterministic RNG returning [0, 1) for crit resolution (never uses Math.random in src/shared). */
+  rand?: () => number;
+  /** Optional override for QA comparison only; defaults to DAMAGE_MODEL ('flatDef'). */
+  model?: DamageModel;
+}
+
+export interface DamageOutput {
+  /** Final floating-point damage (not prematurely rounded; >= 0, no minimum floor). */
+  amount: number;
+  /** True when this hit landed as a critical strike. */
+  isCrit: boolean;
 }
 
 /**
- * Damage = base × (1 + Σ bonuses) × elementMult × (1 − reduction)   (GDD formula, tạm)
- * Always at least 1 so a hit that lands is never silently 0.
+ * Single pure damage formula (GDD Ch.4 "Sát thương"):
+ *   preDef       = base × (1 + Σ bonuses) × elementMult × (isCrit ? 1 + critDamage : 1)
+ *   effectiveDef = targetDef × (1 − armorPenetration)
+ *   amount       = isDot ? preDef : max(preDef − effectiveDef, 0)
+ * Optional percentage reduction (shields/buffs/species) multiplies last.
+ * No minimum damage floor: if effectiveDef >= preDef, result is 0.
+ * Returns floating-point `amount`; rounding happens at display sites.
  */
-export function computeDamage(input: DamageInput): number {
-  const bonus = (input.bonuses ?? []).reduce((s, b) => s + b, 0);
-  const reduction = Math.min(0.95, Math.max(0, input.reduction ?? 0));
-  const raw = input.base * (1 + bonus) * (input.elementMult ?? 1) * (1 - reduction);
-  return Math.max(1, Math.round(raw));
+export function computeDamage(input: DamageInput): DamageOutput {
+  const base = Number.isFinite(input.base) ? Math.max(0, input.base) : 0;
+  let bonus = 0;
+  if (input.bonuses) {
+    for (const b of input.bonuses) {
+      if (Number.isFinite(b)) bonus += b;
+    }
+  }
+  const bonusMult = Math.max(0, 1 + bonus);
+  const elementMult = input.elementMult !== undefined && Number.isFinite(input.elementMult)
+    ? Math.max(0, input.elementMult)
+    : 1;
+
+  const critChance = input.critChance !== undefined && Number.isFinite(input.critChance)
+    ? Math.max(0, Math.min(1, input.critChance))
+    : 0;
+  const critDamage = input.critDamage !== undefined && Number.isFinite(input.critDamage)
+    ? Math.max(0, input.critDamage)
+    : BASE_COMBAT_STATS.critDamage;
+  const isCrit = critChance > 0 && (input.rand ? input.rand() < critChance : critChance >= 1);
+
+  const preDef = base * bonusMult * elementMult * (isCrit ? 1 + critDamage : 1);
+
+  const targetDef = input.targetDef !== undefined && Number.isFinite(input.targetDef)
+    ? Math.max(0, input.targetDef)
+    : 0;
+  const armorPen = input.armorPenetration !== undefined && Number.isFinite(input.armorPenetration)
+    ? Math.max(0, Math.min(1, input.armorPenetration))
+    : 0;
+  const effectiveDef = targetDef * (1 - armorPen);
+
+  const model = input.model ?? DAMAGE_MODEL;
+  let afterDef: number;
+  if (input.isDot) {
+    afterDef = preDef;
+  } else if (model === 'legacyPercent') {
+    // TEMPORARY legacy comparison path (DEF / (DEF + 466 + 24*L)); not used in gameplay.
+    const legacyPct = damageReduction(effectiveDef, input.targetLevel ?? 1);
+    afterDef = preDef * (1 - legacyPct);
+  } else {
+    afterDef = Math.max(preDef - effectiveDef, 0);
+  }
+
+  const reduction = input.reduction !== undefined && Number.isFinite(input.reduction)
+    ? Math.min(0.95, Math.max(0, input.reduction))
+    : 0;
+  const rawAmount = afterDef * (1 - reduction);
+  const amount = Number.isFinite(rawAmount) ? Math.max(0, rawAmount) : 0;
+  return { amount, isCrit };
 }
 
 export interface CombatTarget {
@@ -205,9 +287,10 @@ export interface DamageResult {
   killed: boolean;
 }
 
-/** Applies damage to vitals (clamped at 0). Mutates `v`. */
+/** Applies damage to vitals (clamped at 0, preserves float precision). Mutates `v`. */
 export function applyDamage(v: Vitals, damage: number): DamageResult {
-  const dealt = Math.min(v.hp, damage);
-  v.hp = Math.max(0, v.hp - damage);
+  const safeDamage = Number.isFinite(damage) ? Math.max(0, damage) : 0;
+  const dealt = Math.min(v.hp, safeDamage);
+  v.hp = Math.max(0, v.hp - safeDamage);
   return { damage: dealt, hp: v.hp, killed: v.hp <= 0 };
 }

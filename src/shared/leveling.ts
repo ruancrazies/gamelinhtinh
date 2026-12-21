@@ -110,8 +110,8 @@ export interface LevelUpResult { gainedLevels: number; levels: number[]; accepte
 
 export const LEVELING: LevelingConfig = GAME_DATA.leveling;
 export const MAX_LEVEL = LEVELING.maxLevel;
-/** Optional tuning hook for testing monster DEF mitigation. */
-export const applyDefToMonsters = false;
+/** Enable monster DEF mitigation in gameplay (GDD Ch.4: DEF của quái được bật). */
+export const applyDefToMonsters = true;
 /** Refill HP and MP after a level-up. */
 export const levelUpRestore = true;
 
@@ -135,6 +135,11 @@ export function expLevelModifier(_playerLevel: number, _monsterLevel: number): n
   return 1.0;
 }
 
+/**
+ * Legacy percentage damage reduction: DEF / (DEF + 466 + 24 * L).
+ * TEMPORARY: kept only for QA comparison via DAMAGE_MODEL = 'legacyPercent'; never used in gameplay
+ * and will be removed after combat numbers are rebalanced.
+ */
 export function damageReduction(def: number, level: number): number {
   const safeDef = Math.max(0, Number.isFinite(def) ? def : 0);
   const safeLevel = boundedLevel(level);

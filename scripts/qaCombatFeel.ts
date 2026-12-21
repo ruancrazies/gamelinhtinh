@@ -56,6 +56,7 @@ function makeTarget(id: string, x = 2, z = 0): MockTarget {
     radius: 0.4,
     height: 1.75,
     alive: true,
+    defense: 0,
     reduction: 0,
     vitals: { hp: 100, maxHp: 100 },
     flashIntensity: 0,

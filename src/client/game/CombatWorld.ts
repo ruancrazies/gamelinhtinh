@@ -10,7 +10,9 @@ export interface Combatant extends CombatTarget {
   y: number;
   /** Body height (m): where damage numbers and effects appear. */
   readonly height: number;
-  /** Damage reduction 0..1. */
+  /** Flat DEF stat used by the GDD Ch.4 damage formula (0 when unarmored). */
+  readonly defense: number;
+  /** Extra percentage damage reduction (shields/buffs/species), 0..1. */
   readonly reduction: number;
   readonly vitals: { hp: number; maxHp: number };
   /** Presentation-only bright hit flash driven by CombatFeel (0 = off, 0..1 intensity + linear RGB). */

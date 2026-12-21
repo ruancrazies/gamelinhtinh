@@ -25,6 +25,8 @@ export interface NpcTarget {
   y: number;
   radius: number;
   alive: boolean;
+  /** Flat DEF stat of the target (0 when unarmored). */
+  readonly defense: number;
   /** Returns true if the hit connected (false when dodged / invulnerable). */
   receiveHit(damage: number, dirX: number, dirZ: number, knockback?: number, reaction?: HitReaction, element?: string): boolean;
 }
@@ -157,6 +159,10 @@ export class Npc implements CombatTarget {
 
   get height(): number {
     return this.role.height;
+  }
+
+  get defense(): number {
+    return 0;
   }
 
   get reduction(): number {
@@ -596,7 +602,7 @@ export class NpcManager implements CombatantSource {
           { id: 'player', x: target.x, z: target.z, y: target.y, radius: target.radius, alive: target.alive },
         );
         if (hit) {
-          target.receiveHit(computeDamage({ base: npc.role.attack }), dx / d, dz / d);
+          target.receiveHit(computeDamage({ base: npc.role.attack, targetDef: target.defense }).amount, dx / d, dz / d);
         }
         this.setState(npc, 'recover', NPC_ATTACK.recover);
       }

@@ -9,7 +9,7 @@ import { computeDamage, findHits, type CombatTarget } from '@shared/combat';
 import { MUZZLE_FORWARD, MUZZLE_HEIGHT, type AimSolution } from '@shared/aiming';
 import { isWorldSolid, segmentClear } from '@shared/walkPhysics';
 import {
-  spellDamageAtAttack,
+  computeSpellDamage,
   SPELL_POWER,
   stepProjectile,
   targetsInRadius,
@@ -17,6 +17,7 @@ import {
   type ProjectileState,
   type SpellDef,
 } from '@shared/spells';
+import { BASE_COMBAT_STATS, type PlayerLevelStats } from '@shared/leveling';
 import type { Combatant, CombatWorld } from './CombatWorld';
 import type { CombatFx } from './CombatFx';
 import type { CombatFeel, HitFeelKind } from './CombatFeel';
@@ -87,6 +88,15 @@ const C_FIRE_COLD = new THREE.Color(0xc2300d);
 const C_PURE_HOT = new THREE.Color(0xf2e6ff);
 const C_PURE_COLD = new THREE.Color(0x6a3fd1);
 
+export type SpellAttackerStats = Pick<PlayerLevelStats, 'atk' | 'armorPenetration' | 'critChance' | 'critDamage'>;
+
+const DEFAULT_ATTACKER_STATS: SpellAttackerStats = {
+  atk: SPELL_POWER,
+  armorPenetration: BASE_COMBAT_STATS.armorPenetration,
+  critChance: BASE_COMBAT_STATS.critChance,
+  critDamage: BASE_COMBAT_STATS.critDamage,
+};
+
 export class SpellSystem {
   readonly group = new THREE.Group();
 
@@ -124,7 +134,7 @@ export class SpellSystem {
     private readonly colliders: ColliderGrid,
     private readonly fx: CombatFx,
     private readonly stats: PlayerStats,
-    private readonly attackPower: () => number = () => SPELL_POWER,
+    private readonly attackerStats: () => SpellAttackerStats = () => DEFAULT_ATTACKER_STATS,
   ) {
     for (let i = 0; i < POOL_SIZE; i++) {
       const mat = new THREE.MeshBasicMaterial({
@@ -276,12 +286,22 @@ export class SpellSystem {
   // -------------------------------------------------------------------------------------------
 
   private damageNpc(npc: Combatant, spell: SpellDef, mult: number, dirX: number, dirZ: number, knockMult: number): void {
-    const dmg = spellDamageAtAttack(spell, this.attackPower(), npc.reduction, mult * this.npcs.elementMult(npc, spell.element));
-    const { result } = this.npcs.applyHit(npc, dmg, spell.reaction, dirX, dirZ, spell.knockback * knockMult, this.now, 'player');
+    const attacker = this.attackerStats();
+    const hit = computeSpellDamage(spell, attacker.atk, {
+      mult,
+      elementMult: this.npcs.elementMult(npc, spell.element),
+      targetDef: npc.defense,
+      armorPenetration: attacker.armorPenetration,
+      critChance: attacker.critChance,
+      critDamage: attacker.critDamage,
+      reduction: npc.reduction,
+      rand: Math.random,
+    });
+    const { result } = this.npcs.applyHit(npc, hit.amount, spell.reaction, dirX, dirZ, spell.knockback * knockMult, this.now, 'player');
     this.stats.hits++;
     this.stats.totalDamage += result.damage;
     this.tmpAt.set(npc.x, npc.y + npc.height + 0.1, npc.z);
-    this.fx.spawnText(String(result.damage), this.tmpAt, spell.element === 'Hoa' ? 'heavy' : 'normal');
+    this.fx.spawnText(String(Math.round(result.damage)), this.tmpAt, spell.element === 'Hoa' ? 'heavy' : 'normal');
     this.afterDamage(npc, spell, result.killed, this.tmpAt);
 
     const isBig = (spell.projectile?.splashRadius ?? 0) > 0;
@@ -353,11 +373,17 @@ export class SpellSystem {
       }
       while (b.acc >= BURN_TICK) {
         b.acc -= BURN_TICK;
-        const dmg = computeDamage({ base: b.dps * BURN_TICK, reduction: npc.reduction, elementMult: this.npcs.elementMult(npc, 'Hoa') });
-        const res = this.npcs.applyDot(npc, dmg, this.now, 'player');
+        const hit = computeDamage({
+          base: b.dps * BURN_TICK,
+          targetDef: npc.defense,
+          elementMult: this.npcs.elementMult(npc, 'Hoa'),
+          reduction: npc.reduction,
+          isDot: true,
+        });
+        const res = this.npcs.applyDot(npc, hit.amount, this.now, 'player');
         this.stats.totalDamage += res.damage;
         const at = new THREE.Vector3(npc.x, npc.y + npc.height + 0.1, npc.z);
-        this.fx.spawnText(String(res.damage), at, 'normal');
+        this.fx.spawnText(String(Math.round(res.damage)), at, 'normal');
         if (res.killed) {
           this.stats.kills++;
           this.fx.spawnText('KO', at.clone().add(new THREE.Vector3(0, 0.45, 0)), 'kill');
@@ -594,10 +620,19 @@ export class SpellSystem {
       const dx = npc.x - ctx.x;
       const dz = npc.z - ctx.z;
       const d = Math.hypot(dx, dz) || 1;
-      const dmg = spellDamageAtAttack(spell, this.attackPower(), npc.reduction, this.npcs.elementMult(npc, spell.element));
+      const attacker = this.attackerStats();
+      const hit = computeSpellDamage(spell, attacker.atk, {
+        elementMult: this.npcs.elementMult(npc, spell.element),
+        targetDef: npc.defense,
+        armorPenetration: attacker.armorPenetration,
+        critChance: attacker.critChance,
+        critDamage: attacker.critDamage,
+        reduction: npc.reduction,
+        rand: Math.random,
+      });
       const res = pulse
-        ? this.npcs.applyHit(npc, dmg, spell.reaction, dx / d, dz / d, spell.knockback, this.now, 'player').result
-        : this.npcs.applyDot(npc, dmg, this.now, 'player');
+        ? this.npcs.applyHit(npc, hit.amount, spell.reaction, dx / d, dz / d, spell.knockback, this.now, 'player').result
+        : this.npcs.applyDot(npc, hit.amount, this.now, 'player');
       if (pulse) this.stats.hits++;
       this.stats.totalDamage += res.damage;
       this.streamAcc.set(npc, (this.streamAcc.get(npc) ?? 0) + res.damage);
@@ -625,7 +660,7 @@ export class SpellSystem {
   private flushStreamText(): void {
     for (const [npc, total] of this.streamAcc) {
       if (total > 0) {
-        this.fx.spawnText(String(total), new THREE.Vector3(npc.x, npc.y + npc.height + 0.1, npc.z), 'heavy');
+        this.fx.spawnText(String(Math.round(total)), new THREE.Vector3(npc.x, npc.y + npc.height + 0.1, npc.z), 'heavy');
       }
     }
     this.streamAcc.clear();

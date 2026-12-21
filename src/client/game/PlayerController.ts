@@ -12,7 +12,7 @@ import { carryOnMovingLandmark, moveHorizontal, stepVertical, supportHeight, sup
 import { lookPitchFromCamera, MUZZLE_FORWARD, MUZZLE_HEIGHT, PROJECTILE_AIM, solveAim, type AimSolution } from '@shared/aiming';
 import { applyDamage, BASIC_COMBO, computeDamage, findHits, MELEE_VERTICAL_REACH, PLAYER_COMBAT, verticalGap, type AttackDef, type HitReaction } from '@shared/combat';
 import { DEFAULT_LOADOUT, SpellCaster } from '@shared/spells';
-import { addExp, damageReduction, EMPTY_STAT_MODIFIERS, levelUpRestore, normalizePlayerProgress, scaleWeaponDamage, statsAtLevel, type LevelUpResult, type PlayerProgress, type StatModifiers } from '@shared/leveling';
+import { addExp, EMPTY_STAT_MODIFIERS, levelUpRestore, normalizePlayerProgress, scaleWeaponDamage, statsAtLevel, type LevelUpResult, type PlayerProgress, type StatModifiers } from '@shared/leveling';
 import { Humanoid } from './Humanoid';
 import { HumanoidAnimator, type HumanoidAction, type HumanoidAnimationState } from './HumanoidAnimator';
 import type { SuisuiAvatar } from './SuisuiAvatar';
@@ -131,7 +131,7 @@ export class PlayerController implements NpcTarget {
     const initialStats = this.levelStats;
     this.vitals.hp = this.vitals.maxHp = initialStats.maxHp;
     this.caster = new SpellCaster(DEFAULT_LOADOUT, initialStats.maxMp, initialStats.cooldownReduction);
-    this.spells = new SpellSystem(npcs, colliders, fx, this.stats, () => this.levelStats.atk);
+    this.spells = new SpellSystem(npcs, colliders, fx, this.stats, () => this.levelStats);
     this.spells.worldSeed = seed;
     this.avatar = new Humanoid(HEIGHT, { skin: 0xe6bd98, shirt: 0xe9a93b, pants: 0x2b3350, hair: 0x2a1c14 });
     this.animator = new HumanoidAnimator(this.avatar);
@@ -219,16 +219,19 @@ export class PlayerController implements NpcTarget {
     return !this.dead;
   }
 
+  get defense(): number {
+    return this.levelStats.def;
+  }
+
   /** Seconds left of dodge invulnerability (for the HUD). */
   get dodging(): boolean {
     return this.dodgeTime > 0;
   }
 
-  /** Called by NPCs / monsters. Returns false when the hit was avoided (dodge i-frames / already dead). */
+  /** Called by NPCs / monsters with post-computeDamage amount. Returns false when avoided (dodge i-frames / dead). */
   receiveHit(damage: number, dirX: number, dirZ: number, knockback = 4, reaction: HitReaction = 'flinch', element?: string): boolean {
     if (this.dead || this.invuln > 0 || !this.visible) return false;
-    const reducedDamage = Math.max(0.01, damage * (1 - damageReduction(this.levelStats.def, this.progress.level)));
-    const r = applyDamage(this.vitals, reducedDamage);
+    const r = applyDamage(this.vitals, damage);
     this.sinceHit = 0;
     this.flash = 1;
     // GDD Ch.4 hit reactions: khựng (short), choáng (longer), ngã (longest).
@@ -238,7 +241,8 @@ export class PlayerController implements NpcTarget {
     this.cancelAttack();
     this.caster.interrupt(); // GDD: trúng đòn ngắt niệm/giữ chiêu
     this.tmpTextAt.set(this.position.x, this.position.y + HEIGHT + 0.3, this.position.z);
-    this.fx.spawnText(`-${r.damage}`, this.tmpTextAt, 'kill');
+    const shown = Math.round(r.damage);
+    this.fx.spawnText(shown > 0 ? `-${shown}` : '0', this.tmpTextAt, 'kill');
     this.tmpHitAt.set(this.position.x, this.position.y + HEIGHT * 0.58, this.position.z);
     this.tmpHitDir.set(dirX, 0.25, dirZ);
     this.feel?.onHit({
@@ -253,14 +257,14 @@ export class PlayerController implements NpcTarget {
     return true;
   }
 
-  /** Damage over time (burn, poison, bleed): no stagger, does not interrupt casting. */
+  /** Damage over time (burn, poison, bleed): bypasses DEF (already resolved via computeDamage with isDot=true). */
   receiveDot(damage: number, label: string): void {
     if (this.dead || !this.visible) return;
-    const reducedDamage = Math.max(0.01, damage * (1 - damageReduction(this.levelStats.def, this.progress.level)));
-    const r = applyDamage(this.vitals, reducedDamage);
+    const r = applyDamage(this.vitals, damage);
     this.sinceHit = 0;
     this.flash = Math.max(this.flash, 0.4);
-    this.fx.spawnText(`-${r.damage} ${label}`, new THREE.Vector3(this.position.x, this.position.y + HEIGHT + 0.3, this.position.z), 'normal');
+    const shown = Math.round(r.damage);
+    this.fx.spawnText(shown > 0 ? `-${shown} ${label}` : `0 ${label}`, new THREE.Vector3(this.position.x, this.position.y + HEIGHT + 0.3, this.position.z), 'normal');
     if (r.killed) this.die();
   }
 
@@ -521,6 +525,7 @@ export class PlayerController implements NpcTarget {
     this.tmpSlashPos.set(this.position.x, this.position.y + 1.0, this.position.z);
     this.fx.spawnSlash(this.tmpSlashPos, this.yaw, atk.range, atk.arc, atk.reaction === 'knockdown' ? 0xffb347 : 0xfff1c9);
 
+    const pStats = this.levelStats;
     const isFinisher = this.attackIdx === BASIC_COMBO.length - 1;
     const hits = findHits(origin, this.yaw, atk, this.npcs.npcs);
     for (const t of hits) {
@@ -530,16 +535,21 @@ export class PlayerController implements NpcTarget {
       const d = Math.hypot(dx, dz) || 1;
       const nx = dx / d;
       const nz = dz / d;
-      const dmg = computeDamage({
+      const hit = computeDamage({
         base: scaleWeaponDamage(PLAYER_ATTACK, this.progress.level) * atk.damageMult,
-        reduction: npc.reduction,
         elementMult: this.npcs.elementMult(npc, ''),
+        targetDef: npc.defense,
+        armorPenetration: pStats.armorPenetration,
+        critChance: pStats.critChance,
+        critDamage: pStats.critDamage,
+        reduction: npc.reduction,
+        rand: Math.random,
       });
-      const { result } = this.npcs.applyHit(npc, dmg, atk.reaction, nx, nz, atk.knockback, now, 'player');
+      const { result } = this.npcs.applyHit(npc, hit.amount, atk.reaction, nx, nz, atk.knockback, now, 'player');
       this.stats.hits++;
       this.stats.totalDamage += result.damage;
       this.tmpTextAt.set(npc.x, npc.y + npc.height + 0.1, npc.z);
-      this.fx.spawnText(String(result.damage), this.tmpTextAt, atk.reaction === 'knockdown' ? 'heavy' : 'normal');
+      this.fx.spawnText(String(Math.round(result.damage)), this.tmpTextAt, atk.reaction === 'knockdown' ? 'heavy' : 'normal');
       if (result.killed) {
         this.stats.kills++;
         this.tmpTextAt.y += 0.45;

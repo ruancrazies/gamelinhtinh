@@ -1784,7 +1784,7 @@ function animate(): void {
     const placeLabel = isPlayerOnFloatingIsland()
       ? 'Nghịch Thiên thành'
       : (zone?.hudLabel ?? (currentRegion ? REGIONS[currentRegion].name : 'Biển cả'));
-    playTag = ` | ${placeLabel} | Combo: ${player.comboStep}/3 | Hit: ${s.hits} | Dmg: ${s.totalDamage} | KO: ${s.kills} | EXP: ${inventory.exp} | Quái: ${monsters.monsters.filter((m) => m.alive).length}`;
+    playTag = ` | ${placeLabel} | Combo: ${player.comboStep}/3 | Hit: ${s.hits} | Dmg: ${Math.round(s.totalDamage)} | KO: ${s.kills} | EXP: ${inventory.exp} | Quái: ${monsters.monsters.filter((m) => m.alive).length}`;
     progressHud.update(player.progress);
     hpBar.fill.style.width = `${(player.vitals.hp / player.vitals.maxHp) * 100}%`;
     hpBar.label.textContent = `HP ${Math.ceil(player.vitals.hp)} / ${player.vitals.maxHp}`;
