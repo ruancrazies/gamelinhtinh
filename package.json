@@ -20,6 +20,8 @@
     "qa:tour": "tsx scripts/qaWorldTour.ts",
     "import:data": "tsx scripts/importGameData.ts",
     "qa:data": "tsx scripts/qaGameData.ts",
+    "qa:damage": "tsx scripts/qaDamage.ts",
+    "qa:immunity": "tsx scripts/qaImmunity.ts",
     "qa:leveling": "tsx scripts/qaLeveling.ts",
     "qa:balance-whatif": "tsx scripts/qaBalanceWhatIf.ts",
     "qa:farm-sim": "tsx scripts/qaFarmSim.ts",
