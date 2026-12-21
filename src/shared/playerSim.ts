@@ -1,0 +1,930 @@
+/**
+ * Authoritative player simulation (`PlayerSim`) and per-tick input frame (`InputFrame`).
+ * Pure TypeScript in `src/shared` — zero Three.js, zero DOM, zero `Math.random` (seeded RNG).
+ *
+ * Owns all gameplay state previously held by `PlayerController`: vitals, stamina, dodge, stagger,
+ * 3-hit basic combo, knockback, death & respawn, multi-layer walking physics, level progression,
+ * and `SpellCaster`. Advances in fixed time steps and returns `SimEvent[]` for the client to render.
+ */
+import { lookPitchFromCamera, MUZZLE_FORWARD, MUZZLE_HEIGHT, PROJECTILE_AIM, solveAim, type AimSolution } from './aiming.ts';
+import {
+  applyDamage,
+  BASIC_COMBO,
+  computeDamage,
+  findHits,
+  MELEE_VERTICAL_REACH,
+  PLAYER_COMBAT,
+  verticalGap,
+  type AttackDef,
+  type CombatTarget,
+  type HitReaction,
+} from './combat.ts';
+import {
+  addExp,
+  EMPTY_STAT_MODIFIERS,
+  levelUpRestore,
+  normalizePlayerProgress,
+  scaleWeaponDamage,
+  statsAtLevel,
+  type LevelUpResult,
+  type PlayerLevelStats,
+  type PlayerProgress,
+  type StatModifiers,
+} from './leveling.ts';
+import { SeededRNG } from './rng.ts';
+import {
+  createLoadout,
+  SPELL_BAR_CONFIG,
+  SpellCaster,
+  type CastEvent,
+  type ManaContext,
+} from './spells.ts';
+import { getWalkableSurfaceHeight } from './terrainMath.ts';
+import {
+  carryOnMovingLandmark,
+  moveHorizontal,
+  stepVertical,
+  supportHeight,
+  supportSurface,
+  type HorizontalResolver,
+  type WalkerState,
+} from './walkPhysics.ts';
+import { TERRAIN_BOUNDS } from './worldGrid.ts';
+import { getWaterSurfaceHeight, isDeepWater } from './worldWater.ts';
+
+export const PLAYER_SIM_CONSTANTS = {
+  walkSpeed: 4.2,
+  runSpeed: 7.4,
+  jumpSpeed: 7.2,
+  radius: 0.4,
+  height: 1.75,
+  /** Base damage of the player's basic attack (stat-derived in the real game). (tạm) */
+  baseWeaponAttack: 26,
+} as const;
+
+/** Per-tick player input snapshot consumed by `PlayerSim.step()`. Pure serializable data. */
+export interface InputFrame {
+  /** Camera-relative lateral input: -1 (A) .. +1 (D). */
+  moveX: number;
+  /** Camera-relative forward/back input: -1 (W) .. +1 (S). */
+  moveZ: number;
+  /** Sprint held (Shift). */
+  sprint: boolean;
+  /** Jump held (Space). */
+  jump: boolean;
+  /** Camera yaw (rad) used for camera-relative movement and aiming. */
+  camYaw: number;
+  /** Camera pitch (rad) used for 3D spell aiming. */
+  camPitch: number;
+  /** Edge-triggered: basic attack pressed this tick. */
+  attackPressed?: boolean;
+  /** Edge-triggered: basic attack released this tick. */
+  attackReleased?: boolean;
+  /** Edge-triggered: dodge pressed this tick. */
+  dodgePressed?: boolean;
+  /** Edge-triggered spell slot presses (0..N-1) this tick. */
+  spellPresses?: readonly number[];
+  /** Edge-triggered spell slot releases (0..N-1) this tick. */
+  spellReleases?: readonly number[];
+}
+
+export interface SimCombatTarget extends CombatTarget {
+  readonly defense: number;
+  readonly reduction: number;
+}
+
+/** Read-only world & combat queries injected into `PlayerSim.step()`. */
+export interface PlayerSimEnv {
+  readonly colliders: HorizontalResolver | null;
+  readonly targets: readonly SimCombatTarget[];
+  /** Element multiplier for a target (defaults to 1). */
+  elementMult?: (targetId: string, element: string) => number;
+  /** Optional world-collider probe for 3D projectile aim lock-on. */
+  colliderAt?: (x: number, y: number, z: number) => boolean;
+}
+
+export interface SimAttackHit {
+  targetId: string;
+  damage: number;
+  isCrit: boolean;
+  blocked: boolean;
+  reaction: HitReaction;
+  knockback: number;
+  dirX: number;
+  dirZ: number;
+  isFinisher: boolean;
+  attackIndex: number;
+}
+
+export type SimEvent =
+  | {
+      type: 'attackSlash';
+      attackIndex: number;
+      x: number;
+      y: number;
+      z: number;
+      yaw: number;
+      range: number;
+      arc: number;
+      reaction: HitReaction;
+    }
+  | { type: 'attackHit'; hit: SimAttackHit }
+  | {
+      type: 'spellEvent';
+      event: CastEvent;
+      x: number;
+      y: number;
+      z: number;
+      yaw: number;
+      pitch: number;
+      aim: AimSolution | null;
+    }
+  | {
+      type: 'playerHit';
+      damage: number;
+      dirX: number;
+      dirZ: number;
+      knockback: number;
+      reaction: HitReaction;
+      element?: string;
+      killed: boolean;
+    }
+  | { type: 'playerBlocked'; dirX: number; dirZ: number; element?: string }
+  | { type: 'playerDot'; damage: number; label: string; killed: boolean }
+  | { type: 'playerDied'; x: number; y: number; z: number }
+  | { type: 'playerRespawned'; x: number; y: number; z: number; yaw: number }
+  | { type: 'playerDodged'; dirX: number; dirZ: number; dodgeBack: boolean };
+
+export type SimAction =
+  | 'idle'
+  | 'walk'
+  | 'run'
+  | 'dodge'
+  | 'attack'
+  | 'cast'
+  | 'flinch'
+  | 'stagger'
+  | 'death'
+  | 'rise'
+  | 'air';
+
+export interface PlayerSimOptions {
+  seed: number;
+  initialProgress?: PlayerProgress;
+  loadout?: readonly (string | null)[];
+  manaContext?: ManaContext;
+  /** Seed for deterministic combat RNG (crits); defaults to `seed ^ 0x51a7e123`. */
+  combatRngSeed?: number;
+}
+
+export class PlayerSim {
+  readonly seed: number;
+  readonly radius = PLAYER_SIM_CONSTANTS.radius;
+  readonly height = PLAYER_SIM_CONSTANTS.height;
+  readonly progress: PlayerProgress;
+  /** External stat sources (stat tree & equipment) — currently zero until implemented. */
+  readonly statSources: { tree: StatModifiers; equipment: StatModifiers } = {
+    tree: { ...EMPTY_STAT_MODIFIERS },
+    equipment: { ...EMPTY_STAT_MODIFIERS },
+  };
+  readonly vitals: { hp: number; maxHp: number } = { hp: 0, maxHp: 0 };
+  readonly respawn = { x: 0, z: 7, yaw: Math.PI };
+  readonly caster: SpellCaster;
+
+  /** True when the player is spawned/active in the world (replaces client `visible`). */
+  spawned = false;
+
+  // Position & orientation
+  x = 0;
+  y = 0;
+  z = 0;
+  yaw = Math.PI;
+  camYaw = 0;
+  camPitch = 0.28;
+
+  // Vertical & moving-platform physics
+  vy = 0;
+  grounded = true;
+  ridingLandmarkId: string | null = null;
+  airVx = 0;
+  airVz = 0;
+  platformVx = 0;
+  platformVy = 0;
+  platformVz = 0;
+
+  // Locomotion phase & action timers (read by client presentation)
+  walkPhase = 0;
+  walkAmount = 0;
+  recoveryTime = 0;
+  castAnim = 0;
+
+  // Survival / dodge / stagger / knockback / death
+  stamina: number = PLAYER_COMBAT.maxStamina;
+  staminaDelay = 0;
+  sinceHit = 999;
+  stagger = 0;
+  staggerDuration = 0;
+  invuln = 0;
+  dodgeTime = 0;
+  dodgeDirX = 0;
+  dodgeDirZ = 0;
+  dodgeBack = false;
+  kx = 0;
+  kz = 0;
+  dead = false;
+  deathTimer = 0;
+
+  // Basic attack 3-hit combo state
+  attackIdx = -1;
+  attackTime = 0;
+  hitResolved = false;
+  comboTimer = 0;
+  nextIdx = 0;
+  queued = false;
+  attackPressed = false;
+
+  // Last tick's movement intent (for animation action reporting)
+  lastMoving = false;
+  lastSprinting = false;
+
+  private aim: AimSolution | null = null;
+  private readonly rng: SeededRNG;
+
+  constructor(opts: PlayerSimOptions) {
+    this.seed = opts.seed;
+    this.rng = new SeededRNG(((opts.combatRngSeed ?? (opts.seed ^ 0x51a7e123)) >>> 0) || 1);
+    this.progress = normalizePlayerProgress(opts.initialProgress ?? { level: 1, exp: 0 });
+    const initialStats = this.levelStats;
+    this.vitals.hp = this.vitals.maxHp = initialStats.maxHp;
+    const loadout = opts.loadout ?? createLoadout(SPELL_BAR_CONFIG.defaultLoadout, SPELL_BAR_CONFIG.slotCount);
+    this.caster = new SpellCaster(loadout, initialStats.maxMp, initialStats.cooldownReduction, opts.manaContext ?? 'world');
+    this.caster.setCastSpeed(initialStats.castSpeed);
+  }
+
+  get levelStats(): PlayerLevelStats {
+    return statsAtLevel(this.progress.level, this.statSources);
+  }
+
+  get alive(): boolean {
+    return !this.dead;
+  }
+
+  get defense(): number {
+    return this.levelStats.def;
+  }
+
+  get dodging(): boolean {
+    return this.dodgeTime > 0;
+  }
+
+  get attacking(): boolean {
+    return this.attackIdx >= 0;
+  }
+
+  get isStreaming(): boolean {
+    return this.caster.activeSpell?.form === 'stream';
+  }
+
+  get lookPitch(): number {
+    return lookPitchFromCamera(this.camPitch);
+  }
+
+  get currentLandmarkId(): string | null {
+    return this.ridingLandmarkId;
+  }
+
+  /** Current chain step shown in the HUD (1..3), 0 when idle. */
+  get comboStep(): number {
+    if (this.attackIdx >= 0) return this.attackIdx + 1;
+    return this.comboTimer > 0 ? this.nextIdx : 0;
+  }
+
+  /** Logical action state derived from simulation flags. */
+  get currentAction(): SimAction {
+    if (this.dead) return 'death';
+    if (this.dodgeTime > 0) return 'dodge';
+    if (this.stagger > 0) return 'stagger';
+    if (this.attackIdx >= 0) return 'attack';
+    if (this.recoveryTime > 0) return 'rise';
+    if (this.caster.activeSpell || this.castAnim > 0) return 'cast';
+    if (!this.grounded) return 'air';
+    if (this.lastSprinting && this.lastMoving) return 'run';
+    if (this.lastMoving) return 'walk';
+    return 'idle';
+  }
+
+  // --------------------------------------------------------------------------- progression
+
+  gainExperience(amount: number): LevelUpResult {
+    const result = addExp(this.progress, amount);
+    if (result.gainedLevels > 0) this.refreshLevelStats(levelUpRestore);
+    return result;
+  }
+
+  setLevel(level: number): void {
+    const next = normalizePlayerProgress({ level, exp: 0 });
+    this.progress.level = next.level;
+    this.progress.exp = 0;
+    this.refreshLevelStats(false);
+  }
+
+  resetProgress(): void {
+    this.progress.level = 1;
+    this.progress.exp = 0;
+    this.refreshLevelStats(false);
+  }
+
+  private refreshLevelStats(restoreVitals: boolean): void {
+    const stats = this.levelStats;
+    this.vitals.maxHp = stats.maxHp;
+    this.vitals.hp = restoreVitals ? stats.maxHp : Math.min(this.vitals.hp, stats.maxHp);
+    this.caster.setMaxMana(stats.maxMp, restoreVitals);
+    this.caster.setCooldownReduction(stats.cooldownReduction);
+    this.caster.setCastSpeed(stats.castSpeed);
+  }
+
+  // --------------------------------------------------------------------------- spawn / despawn / landmarks
+
+  spawnAt(x: number, z: number, yaw: number): void {
+    const recovering = this.dead;
+    this.x = x;
+    this.y = getWalkableSurfaceHeight(x, z, this.seed);
+    this.z = z;
+    this.yaw = yaw;
+    this.camYaw = yaw + Math.PI;
+    this.vy = 0;
+    this.grounded = true;
+    this.ridingLandmarkId = null;
+    this.airVx = this.airVz = 0;
+    this.platformVx = this.platformVy = this.platformVz = 0;
+    this.dead = false;
+    if (recovering) this.recoveryTime = 0.9;
+    this.dodgeTime = this.stagger = this.invuln = 0;
+    this.kx = this.kz = 0;
+    this.spawned = true;
+  }
+
+  despawn(): void {
+    this.caster.interrupt();
+    this.spawned = false;
+    this.attackIdx = -1;
+    this.comboTimer = 0;
+    this.recoveryTime = 0;
+    this.airVx = this.airVz = 0;
+    this.platformVx = this.platformVy = this.platformVz = 0;
+  }
+
+  snapToLayer(layerY: number): void {
+    const surf = supportSurface(this.x, this.z, layerY, this.seed);
+    this.y = surf.y;
+    this.vy = 0;
+    this.grounded = true;
+    this.ridingLandmarkId = surf.landmarkId;
+    this.airVx = this.airVz = 0;
+    this.platformVx = this.platformVy = this.platformVz = 0;
+  }
+
+  carryOnMovingLandmarks(dt: number): number {
+    if (!this.spawned || !this.grounded) return 0;
+    if (!this.ridingLandmarkId) {
+      this.platformVx = this.platformVy = this.platformVz = 0;
+      return 0;
+    }
+    const w = this.walker();
+    const dRot = carryOnMovingLandmark(w, dt);
+    this.platformVx = w.platformVx ?? 0;
+    this.platformVy = w.platformVy ?? 0;
+    this.platformVz = w.platformVz ?? 0;
+    if (w.x === this.x && w.y === this.y && w.z === this.z && dRot === 0) return 0;
+    this.x = w.x;
+    this.y = w.y;
+    this.z = w.z;
+    if (dRot !== 0) {
+      this.yaw += dRot;
+      this.camYaw += dRot;
+      if (this.dodgeTime > 0) {
+        const c = Math.cos(dRot);
+        const s = Math.sin(dRot);
+        const dx = this.dodgeDirX;
+        const dz = this.dodgeDirZ;
+        this.dodgeDirX = dx * c + dz * s;
+        this.dodgeDirZ = -dx * s + dz * c;
+      }
+    }
+    return dRot;
+  }
+
+  // --------------------------------------------------------------------------- aim helper
+
+  solveCastAim(range: number, env: Pick<PlayerSimEnv, 'targets' | 'colliderAt'>): AimSolution {
+    const yaw = this.camYaw + Math.PI;
+    return solveAim(
+      {
+        x: this.x + Math.sin(yaw) * MUZZLE_FORWARD,
+        y: this.y + MUZZLE_HEIGHT,
+        z: this.z + Math.cos(yaw) * MUZZLE_FORWARD,
+        yaw,
+        pitch: this.lookPitch,
+        range,
+        ...PROJECTILE_AIM,
+      },
+      env.targets,
+      this.seed,
+      env.colliderAt,
+    );
+  }
+
+  // --------------------------------------------------------------------------- incoming damage
+
+  /** Applies an incoming resolved hit to the player. Returns `{ landed, events }`. */
+  receiveHit(
+    damage: number,
+    dirX: number,
+    dirZ: number,
+    knockback = 4,
+    reaction: HitReaction = 'flinch',
+    element?: string,
+    blocked = false,
+  ): { landed: boolean; events: SimEvent[] } {
+    if (this.dead || this.invuln > 0 || !this.spawned) return { landed: false, events: [] };
+    if (blocked) {
+      return { landed: true, events: [{ type: 'playerBlocked', dirX, dirZ, element }] };
+    }
+    const r = applyDamage(this.vitals, damage);
+    this.sinceHit = 0;
+    this.stagger = this.staggerDuration = reaction === 'knockdown' ? 0.9 : reaction === 'stun' ? 0.6 : PLAYER_COMBAT.staggerSeconds;
+    this.kx = dirX * knockback;
+    this.kz = dirZ * knockback;
+    this.cancelAttack();
+    this.caster.interrupt();
+    const events: SimEvent[] = [
+      { type: 'playerHit', damage: r.damage, dirX, dirZ, knockback, reaction, element, killed: r.killed },
+    ];
+    if (r.killed) {
+      this.die(events);
+    }
+    return { landed: true, events };
+  }
+
+  /** Applies an incoming DoT tick (already resolved with `isDot: true`). */
+  receiveDot(damage: number, label: string): SimEvent[] {
+    if (this.dead || !this.spawned) return [];
+    const r = applyDamage(this.vitals, damage);
+    this.sinceHit = 0;
+    const events: SimEvent[] = [{ type: 'playerDot', damage: r.damage, label, killed: r.killed }];
+    if (r.killed) {
+      this.die(events);
+    }
+    return events;
+  }
+
+  private die(events: SimEvent[]): void {
+    this.dead = true;
+    this.deathTimer = PLAYER_COMBAT.respawnSeconds;
+    events.push({ type: 'playerDied', x: this.x, y: this.y, z: this.z });
+  }
+
+  private cancelAttack(): void {
+    this.attackIdx = -1;
+    this.queued = false;
+    this.comboTimer = 0;
+  }
+
+  // --------------------------------------------------------------------------- fixed-dt simulation step
+
+  /**
+   * Advances player simulation by one fixed step `dt` using `input` and `env`.
+   * Pure deterministic step returning all `SimEvent`s emitted during this tick.
+   */
+  step(input: InputFrame, dt: number, env: PlayerSimEnv): SimEvent[] {
+    if (!this.spawned) return [];
+    const events: SimEvent[] = [];
+
+    this.camYaw = input.camYaw;
+    this.camPitch = input.camPitch;
+
+    // --- process edge-triggered actions from InputFrame ---
+    if (input.dodgePressed) {
+      this.handleDodge(input.moveX, input.moveZ, events);
+    }
+    if (input.attackPressed) {
+      this.handleAttackPress(env);
+    }
+    if (input.attackReleased) {
+      this.attackPressed = false;
+    }
+    if (input.spellPresses) {
+      for (const slot of input.spellPresses) this.handleSpellPress(slot, env);
+    }
+    if (input.spellReleases) {
+      for (const slot of input.spellReleases) this.handleSpellRelease(slot, env);
+    }
+
+    // --- timers / regen ---
+    this.sinceHit += dt;
+    this.recoveryTime = Math.max(0, this.recoveryTime - dt);
+    this.invuln = Math.max(0, this.invuln - dt);
+    this.stagger = Math.max(0, this.stagger - dt);
+    this.staminaDelay = Math.max(0, this.staminaDelay - dt);
+
+    const hasMoveInput = input.moveX !== 0 || input.moveZ !== 0;
+    const sprinting = input.sprint && hasMoveInput;
+    this.lastMoving = hasMoveInput;
+    this.lastSprinting = sprinting;
+
+    if (sprinting && !this.dead) {
+      this.stamina = Math.max(0, this.stamina - 12 * dt);
+      this.staminaDelay = PLAYER_COMBAT.staminaRegenDelay;
+    } else if (this.staminaDelay <= 0) {
+      this.stamina = Math.min(PLAYER_COMBAT.maxStamina, this.stamina + PLAYER_COMBAT.staminaRegen * dt);
+    }
+    if (!this.dead && this.sinceHit > PLAYER_COMBAT.outOfCombatDelay) {
+      this.vitals.hp = Math.min(this.vitals.maxHp, this.vitals.hp + PLAYER_COMBAT.outOfCombatRegen * dt);
+    }
+
+    // --- spells: mana / cooldowns / chanting / hold ticks ---
+    const curStats = this.levelStats;
+    this.caster.setCooldownReduction(curStats.cooldownReduction);
+    this.caster.setCastSpeed(curStats.castSpeed);
+    if ((this.isStreaming || this.caster.isChanting) && !this.dead) {
+      this.yaw = this.camYaw + Math.PI;
+    }
+    this.castAnim = Math.max(0, this.castAnim - dt);
+    for (const ev of this.caster.update(dt)) {
+      events.push({
+        type: 'spellEvent',
+        event: ev,
+        x: this.x,
+        y: this.y,
+        z: this.z,
+        yaw: this.yaw,
+        pitch: this.lookPitch,
+        aim: this.aim,
+      });
+      if (ev.type === 'cast') this.castAnim = 0.28;
+    }
+    this.aim = null;
+
+    // --- knockback slide ---
+    if (this.kx !== 0 || this.kz !== 0) {
+      this.tryMove(this.kx * dt, this.kz * dt, env);
+      const k = Math.exp(-8 * dt);
+      this.kx *= k;
+      this.kz *= k;
+      if (Math.abs(this.kx) + Math.abs(this.kz) < 0.05) this.kx = this.kz = 0;
+    }
+
+    // --- dead / respawn ---
+    if (this.dead) {
+      this.deathTimer -= dt;
+      if (this.deathTimer <= 0) {
+        this.vitals.hp = this.vitals.maxHp;
+        this.stamina = PLAYER_COMBAT.maxStamina;
+        this.caster.refill();
+        this.spawnAt(this.respawn.x, this.respawn.z, this.respawn.yaw);
+        events.push({ type: 'playerRespawned', x: this.x, y: this.y, z: this.z, yaw: this.yaw });
+      }
+      return events;
+    }
+
+    // --- dodge ---
+    if (this.dodgeTime > 0) {
+      this.dodgeTime = Math.max(0, this.dodgeTime - dt);
+      const airDx = this.grounded ? 0 : this.airVx * dt;
+      const airDz = this.grounded ? 0 : this.airVz * dt;
+      this.tryMove(this.dodgeDirX * PLAYER_COMBAT.dodgeSpeed * dt + airDx, this.dodgeDirZ * PLAYER_COMBAT.dodgeSpeed * dt + airDz, env);
+      this.applyVerticalStep(dt, 0);
+      this.walkPhase += dt * 16;
+      this.walkAmount = 1;
+      return events;
+    }
+
+    // --- basic attack timeline ---
+    let moveScale = 1;
+    const castSpell = this.caster.activeSpell;
+    if (castSpell) moveScale = Math.min(moveScale, castSpell.moveScale);
+    if (this.attackIdx >= 0) {
+      const atk = BASIC_COMBO[this.attackIdx];
+      this.attackTime += dt * curStats.attackSpeed;
+      moveScale = 0.25;
+      if (!this.hitResolved && this.attackTime >= atk.hitTime) {
+        this.hitResolved = true;
+        this.resolveAttackHit(atk, env, events);
+      }
+      if (this.attackTime < atk.hitTime && !env.targets.some((n) => n.alive && Math.hypot(n.x - this.x, n.z - this.z) < 1.1)) {
+        this.tryMove(Math.sin(this.yaw) * 2.2 * dt, Math.cos(this.yaw) * 2.2 * dt, env);
+      }
+      if (this.attackTime >= atk.duration) {
+        const last = this.attackIdx >= BASIC_COMBO.length - 1;
+        if (this.queued && !last) {
+          this.startAttack(this.attackIdx + 1, env);
+        } else {
+          this.nextIdx = last ? 0 : this.attackIdx + 1;
+          this.comboTimer = last ? 0 : atk.comboWindow;
+          this.attackIdx = -1;
+          this.queued = false;
+        }
+      }
+    } else if (this.comboTimer > 0) {
+      this.comboTimer = Math.max(0, this.comboTimer - dt);
+    }
+
+    // --- stagger ---
+    if (this.stagger > 0) {
+      if (!this.grounded && (this.airVx !== 0 || this.airVz !== 0)) {
+        this.tryMove(this.airVx * dt, this.airVz * dt, env);
+      }
+      if (!this.grounded) this.applyVerticalStep(dt, 0);
+      return events;
+    }
+
+    // --- horizontal movement (camera-relative) ---
+    let moveDx = this.grounded ? 0 : this.airVx * dt;
+    let moveDz = this.grounded ? 0 : this.airVz * dt;
+    if (hasMoveInput) {
+      let ix = input.moveX;
+      let iz = input.moveZ;
+      const len = Math.hypot(ix, iz);
+      ix /= len;
+      iz /= len;
+      const sin = Math.sin(this.camYaw);
+      const cos = Math.cos(this.camYaw);
+      const wx = ix * cos + iz * sin;
+      const wz = -ix * sin + iz * cos;
+      const moveBonus = 1 + curStats.moveSpeedBonus;
+      const speed = (input.sprint ? PLAYER_SIM_CONSTANTS.runSpeed : PLAYER_SIM_CONSTANTS.walkSpeed) * moveScale * moveBonus;
+      moveDx += wx * speed * dt;
+      moveDz += wz * speed * dt;
+      if (this.attackIdx < 0 && !this.isStreaming) {
+        const desired = Math.atan2(wx, wz);
+        let diff = desired - this.yaw;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        this.yaw += diff * Math.min(1, dt * 14);
+      }
+      this.walkPhase += dt * (input.sprint ? 12 : 8) * moveBonus;
+    }
+    if (moveDx !== 0 || moveDz !== 0) {
+      this.tryMove(moveDx, moveDz, env);
+    }
+    this.walkAmount += ((hasMoveInput && this.grounded ? 1 : 0) - this.walkAmount) * Math.min(1, dt * 10);
+
+    // --- jump / gravity ---
+    this.applyVerticalStep(dt, input.jump && this.attackIdx < 0 ? PLAYER_SIM_CONSTANTS.jumpSpeed : 0);
+
+    return events;
+  }
+
+  // --------------------------------------------------------------------------- action handlers
+
+  private handleDodge(moveX: number, moveZ: number, events: SimEvent[]): void {
+    if (!this.spawned || this.dead || this.dodgeTime > 0 || this.stagger > 0) return;
+    if (this.stamina < PLAYER_COMBAT.dodgeCost) return;
+    this.stamina -= PLAYER_COMBAT.dodgeCost;
+    this.staminaDelay = PLAYER_COMBAT.staminaRegenDelay;
+    this.dodgeBack = moveX === 0 && moveZ === 0;
+    if (this.dodgeBack) {
+      this.dodgeDirX = -Math.sin(this.yaw);
+      this.dodgeDirZ = -Math.cos(this.yaw);
+    } else {
+      const len = Math.hypot(moveX, moveZ);
+      const ix = moveX / len;
+      const iz = moveZ / len;
+      const s = Math.sin(this.camYaw);
+      const c = Math.cos(this.camYaw);
+      this.dodgeDirX = ix * c + iz * s;
+      this.dodgeDirZ = -ix * s + iz * c;
+      this.yaw = Math.atan2(this.dodgeDirX, this.dodgeDirZ);
+    }
+    this.dodgeTime = PLAYER_COMBAT.dodgeDuration;
+    this.invuln = PLAYER_COMBAT.dodgeInvuln;
+    this.cancelAttack();
+    this.caster.interrupt();
+    events.push({ type: 'playerDodged', dirX: this.dodgeDirX, dirZ: this.dodgeDirZ, dodgeBack: this.dodgeBack });
+  }
+
+  private handleAttackPress(env: PlayerSimEnv): void {
+    if (this.attackPressed || this.dead || this.stagger > 0 || this.dodgeTime > 0 || this.isStreaming || this.caster.isChanting) {
+      return;
+    }
+    this.attackPressed = true;
+    if (this.attackIdx < 0) {
+      this.startAttack(this.comboTimer > 0 ? this.nextIdx : 0, env);
+    } else {
+      this.queued = true;
+    }
+  }
+
+  private startAttack(idx: number, env: PlayerSimEnv): void {
+    this.attackIdx = idx;
+    this.attackTime = 0;
+    this.hitResolved = false;
+    this.queued = false;
+    this.comboTimer = 0;
+
+    // Soft aim assist: snap to the closest living target roughly in front of the camera.
+    const camFwdX = -Math.sin(this.camYaw);
+    const camFwdZ = -Math.cos(this.camYaw);
+    let best: SimCombatTarget | null = null;
+    let bestScore = Infinity;
+    for (const n of env.targets) {
+      if (!n.alive) continue;
+      const dx = n.x - this.x;
+      const dz = n.z - this.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 4.5 || d < 0.01) continue;
+      if (verticalGap(this.y, this.height, n.y ?? 0, n.height ?? this.height) > MELEE_VERTICAL_REACH) continue;
+      const cos = (dx * camFwdX + dz * camFwdZ) / d;
+      if (cos < Math.cos(Math.PI * 0.45)) continue;
+      if (d < bestScore) {
+        bestScore = d;
+        best = n;
+      }
+    }
+    this.yaw = best ? Math.atan2(best.x - this.x, best.z - this.z) : Math.atan2(camFwdX, camFwdZ);
+  }
+
+  private resolveAttackHit(atk: AttackDef, env: PlayerSimEnv, events: SimEvent[]): void {
+    const origin = { x: this.x, z: this.z, y: this.y, height: this.height };
+    events.push({
+      type: 'attackSlash',
+      attackIndex: this.attackIdx,
+      x: this.x,
+      y: this.y + 1.0,
+      z: this.z,
+      yaw: this.yaw,
+      range: atk.range,
+      arc: atk.arc,
+      reaction: atk.reaction,
+    });
+
+    const pStats = this.levelStats;
+    const isFinisher = this.attackIdx === BASIC_COMBO.length - 1;
+    const hits = findHits(origin, this.yaw, atk, env.targets);
+    for (const t of hits) {
+      const target = t as SimCombatTarget;
+      const dx = target.x - origin.x;
+      const dz = target.z - origin.z;
+      const d = Math.hypot(dx, dz) || 1;
+      const nx = dx / d;
+      const nz = dz / d;
+      const dmg = computeDamage({
+        base: scaleWeaponDamage(PLAYER_SIM_CONSTANTS.baseWeaponAttack, this.progress.level) * atk.damageMult,
+        elementMult: env.elementMult ? env.elementMult(target.id, '') : 1,
+        targetDef: target.defense,
+        armorPenetration: pStats.armorPenetration,
+        critChance: pStats.critChance,
+        critDamage: pStats.critDamage,
+        reduction: target.reduction,
+        rand: () => this.rng.next(),
+      });
+      events.push({
+        type: 'attackHit',
+        hit: {
+          targetId: target.id,
+          damage: dmg.amount,
+          isCrit: dmg.isCrit,
+          blocked: dmg.blocked,
+          reaction: atk.reaction,
+          knockback: atk.knockback,
+          dirX: nx,
+          dirZ: nz,
+          isFinisher,
+          attackIndex: this.attackIdx,
+        },
+      });
+    }
+  }
+
+  private handleSpellPress(slot: number, env: PlayerSimEnv): void {
+    if (!this.spawned || this.dead || this.stagger > 0 || this.dodgeTime > 0) return;
+    const stats = this.levelStats;
+    this.caster.setCooldownReduction(stats.cooldownReduction);
+    this.caster.setCastSpeed(stats.castSpeed);
+    const spell = this.caster.slots[slot];
+    if (spell && this.caster.check(slot) === 'ok') {
+      if (spell.activation === 'instant' && (spell.form === 'orb' || spell.form === 'bolt')) {
+        this.aim = this.solveCastAim(spell.projectile?.range ?? 20, env);
+        this.yaw = this.aim.yaw;
+      } else if (spell.form === 'stream' || spell.activation === 'cast') {
+        this.yaw = this.camYaw + Math.PI;
+      }
+      if (spell.form !== 'utility') this.cancelAttack();
+    }
+    this.caster.press(slot);
+  }
+
+  private handleSpellRelease(slot: number, env: PlayerSimEnv): void {
+    const chanting = this.caster.chantingSpell;
+    if (chanting && this.caster.castingSlot === slot && this.caster.castReady && chanting.projectile) {
+      this.aim = this.solveCastAim(chanting.projectile.range, env);
+      this.yaw = this.aim.yaw;
+    }
+    this.caster.release(slot);
+  }
+
+  // --------------------------------------------------------------------------- physics helpers
+
+  private walker(): WalkerState {
+    return {
+      x: this.x,
+      y: this.y,
+      z: this.z,
+      vy: this.vy,
+      grounded: this.grounded,
+      ridingLandmarkId: this.ridingLandmarkId,
+      airVx: this.airVx,
+      airVz: this.airVz,
+      platformVx: this.platformVx,
+      platformVy: this.platformVy,
+      platformVz: this.platformVz,
+    };
+  }
+
+  private applyVerticalStep(dt: number, jumpSpeed: number): void {
+    const w = this.walker();
+    stepVertical(w, dt, this.seed, this.height, jumpSpeed);
+    this.y = w.y;
+    this.vy = w.vy;
+    this.grounded = w.grounded;
+    this.ridingLandmarkId = w.ridingLandmarkId ?? null;
+    this.airVx = w.airVx ?? 0;
+    this.airVz = w.airVz ?? 0;
+    this.platformVx = w.platformVx ?? 0;
+    this.platformVy = w.platformVy ?? 0;
+    this.platformVz = w.platformVz ?? 0;
+  }
+
+  private tryMove(dx: number, dz: number, env: PlayerSimEnv): void {
+    const w = this.walker();
+    moveHorizontal(w, dx, dz, this.radius, this.height, this.seed, env.colliders, (x, z) => this.canStand(x, z));
+    this.x = w.x;
+    this.z = w.z;
+  }
+
+  private canStand(x: number, z: number): boolean {
+    const m = 40;
+    if (x < TERRAIN_BOUNDS.minX + m || x > TERRAIN_BOUNDS.maxX - m) return false;
+    if (z < TERRAIN_BOUNDS.minZ + m || z > TERRAIN_BOUNDS.maxZ - m) return false;
+    const surfY = supportHeight(x, z, this.y, this.seed);
+    if (!isDeepWater(x, z, this.seed, surfY)) return true;
+    return this.y > getWaterSurfaceHeight(x, z) + 1.0;
+  }
+
+  // --------------------------------------------------------------------------- deterministic state hash
+
+  /** FNV-1a 32-bit hash over the complete simulation state (used for replay determinism tests). */
+  stateHash(): number {
+    let h = 2166136261;
+    const mixStr = (s: string) => {
+      for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+    };
+    const mixNum = (n: number) => {
+      // Quantize at 1e-6 to avoid signed -0 noise while catching any real divergence.
+      const q = Math.round((Number.isFinite(n) ? n : 0) * 1e6);
+      mixStr(String(q));
+      mixStr('|');
+    };
+    mixNum(this.spawned ? 1 : 0);
+    mixNum(this.x);
+    mixNum(this.y);
+    mixNum(this.z);
+    mixNum(this.yaw);
+    mixNum(this.camYaw);
+    mixNum(this.camPitch);
+    mixNum(this.vy);
+    mixNum(this.grounded ? 1 : 0);
+    mixStr(this.ridingLandmarkId ?? '');
+    mixStr('|');
+    mixNum(this.vitals.hp);
+    mixNum(this.vitals.maxHp);
+    mixNum(this.stamina);
+    mixNum(this.staminaDelay);
+    mixNum(this.sinceHit);
+    mixNum(this.stagger);
+    mixNum(this.invuln);
+    mixNum(this.dodgeTime);
+    mixNum(this.dodgeDirX);
+    mixNum(this.dodgeDirZ);
+    mixNum(this.kx);
+    mixNum(this.kz);
+    mixNum(this.dead ? 1 : 0);
+    mixNum(this.deathTimer);
+    mixNum(this.recoveryTime);
+    mixNum(this.attackIdx);
+    mixNum(this.attackTime);
+    mixNum(this.hitResolved ? 1 : 0);
+    mixNum(this.comboTimer);
+    mixNum(this.nextIdx);
+    mixNum(this.queued ? 1 : 0);
+    mixNum(this.progress.level);
+    mixNum(this.progress.exp);
+    mixNum(this.caster.mana);
+    mixNum(this.caster.castingSlot);
+    mixNum(this.caster.castProgress);
+    for (let i = 0; i < this.caster.slots.length; i++) mixNum(this.caster.cooldownLeft(i));
+    return h >>> 0;
+  }
+}

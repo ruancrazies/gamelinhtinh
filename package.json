@@ -13,6 +13,7 @@
     "build:landmarks": "tsx scripts/buildMeshLandmarks.ts",
     "build:suisui-anims": "tsx scripts/buildSuisuiAnims.ts",
     "qa:spells": "tsx scripts/qaSpellTest.ts",
+    "qa:replay": "tsx scripts/qaPlayerReplay.ts",
     "qa:feel": "tsx scripts/qaCombatFeel.ts",
     "qa:world": "tsx scripts/qaWorldWalk.ts && tsx scripts/qaWorldChunks.ts && tsx scripts/qaWorldLandmarks.ts && tsx scripts/qaMultiLayer.ts",
     "qa:worldmap": "tsx scripts/qaWorldMap.ts 16",
