@@ -21,6 +21,8 @@ export interface ServerConfig {
   readonly seed: number;
   /** Server-controlled spawn point for newly joined players. */
   readonly defaultSpawn: { readonly x: number; readonly z: number; readonly yaw: number };
+  /** Optional round-robin spawn points for newly joined players (falls back to `defaultSpawn`). */
+  readonly spawnPoints?: ReadonlyArray<{ readonly x: number; readonly z: number; readonly yaw: number }>;
   /** Starting level for newly joined players (default 1). */
   readonly defaultPlayerLevel: number;
   /** Maximum accepted UTF-8 bytes per client message. */

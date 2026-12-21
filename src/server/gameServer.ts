@@ -64,6 +64,19 @@ interface ClientSession {
   readonly knownPlayerIds: Set<string>;
 }
 
+export interface TickTimingSample {
+  readonly tick: number;
+  readonly totalMs: number;
+  readonly inputsMs: number;
+  readonly worldStepMs: number;
+  readonly eventsMs: number;
+  readonly snapshotsMs: number;
+  readonly scheduleLagMs: number;
+  readonly activePlayers: number;
+  readonly activeMonsters: number;
+  readonly bytesSentDelta: number;
+}
+
 export interface ServerMetrics {
   readonly tickCount: number;
   readonly elapsedSec: number;
@@ -89,11 +102,14 @@ function percentile(sorted: readonly number[], p: number): number {
 export class GameServer {
   readonly config: ServerConfig;
   readonly world: WorldSim;
+  /** Optional per-tick timing hook for load profiling (null by default). */
+  onTickTiming: ((sample: TickTimingSample) => void) | null = null;
 
   private wss: WebSocketServer | null = null;
   private tickTimer: ReturnType<typeof setTimeout> | null = null;
   private running = false;
   private nextPlayerNum = 1;
+  private spawnCursor = 0;
   private readonly sessions = new Set<ClientSession>();
   private readonly sessionByPlayerId = new Map<string, ClientSession>();
   private readonly snapshotEveryTicks: number;
@@ -293,7 +309,11 @@ export class GameServer {
           id: playerId,
           initialProgress: { level: this.config.defaultPlayerLevel, exp: 0 },
         });
-        const sp = this.config.defaultSpawn;
+        const spawnPool = this.config.spawnPoints;
+        const sp =
+          spawnPool && spawnPool.length > 0
+            ? spawnPool[this.spawnCursor++ % spawnPool.length]
+            : this.config.defaultSpawn;
         player.respawn.x = sp.x;
         player.respawn.z = sp.z;
         player.respawn.yaw = sp.yaw;
@@ -425,7 +445,8 @@ export class GameServer {
     const delay = Math.max(0, Math.round(targetMs - performance.now()));
     this.tickTimer = setTimeout(() => {
       if (!this.running) return;
-      this.tickOnce();
+      const lagMs = Math.max(0, performance.now() - targetMs);
+      this.tickOnce(lagMs);
       const periodMs = 1000 / this.config.tickHz;
       const now = performance.now();
       // Catch up gently without spiraling if a tick ran slightly long
@@ -435,8 +456,10 @@ export class GameServer {
   }
 
   /** Runs exactly one fixed-dt authoritative simulation tick and emits events / 15 Hz snapshots. */
-  tickOnce(): void {
+  tickOnce(scheduleLagMs = 0): void {
     const t0 = performance.now();
+    const hook = this.onTickTiming;
+    const bytesBefore = hook ? this.totalBytesSent : 0;
 
     // 1. Collect strictly ONE validated input per joined player per tick (server owns `dt = 1 / tickHz`)
     const inputs = new Map<string, InputFrame>();
@@ -468,6 +491,7 @@ export class GameServer {
         }
       }
     }
+    const t1 = hook ? performance.now() : 0;
 
     // 2. Advance WorldSim at exact fixedDt (PvP disabled, no NPCs)
     const worldEvents = this.world.step(inputs, this.fixedDt, {
@@ -475,6 +499,7 @@ export class GameServer {
       simulateMonsters: this.config.simulateMonsters,
       pvpEnabled: false,
     });
+    const t2 = hook ? performance.now() : 0;
 
     // 3. Process authoritative server-side side effects (EXP to killerId) and map events
     const tickEvents: ServerGameEvent[] = this.pendingBroadcastEvents.splice(0, this.pendingBroadcastEvents.length);
@@ -484,14 +509,34 @@ export class GameServer {
     if (tickEvents.length > 0) {
       this.broadcastEvents(tickEvents);
     }
+    const t3 = hook ? performance.now() : 0;
 
     // 5. Send snapshots at configured snapshotHz (15 Hz = every 2 ticks at 30 Hz)
     if (this.world.tick % this.snapshotEveryTicks === 0) {
       this.broadcastSnapshots();
     }
 
-    const durMs = performance.now() - t0;
+    const t4 = performance.now();
+    const durMs = t4 - t0;
     this.tickDurationsMs.push(durMs);
+    if (hook) {
+      let aliveMonsters = 0;
+      for (const m of this.world.monsters.monsters) {
+        if (m.alive) aliveMonsters++;
+      }
+      hook({
+        tick: this.world.tick,
+        totalMs: durMs,
+        inputsMs: t1 - t0,
+        worldStepMs: t2 - t1,
+        eventsMs: t3 - t2,
+        snapshotsMs: t4 - t3,
+        scheduleLagMs,
+        activePlayers: this.sessionByPlayerId.size,
+        activeMonsters: aliveMonsters,
+        bytesSentDelta: this.totalBytesSent - bytesBefore,
+      });
+    }
   }
 
   // --------------------------------------------------------------------------- event translation

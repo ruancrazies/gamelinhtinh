@@ -1,0 +1,549 @@
+{
+  "hardware": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "arch": "x64",
+    "nodeVersion": "v24.22.1",
+    "cpuModel": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+    "logicalCores": 8,
+    "cpuBaseMHz": 2419,
+    "totalRamGb": 15.73,
+    "measuredAtIso": "2026-12-21T09:17:02.784Z"
+  },
+  "summaries": {
+    "prof_100bot_clustered": {
+      "phaseMeanMs": {
+        "inputs": 0.079,
+        "worldStep": 3.664,
+        "events": 1.179,
+        "snapshots": 15.356
+      },
+      "phasePct": {
+        "inputs": 0.4,
+        "worldStep": 18.1,
+        "events": 5.8,
+        "snapshots": 75.7
+      },
+      "tickP50Ms": 20.084,
+      "tickP99Ms": 57.681,
+      "activeMonstersAvg": 14.1,
+      "totalSampledMs": 9451.3,
+      "topSelf": [
+        {
+          "fn": "serializeMessage",
+          "file": "src/shared/protocol.ts",
+          "line": 1,
+          "selfMs": 4380.7,
+          "pct": 46.4
+        },
+        {
+          "fn": "writev",
+          "file": "(native/v8)",
+          "line": 0,
+          "selfMs": 1312.9,
+          "pct": 13.9
+        },
+        {
+          "fn": "(anonymous)",
+          "file": "(native/v8)",
+          "line": 0,
+          "selfMs": 730.7,
+          "pct": 7.7
+        },
+        {
+          "fn": "applySitesAnalyticWorld",
+          "file": "src/shared/worldTerrain.ts",
+          "line": 1,
+          "selfMs": 470.4,
+          "pct": 5
+        },
+        {
+          "fn": "getRegionalHeight",
+          "file": "src/shared/worldTerrain.ts",
+          "line": 1,
+          "selfMs": 330.1,
+          "pct": 3.5
+        },
+        {
+          "fn": "broadcastSnapshots",
+          "file": "src/server/gameServer.ts",
+          "line": 1,
+          "selfMs": 304,
+          "pct": 3.2
+        },
+        {
+          "fn": "queryRadius",
+          "file": "src/server/interestGrid.ts",
+          "line": 1,
+          "selfMs": 168.5,
+          "pct": 1.8
+        },
+        {
+          "fn": "(garbage collector)",
+          "file": "(native/v8)",
+          "line": 0,
+          "selfMs": 150.2,
+          "pct": 1.6
+        },
+        {
+          "fn": "parseClientMessage",
+          "file": "src/shared/protocol.ts",
+          "line": 1,
+          "selfMs": 108.7,
+          "pct": 1.2
+        },
+        {
+          "fn": "post",
+          "file": "node:inspector",
+          "line": 115,
+          "selfMs": 86,
+          "pct": 0.9
+        },
+        {
+          "fn": "writevGeneric",
+          "file": "node:internal/stream_base_commons",
+          "line": 72,
+          "selfMs": 76.6,
+          "pct": 0.8
+        },
+        {
+          "fn": "getWalkableSurfaceHeight",
+          "file": "src/shared/terrainMath.ts",
+          "line": 1,
+          "selfMs": 70.7,
+          "pct": 0.7
+        },
+        {
+          "fn": "send",
+          "file": "node_modules/ws/lib/sender.js",
+          "line": 354,
+          "selfMs": 58.4,
+          "pct": 0.6
+        },
+        {
+          "fn": "samplesAt",
+          "file": "src/shared/meshLandmarks.ts",
+          "line": 1,
+          "selfMs": 57.3,
+          "pct": 0.6
+        },
+        {
+          "fn": "tickOnce",
+          "file": "src/server/gameServer.ts",
+          "line": 1,
+          "selfMs": 52.9,
+          "pct": 0.6
+        }
+      ],
+      "topTotal": [
+        {
+          "fn": "(anonymous)",
+          "file": "src/server/gameServer.ts",
+          "line": 1,
+          "totalMs": 9011.2,
+          "pct": 95.3
+        },
+        {
+          "fn": "processTimers",
+          "file": "node:internal/timers",
+          "line": 603,
+          "totalMs": 8855.4,
+          "pct": 93.7
+        },
+        {
+          "fn": "listOnTimeout",
+          "file": "node:internal/timers",
+          "line": 623,
+          "totalMs": 8853.7,
+          "pct": 93.7
+        },
+        {
+          "fn": "tickOnce",
+          "file": "src/server/gameServer.ts",
+          "line": 1,
+          "totalMs": 8831.5,
+          "pct": 93.4
+        },
+        {
+          "fn": "broadcastSnapshots",
+          "file": "src/server/gameServer.ts",
+          "line": 1,
+          "totalMs": 6725.2,
+          "pct": 71.2
+        },
+        {
+          "fn": "sendToSession",
+          "file": "src/server/gameServer.ts",
+          "line": 1,
+          "totalMs": 6668.2,
+          "pct": 70.6
+        },
+        {
+          "fn": "serializeMessage",
+          "file": "src/shared/protocol.ts",
+          "line": 1,
+          "totalMs": 4380.7,
+          "pct": 46.4
+        },
+        {
+          "fn": "sendRawToSession",
+          "file": "src/server/gameServer.ts",
+          "line": 1,
+          "totalMs": 2278.7,
+          "pct": 24.1
+        },
+        {
+          "fn": "send",
+          "file": "node_modules/ws/lib/websocket.js",
+          "line": 476,
+          "totalMs": 1885.3,
+          "pct": 19.9
+        },
+        {
+          "fn": "send",
+          "file": "node_modules/ws/lib/sender.js",
+          "line": 354,
+          "totalMs": 1883.1,
+          "pct": 19.9
+        },
+        {
+          "fn": "step",
+          "file": "src/shared/worldSim.ts",
+          "line": 1,
+          "totalMs": 1545.4,
+          "pct": 16.4
+        },
+        {
+          "fn": "dispatch",
+          "file": "node_modules/ws/lib/sender.js",
+          "line": 506,
+          "totalMs": 1470.3,
+          "pct": 15.6
+        },
+        {
+          "fn": "sendFrame",
+          "file": "node_modules/ws/lib/sender.js",
+          "line": 566,
+          "totalMs": 1452.2,
+          "pct": 15.4
+        },
+        {
+          "fn": "clearBuffer",
+          "file": "node:internal/streams/writable",
+          "line": 746,
+          "totalMs": 1430.7,
+          "pct": 15.1
+        },
+        {
+          "fn": "Writable.uncork",
+          "file": "node:internal/streams/writable",
+          "line": 522,
+          "totalMs": 1430.7,
+          "pct": 15.1
+        },
+        {
+          "fn": "Socket._writeGeneric",
+          "file": "node:net",
+          "line": 1293,
+          "totalMs": 1414.4,
+          "pct": 15
+        },
+        {
+          "fn": "Socket._writev",
+          "file": "node:net",
+          "line": 1330,
+          "totalMs": 1414.4,
+          "pct": 15
+        },
+        {
+          "fn": "doWrite",
+          "file": "node:internal/streams/writable",
+          "line": 589,
+          "totalMs": 1414.4,
+          "pct": 15
+        },
+        {
+          "fn": "writevGeneric",
+          "file": "node:internal/stream_base_commons",
+          "line": 72,
+          "totalMs": 1412.8,
+          "pct": 14.9
+        },
+        {
+          "fn": "writev",
+          "file": "(native/v8)",
+          "line": 0,
+          "totalMs": 1312.9,
+          "pct": 13.9
+        }
+      ]
+    },
+    "prof_100bot_spread": {
+      "phaseMeanMs": {
+        "inputs": 0.053,
+        "worldStep": 25.211,
+        "events": 0.608,
+        "snapshots": 4.621
+      },
+      "phasePct": {
+        "inputs": 0.2,
+        "worldStep": 82.7,
+        "events": 2,
+        "snapshots": 15.2
+      },
+      "tickP50Ms": 30.225,
+      "tickP99Ms": 53.163,
+      "activeMonstersAvg": 1406.2,
+      "totalSampledMs": 13366,
+      "topSelf": [
+        {
+          "fn": "applySitesAnalyticWorld",
+          "file": "src/shared/worldTerrain.ts",
+          "line": 1,
+          "selfMs": 1468.4,
+          "pct": 11
+        },
+        {
+          "fn": "updateIdle",
+          "file": "src/shared/monsterSim.ts",
+          "line": 1,
+          "selfMs": 1300.7,
+          "pct": 9.7
+        },
+        {
+          "fn": "getRegionalHeight",
+          "file": "src/shared/worldTerrain.ts",
+          "line": 1,
+          "selfMs": 1018.5,
+          "pct": 7.6
+        },
+        {
+          "fn": "writev",
+          "file": "(native/v8)",
+          "line": 0,
+          "selfMs": 923.1,
+          "pct": 6.9
+        },
+        {
+          "fn": "nearestDistanceToPlayers",
+          "file": "src/shared/monsterSim.ts",
+          "line": 1,
+          "selfMs": 912.7,
+          "pct": 6.8
+        },
+        {
+          "fn": "distanceToBody",
+          "file": "src/shared/spells.ts",
+          "line": 1,
+          "selfMs": 781.9,
+          "pct": 5.8
+        },
+        {
+          "fn": "serializeMessage",
+          "file": "src/shared/protocol.ts",
+          "line": 1,
+          "selfMs": 619.3,
+          "pct": 4.6
+        },
+        {
+          "fn": "(anonymous)",
+          "file": "src/shared/playerSim.ts",
+          "line": 1,
+          "selfMs": 575.5,
+          "pct": 4.3
+        },
+        {
+          "fn": "samplesAt",
+          "file": "src/shared/meshLandmarks.ts",
+          "line": 1,
+          "selfMs": 352.8,
+          "pct": 2.6
+        },
+        {
+          "fn": "stepProjectile",
+          "file": "src/shared/spells.ts",
+          "line": 1,
+          "selfMs": 318.7,
+          "pct": 2.4
+        },
+        {
+          "fn": "(garbage collector)",
+          "file": "(native/v8)",
+          "line": 0,
+          "selfMs": 303.6,
+          "pct": 2.3
+        },
+        {
+          "fn": "step",
+          "file": "src/shared/monsterSim.ts",
+          "line": 1,
+          "selfMs": 254,
+          "pct": 1.9
+        },
+        {
+          "fn": "step",
+          "file": "src/shared/playerSim.ts",
+          "line": 1,
+          "selfMs": 245.6,
+          "pct": 1.8
+        },
+        {
+          "fn": "eligibleTargets",
+          "file": "src/shared/spellSim.ts",
+          "line": 1,
+          "selfMs": 233.9,
+          "pct": 1.8
+        },
+        {
+          "fn": "sample",
+          "file": "src/shared/worldRivers.ts",
+          "line": 1,
+          "selfMs": 197,
+          "pct": 1.5
+        }
+      ],
+      "topTotal": [
+        {
+          "fn": "(anonymous)",
+          "file": "src/server/gameServer.ts",
+          "line": 1,
+          "totalMs": 12841.8,
+          "pct": 96.1
+        },
+        {
+          "fn": "processTimers",
+          "file": "node:internal/timers",
+          "line": 603,
+          "totalMs": 12693.4,
+          "pct": 95
+        },
+        {
+          "fn": "listOnTimeout",
+          "file": "node:internal/timers",
+          "line": 623,
+          "totalMs": 12693.4,
+          "pct": 95
+        },
+        {
+          "fn": "tickOnce",
+          "file": "src/server/gameServer.ts",
+          "line": 1,
+          "totalMs": 12676.1,
+          "pct": 94.8
+        },
+        {
+          "fn": "step",
+          "file": "src/shared/worldSim.ts",
+          "line": 1,
+          "totalMs": 10432.5,
+          "pct": 78.1
+        },
+        {
+          "fn": "step",
+          "file": "src/shared/monsterSim.ts",
+          "line": 1,
+          "totalMs": 5595.7,
+          "pct": 41.9
+        },
+        {
+          "fn": "updateMonster",
+          "file": "src/shared/monsterSim.ts",
+          "line": 1,
+          "totalMs": 4352.3,
+          "pct": 32.6
+        },
+        {
+          "fn": "getWalkableSurfaceHeight",
+          "file": "src/shared/terrainMath.ts",
+          "line": 1,
+          "totalMs": 3278.8,
+          "pct": 24.5
+        },
+        {
+          "fn": "getTerrainHeight",
+          "file": "src/shared/terrainMath.ts",
+          "line": 1,
+          "totalMs": 3089.5,
+          "pct": 23.1
+        },
+        {
+          "fn": "getRegionalHeight",
+          "file": "src/shared/worldTerrain.ts",
+          "line": 1,
+          "totalMs": 3089,
+          "pct": 23.1
+        },
+        {
+          "fn": "step",
+          "file": "src/shared/playerSim.ts",
+          "line": 1,
+          "totalMs": 2873.6,
+          "pct": 21.5
+        },
+        {
+          "fn": "updateIdle",
+          "file": "src/shared/monsterSim.ts",
+          "line": 1,
+          "totalMs": 2272.4,
+          "pct": 17
+        },
+        {
+          "fn": "broadcastSnapshots",
+          "file": "src/server/gameServer.ts",
+          "line": 1,
+          "totalMs": 1935.5,
+          "pct": 14.5
+        },
+        {
+          "fn": "sendToSession",
+          "file": "src/server/gameServer.ts",
+          "line": 1,
+          "totalMs": 1773.2,
+          "pct": 13.3
+        },
+        {
+          "fn": "step",
+          "file": "src/shared/spellSim.ts",
+          "line": 1,
+          "totalMs": 1747.7,
+          "pct": 13.1
+        },
+        {
+          "fn": "updateProjectiles",
+          "file": "src/shared/spellSim.ts",
+          "line": 1,
+          "totalMs": 1667.6,
+          "pct": 12.5
+        },
+        {
+          "fn": "syncY",
+          "file": "src/shared/monsterSim.ts",
+          "line": 1,
+          "totalMs": 1595.8,
+          "pct": 11.9
+        },
+        {
+          "fn": "applySitesAnalyticWorld",
+          "file": "src/shared/worldTerrain.ts",
+          "line": 1,
+          "totalMs": 1468.4,
+          "pct": 11
+        },
+        {
+          "fn": "tryMove",
+          "file": "src/shared/playerSim.ts",
+          "line": 1,
+          "totalMs": 1319.1,
+          "pct": 9.9
+        },
+        {
+          "fn": "moveHorizontal",
+          "file": "src/shared/walkPhysics.ts",
+          "line": 1,
+          "totalMs": 1309,
+          "pct": 9.8
+        }
+      ]
+    }
+  }
+}
