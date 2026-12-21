@@ -317,6 +317,22 @@ test('Cast spell: not enough mana blocks starting the chant; castSpeed shortens 
   assert.equal(fast.castReady, true);
 });
 
+test('Lưu Tinh Hỏa at tier 6 has cast time 2.8s per Excel formula 1.6 × (1 + 0.25 × (6 − 3))', () => {
+  near(spellCastTimeAtTier(SPELL_RULES.luu_tinh_hoa, 6), 2.8, 1e-9, 'tier-6 cast time helper');
+  const c = new SpellCaster(['luu_tinh_hoa'], 200);
+  c.press(0, 6);
+  near(c.castDuration, 2.8, 1e-9, 'SpellCaster tier-6 castDuration');
+  run(c, 2.7);
+  assert.equal(c.castReady, false);
+  run(c, 0.15);
+  assert.equal(c.castReady, true);
+  c.release(0);
+  const evs = c.update(0);
+  assert.equal(count(evs, 'cast'), 1);
+  assert.equal((evs[0] as { tier: number }).tier, 6);
+  near(c.mana, 200 - 12 * 6, 1e-9, 'tier-6 mana spent on release');
+});
+
 test('Spell bar config supports 5-slot (default) and 7-slot (Q E R T F G V) loadouts without key conflicts', () => {
   assert.equal(SPELL_BAR_CONFIG.slotCount, 5);
   assert.deepEqual(getSpellKeys(5), ['KeyQ', 'KeyE', 'KeyR', 'KeyT', 'KeyF']);

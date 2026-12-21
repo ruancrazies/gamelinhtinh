@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import type { ColliderGrid } from '@shared/collision';
-import { applyDamage, computeDamage, DEFAULT_BODY_HEIGHT, isHit, MELEE_VERTICAL_REACH, verticalGap, type DamageResult, type HitReaction } from '@shared/combat';
+import { applyDamage, computeDamage, DEFAULT_BODY_HEIGHT, isHit, MELEE_VERTICAL_REACH, verticalGap, type DamageOutput, type DamageResult, type HitReaction } from '@shared/combat';
 import { isWorldSolid } from '@shared/walkPhysics';
 import {
   BOSS_TIER,
@@ -283,11 +283,17 @@ export class MonsterManager implements CombatantSource {
     return elementMultiplier((t as Monster).def, element);
   }
 
-  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number, source: DamageSource = 'environment'): { result: DamageResult } {
+  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number, source: DamageSource = 'environment', blocked = false): { result: DamageResult } {
     const m = t as Monster;
     if (!m.alive) return { result: { damage: 0, hp: m.vitals.hp, killed: false } };
     if (m.invulnLeft > 0) {
       this.fx.spawnText('Miễn', this.headPos(m), 'normal');
+      return { result: { damage: 0, hp: m.vitals.hp, killed: false } };
+    }
+    if (blocked) {
+      // Blocked by DEF: no HP loss, no flinch/stun/knockdown, no knockback, no telegraph cancel.
+      m.lastHitAt = now;
+      this.provoke(m);
       return { result: { damage: 0, hp: m.vitals.hp, killed: false } };
     }
     const result = applyDamage(m.vitals, damage);
@@ -753,15 +759,15 @@ export class MonsterManager implements CombatantSource {
     return { id: 'player', x: target.x, z: target.z, y: target.y, height: DEFAULT_BODY_HEIGHT, radius: target.radius, alive: target.alive };
   }
 
-  private damageOf(m: Monster, s: MonsterSkillDef, target: MonsterTarget): number {
+  private damageOf(m: Monster, s: MonsterSkillDef, target: MonsterTarget): DamageOutput {
     return computeDamage({
       base: m.stats.atk * Math.max(0, s.damageMult),
       bonuses: [m.buffDamage],
       targetDef: target.defense,
-    }).amount;
+    });
   }
 
-  private hitPlayer(m: Monster, s: MonsterSkillDef, target: MonsterTarget, damage: number, fromX: number, fromZ: number): void {
+  private hitPlayer(m: Monster, s: MonsterSkillDef, target: MonsterTarget, hit: DamageOutput, fromX: number, fromZ: number): void {
     if (s.damageMult <= 0 && !dotOf(s.effect)) {
       if (s.effect) this.fx.spawnText(s.effect, new THREE.Vector3(target.x, target.y + 2.2, target.z), 'kill');
       return;
@@ -769,8 +775,9 @@ export class MonsterManager implements CombatantSource {
     const dx = target.x - fromX;
     const dz = target.z - fromZ;
     const d = Math.hypot(dx, dz) || 1;
-    const landed = target.receiveHit(damage, dx / d, dz / d, Math.max(2, s.knockback), reactionOf(s.reaction), s.element);
-    if (!landed) return;
+    const landed = target.receiveHit(hit.amount, dx / d, dz / d, Math.max(2, s.knockback), reactionOf(s.reaction), s.element, hit.blocked);
+    // Blocked hits do not apply burn/poison/bleed or accompanying status effects.
+    if (!landed || hit.blocked) return;
     const dot = dotOf(s.effect);
     if (dot && s.effectSeconds > 0) {
       const rawHit = m.stats.atk * Math.max(1, s.damageMult) * (1 + m.buffDamage);
@@ -981,7 +988,8 @@ export class MonsterManager implements CombatantSource {
   private hitPlayerFromProjectile(p: Projectile, target: MonsterTarget, fromX: number, fromZ: number): void {
     const d = Math.hypot(target.x - fromX, target.z - fromZ) || 1;
     const hit = computeDamage({ base: p.rawBase, bonuses: [p.buffDamage], targetDef: target.defense });
-    if (!target.receiveHit(hit.amount, (target.x - fromX) / d, (target.z - fromZ) / d, Math.max(2, p.skill.knockback), reactionOf(p.skill.reaction), p.skill.element)) return;
+    if (!target.receiveHit(hit.amount, (target.x - fromX) / d, (target.z - fromZ) / d, Math.max(2, p.skill.knockback), reactionOf(p.skill.reaction), p.skill.element, hit.blocked)) return;
+    if (hit.blocked) return;
     const dot = dotOf(p.skill.effect);
     if (dot && p.skill.effectSeconds > 0) {
       const rawHit = Math.max(p.rawBase * (1 + p.buffDamage), p.rawAtk);

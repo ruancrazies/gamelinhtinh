@@ -305,42 +305,48 @@ export class SpellSystem {
       reduction: npc.reduction,
       rand: Math.random,
     });
-    const { result } = this.npcs.applyHit(npc, hit.amount, spell.reaction, dirX, dirZ, spell.knockback * knockMult, this.now, 'player');
+    const { result } = this.npcs.applyHit(npc, hit.amount, spell.reaction, dirX, dirZ, spell.knockback * knockMult, this.now, 'player', hit.blocked);
     this.stats.hits++;
     this.stats.totalDamage += result.damage;
     this.tmpAt.set(npc.x, npc.y + npc.height + 0.1, npc.z);
-    this.fx.spawnText(String(Math.round(result.damage)), this.tmpAt, spell.element === 'Hoa' ? 'heavy' : 'normal');
-    this.afterDamage(npc, spell, result.killed, this.tmpAt);
+    this.fx.spawnText(
+      hit.blocked ? 'Chặn' : String(Math.round(result.damage)),
+      this.tmpAt,
+      !hit.blocked && spell.element === 'Hoa' ? 'heavy' : 'normal',
+    );
+    this.afterDamage(npc, spell, result.killed, this.tmpAt, hit.blocked);
 
-    const isBig = (spell.projectile?.splashRadius ?? 0) > 0;
-    const feelKind: HitFeelKind = result.killed
-      ? 'kill'
-      : isBig
-        ? 'spell_big'
-        : spell.reaction === 'knockdown'
-          ? 'heavy'
-          : 'spell_small';
-    this.tmpAt.set(npc.x, npc.y + npc.height * 0.58, npc.z);
-    this.tmpDir.set(dirX, 0.25, dirZ);
-    this.feel?.onHit({
-      kind: feelKind,
-      at: this.tmpAt,
-      dir: this.tmpDir,
-      target: npc,
-      damage: result.damage,
-      element: spell.element,
-      colorHex: this.colorOf(spell),
-      viewerPos: this.lastCasterPos,
-    });
+    if (!hit.blocked) {
+      const isBig = (spell.projectile?.splashRadius ?? 0) > 0;
+      const feelKind: HitFeelKind = result.killed
+        ? 'kill'
+        : isBig
+          ? 'spell_big'
+          : spell.reaction === 'knockdown'
+            ? 'heavy'
+            : 'spell_small';
+      this.tmpAt.set(npc.x, npc.y + npc.height * 0.58, npc.z);
+      this.tmpDir.set(dirX, 0.25, dirZ);
+      this.feel?.onHit({
+        kind: feelKind,
+        at: this.tmpAt,
+        dir: this.tmpDir,
+        target: npc,
+        damage: result.damage,
+        element: spell.element,
+        colorHex: this.colorOf(spell),
+        viewerPos: this.lastCasterPos,
+      });
+    }
   }
 
-  private afterDamage(npc: Combatant, spell: SpellRule, killed: boolean, at: { x: number; y: number; z: number }): void {
+  private afterDamage(npc: Combatant, spell: SpellRule, killed: boolean, at: { x: number; y: number; z: number }, blocked = false): void {
     if (killed) {
       this.stats.kills++;
       this.burning.delete(npc);
       this.streamAcc.delete(npc);
       this.fx.spawnText('KO', { x: at.x, y: at.y + 0.45, z: at.z }, 'kill');
-    } else if (spell.burn) {
+    } else if (spell.burn && !blocked) {
       this.ignite(npc, spell.burn.dps, spell.burn.seconds);
     }
   }
@@ -640,14 +646,24 @@ export class SpellSystem {
         reduction: npc.reduction,
         rand: Math.random,
       });
+      if (hit.blocked) {
+        if (pulse) {
+          this.npcs.applyHit(npc, 0, spell.reaction, dx / d, dz / d, 0, this.now, 'player', true);
+          this.stats.hits++;
+          if ((this.streamAcc.get(npc) ?? 0) <= 0) {
+            this.fx.spawnText('Chặn', new THREE.Vector3(npc.x, npc.y + npc.height + 0.1, npc.z), 'normal');
+          }
+        }
+        continue;
+      }
       const res = pulse
-        ? this.npcs.applyHit(npc, hit.amount, spell.reaction, dx / d, dz / d, spell.knockback, this.now, 'player').result
+        ? this.npcs.applyHit(npc, hit.amount, spell.reaction, dx / d, dz / d, spell.knockback, this.now, 'player', false).result
         : this.npcs.applyDot(npc, hit.amount, this.now, 'player');
       if (pulse) this.stats.hits++;
       this.stats.totalDamage += res.damage;
       this.streamAcc.set(npc, (this.streamAcc.get(npc) ?? 0) + res.damage);
       this.tmpAt.set(npc.x, npc.y + npc.height + 0.1, npc.z);
-      this.afterDamage(npc, spell, res.killed, this.tmpAt);
+      this.afterDamage(npc, spell, res.killed, this.tmpAt, false);
       if (pulse || res.killed) {
         this.tmpAt.set(npc.x, npc.y + npc.height * 0.58, npc.z);
         this.tmpDir.set(dx / d, 0.25, dz / d);

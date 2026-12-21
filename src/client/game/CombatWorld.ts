@@ -22,7 +22,7 @@ export interface Combatant extends CombatTarget {
 export interface CombatantSource {
   readonly combatants: readonly Combatant[];
   owns(t: Combatant): boolean;
-  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number, source?: DamageSource): { result: DamageResult };
+  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number, source?: DamageSource, blocked?: boolean): { result: DamageResult };
   applyDot(t: Combatant, damage: number, now: number, source?: DamageSource): DamageResult;
   /** Weakness / resistance multiplier for an element ('' or 'pure' = physical). */
   elementMult?(t: Combatant, element: string): number;
@@ -46,8 +46,8 @@ export class CombatWorld {
     return s;
   }
 
-  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number, source: DamageSource = 'environment'): { result: DamageResult } {
-    return this.sourceOf(t).applyHit(t, damage, reaction, dirX, dirZ, knockback, now, source);
+  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number, source: DamageSource = 'environment', blocked = false): { result: DamageResult } {
+    return this.sourceOf(t).applyHit(t, damage, reaction, dirX, dirZ, knockback, now, source, blocked);
   }
 
   applyDot(t: Combatant, damage: number, now: number, source: DamageSource = 'environment'): DamageResult {

@@ -233,8 +233,8 @@ export class TownPopulation implements CombatantSource {
     return false;
   }
 
-  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number, source: DamageSource = 'environment'): { result: DamageResult } {
-    return this.managerOf(t).applyHit(t, damage, reaction, dirX, dirZ, knockback, now, source);
+  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number, source: DamageSource = 'environment', blocked = false): { result: DamageResult } {
+    return this.managerOf(t).applyHit(t, damage, reaction, dirX, dirZ, knockback, now, source, blocked);
   }
 
   applyDot(t: Combatant, damage: number, now: number, source: DamageSource = 'environment'): DamageResult {

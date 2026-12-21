@@ -28,7 +28,7 @@ export interface NpcTarget {
   /** Flat DEF stat of the target (0 when unarmored). */
   readonly defense: number;
   /** Returns true if the hit connected (false when dodged / invulnerable). */
-  receiveHit(damage: number, dirX: number, dirZ: number, knockback?: number, reaction?: HitReaction, element?: string): boolean;
+  receiveHit(damage: number, dirX: number, dirZ: number, knockback?: number, reaction?: HitReaction, element?: string, blocked?: boolean): boolean;
 }
 
 export interface NpcRole {
@@ -306,8 +306,20 @@ export class NpcManager implements CombatantSource {
     knockback: number,
     now: number,
     _source: DamageSource = 'environment',
+    blocked = false,
   ): HitInfo {
     const npc = target as Npc;
+    if (blocked) {
+      // Blocked by DEF: no damage, no flinch/knockdown, no knockback, no interruption.
+      npc.lastHitAt = now;
+      npc.hostile = true;
+      for (const o of this.npcs) {
+        if (o !== npc && o.alive && o.role.guard && Math.hypot(o.x - npc.x, o.z - npc.z) < NPC_ATTACK.guardAlertRadius) {
+          o.hostile = true;
+        }
+      }
+      return { npc, result: { damage: 0, hp: npc.vitals.hp, killed: false } };
+    }
     npc.humanoid.resetPose();
     this.brain?.reset(npc);
     const result = applyDamage(npc.vitals, damage);
@@ -602,7 +614,8 @@ export class NpcManager implements CombatantSource {
           { id: 'player', x: target.x, z: target.z, y: target.y, radius: target.radius, alive: target.alive },
         );
         if (hit) {
-          target.receiveHit(computeDamage({ base: npc.role.attack, targetDef: target.defense }).amount, dx / d, dz / d);
+          const dmg = computeDamage({ base: npc.role.attack, targetDef: target.defense });
+          target.receiveHit(dmg.amount, dx / d, dz / d, undefined, undefined, undefined, dmg.blocked);
         }
         this.setState(npc, 'recover', NPC_ATTACK.recover);
       }

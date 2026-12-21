@@ -235,8 +235,14 @@ export class PlayerController implements NpcTarget {
   }
 
   /** Called by NPCs / monsters with post-computeDamage amount. Returns false when avoided (dodge i-frames / dead). */
-  receiveHit(damage: number, dirX: number, dirZ: number, knockback = 4, reaction: HitReaction = 'flinch', element?: string): boolean {
+  receiveHit(damage: number, dirX: number, dirZ: number, knockback = 4, reaction: HitReaction = 'flinch', element?: string, blocked = false): boolean {
     if (this.dead || this.invuln > 0 || !this.visible) return false;
+    if (blocked) {
+      // Blocked by DEF: no stagger, no knockback, no cast/attack interruption, show "Chặn".
+      this.tmpTextAt.set(this.position.x, this.position.y + HEIGHT + 0.3, this.position.z);
+      this.fx.spawnText('Chặn', this.tmpTextAt, 'normal');
+      return true;
+    }
     const r = applyDamage(this.vitals, damage);
     this.sinceHit = 0;
     this.flash = 1;
@@ -560,33 +566,39 @@ export class PlayerController implements NpcTarget {
         reduction: npc.reduction,
         rand: Math.random,
       });
-      const { result } = this.npcs.applyHit(npc, hit.amount, atk.reaction, nx, nz, atk.knockback, now, 'player');
+      const { result } = this.npcs.applyHit(npc, hit.amount, atk.reaction, nx, nz, atk.knockback, now, 'player', hit.blocked);
       this.stats.hits++;
       this.stats.totalDamage += result.damage;
       this.tmpTextAt.set(npc.x, npc.y + npc.height + 0.1, npc.z);
-      this.fx.spawnText(String(Math.round(result.damage)), this.tmpTextAt, atk.reaction === 'knockdown' ? 'heavy' : 'normal');
+      this.fx.spawnText(
+        hit.blocked ? 'Chặn' : String(Math.round(result.damage)),
+        this.tmpTextAt,
+        !hit.blocked && atk.reaction === 'knockdown' ? 'heavy' : 'normal',
+      );
       if (result.killed) {
         this.stats.kills++;
         this.tmpTextAt.y += 0.45;
         this.fx.spawnText('KO', this.tmpTextAt, 'kill');
       }
-      const feelKind: HitFeelKind = result.killed
-        ? 'kill'
-        : isFinisher
-          ? 'finisher'
-          : atk.reaction === 'knockdown'
-            ? 'heavy'
-            : 'light';
-      this.tmpHitAt.set(npc.x - nx * npc.radius * 0.35, npc.y + npc.height * 0.58, npc.z - nz * npc.radius * 0.35);
-      this.tmpHitDir.set(nx, 0.25, nz);
-      this.feel?.onHit({
-        kind: feelKind,
-        at: this.tmpHitAt,
-        dir: this.tmpHitDir,
-        target: npc,
-        damage: result.damage,
-        viewerPos: this.position,
-      });
+      if (!hit.blocked) {
+        const feelKind: HitFeelKind = result.killed
+          ? 'kill'
+          : isFinisher
+            ? 'finisher'
+            : atk.reaction === 'knockdown'
+              ? 'heavy'
+              : 'light';
+        this.tmpHitAt.set(npc.x - nx * npc.radius * 0.35, npc.y + npc.height * 0.58, npc.z - nz * npc.radius * 0.35);
+        this.tmpHitDir.set(nx, 0.25, nz);
+        this.feel?.onHit({
+          kind: feelKind,
+          at: this.tmpHitAt,
+          dir: this.tmpHitDir,
+          target: npc,
+          damage: result.damage,
+          viewerPos: this.position,
+        });
+      }
     }
   }
 
