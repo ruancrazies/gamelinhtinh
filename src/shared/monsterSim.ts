@@ -175,6 +175,9 @@ export class MonsterState implements Damageable {
   usedRage = false;
   /** Movement speed during the most recent tick (m/s, read by client walk animation). */
   moveSpeed = 0;
+  /** Cached (x, z) of the last ground-height sync (NaN forces evaluation on first sync). */
+  syncedGroundX = Number.NaN;
+  syncedGroundZ = Number.NaN;
 
   constructor(
     id: string,
@@ -1532,6 +1535,9 @@ export class MonsterSim {
   }
 
   private syncY(m: MonsterState): void {
+    if (m.x === m.syncedGroundX && m.z === m.syncedGroundZ) return;
+    m.syncedGroundX = m.x;
+    m.syncedGroundZ = m.z;
     m.y = m.aquatic
       ? getWaterSurfaceHeight(m.x, m.z) - Math.min(1.5, m.height * 0.2)
       : getWalkableSurfaceHeight(m.x, m.z, this.seed);
