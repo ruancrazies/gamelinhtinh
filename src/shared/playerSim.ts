@@ -10,13 +10,17 @@ import { lookPitchFromCamera, MUZZLE_FORWARD, MUZZLE_HEIGHT, PROJECTILE_AIM, sol
 import {
   applyDamage,
   BASIC_COMBO,
+  canAttackTarget,
   computeDamage,
+  DEFAULT_PVP_ENABLED,
   findHits,
   MELEE_VERTICAL_REACH,
   PLAYER_COMBAT,
   verticalGap,
   type AttackDef,
-  type CombatTarget,
+  type AttackerId,
+  type Damageable,
+  type DamageableKind,
   type HitReaction,
 } from './combat.ts';
 import {
@@ -88,10 +92,7 @@ export interface InputFrame {
   spellReleases?: readonly number[];
 }
 
-export interface SimCombatTarget extends CombatTarget {
-  readonly defense: number;
-  readonly reduction: number;
-}
+export type SimCombatTarget = Damageable;
 
 /** Read-only world & combat queries injected into `PlayerSim.step()`. */
 export interface PlayerSimEnv {
@@ -101,9 +102,12 @@ export interface PlayerSimEnv {
   elementMult?: (targetId: string, element: string) => number;
   /** Optional world-collider probe for 3D projectile aim lock-on. */
   colliderAt?: (x: number, y: number, z: number) => boolean;
+  /** Whether player-vs-player damage is enabled in the current context (default `false`). */
+  readonly pvpEnabled?: boolean;
 }
 
 export interface SimAttackHit {
+  attackerId: AttackerId;
   targetId: string;
   damage: number;
   isCrit: boolean;
@@ -170,6 +174,8 @@ export type SimAction =
 
 export interface PlayerSimOptions {
   seed: number;
+  /** Stable entity ID for this player (used as `Damageable.id` and `attackerId`). Defaults to `'player_1'`. */
+  id?: string;
   initialProgress?: PlayerProgress;
   loadout?: readonly (string | null)[];
   manaContext?: ManaContext;
@@ -177,7 +183,10 @@ export interface PlayerSimOptions {
   combatRngSeed?: number;
 }
 
-export class PlayerSim {
+export class PlayerSim implements Damageable {
+  readonly id: string;
+  readonly kind: DamageableKind = 'player';
+  readonly reduction = 0;
   readonly seed: number;
   readonly radius = PLAYER_SIM_CONSTANTS.radius;
   readonly height = PLAYER_SIM_CONSTANTS.height;
@@ -251,6 +260,7 @@ export class PlayerSim {
   private readonly rng: SeededRNG;
 
   constructor(opts: PlayerSimOptions) {
+    this.id = opts.id ?? 'player_1';
     this.seed = opts.seed;
     this.rng = new SeededRNG(((opts.combatRngSeed ?? (opts.seed ^ 0x51a7e123)) >>> 0) || 1);
     this.progress = normalizePlayerProgress(opts.initialProgress ?? { level: 1, exp: 0 });
@@ -416,8 +426,10 @@ export class PlayerSim {
 
   // --------------------------------------------------------------------------- aim helper
 
-  solveCastAim(range: number, env: Pick<PlayerSimEnv, 'targets' | 'colliderAt'>): AimSolution {
+  solveCastAim(range: number, env: Pick<PlayerSimEnv, 'targets' | 'colliderAt' | 'pvpEnabled'>): AimSolution {
     const yaw = this.camYaw + Math.PI;
+    const pvpEnabled = env.pvpEnabled ?? DEFAULT_PVP_ENABLED;
+    const eligible = env.targets.filter((t) => canAttackTarget(this.id, this.kind, t, pvpEnabled));
     return solveAim(
       {
         x: this.x + Math.sin(yaw) * MUZZLE_FORWARD,
@@ -428,7 +440,7 @@ export class PlayerSim {
         range,
         ...PROJECTILE_AIM,
       },
-      env.targets,
+      eligible,
       this.seed,
       env.colliderAt,
     );
@@ -724,10 +736,11 @@ export class PlayerSim {
     // Soft aim assist: snap to the closest living target roughly in front of the camera.
     const camFwdX = -Math.sin(this.camYaw);
     const camFwdZ = -Math.cos(this.camYaw);
+    const pvpEnabled = env.pvpEnabled ?? DEFAULT_PVP_ENABLED;
     let best: SimCombatTarget | null = null;
     let bestScore = Infinity;
     for (const n of env.targets) {
-      if (!n.alive) continue;
+      if (!canAttackTarget(this.id, this.kind, n, pvpEnabled)) continue;
       const dx = n.x - this.x;
       const dz = n.z - this.z;
       const d = Math.hypot(dx, dz);
@@ -759,7 +772,9 @@ export class PlayerSim {
 
     const pStats = this.levelStats;
     const isFinisher = this.attackIdx === BASIC_COMBO.length - 1;
-    const hits = findHits(origin, this.yaw, atk, env.targets);
+    const pvpEnabled = env.pvpEnabled ?? DEFAULT_PVP_ENABLED;
+    const eligible = env.targets.filter((t) => canAttackTarget(this.id, this.kind, t, pvpEnabled));
+    const hits = findHits(origin, this.yaw, atk, eligible);
     for (const t of hits) {
       const target = t as SimCombatTarget;
       const dx = target.x - origin.x;
@@ -780,6 +795,7 @@ export class PlayerSim {
       events.push({
         type: 'attackHit',
         hit: {
+          attackerId: this.id,
           targetId: target.id,
           damage: dmg.amount,
           isCrit: dmg.isCrit,

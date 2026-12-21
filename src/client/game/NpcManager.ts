@@ -8,9 +8,20 @@ import type { ColliderGrid } from '@shared/collision';
 import type { WaypointNode } from '@shared/types';
 import { getWalkableSurfaceHeight } from '@shared/terrainMath';
 import { isDeepWater } from '@shared/worldWater';
-import { applyDamage, computeDamage, isHit, NPC_ATTACK, type CombatTarget, type DamageResult, type HitReaction } from '@shared/combat';
+import {
+  applyDamage,
+  computeDamage,
+  ENVIRONMENT_ATTACKER_ID,
+  isHit,
+  NPC_ATTACK,
+  type AttackerId,
+  type Damageable,
+  type DamageableKind,
+  type DamageResult,
+  type HitReaction,
+} from '@shared/combat';
 import { Humanoid, type HumanoidColors } from './Humanoid';
-import type { Combatant, CombatantSource, DamageSource } from './CombatWorld';
+import type { Combatant, CombatantSource } from './CombatWorld';
 import type { CombatFeel } from './CombatFeel';
 import type { JobKind } from '@shared/worldTownLife';
 import type { BrainHost, TownBrain } from '@shared/townBrain';
@@ -73,8 +84,9 @@ const KNOCKDOWN_SECONDS = 1.5;
 const FLINCH_SECONDS = 0.38;
 const STUN_SECONDS = 0.9;
 
-export class Npc implements CombatTarget {
+export class Npc implements Damageable {
   readonly id: string;
+  readonly kind: DamageableKind = 'npc';
   readonly name: string;
   readonly role: NpcRole;
   readonly radius = NPC_RADIUS;
@@ -305,7 +317,7 @@ export class NpcManager implements CombatantSource {
     dirZ: number,
     knockback: number,
     now: number,
-    _source: DamageSource = 'environment',
+    _attackerId: AttackerId = ENVIRONMENT_ATTACKER_ID,
     blocked = false,
   ): HitInfo {
     const npc = target as Npc;
@@ -358,7 +370,7 @@ export class NpcManager implements CombatantSource {
    * Damage that does NOT play a hit reaction (burning, flame-stream ticks). The NPC still turns hostile
    * and dies normally, but it is not stun-locked by every tick.
    */
-  applyDot(target: Combatant, damage: number, now: number, _source: DamageSource = 'environment'): DamageResult {
+  applyDot(target: Combatant, damage: number, now: number, _attackerId: AttackerId = ENVIRONMENT_ATTACKER_ID): DamageResult {
     const npc = target as Npc;
     const result = applyDamage(npc.vitals, damage);
     npc.lastHitAt = now;

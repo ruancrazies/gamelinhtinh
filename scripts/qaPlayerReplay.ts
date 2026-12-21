@@ -74,8 +74,32 @@ function runReplay(seed: number, frames: readonly InputFrame[]): ReplayTrace {
   sim.spawnAt(0, 7, Math.PI);
 
   // Two targets right in front of the player at tick 85: one soft, one high-DEF (blocks hits)
-  const softTarget: SimCombatTarget = { id: 'dummy_soft', x: 0, y: sim.y, z: 5.5, radius: 0.45, height: 1.75, alive: true, defense: 0, reduction: 0 };
-  const tankTarget: SimCombatTarget = { id: 'dummy_tank', x: 0.6, y: sim.y, z: 5.7, radius: 0.45, height: 1.75, alive: true, defense: 9999, reduction: 0 };
+  const softTarget: SimCombatTarget = {
+    id: 'dummy_soft',
+    kind: 'monster',
+    x: 0,
+    y: sim.y,
+    z: 5.5,
+    radius: 0.45,
+    height: 1.75,
+    alive: true,
+    defense: 0,
+    reduction: 0,
+    vitals: { hp: 200, maxHp: 200 },
+  };
+  const tankTarget: SimCombatTarget = {
+    id: 'dummy_tank',
+    kind: 'monster',
+    x: 0.6,
+    y: sim.y,
+    z: 5.7,
+    radius: 0.45,
+    height: 1.75,
+    alive: true,
+    defense: 9999,
+    reduction: 0,
+    vitals: { hp: 200, maxHp: 200 },
+  };
 
   const env: PlayerSimEnv = {
     colliders: grid,

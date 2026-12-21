@@ -1,20 +1,16 @@
 /**
- * Everything the player can hit (city NPCs, monsters...) behind one interface, so the player's attacks
- * and spells do not care which manager owns a target.
+ * Everything the player can hit (city NPCs, monsters, players...) behind one interface, so the
+ * player's attacks and spells do not care which manager owns a target.
  */
-import type { CombatTarget, DamageResult, HitReaction } from '@shared/combat';
+import {
+  ENVIRONMENT_ATTACKER_ID,
+  type AttackerId,
+  type Damageable,
+  type DamageResult,
+  type HitReaction,
+} from '@shared/combat';
 
-export type DamageSource = 'player' | 'environment';
-
-export interface Combatant extends CombatTarget {
-  y: number;
-  /** Body height (m): where damage numbers and effects appear. */
-  readonly height: number;
-  /** Flat DEF stat used by the GDD Ch.4 damage formula (0 when unarmored). */
-  readonly defense: number;
-  /** Extra percentage damage reduction (shields/buffs/species), 0..1. */
-  readonly reduction: number;
-  readonly vitals: { hp: number; maxHp: number };
+export interface Combatant extends Damageable {
   /** Presentation-only bright hit flash driven by CombatFeel (0 = off, 0..1 intensity + linear RGB). */
   setHitFlash?(intensity: number, r: number, g: number, b: number): void;
 }
@@ -22,8 +18,8 @@ export interface Combatant extends CombatTarget {
 export interface CombatantSource {
   readonly combatants: readonly Combatant[];
   owns(t: Combatant): boolean;
-  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number, source?: DamageSource, blocked?: boolean): { result: DamageResult };
-  applyDot(t: Combatant, damage: number, now: number, source?: DamageSource): DamageResult;
+  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number, attackerId?: AttackerId, blocked?: boolean): { result: DamageResult };
+  applyDot(t: Combatant, damage: number, now: number, attackerId?: AttackerId): DamageResult;
   /** Weakness / resistance multiplier for an element ('' or 'pure' = physical). */
   elementMult?(t: Combatant, element: string): number;
 }
@@ -46,12 +42,12 @@ export class CombatWorld {
     return s;
   }
 
-  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number, source: DamageSource = 'environment', blocked = false): { result: DamageResult } {
-    return this.sourceOf(t).applyHit(t, damage, reaction, dirX, dirZ, knockback, now, source, blocked);
+  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number, attackerId: AttackerId = ENVIRONMENT_ATTACKER_ID, blocked = false): { result: DamageResult } {
+    return this.sourceOf(t).applyHit(t, damage, reaction, dirX, dirZ, knockback, now, attackerId, blocked);
   }
 
-  applyDot(t: Combatant, damage: number, now: number, source: DamageSource = 'environment'): DamageResult {
-    return this.sourceOf(t).applyDot(t, damage, now, source);
+  applyDot(t: Combatant, damage: number, now: number, attackerId: AttackerId = ENVIRONMENT_ATTACKER_ID): DamageResult {
+    return this.sourceOf(t).applyDot(t, damage, now, attackerId);
   }
 
   elementMult(t: Combatant, element: string): number {

@@ -5,7 +5,14 @@
  */
 import * as THREE from 'three';
 import type { ColliderGrid } from '@shared/collision';
-import { computeDamage, findHits, type CombatTarget } from '@shared/combat';
+import {
+  canAttackTarget,
+  computeDamage,
+  DEFAULT_PVP_ENABLED,
+  findHits,
+  type AttackerId,
+  type CombatTarget,
+} from '@shared/combat';
 import { MUZZLE_FORWARD, MUZZLE_HEIGHT, type AimSolution } from '@shared/aiming';
 import { isWorldSolid, segmentClear } from '@shared/walkPhysics';
 import {
@@ -138,6 +145,8 @@ export class SpellSystem {
     private readonly fx: CombatFx,
     private readonly stats: PlayerStats,
     private readonly attackerStats: () => SpellAttackerStats = () => DEFAULT_ATTACKER_STATS,
+    private readonly attackerId: AttackerId = 'player_1',
+    private readonly pvpEnabled: () => boolean = () => DEFAULT_PVP_ENABLED,
   ) {
     for (let i = 0; i < POOL_SIZE; i++) {
       const mat = new THREE.MeshBasicMaterial({
@@ -305,7 +314,7 @@ export class SpellSystem {
       reduction: npc.reduction,
       rand: Math.random,
     });
-    const { result } = this.npcs.applyHit(npc, hit.amount, spell.reaction, dirX, dirZ, spell.knockback * knockMult, this.now, 'player', hit.blocked);
+    const { result } = this.npcs.applyHit(npc, hit.amount, spell.reaction, dirX, dirZ, spell.knockback * knockMult, this.now, this.attackerId, hit.blocked);
     this.stats.hits++;
     this.stats.totalDamage += result.damage;
     this.tmpAt.set(npc.x, npc.y + npc.height + 0.1, npc.z);
@@ -394,7 +403,7 @@ export class SpellSystem {
           reduction: npc.reduction,
           isDot: true,
         });
-        const res = this.npcs.applyDot(npc, hit.amount, this.now, 'player');
+        const res = this.npcs.applyDot(npc, hit.amount, this.now, this.attackerId);
         this.stats.totalDamage += res.damage;
         const at = new THREE.Vector3(npc.x, npc.y + npc.height + 0.1, npc.z);
         this.fx.spawnText(String(Math.round(res.damage)), at, 'normal');
@@ -501,10 +510,16 @@ export class SpellSystem {
     }
   }
 
+  private eligibleTargets(): Combatant[] {
+    const pvp = this.pvpEnabled();
+    return this.npcs.npcs.filter((t) => canAttackTarget(this.attackerId, 'player', t, pvp));
+  }
+
   private updateProjectiles(dt: number): void {
+    const targets = this.eligibleTargets();
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
-      const step = stepProjectile(p.state, dt, this.npcs.npcs, (x, z, y) => this.blockedAt(x, z, y ?? 0));
+      const step = stepProjectile(p.state, dt, targets, (x, z, y) => this.blockedAt(x, z, y ?? 0));
       const py = p.state.y ?? 0;
       p.group.position.set(p.state.x, py, p.state.z);
 
@@ -565,7 +580,7 @@ export class SpellSystem {
       hitAny = true;
     }
     if (def.splashRadius > 0) {
-      for (const t of targetsInRadius(ix, iz, def.splashRadius, this.npcs.npcs, iy)) {
+      for (const t of targetsInRadius(ix, iz, def.splashRadius, this.eligibleTargets(), iy)) {
         if (t === direct) continue;
         const npc = t as Combatant;
         let dx = npc.x - ix;
@@ -627,7 +642,7 @@ export class SpellSystem {
     if (pulse) this.pulseTimer -= st.pulseInterval;
 
     // 3D cone along the look pitch: from a ledge the flame reaches down, but not through the ledge
-    const hits = findHits({ x: ctx.x, y: ctx.y, z: ctx.z, height: 1.75 }, ctx.yaw, { ...st, pitch: ctx.pitch ?? 0 }, this.npcs.npcs).filter(
+    const hits = findHits({ x: ctx.x, y: ctx.y, z: ctx.z, height: 1.75 }, ctx.yaw, { ...st, pitch: ctx.pitch ?? 0 }, this.eligibleTargets()).filter(
       (t) => !this.lineBlocked(ctx, t),
     );
     for (const t of hits) {
@@ -648,7 +663,7 @@ export class SpellSystem {
       });
       if (hit.blocked) {
         if (pulse) {
-          this.npcs.applyHit(npc, 0, spell.reaction, dx / d, dz / d, 0, this.now, 'player', true);
+          this.npcs.applyHit(npc, 0, spell.reaction, dx / d, dz / d, 0, this.now, this.attackerId, true);
           this.stats.hits++;
           if ((this.streamAcc.get(npc) ?? 0) <= 0) {
             this.fx.spawnText('Chặn', new THREE.Vector3(npc.x, npc.y + npc.height + 0.1, npc.z), 'normal');
@@ -657,8 +672,8 @@ export class SpellSystem {
         continue;
       }
       const res = pulse
-        ? this.npcs.applyHit(npc, hit.amount, spell.reaction, dx / d, dz / d, spell.knockback, this.now, 'player', false).result
-        : this.npcs.applyDot(npc, hit.amount, this.now, 'player');
+        ? this.npcs.applyHit(npc, hit.amount, spell.reaction, dx / d, dz / d, spell.knockback, this.now, this.attackerId, false).result
+        : this.npcs.applyDot(npc, hit.amount, this.now, this.attackerId);
       if (pulse) this.stats.hits++;
       this.stats.totalDamage += res.damage;
       this.streamAcc.set(npc, (this.streamAcc.get(npc) ?? 0) + res.damage);

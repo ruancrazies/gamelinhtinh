@@ -6,13 +6,13 @@
  */
 import * as THREE from 'three';
 import type { ColliderGrid } from '@shared/collision';
-import type { DamageResult, HitReaction } from '@shared/combat';
+import { ENVIRONMENT_ATTACKER_ID, type AttackerId, type DamageResult, type HitReaction } from '@shared/combat';
 import { getTerrainHeight } from '@shared/terrainMath';
 import { isDeepWater } from '@shared/worldWater';
 import { NATION_COLORS, TOWNS, townWaypoints } from '@shared/worldTowns';
 import { townLife, type AnimalKind, type Farm, type JobKind } from '@shared/worldTownLife';
 import type { WorldSite } from '@shared/worldSites';
-import type { Combatant, CombatantSource, DamageSource } from './CombatWorld';
+import type { Combatant, CombatantSource } from './CombatWorld';
 import type { CombatFeel } from './CombatFeel';
 import { TownBrain } from '@shared/townBrain';
 import { HUB_ROLES, NpcManager, type Npc, type NpcRole, type NpcTarget } from './NpcManager';
@@ -234,12 +234,12 @@ export class TownPopulation implements CombatantSource {
     return false;
   }
 
-  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number, source: DamageSource = 'environment', blocked = false): { result: DamageResult } {
-    return this.managerOf(t).applyHit(t, damage, reaction, dirX, dirZ, knockback, now, source, blocked);
+  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number, attackerId: AttackerId = ENVIRONMENT_ATTACKER_ID, blocked = false): { result: DamageResult } {
+    return this.managerOf(t).applyHit(t, damage, reaction, dirX, dirZ, knockback, now, attackerId, blocked);
   }
 
-  applyDot(t: Combatant, damage: number, now: number, source: DamageSource = 'environment'): DamageResult {
-    return this.managerOf(t).applyDot(t, damage, now, source);
+  applyDot(t: Combatant, damage: number, now: number, attackerId: AttackerId = ENVIRONMENT_ATTACKER_ID): DamageResult {
+    return this.managerOf(t).applyDot(t, damage, now, attackerId);
   }
 
   private createTown(t: WorldSite): NpcManager {

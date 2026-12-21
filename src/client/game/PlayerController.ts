@@ -11,7 +11,7 @@ import type { ColliderGrid } from '@shared/collision';
 import { meshLandmarks } from '@shared/meshLandmarks';
 import { supportHeight } from '@shared/walkPhysics';
 import type { AimSolution } from '@shared/aiming';
-import { BASIC_COMBO, PLAYER_COMBAT, type HitReaction } from '@shared/combat';
+import { BASIC_COMBO, PLAYER_COMBAT, type Damageable, type DamageableKind, type HitReaction } from '@shared/combat';
 import { type LevelUpResult, type PlayerProgress } from '@shared/leveling';
 import {
   PLAYER_SIM_CONSTANTS,
@@ -39,7 +39,7 @@ export interface PlayerStats {
   hits: number;
 }
 
-export class PlayerController implements NpcTarget {
+export class PlayerController implements NpcTarget, Damageable {
   readonly sim: PlayerSim;
   readonly avatar: Humanoid;
   readonly position = new THREE.Vector3();
@@ -84,7 +84,7 @@ export class PlayerController implements NpcTarget {
     initialProgress: PlayerProgress = { level: 1, exp: 0 },
   ) {
     this.sim = new PlayerSim({ seed, initialProgress });
-    this.spells = new SpellSystem(npcs, colliders, fx, this.stats, () => this.sim.levelStats);
+    this.spells = new SpellSystem(npcs, colliders, fx, this.stats, () => this.sim.levelStats, this.sim.id);
     this.spells.worldSeed = seed;
     this.avatar = new Humanoid(HEIGHT, { skin: 0xe6bd98, shirt: 0xe9a93b, pants: 0x2b3350, hair: 0x2a1c14 });
     this.animator = new HumanoidAnimator(this.avatar);
@@ -108,6 +108,10 @@ export class PlayerController implements NpcTarget {
 
   // --------------------------------------------------------------------------- simulation state accessors
 
+  get id(): string { return this.sim.id; }
+  get kind(): DamageableKind { return this.sim.kind; }
+  get height(): number { return this.sim.height; }
+  get reduction(): number { return this.sim.reduction; }
   get progress() { return this.sim.progress; }
   get statSources() { return this.sim.statSources; }
   get vitals() { return this.sim.vitals; }
@@ -320,7 +324,7 @@ export class PlayerController implements NpcTarget {
           const h = ev.hit;
           const npc = findCombatant(h.targetId);
           if (!npc) break;
-          const { result } = this.npcs.applyHit(npc, h.damage, h.reaction, h.dirX, h.dirZ, h.knockback, now, 'player', h.blocked);
+          const { result } = this.npcs.applyHit(npc, h.damage, h.reaction, h.dirX, h.dirZ, h.knockback, now, h.attackerId, h.blocked);
           this.stats.hits++;
           this.stats.totalDamage += result.damage;
           this.tmpTextAt.set(npc.x, npc.y + npc.height + 0.1, npc.z);

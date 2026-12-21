@@ -7,7 +7,21 @@
  */
 import * as THREE from 'three';
 import type { ColliderGrid } from '@shared/collision';
-import { applyDamage, computeDamage, DEFAULT_BODY_HEIGHT, isHit, MELEE_VERTICAL_REACH, verticalGap, type DamageOutput, type DamageResult, type HitReaction } from '@shared/combat';
+import {
+  applyDamage,
+  computeDamage,
+  DEFAULT_BODY_HEIGHT,
+  ENVIRONMENT_ATTACKER_ID,
+  isEnvironmentAttacker,
+  isHit,
+  MELEE_VERTICAL_REACH,
+  verticalGap,
+  type AttackerId,
+  type DamageableKind,
+  type DamageOutput,
+  type DamageResult,
+  type HitReaction,
+} from '@shared/combat';
 import { isWorldSolid } from '@shared/walkPhysics';
 import {
   BOSS_TIER,
@@ -33,7 +47,7 @@ import { getHubMask, getRegionAt } from '@shared/worldTerrain';
 import { getWalkableWaterDepth, getWaterSurfaceHeight, MAX_WADE_DEPTH } from '@shared/worldWater';
 import { isInTown } from '@shared/worldTowns';
 import { MonsterBody } from './MonsterBody';
-import type { Combatant, CombatantSource, DamageSource } from './CombatWorld';
+import type { Combatant, CombatantSource } from './CombatWorld';
 import type { CombatFx } from './CombatFx';
 import type { CombatFeel } from './CombatFeel';
 import type { NpcTarget } from './NpcManager';
@@ -88,6 +102,7 @@ let nextId = 0;
 
 export class Monster implements Combatant {
   readonly id: string;
+  readonly kind: DamageableKind = 'monster';
   readonly body: MonsterBody;
   readonly level: number;
   readonly stats: MonsterLevelStats;
@@ -283,7 +298,7 @@ export class MonsterManager implements CombatantSource {
     return elementMultiplier((t as Monster).def, element);
   }
 
-  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number, source: DamageSource = 'environment', blocked = false): { result: DamageResult } {
+  applyHit(t: Combatant, damage: number, reaction: HitReaction, dirX: number, dirZ: number, knockback: number, now: number, attackerId: AttackerId = ENVIRONMENT_ATTACKER_ID, blocked = false): { result: DamageResult } {
     const m = t as Monster;
     if (!m.alive) return { result: { damage: 0, hp: m.vitals.hp, killed: false } };
     if (m.invulnLeft > 0) {
@@ -306,7 +321,7 @@ export class MonsterManager implements CombatantSource {
       m.vz = dirZ * push;
     }
     if (result.killed) {
-      this.kill(m, source === 'player');
+      this.kill(m, !isEnvironmentAttacker(attackerId));
       return { result };
     }
     // Hit reactions: big monsters ignore small ones; a stun/knockdown cancels the current wind-up (counterplay).
@@ -319,14 +334,14 @@ export class MonsterManager implements CombatantSource {
     return { result };
   }
 
-  applyDot(t: Combatant, damage: number, now: number, source: DamageSource = 'environment'): DamageResult {
+  applyDot(t: Combatant, damage: number, now: number, attackerId: AttackerId = ENVIRONMENT_ATTACKER_ID): DamageResult {
     const m = t as Monster;
     if (!m.alive || m.invulnLeft > 0) return { damage: 0, hp: m.vitals.hp, killed: false };
     const result = applyDamage(m.vitals, damage);
     m.lastHitAt = now;
     m.flash = Math.max(m.flash, 0.5);
     this.provoke(m);
-    if (result.killed) this.kill(m, source === 'player');
+    if (result.killed) this.kill(m, !isEnvironmentAttacker(attackerId));
     return result;
   }
 

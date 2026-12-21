@@ -43,6 +43,25 @@ export const BASIC_COMBO: readonly AttackDef[] = [
  */
 export const ALLOW_NPC_DAMAGE_IN_SAFE_ZONE = true;
 
+/**
+ * Global default for player-vs-player damage (disabled until Phase 4 zone PvP rules are wired).
+ */
+export const DEFAULT_PVP_ENABLED = false;
+
+/** Identifies who dealt a hit (a player/entity ID, or `ENVIRONMENT_ATTACKER_ID`). */
+export type AttackerId = string;
+
+/** Sentinel attacker ID for non-player / environmental damage sources. */
+export const ENVIRONMENT_ATTACKER_ID: AttackerId = 'environment';
+
+/** Returns true when `attackerId` represents environment / non-entity damage rather than an actor. */
+export function isEnvironmentAttacker(attackerId: AttackerId | null | undefined): boolean {
+  return !attackerId || attackerId === ENVIRONMENT_ATTACKER_ID;
+}
+
+/** Category of a damageable actor (used for PvP and friendly-fire rules). */
+export type DamageableKind = 'player' | 'npc' | 'monster';
+
 /** Player survivability + dodge tuning (tạm). */
 export const PLAYER_COMBAT = {
   maxHp: 200,
@@ -193,6 +212,40 @@ export interface CombatTarget {
   y?: number;
   /** Body height (m); `DEFAULT_BODY_HEIGHT` when missing. */
   height?: number;
+}
+
+/**
+ * Shared contract for every entity that can take damage (players, NPCs, monsters).
+ * Pure simulation data in `src/shared` so client and server resolve hits identically.
+ */
+export interface Damageable extends CombatTarget {
+  y: number;
+  /** Body height (m): used for vertical reach, ranged aim chest, and floating effects. */
+  readonly height: number;
+  /** Flat DEF stat used by the GDD Ch.4 damage formula (0 when unarmored). */
+  readonly defense: number;
+  /** Extra percentage damage reduction (shields/buffs/species), 0..1. */
+  readonly reduction: number;
+  readonly vitals: Vitals;
+  /** Actor category (`player`, `npc`, `monster`) used for PvP / friendly-fire rules. */
+  readonly kind?: DamageableKind;
+}
+
+/**
+ * Returns true if an attacker (`attackerId`, `attackerKind`) is allowed to damage `target`.
+ * - Dead targets and self-hits (`target.id === attackerId`) are always rejected.
+ * - Player-vs-player hits are disabled unless `pvpEnabled === true` (zone PvP rules arrive in Phase 4).
+ */
+export function canAttackTarget(
+  attackerId: AttackerId,
+  attackerKind: DamageableKind,
+  target: Pick<Damageable, 'id' | 'alive' | 'kind'>,
+  pvpEnabled: boolean = DEFAULT_PVP_ENABLED,
+): boolean {
+  if (!target.alive) return false;
+  if (target.id === attackerId) return false;
+  if (attackerKind === 'player' && target.kind === 'player' && !pvpEnabled) return false;
+  return true;
 }
 
 /** Where an attack comes from. `y` / `height` turn on the vertical rules. */

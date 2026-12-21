@@ -3,7 +3,18 @@
  * Run: npm run qa:damage
  */
 import assert from 'node:assert/strict';
-import { applyDamage, BASIC_COMBO, computeDamage, DAMAGE_MODEL } from '../src/shared/combat.ts';
+import {
+  applyDamage,
+  BASIC_COMBO,
+  canAttackTarget,
+  computeDamage,
+  DAMAGE_MODEL,
+  DEFAULT_PVP_ENABLED,
+  ENVIRONMENT_ATTACKER_ID,
+  isEnvironmentAttacker,
+  type Damageable,
+} from '../src/shared/combat.ts';
+import { PlayerSim, type InputFrame } from '../src/shared/playerSim.ts';
 import {
   applyDefToMonsters,
   BASE_COMBAT_STATS,
@@ -230,6 +241,106 @@ test('Zero-damage, negative, and NaN inputs never crash or produce NaN/negative 
   assert.deepEqual(r0, { damage: 0, hp: 100, killed: false });
   const rNan = applyDamage(vitals, Number.NaN);
   assert.deepEqual(rNan, { damage: 0, hp: 100, killed: false });
+});
+
+test('Damageable, attackerId helpers, and PvP path (disabled by default, opt-in when pvpEnabled)', () => {
+  assert.equal(DEFAULT_PVP_ENABLED, false);
+  assert.equal(isEnvironmentAttacker(ENVIRONMENT_ATTACKER_ID), true);
+  assert.equal(isEnvironmentAttacker(null), true);
+  assert.equal(isEnvironmentAttacker('player_1'), false);
+
+  const p1 = new PlayerSim({ seed: 42, id: 'player_1', initialProgress: { level: 5, exp: 0 } });
+  const p2 = new PlayerSim({ seed: 42, id: 'player_2', initialProgress: { level: 1, exp: 0 } });
+  p1.spawnAt(0, 7, 0);
+  p2.spawnAt(0, 8.6, Math.PI);
+  // Align heights so both stand cleanly in melee vertical reach regardless of terrain slope
+  p2.y = p1.y;
+
+  // PlayerSim directly satisfies Damageable alongside NPC and monster shapes
+  const npcDummy: Damageable = {
+    id: 'npc_1',
+    kind: 'npc',
+    x: 0,
+    y: p1.y,
+    z: 8.6,
+    radius: 0.38,
+    height: 1.75,
+    alive: true,
+    defense: 0,
+    reduction: 0,
+    vitals: { hp: 100, maxHp: 100 },
+  };
+  const monsterDummy: Damageable = {
+    id: 'mon_1',
+    kind: 'monster',
+    x: 0,
+    y: p1.y,
+    z: 8.6,
+    radius: 0.6,
+    height: 1.5,
+    alive: true,
+    defense: 10,
+    reduction: 0,
+    vitals: { hp: 120, maxHp: 120 },
+  };
+
+  // canAttackTarget rules
+  assert.equal(canAttackTarget(p1.id, 'player', p1, true), false, 'never self-hit even when PvP is enabled');
+  assert.equal(canAttackTarget(p1.id, 'player', p2), false, 'PvP is disabled by default');
+  assert.equal(canAttackTarget(p1.id, 'player', p2, false), false, 'PvP disabled when false');
+  assert.equal(canAttackTarget(p1.id, 'player', p2, true), true, 'PvP enabled when true');
+  assert.equal(canAttackTarget(p1.id, 'player', npcDummy), true, 'player can hit NPC by default');
+  assert.equal(canAttackTarget(p1.id, 'player', monsterDummy), true, 'player can hit monster by default');
+
+  // Face +Z toward p2 (camYaw = PI => camFwd = (-sin(PI), -cos(PI)) = (0, +1))
+  const idleFrame = (attackPressed = false): InputFrame => ({
+    moveX: 0,
+    moveZ: 0,
+    sprint: false,
+    jump: false,
+    camYaw: Math.PI,
+    camPitch: 0,
+    attackPressed,
+  });
+
+  // 1) Default (pvpEnabled omitted/false): swinging at p2 produces zero hits on p2
+  const hitsOff: string[] = [];
+  for (let i = 0; i < 20; i++) {
+    const evs = p1.step(idleFrame(i === 0), 1 / 60, { colliders: null, targets: [p1, p2] });
+    for (const ev of evs) if (ev.type === 'attackHit') hitsOff.push(ev.hit.targetId);
+  }
+  assert.equal(hitsOff.length, 0, 'PvP off by default: p1 must not hit p2 or self');
+
+  // Wait for swing to finish before testing PvP enabled
+  for (let i = 0; i < 40; i++) {
+    p1.step(idleFrame(false), 1 / 60, { colliders: null, targets: [p1, p2] });
+  }
+  p1.step({ ...idleFrame(false), attackReleased: true }, 1 / 60, { colliders: null, targets: [p1, p2] });
+
+  // 2) PvP enabled: p1 hits p2 with attackerId = 'player_1', and applying hit reduces p2 HP
+  const p2HpBefore = p2.vitals.hp;
+  const pvpHits: Array<{ attackerId: string; targetId: string; damage: number; blocked: boolean }> = [];
+  for (let i = 0; i < 25; i++) {
+    const evs = p1.step(idleFrame(i === 0), 1 / 60, { colliders: null, targets: [p1, p2], pvpEnabled: true });
+    for (const ev of evs) {
+      if (ev.type === 'attackHit') {
+        pvpHits.push({
+          attackerId: ev.hit.attackerId,
+          targetId: ev.hit.targetId,
+          damage: ev.hit.damage,
+          blocked: ev.hit.blocked,
+        });
+        if (ev.hit.targetId === p2.id) {
+          p2.receiveHit(ev.hit.damage, ev.hit.dirX, ev.hit.dirZ, ev.hit.knockback, ev.hit.reaction, undefined, ev.hit.blocked);
+        }
+      }
+    }
+  }
+  assert.equal(pvpHits.length, 1, 'PvP enabled: p1 hits p2 once (and never hits self)');
+  assert.equal(pvpHits[0].attackerId, 'player_1');
+  assert.equal(pvpHits[0].targetId, 'player_2');
+  assert.ok(pvpHits[0].damage > 0 && !pvpHits[0].blocked, 'Lv5 p1 deals positive damage to Lv1 p2');
+  assert.ok(p2.vitals.hp < p2HpBefore, 'p2 HP decreased after receiving PvP hit');
 });
 
 console.log(`\n${passed} tests passed`);
