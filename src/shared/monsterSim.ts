@@ -306,6 +306,7 @@ export class MonsterSim {
   private readonly byId = new Map<string, MonsterState>();
   private readonly warnedLevelData = new Set<string>();
   private spawnTimer = 0;
+  private spawnStartCursor = 0;
   private packCounter = 0;
   private nextId = 0;
   private nextProjectileId = 0;
@@ -478,15 +479,18 @@ export class MonsterSim {
       if (p.alive) alivePlayers.push(p);
     }
 
-    // Spawning around every alive player in deterministic ID order (1 player = 100% identical to legacy).
-    // Close players naturally share monsters within `despawnDist`; far players each fill up to `maxAlivePerPlayer`,
-    // bounded globally by `maxAliveGlobal`.
+    // Fair round-robin spawn rotation across alive players so smaller player IDs never starve larger IDs
+    // under a tight global cap (1 player = 100% identical to legacy).
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0 && alivePlayers.length > 0) {
       this.spawnTimer = this.spawnConfig.spawnInterval;
-      for (const anchor of alivePlayers) {
+      const count = alivePlayers.length;
+      const start = this.spawnStartCursor % count;
+      for (let k = 0; k < count; k++) {
+        const anchor = alivePlayers[(start + k) % count];
         this.trySpawn(anchor, alivePlayers, night, events);
       }
+      this.spawnStartCursor = (start + 1) % count;
     }
 
     // Update each monster in stable creation order
@@ -1527,6 +1531,7 @@ export class MonsterSim {
 
     mixNum(this.rngState);
     mixNum(this.spawnTimer);
+    mixNum(this.spawnStartCursor);
     mixNum(this.packCounter);
     mixNum(this.nextId);
     mixNum(this.nextProjectileId);

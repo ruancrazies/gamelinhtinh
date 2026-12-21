@@ -15,7 +15,7 @@
 import type { AddressInfo } from 'node:net';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { expLevelModifier } from '@shared/leveling';
-import type { MonsterState } from '@shared/monsterSim';
+import { DEFAULT_MONSTER_SPAWN_CONFIG, type MonsterState } from '@shared/monsterSim';
 import type { InputFrame, PlayerSim } from '@shared/playerSim';
 import {
   parseClientMessage,
@@ -125,13 +125,21 @@ export class GameServer {
     this.monsterGrid = new SparseInterestGrid(this.config.interestCellSize);
     this.projectileGrid = new SparseInterestGrid(this.config.interestCellSize);
     this.livePlayerPosGrid = new SparseInterestGrid(this.config.interestCellSize);
+    const maxAlivePerPlayer =
+      this.config.monsterSpawnConfig?.maxAlivePerPlayer ?? DEFAULT_MONSTER_SPAWN_CONFIG.maxAlivePerPlayer;
+    const maxAliveGlobal =
+      this.config.monsterSpawnConfig?.maxAliveGlobal ?? maxAlivePerPlayer * this.config.maxPlayers;
     this.world = new WorldSim({
       seed: this.config.seed,
       colliders,
       fixedDt: this.fixedDt,
       pvpEnabled: false, // PvP remains disabled in Phase 2
       monsterOptions: {
-        spawnConfig: this.config.monsterSpawnConfig,
+        spawnConfig: {
+          ...this.config.monsterSpawnConfig,
+          maxAlivePerPlayer,
+          maxAliveGlobal,
+        },
       },
     });
   }

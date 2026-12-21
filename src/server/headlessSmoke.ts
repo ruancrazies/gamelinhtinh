@@ -195,11 +195,15 @@ for (let i = 0; i < 600; i++) simClose.step(DT, i * DT, closePlayers, false, tru
 const closeAlive = simClose.monsters.filter((m) => m.alive && !m.summoned).length;
 assert.ok(closeAlive >= 14 && closeAlive <= 20, `close players must share the 14-monster pool (got ${closeAlive})`);
 
-// Global cap override strictly bounds total non-summoned living monsters across far-apart players
+// Global cap override strictly bounds total non-summoned living monsters across far-apart players,
+// and round-robin rotation ensures larger player IDs are NOT starved under a tight global cap.
 const simCapped = new MonsterSim(DEFAULT_SEED, grid, { spawnConfig: { maxAliveGlobal: 20 } });
 for (let i = 0; i < 600; i++) simCapped.step(DT, i * DT, makeFarPlayers(), false, true);
 const cappedAlive = simCapped.monsters.filter((m) => m.alive && !m.summoned).length;
+const cappedNearP1 = simCapped.monsters.filter((m) => m.alive && !m.summoned && Math.hypot(m.x - pt1.x, m.z - pt1.z) <= despawnR).length;
+const cappedNearP2 = simCapped.monsters.filter((m) => m.alive && !m.summoned && Math.hypot(m.x - pt2Far.x, m.z - pt2Far.z) <= despawnR).length;
 assert.equal(cappedAlive, 20, `maxAliveGlobal=20 must cap total alive monsters at 20 (got ${cappedAlive})`);
+assert.ok(cappedNearP1 > 0 && cappedNearP2 > 0, `round-robin must feed both far players under tight cap (p1=${cappedNearP1}, p2=${cappedNearP2})`);
 
 // Kill one monster as player_2 and confirm monsterKilled carries killerId + exp
 const victim = simA.monsters[0];
