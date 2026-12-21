@@ -30,7 +30,6 @@ import {
   type ProtocolErrorCode,
   type ServerGameEvent,
   type ServerMessage,
-  type SnapshotMessage,
 } from '@shared/protocol';
 import type { HorizontalResolver } from '@shared/walkPhysics';
 import { WorldSim, type WorldSimEvent } from '@shared/worldSim';
@@ -99,6 +98,24 @@ function percentile(sorted: readonly number[], p: number): number {
   return sorted[idx];
 }
 
+interface SerializedSpatialEntity {
+  readonly id: string;
+  readonly x: number;
+  readonly z: number;
+  readonly json: string;
+}
+
+function joinSerializedJson(items: readonly SerializedSpatialEntity[]): string {
+  const len = items.length;
+  if (len === 0) return '';
+  if (len === 1) return items[0].json;
+  let out = items[0].json;
+  for (let i = 1; i < len; i++) {
+    out += `,${items[i].json}`;
+  }
+  return out;
+}
+
 export class GameServer {
   readonly config: ServerConfig;
   readonly world: WorldSim;
@@ -116,9 +133,9 @@ export class GameServer {
   private readonly fixedDt: number;
   private readonly tickDurationsMs: number[] = [];
   private readonly pendingBroadcastEvents: ServerGameEvent[] = [];
-  private readonly playerGrid: SparseInterestGrid<PlayerSnapshot>;
-  private readonly monsterGrid: SparseInterestGrid<MonsterSnapshot>;
-  private readonly projectileGrid: SparseInterestGrid<ProjectileSnapshot>;
+  private readonly playerGrid: SparseInterestGrid<SerializedSpatialEntity>;
+  private readonly monsterGrid: SparseInterestGrid<SerializedSpatialEntity>;
+  private readonly projectileGrid: SparseInterestGrid<SerializedSpatialEntity>;
   private readonly livePlayerPosGrid: SparseInterestGrid<{ readonly id: string; readonly x: number; readonly z: number }>;
   private startedAtMs = 0;
   private totalBytesSent = 0;
@@ -877,24 +894,31 @@ export class GameServer {
   private broadcastSnapshots(): void {
     if (this.sessionByPlayerId.size === 0) return;
 
+    // Serialize each entity ONCE per snapshot frame (O(N) instead of O(N^2)) and splice per recipient.
     this.playerGrid.clear();
     for (const [pid, session] of this.sessionByPlayerId) {
       const p = this.world.getPlayer(pid);
-      if (p) this.playerGrid.insert(this.serializePlayer(p, session.name));
+      if (p) {
+        const snap = this.serializePlayer(p, session.name);
+        this.playerGrid.insert({ id: snap.id, x: snap.x, z: snap.z, json: JSON.stringify(snap) });
+      }
     }
 
     this.monsterGrid.clear();
     for (const m of this.world.monsters.monsters) {
-      this.monsterGrid.insert(this.serializeMonster(m));
+      const snap = this.serializeMonster(m);
+      this.monsterGrid.insert({ id: snap.id, x: snap.x, z: snap.z, json: JSON.stringify(snap) });
     }
 
     this.projectileGrid.clear();
     for (const proj of this.collectProjectiles()) {
-      this.projectileGrid.insert(proj);
+      this.projectileGrid.insert({ id: proj.id, x: proj.x, z: proj.z, json: JSON.stringify(proj) });
     }
 
     const radius = this.config.interestRadius;
     const serverTime = round3(this.world.now);
+    const framePrefix = `{"v":${PROTOCOL_VERSION},"type":"snapshot","tick":${this.world.tick},"serverTime":${serverTime},`;
+
     for (const [pid, session] of this.sessionByPlayerId) {
       const self = this.world.getPlayer(pid);
       if (!self) continue;
@@ -906,21 +930,15 @@ export class GameServer {
       for (const np of nearbyPlayers) session.knownPlayerIds.add(np.id);
 
       const inputTickLog: InputTickEntry[] = session.pendingInputTickLog.splice(0, session.pendingInputTickLog.length);
-      const snap: SnapshotMessage = {
-        v: PROTOCOL_VERSION,
-        type: 'snapshot',
-        tick: this.world.tick,
-        serverTime,
-        lastInputSeq: session.lastInputSeq,
-        lastInputTicks: session.lastInputTicks,
-        inputTickLog: inputTickLog.length > 0 ? inputTickLog : undefined,
-        selfId: pid,
-        selfState: self.exportState(),
-        players: nearbyPlayers,
-        monsters: nearbyMonsters,
-        projectiles: nearbyProjectiles,
-      };
-      this.sendToSession(session, snap);
+      const logPart = inputTickLog.length > 0 ? `,"inputTickLog":${JSON.stringify(inputTickLog)}` : '';
+      const selfStateJson = JSON.stringify(self.exportState());
+      const payload =
+        `${framePrefix}"lastInputSeq":${session.lastInputSeq},"lastInputTicks":${session.lastInputTicks}${logPart},` +
+        `"selfId":${JSON.stringify(pid)},"selfState":${selfStateJson},` +
+        `"players":[${joinSerializedJson(nearbyPlayers)}],` +
+        `"monsters":[${joinSerializedJson(nearbyMonsters)}],` +
+        `"projectiles":[${joinSerializedJson(nearbyProjectiles)}]}`;
+      this.sendRawToSession(session, payload);
     }
   }
 
