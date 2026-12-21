@@ -116,6 +116,8 @@ function joinSerializedJson(items: readonly SerializedSpatialEntity[]): string {
   return out;
 }
 
+const TICK_METRICS_RING_CAPACITY = 1800; // 60s rolling window at 30 Hz (bounded memory)
+
 export class GameServer {
   readonly config: ServerConfig;
   readonly world: WorldSim;
@@ -131,7 +133,9 @@ export class GameServer {
   private readonly sessionByPlayerId = new Map<string, ClientSession>();
   private readonly snapshotEveryTicks: number;
   private readonly fixedDt: number;
-  private readonly tickDurationsMs: number[] = [];
+  private readonly tickDurationsRing = new Float64Array(TICK_METRICS_RING_CAPACITY);
+  private tickDurationsHead = 0;
+  private tickDurationsCount = 0;
   private readonly pendingBroadcastEvents: ServerGameEvent[] = [];
   private readonly playerGrid: SparseInterestGrid<SerializedSpatialEntity>;
   private readonly monsterGrid: SparseInterestGrid<SerializedSpatialEntity>;
@@ -189,7 +193,8 @@ export class GameServer {
     }
     this.running = true;
     this.startedAtMs = performance.now();
-    this.tickDurationsMs.length = 0;
+    this.tickDurationsHead = 0;
+    this.tickDurationsCount = 0;
     this.totalBytesSent = 0;
 
     await new Promise<void>((resolve, reject) => {
@@ -232,9 +237,9 @@ export class GameServer {
     }
   }
 
-  /** Returns tick timing percentiles (p50/p99/max) and outbound bytes/sec per player. */
+  /** Returns tick timing percentiles (p50/p99/max) over the rolling ring buffer and outbound bytes/sec per player. */
   getMetrics(): ServerMetrics {
-    const sorted = [...this.tickDurationsMs].sort((a, b) => a - b);
+    const sorted = Array.from(this.tickDurationsRing.subarray(0, this.tickDurationsCount)).sort((a, b) => a - b);
     const nowMs = performance.now();
     const elapsedSec = this.startedAtMs > 0 ? Math.max(0.001, (nowMs - this.startedAtMs) / 1000) : 0;
 
@@ -535,7 +540,9 @@ export class GameServer {
 
     const t4 = performance.now();
     const durMs = t4 - t0;
-    this.tickDurationsMs.push(durMs);
+    this.tickDurationsRing[this.tickDurationsHead] = durMs;
+    this.tickDurationsHead = (this.tickDurationsHead + 1) % this.tickDurationsRing.length;
+    if (this.tickDurationsCount < this.tickDurationsRing.length) this.tickDurationsCount++;
     if (hook) {
       let aliveMonsters = 0;
       for (const m of this.world.monsters.monsters) {
