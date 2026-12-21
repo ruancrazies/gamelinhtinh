@@ -48,6 +48,7 @@ import {
   type MonsterLevelStats,
 } from './leveling.ts';
 import { monsterBodyMetrics, type MonsterBodyPlan } from './monsterMetrics.ts';
+import { SpatialGrid } from './spatialGrid.ts';
 import { getWalkableSurfaceHeight } from './terrainMath.ts';
 import { isWorldSolid, type HorizontalResolver } from './walkPhysics.ts';
 import { getHubMask, getRegionAt } from './worldTerrain.ts';
@@ -305,6 +306,9 @@ export class MonsterSim {
 
   private readonly byId = new Map<string, MonsterState>();
   private readonly warnedLevelData = new Set<string>();
+  private readonly allPlayerGrid = new SpatialGrid<MonsterPlayerTarget>(100);
+  private readonly alivePlayerGrid = new SpatialGrid<MonsterPlayerTarget>(50);
+  private readonly monsterGrid = new SpatialGrid<MonsterState>(100);
   private spawnTimer = 0;
   private spawnStartCursor = 0;
   private packCounter = 0;
@@ -474,9 +478,17 @@ export class MonsterSim {
       : [...players].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const playerById = new Map<string, MonsterPlayerTarget>();
     const alivePlayers: MonsterPlayerTarget[] = [];
-    for (const p of orderedPlayers) {
+    this.allPlayerGrid.clear();
+    this.alivePlayerGrid.clear();
+    for (let i = 0; i < orderedPlayers.length; i++) {
+      const p = orderedPlayers[i];
       playerById.set(p.id, p);
-      if (p.alive) alivePlayers.push(p);
+      this.allPlayerGrid.insert(p, p.x, p.z, i);
+      if (p.alive) {
+        const aliveIdx = alivePlayers.length;
+        alivePlayers.push(p);
+        this.alivePlayerGrid.insert(p, p.x, p.z, aliveIdx);
+      }
     }
 
     // Fair round-robin spawn rotation across alive players so smaller player IDs never starve larger IDs
@@ -484,11 +496,20 @@ export class MonsterSim {
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0 && alivePlayers.length > 0) {
       this.spawnTimer = this.spawnConfig.spawnInterval;
+      this.monsterGrid.clear();
+      let globalAlive = 0;
+      for (let i = 0; i < this.monsters.length; i++) {
+        const m = this.monsters[i];
+        if (!m.alive) continue;
+        if (!m.summoned) globalAlive++;
+        this.monsterGrid.insert(m, m.x, m.z, i);
+      }
       const count = alivePlayers.length;
       const start = this.spawnStartCursor % count;
       for (let k = 0; k < count; k++) {
+        if (globalAlive >= this.spawnConfig.maxAliveGlobal) break;
         const anchor = alivePlayers[(start + k) % count];
-        this.trySpawn(anchor, alivePlayers, night, events);
+        globalAlive = this.trySpawn(anchor, alivePlayers, globalAlive, night, events);
       }
       this.spawnStartCursor = (start + 1) % count;
     }
@@ -499,8 +520,7 @@ export class MonsterSim {
       if (m.aiState === 'dead' && m.deadTime > this.spawnConfig.deathCleanupSeconds) {
         this.remove(m, events);
       } else if (!m.aggro && orderedPlayers.length > 0) {
-        const nearestDist = this.nearestDistanceToPlayers(m.x, m.z, orderedPlayers);
-        if (nearestDist > this.spawnConfig.despawnDist) {
+        if (!this.allPlayerGrid.hasWithinRadius(m.x, m.z, this.spawnConfig.despawnDist)) {
           this.remove(m, events);
         }
       }
@@ -654,25 +674,26 @@ export class MonsterSim {
   private trySpawn(
     anchor: MonsterPlayerTarget,
     alivePlayers: readonly MonsterPlayerTarget[],
+    globalAlive: number,
     night: boolean,
     events: MonsterSimEvent[],
-  ): void {
+  ): number {
     const region = getRegionAt(anchor.x, anchor.z, this.seed);
-    if (!region) return;
+    if (!region) return globalAlive;
     const { maxAlivePerPlayer, maxAliveGlobal, despawnDist, spawnMinDist, spawnMaxDist } = this.spawnConfig;
-    let globalAlive = 0;
+    if (globalAlive >= maxAliveGlobal) return globalAlive;
     let nearCount = 0;
     let hasNearbyBoss = false;
-    for (const m of this.monsters) {
+    const nearbyMonsters = this.monsterGrid.queryRadius(anchor.x, anchor.z, despawnDist + 1);
+    for (let i = 0; i < nearbyMonsters.length; i++) {
+      const m = nearbyMonsters[i];
       if (!m.alive) continue;
-      if (!m.summoned) globalAlive++;
       if (Math.hypot(m.x - anchor.x, m.z - anchor.z) <= despawnDist) {
         if (!m.summoned) nearCount++;
         if (m.isBoss) hasNearbyBoss = true;
       }
     }
-    if (globalAlive >= maxAliveGlobal) return;
-    if (nearCount >= maxAlivePerPlayer) return;
+    if (nearCount >= maxAlivePerPlayer) return globalAlive;
 
     const table = spawnTable(region, night).filter((s) => {
       const def = MONSTERS.get(s.monster)!;
@@ -685,7 +706,7 @@ export class MonsterSim {
       return !hasNearbyBoss;
     });
     const entry = pickWeighted(table, this.rand);
-    if (!entry) return;
+    if (!entry) return globalAlive;
     const def = MONSTERS.get(entry.monster)!;
 
     for (let attempt = 0; attempt < 8; attempt++) {
@@ -698,8 +719,7 @@ export class MonsterSim {
       if (!this.groundOk(def, x, z, true)) continue;
       // In multiplayer, avoid spawning right on top of another player.
       if (alivePlayers.length > 1) {
-        const nearest = this.nearestDistanceToPlayers(x, z, alivePlayers);
-        if (nearest < spawnMinDist * 0.95) continue;
+        if (this.alivePlayerGrid.hasWithinRadius(x, z, spawnMinDist * 0.95, true)) continue;
       }
       const pack = ++this.packCounter;
       const n =
@@ -711,31 +731,34 @@ export class MonsterSim {
         const ox = i === 0 ? 0 : (this.rand() - 0.5) * 8;
         const oz = i === 0 ? 0 : (this.rand() - 0.5) * 8;
         if (this.groundOk(def, x + ox, z + oz)) {
-          if (this.spawnOne(def, x + ox, z + oz, pack, false, false, undefined, events)) {
+          const spawned = this.spawnOne(def, x + ox, z + oz, pack, false, false, undefined, events);
+          if (spawned) {
+            this.monsterGrid.insert(spawned, spawned.x, spawned.z);
             globalAlive++;
           }
         }
       }
-      return;
+      return globalAlive;
     }
+    return globalAlive;
   }
 
   // --------------------------------------------------------------------------- targeting helpers
-
-  private nearestDistanceToPlayers(x: number, z: number, players: readonly MonsterPlayerTarget[]): number {
-    let best = Infinity;
-    for (const p of players) {
-      const d = Math.hypot(p.x - x, p.z - z);
-      if (d < best) best = d;
-    }
-    return best;
-  }
 
   private pickNearestAlivePlayer(
     x: number,
     z: number,
     alivePlayers: readonly MonsterPlayerTarget[],
+    maxDist = Infinity,
   ): { player: MonsterPlayerTarget; dist: number } | null {
+    if (alivePlayers.length === 0) return null;
+    if (Number.isFinite(maxDist)) {
+      const hit = this.alivePlayerGrid.nearestWithinRadius(x, z, maxDist, false);
+      return hit ? { player: hit.item, dist: hit.dist } : null;
+    }
+    // Check local spatial window first (covers 99%+ of active combat), fall back to full scan only if none nearby.
+    const local = this.alivePlayerGrid.nearestWithinRadius(x, z, 200, false);
+    if (local) return { player: local.item, dist: local.dist };
     let best: MonsterPlayerTarget | null = null;
     let bestDist = Infinity;
     for (const p of alivePlayers) {
@@ -761,7 +784,7 @@ export class MonsterSim {
         if (dist <= maxDist) return { player: cur, dist };
       }
     }
-    const nearest = this.pickNearestAlivePlayer(m.x, m.z, alivePlayers);
+    const nearest = this.pickNearestAlivePlayer(m.x, m.z, alivePlayers, maxDist);
     if (nearest && nearest.dist <= maxDist) {
       m.targetPlayerId = nearest.player.id;
       return nearest;
@@ -812,10 +835,10 @@ export class MonsterSim {
         this.syncY(m);
         return;
       case 'hidden': {
-        const nearest = this.pickNearestAlivePlayer(m.x, m.z, alivePlayers);
-        if (nearest && nearest.dist < m.def.detectRange * 0.6) {
+        const nearest = this.alivePlayerGrid.nearestWithinRadius(m.x, m.z, m.def.detectRange * 0.6, true);
+        if (nearest) {
           m.aggro = true;
-          this.provoke(m, nearest.player.id);
+          this.provoke(m, nearest.item.id);
           m.cooldowns.clear(); // ambush: first strike is ready immediately
         }
         this.syncY(m);
@@ -881,22 +904,19 @@ export class MonsterSim {
     return Math.max(0.5, m.def.speed) * (1 + m.buffSpeed);
   }
 
-  private updateIdle(m: MonsterState, dt: number, alivePlayers: readonly MonsterPlayerTarget[]): void {
+  private updateIdle(m: MonsterState, dt: number, _alivePlayers: readonly MonsterPlayerTarget[]): void {
     const b = m.def.behavior;
     if (b === 'Hung hăng' || b === 'Bầy đàn' || b === 'Canh giữ') {
-      let noticed: MonsterPlayerTarget | null = null;
-      let noticedDist = Infinity;
-      for (const p of alivePlayers) {
-        const dist = Math.hypot(p.x - m.x, p.z - m.z);
-        if (dist >= m.def.detectRange) continue;
-        if (b === 'Canh giữ' && Math.hypot(p.x - m.homeX, p.z - m.homeZ) >= m.def.detectRange * 1.5) continue;
-        if (dist < noticedDist) {
-          noticedDist = dist;
-          noticed = p;
-        }
-      }
+      const guardMax = m.def.detectRange * 1.5;
+      const noticed = this.alivePlayerGrid.nearestWithinRadius(
+        m.x,
+        m.z,
+        m.def.detectRange,
+        true,
+        b === 'Canh giữ' ? (p) => Math.hypot(p.x - m.homeX, p.z - m.homeZ) < guardMax : undefined,
+      );
       if (noticed) {
-        this.provoke(m, noticed.id);
+        this.provoke(m, noticed.item.id);
         return;
       }
     }
@@ -1148,7 +1168,8 @@ export class MonsterSim {
           arc,
           element: s.element,
         });
-        for (const p of alivePlayers) {
+        const meleePlayers = this.alivePlayerGrid.queryRadius(m.x, m.z, range + 3, true);
+        for (const p of meleePlayers) {
           if (isHit(this.attackOrigin(m), m.yaw, { range, arc }, this.playerBody(p))) {
             this.hitPlayer(m, s, p, this.damageOf(m, s, p), m.x, m.z, events);
           }
@@ -1183,7 +1204,8 @@ export class MonsterSim {
             arc,
             element: s.element,
           });
-          for (const p of alivePlayers) {
+          const conePlayers = this.alivePlayerGrid.queryRadius(m.x, m.z, s.range + m.radius + 3, true);
+          for (const p of conePlayers) {
             if (isHit(this.attackOrigin(m), m.yaw, { range: s.range + m.radius, arc }, this.playerBody(p))) {
               this.hitPlayer(m, s, p, this.damageOf(m, s, p), m.x, m.z, events);
             }
@@ -1208,7 +1230,9 @@ export class MonsterSim {
               element: s.element,
             });
             const areaH = s.range > 0 ? 0.5 : m.height;
-            for (const p of alivePlayers) {
+            const areaMaxR = r + (s.range > 0 ? 0 : m.radius) + 3;
+            const areaPlayers = this.alivePlayerGrid.queryRadius(cx, cz, areaMaxR, true);
+            for (const p of areaPlayers) {
               if (hitSet.has(p.id)) continue;
               if (
                 Math.hypot(p.x - cx, p.z - cz) <= r + p.radius + (s.range > 0 ? 0 : m.radius) &&
@@ -1292,7 +1316,7 @@ export class MonsterSim {
   private updateDash(
     m: MonsterState,
     dt: number,
-    alivePlayers: readonly MonsterPlayerTarget[],
+    _alivePlayers: readonly MonsterPlayerTarget[],
     events: MonsterSimEvent[],
   ): void {
     const s = m.skill ?? MONSTER_BASIC_ATTACK;
@@ -1300,7 +1324,8 @@ export class MonsterSim {
     m.moveSpeed = speed;
     this.moveBy(m, Math.sin(m.yaw) * speed * dt, Math.cos(m.yaw) * speed * dt);
     if (!m.hitDone) {
-      for (const p of alivePlayers) {
+      const dashPlayers = this.alivePlayerGrid.queryRadius(m.x, m.z, m.radius + 3, true);
+      for (const p of dashPlayers) {
         if (
           Math.hypot(p.x - m.x, p.z - m.z) < m.radius + p.radius + 0.8 &&
           verticalGap(m.y, m.height, p.y, p.height ?? DEFAULT_BODY_HEIGHT) <= MELEE_VERTICAL_REACH
@@ -1352,7 +1377,7 @@ export class MonsterSim {
 
   private updateProjectiles(
     dt: number,
-    alivePlayers: readonly MonsterPlayerTarget[],
+    _alivePlayers: readonly MonsterPlayerTarget[],
     events: MonsterSimEvent[],
   ): void {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
@@ -1363,9 +1388,10 @@ export class MonsterSim {
       p.left -= dt;
 
       // Check direct hit against alive players in deterministic ID order (pick nearest)
+      const nearPlayers = this.alivePlayerGrid.queryRadius(p.x, p.z, Math.max(2.5, p.splash + 2.5), true);
       let directHit: MonsterPlayerTarget | null = null;
       let bestDist = Infinity;
-      for (const target of alivePlayers) {
+      for (const target of nearPlayers) {
         const top = target.y + (target.height ?? DEFAULT_BODY_HEIGHT);
         const gapY = p.y < target.y ? target.y - p.y : p.y > top ? p.y - top : 0;
         const d3 = Math.hypot(Math.hypot(target.x - p.x, target.z - p.z), gapY);
@@ -1379,7 +1405,7 @@ export class MonsterSim {
       if (directHit || p.left <= 0 || isWorldSolid(p.x, p.y, p.z, this.seed)) {
         const fromX = p.x - p.dx;
         const fromZ = p.z - p.dz;
-        for (const target of alivePlayers) {
+        for (const target of nearPlayers) {
           const top = target.y + (target.height ?? DEFAULT_BODY_HEIGHT);
           const gapY = p.y < target.y ? target.y - p.y : p.y > top ? p.y - top : 0;
           const inSplash = p.splash > 0 && Math.hypot(Math.hypot(target.x - p.x, target.z - p.z), gapY) <= p.splash + target.radius;

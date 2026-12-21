@@ -187,6 +187,8 @@ export type SimCombatTarget = Damageable;
 export interface PlayerSimEnv {
   readonly colliders: HorizontalResolver | null;
   readonly targets: readonly SimCombatTarget[];
+  /** Optional spatial query returning targets within `radius` in canonical order (falls back to `targets`). */
+  queryTargets?: (x: number, z: number, radius: number) => readonly SimCombatTarget[];
   /** Element multiplier for a target (defaults to 1). */
   elementMult?: (targetId: string, element: string) => number;
   /** Optional world-collider probe for 3D projectile aim lock-on. */
@@ -519,10 +521,11 @@ export class PlayerSim implements Damageable {
 
   // --------------------------------------------------------------------------- aim helper
 
-  solveCastAim(range: number, env: Pick<PlayerSimEnv, 'targets' | 'colliderAt' | 'pvpEnabled'>): AimSolution {
+  solveCastAim(range: number, env: Pick<PlayerSimEnv, 'targets' | 'queryTargets' | 'colliderAt' | 'pvpEnabled'>): AimSolution {
     const yaw = this.camYaw + Math.PI;
     const pvpEnabled = env.pvpEnabled ?? DEFAULT_PVP_ENABLED;
-    const eligible = env.targets.filter((t) => canAttackTarget(this.id, this.kind, t, pvpEnabled));
+    const pool = env.queryTargets ? env.queryTargets(this.x, this.z, range + MUZZLE_FORWARD + 8) : env.targets;
+    const eligible = pool.filter((t) => canAttackTarget(this.id, this.kind, t, pvpEnabled));
     return solveAim(
       {
         x: this.x + Math.sin(yaw) * MUZZLE_FORWARD,
@@ -717,9 +720,10 @@ export class PlayerSim implements Damageable {
         this.resolveAttackHit(atk, env, events);
       }
       const pvpEnabled = env.pvpEnabled ?? DEFAULT_PVP_ENABLED;
+      const lungeTargets = env.queryTargets ? env.queryTargets(this.x, this.z, 1.15) : env.targets;
       if (
         this.attackTime < atk.hitTime &&
-        !env.targets.some(
+        !lungeTargets.some(
           (n) => canAttackTarget(this.id, this.kind, n, pvpEnabled) && Math.hypot(n.x - this.x, n.z - this.z) < 1.1,
         )
       ) {
@@ -836,9 +840,10 @@ export class PlayerSim implements Damageable {
     const camFwdX = -Math.sin(this.camYaw);
     const camFwdZ = -Math.cos(this.camYaw);
     const pvpEnabled = env.pvpEnabled ?? DEFAULT_PVP_ENABLED;
+    const assistPool = env.queryTargets ? env.queryTargets(this.x, this.z, 4.6) : env.targets;
     let best: SimCombatTarget | null = null;
     let bestScore = Infinity;
-    for (const n of env.targets) {
+    for (const n of assistPool) {
       if (!canAttackTarget(this.id, this.kind, n, pvpEnabled)) continue;
       const dx = n.x - this.x;
       const dz = n.z - this.z;
@@ -872,7 +877,8 @@ export class PlayerSim implements Damageable {
     const pStats = this.levelStats;
     const isFinisher = this.attackIdx === BASIC_COMBO.length - 1;
     const pvpEnabled = env.pvpEnabled ?? DEFAULT_PVP_ENABLED;
-    const eligible = env.targets.filter((t) => canAttackTarget(this.id, this.kind, t, pvpEnabled));
+    const hitPool = env.queryTargets ? env.queryTargets(this.x, this.z, atk.range + 8) : env.targets;
+    const eligible = hitPool.filter((t) => canAttackTarget(this.id, this.kind, t, pvpEnabled));
     const hits = findHits(origin, this.yaw, atk, eligible);
     for (const t of hits) {
       const target = t as SimCombatTarget;
