@@ -3,7 +3,23 @@
  * Run: npm run qa:spells
  */
 import assert from 'node:assert/strict';
-import { MANA, SPELL_BOOK, SpellCaster, spellDamage, stepProjectile, targetsInRadius, type CastEvent, type ProjectileState } from '../src/shared/spells.ts';
+import {
+  MANA,
+  MAX_SPELL_TIER,
+  MIN_SPELL_TIER,
+  SPELL_BOOK,
+  SPELL_POWER,
+  SPELL_TIER_SCALING,
+  SpellCaster,
+  spellCastTimeAtTier,
+  spellDamage,
+  spellManaCostAtTier,
+  stepProjectile,
+  targetsInRadius,
+  type CastEvent,
+  type ProjectileState,
+  type SpellDef,
+} from '../src/shared/spells.ts';
 import { isHit, type CombatTarget } from '../src/shared/combat.ts';
 
 let passed = 0;
@@ -141,6 +157,58 @@ test('Damage numbers (flat DEF 0 / 5 and percentage reduction 0.2)', () => {
   near(spellDamage(SPELL_BOOK.ma_luc_dan, 0), 14.4, 1e-9, 'Ma Lực Đạn unrounded');
   const tick = spellDamage(SPELL_BOOK.phun_lua, 0); // 24 × 1.5 × 0.12 = 4.32
   near(tick / 0.12, 36, 1e-6, 'Phun Lửa dps');
+});
+
+test('Spell tiers 1–10: damage and mana scale × tier per Excel, clamped to tierMin..tierMax', () => {
+  assert.equal(MIN_SPELL_TIER, 1);
+  assert.equal(MAX_SPELL_TIER, 10);
+  assert.equal(SPELL_TIER_SCALING.damageMult.length, 10);
+  assert.equal(SPELL_TIER_SCALING.manaMult.length, 10);
+
+  // Full 1..10 ranged spell: tier 1 vs tier 10
+  const ranged10: SpellDef = {
+    ...SPELL_BOOK.hoa_cau,
+    id: 'test_ranged_10',
+    tierMin: 1,
+    tierMax: 10,
+    manaCost: 10,
+    damageMult: 1.0,
+    castTime: 1.0,
+  };
+  assert.equal(spellManaCostAtTier(ranged10, 1), 10);
+  assert.equal(spellManaCostAtTier(ranged10, 10), 100);
+  assert.equal(spellDamage(ranged10, 0, 1, 0, 1), SPELL_POWER * 1);
+  assert.equal(spellDamage(ranged10, 0, 1, 0, 10), SPELL_POWER * 10);
+  near(spellCastTimeAtTier(ranged10, 1), 1.0, 1e-9, 'castTime at tier 1');
+  near(spellCastTimeAtTier(ranged10, 10), 1.0 * (1 + 0.25 * 9), 1e-9, 'castTime at tier 10');
+
+  // Hỏa Cầu (1–5): defaults to tierMin (1), clamps requests > 5 to tier 5
+  assert.equal(spellManaCostAtTier(SPELL_BOOK.hoa_cau), 8);
+  assert.equal(spellManaCostAtTier(SPELL_BOOK.hoa_cau, 5), 40);
+  assert.equal(spellManaCostAtTier(SPELL_BOOK.hoa_cau, 10), 40);
+  assert.equal(spellDamage(SPELL_BOOK.hoa_cau, 0, 1, 0, 5), 24 * 5);
+
+  // Fixed-tier spell (tierMin === tierMax) does NOT double-multiply mana or damage
+  const fixed5: SpellDef = {
+    ...SPELL_BOOK.hoa_cau,
+    id: 'test_fixed_5',
+    tierMin: 5,
+    tierMax: 5,
+    manaCost: 60,
+    damageMult: 16.0,
+    castTime: 5.0,
+  };
+  assert.equal(spellManaCostAtTier(fixed5, 5), 60);
+  assert.equal(spellDamage(fixed5, 0, 1, 0, 5), SPELL_POWER * 16.0);
+  assert.equal(spellCastTimeAtTier(fixed5, 5), 5.0);
+
+  // SpellCaster spends tier-scaled mana when casting Hỏa Cầu at tier 3
+  const c = new SpellCaster(['hoa_cau'], 100);
+  c.press(0, 3);
+  const evs = c.update(0);
+  assert.equal(evs[0].type, 'cast');
+  assert.equal((evs[0] as { tier: number }).tier, 3);
+  near(c.mana, 100 - 8 * 3, 1e-9, 'mana after tier-3 Hỏa Cầu');
 });
 
 const target = (x: number, z: number): CombatTarget => ({ id: 't', x, z, radius: 0.4, alive: true });

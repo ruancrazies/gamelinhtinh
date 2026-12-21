@@ -16,6 +16,7 @@ import {
   type CastEvent,
   type ProjectileState,
   type SpellDef,
+  type SpellTier,
 } from '@shared/spells';
 import { BASE_COMBAT_STATS, type PlayerLevelStats } from '@shared/leveling';
 import type { Combatant, CombatWorld } from './CombatWorld';
@@ -64,6 +65,7 @@ interface Flash {
 
 interface LiveProjectile {
   spell: SpellDef;
+  tier: SpellTier;
   state: ProjectileState;
   group: THREE.Group;
   mats: THREE.MeshBasicMaterial[];
@@ -235,7 +237,7 @@ export class SpellSystem {
     this.lastCasterPos.set(ctx.x, ctx.y, ctx.z);
     switch (ev.type) {
       case 'cast':
-        if (ev.spell.projectile) this.spawnProjectile(ev.spell, ctx);
+        if (ev.spell.projectile) this.spawnProjectile(ev.spell, ev.tier, ctx);
         break;
       case 'holdStart':
         if (ev.spell.form === 'stream') {
@@ -246,7 +248,7 @@ export class SpellSystem {
         }
         break;
       case 'holdTick':
-        if (ev.spell.stream) this.streamTick(ev.spell, ctx);
+        if (ev.spell.stream) this.streamTick(ev.spell, ev.tier, ctx);
         break;
       case 'holdEnd':
         if (ev.spell.form === 'stream') {
@@ -285,9 +287,10 @@ export class SpellSystem {
   // Damage helpers
   // -------------------------------------------------------------------------------------------
 
-  private damageNpc(npc: Combatant, spell: SpellDef, mult: number, dirX: number, dirZ: number, knockMult: number): void {
+  private damageNpc(npc: Combatant, spell: SpellDef, tier: SpellTier, mult: number, dirX: number, dirZ: number, knockMult: number): void {
     const attacker = this.attackerStats();
     const hit = computeSpellDamage(spell, attacker.atk, {
+      tier,
       mult,
       elementMult: this.npcs.elementMult(npc, spell.element),
       targetDef: npc.defense,
@@ -421,7 +424,7 @@ export class SpellSystem {
   // Projectiles (Hỏa Cầu, Ma Lực Đạn)
   // -------------------------------------------------------------------------------------------
 
-  private spawnProjectile(spell: SpellDef, ctx: CastContext): void {
+  private spawnProjectile(spell: SpellDef, tier: SpellTier, ctx: CastContext): void {
     const def = spell.projectile!;
     // Leaves the hand along the solved 3D aim (towards a locked target, or the look direction)
     const fx = Math.sin(ctx.yaw);
@@ -475,7 +478,7 @@ export class SpellSystem {
     }
     group.position.set(state.x, y, state.z);
     this.group.add(group);
-    this.projectiles.push({ spell, state, group, mats, trailAcc: 0 });
+    this.projectiles.push({ spell, tier, state, group, mats, trailAcc: 0 });
 
     // Muzzle burst.
     const [hot, cold] = this.palette(spell);
@@ -546,7 +549,7 @@ export class SpellSystem {
 
     let hitAny = false;
     if (direct) {
-      this.damageNpc(direct, spell, 1, state.dirX, state.dirZ, 1);
+      this.damageNpc(direct, spell, p.tier, 1, state.dirX, state.dirZ, 1);
       hitAny = true;
     }
     if (def.splashRadius > 0) {
@@ -563,7 +566,7 @@ export class SpellSystem {
           dx /= d;
           dz /= d;
         }
-        this.damageNpc(npc, spell, def.splashMult, dx, dz, 0.6);
+        this.damageNpc(npc, spell, p.tier, def.splashMult, dx, dz, 0.6);
         hitAny = true;
       }
       // Explosion still shakes & sparks when hitting ground / walls with no targets inside
@@ -605,7 +608,7 @@ export class SpellSystem {
   // Flame stream (Phun Lửa)
   // -------------------------------------------------------------------------------------------
 
-  private streamTick(spell: SpellDef, ctx: CastContext): void {
+  private streamTick(spell: SpellDef, tier: SpellTier, ctx: CastContext): void {
     const st = spell.stream!;
     this.pulseTimer += st.tickInterval;
     const pulse = this.pulseTimer >= st.pulseInterval;
@@ -622,6 +625,7 @@ export class SpellSystem {
       const d = Math.hypot(dx, dz) || 1;
       const attacker = this.attackerStats();
       const hit = computeSpellDamage(spell, attacker.atk, {
+        tier,
         elementMult: this.npcs.elementMult(npc, spell.element),
         targetDef: npc.defense,
         armorPenetration: attacker.armorPenetration,

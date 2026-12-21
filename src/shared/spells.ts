@@ -19,6 +19,24 @@ export type SpellForm = 'orb' | 'bolt' | 'stream' | 'utility';
 export type SpellActivation = 'instant' | 'hold';
 export type SpellGroup = 'projectile' | 'basic_control' | 'small_scale';
 
+/** GDD Ch.1 "Bậc ma pháp": spell power scale 1..10 (separate from monster Cấp Bậc tiers). */
+export const MIN_SPELL_TIER = 1;
+export const MAX_SPELL_TIER = 10;
+export type SpellTier = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+
+/**
+ * Centralized spell tier scaling config (GDD Ch.1 + Excel "Các loại ma pháp").
+ * Linear (× tier) per Excel; adjust these tables to change the curve globally later.
+ */
+export const SPELL_TIER_SCALING = {
+  /** Damage multiplier for tiers 1..10 (index 0 = tier 1). Excel: × bậc. */
+  damageMult: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as readonly number[],
+  /** Mana multiplier for tiers 1..10 (index 0 = tier 1). Excel: × bậc. */
+  manaMult: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as readonly number[],
+  /** Default cast-time step per tier above tierMin. Excel: +25% / bậc. */
+  defaultCastTimeStep: 0.25,
+} as const;
+
 export interface ProjectileDef {
   /** m/s */
   speed: number;
@@ -51,27 +69,39 @@ export interface BurnDef {
 export interface SpellDef {
   id: string;
   name: string;
-  /** GDD tier 1..5 (designer-assigned for built-in spells). */
-  tier: 1 | 2 | 3 | 4 | 5;
+  /** Lowest spell tier this spell can be cast at (1..10). Also the default tier until tier-selection UI exists. */
+  tierMin: SpellTier;
+  /** Highest spell tier this spell can be cast at (1..10). Equal to `tierMin` for fixed-tier spells. */
+  tierMax: SpellTier;
+  /**
+   * Whether `manaCost` / `manaPerSecond` / `damageMult` scale with `SPELL_TIER_SCALING`.
+   * Defaults to `tierMax > tierMin`: ranged spells in Excel store per-tier base values ("× bậc"),
+   * whereas fixed-tier spells store their final tier total directly (no double scaling).
+   */
+  scalesByTier?: boolean;
   /** `pure` = năng lượng thuần, không thuộc hệ nào. */
   element: ElementType | 'pure';
   group: SpellGroup;
   form: SpellForm;
   activation: SpellActivation;
-  /** Mana spent when an instant spell is actually fired. */
+  /** Base mana spent when fired (scaled by tier for ranged spells). */
   manaCost: number;
-  /** Mana drained per second while a hold spell is active. */
+  /** Base mana drained per second while a hold spell is active (scaled by tier for ranged spells). */
   manaPerSecond: number;
   /** A hold spell needs at least this much mana to start. */
   minManaToStart: number;
   /** Seconds before the slot can be used again (starts when the cast ends). */
   cooldown: number;
-  /** Multiplier on SPELL_POWER. For streams it is "per second". */
+  /** Base cast duration in seconds at `tierMin` (0 for instant/hold spells). */
+  castTime: number;
+  /** Fractional cast-time increase per tier above `tierMin` (defaults to `SPELL_TIER_SCALING.defaultCastTimeStep`). */
+  castTimeTierStep?: number;
+  /** Base multiplier on ATK (scaled by tier for ranged spells). For streams it is "per second". */
   damageMult: number;
   reaction: HitReaction;
   /** Horizontal push on the target (m/s impulse). */
   knockback: number;
-  /** Movement speed multiplier while the spell is being cast (1 = unrestricted). */
+  /** Movement speed multiplier while the spell is being cast/held (1 = unrestricted). */
   moveScale: number;
   projectile?: ProjectileDef;
   stream?: StreamDef;
@@ -98,7 +128,8 @@ export const SPELL_BOOK: Readonly<Record<string, SpellDef>> = {
   hoa_cau: {
     id: 'hoa_cau',
     name: 'Hỏa Cầu',
-    tier: 1,
+    tierMin: 1,
+    tierMax: 5,
     element: 'Hoa',
     group: 'projectile',
     form: 'orb',
@@ -107,6 +138,7 @@ export const SPELL_BOOK: Readonly<Record<string, SpellDef>> = {
     manaPerSecond: 0,
     minManaToStart: 0,
     cooldown: 0.7,
+    castTime: 0,
     damageMult: 1.0,
     reaction: 'flinch',
     knockback: 3.5,
@@ -119,7 +151,8 @@ export const SPELL_BOOK: Readonly<Record<string, SpellDef>> = {
   ma_luc_dan: {
     id: 'ma_luc_dan',
     name: 'Ma Lực Đạn',
-    tier: 1,
+    tierMin: 1,
+    tierMax: 1,
     element: 'pure',
     group: 'projectile',
     form: 'bolt',
@@ -128,6 +161,7 @@ export const SPELL_BOOK: Readonly<Record<string, SpellDef>> = {
     manaPerSecond: 0,
     minManaToStart: 0,
     cooldown: 0.35,
+    castTime: 0,
     damageMult: 0.6,
     reaction: 'flinch',
     knockback: 2,
@@ -141,7 +175,8 @@ export const SPELL_BOOK: Readonly<Record<string, SpellDef>> = {
   dom_lua: {
     id: 'dom_lua',
     name: 'Đốm Lửa',
-    tier: 1,
+    tierMin: 1,
+    tierMax: 1,
     element: 'Hoa',
     group: 'basic_control',
     form: 'utility',
@@ -150,6 +185,7 @@ export const SPELL_BOOK: Readonly<Record<string, SpellDef>> = {
     manaPerSecond: 0,
     minManaToStart: 0,
     cooldown: 0,
+    castTime: 0,
     damageMult: 0,
     reaction: 'flinch',
     knockback: 0,
@@ -162,7 +198,8 @@ export const SPELL_BOOK: Readonly<Record<string, SpellDef>> = {
   phun_lua: {
     id: 'phun_lua',
     name: 'Phun Lửa',
-    tier: 1,
+    tierMin: 1,
+    tierMax: 1,
     element: 'Hoa',
     group: 'small_scale',
     form: 'stream',
@@ -171,6 +208,7 @@ export const SPELL_BOOK: Readonly<Record<string, SpellDef>> = {
     manaPerSecond: 14,
     minManaToStart: 5,
     cooldown: 0.5,
+    castTime: 0,
     damageMult: 1.5, // per second
     reaction: 'flinch',
     knockback: 1.6,
@@ -188,7 +226,70 @@ export const DEFAULT_LOADOUT: readonly (string | null)[] = ['hoa_cau', 'ma_luc_d
 /** Keyboard codes of the 5 spell slots (GDD Ch.4 "Điều khiển"). */
 export const SPELL_KEYS: readonly string[] = ['KeyQ', 'KeyE', 'KeyR', 'KeyT', 'KeyF'];
 
+/** Clamps a requested spell tier into [1..10] and (if `spell` is given) into [spell.tierMin..spell.tierMax]. */
+export function clampSpellTier(tier: number, spell?: Pick<SpellDef, 'tierMin' | 'tierMax'>): SpellTier {
+  const lo = spell ? Math.max(MIN_SPELL_TIER, spell.tierMin) : MIN_SPELL_TIER;
+  const hi = spell ? Math.min(MAX_SPELL_TIER, Math.max(lo, spell.tierMax)) : MAX_SPELL_TIER;
+  const floored = Number.isFinite(tier) ? Math.floor(tier) : lo;
+  return Math.max(lo, Math.min(hi, floored)) as SpellTier;
+}
+
+/** Damage scaling factor for a spell tier (1..10) from `SPELL_TIER_SCALING`. */
+export function spellTierDamageMult(tier: SpellTier): number {
+  return SPELL_TIER_SCALING.damageMult[clampSpellTier(tier) - 1];
+}
+
+/** Mana scaling factor for a spell tier (1..10) from `SPELL_TIER_SCALING`. */
+export function spellTierManaMult(tier: SpellTier): number {
+  return SPELL_TIER_SCALING.manaMult[clampSpellTier(tier) - 1];
+}
+
+/** True when a spell multiplies its base damage & mana by `SPELL_TIER_SCALING` (ranged spells in Excel). */
+export function spellScalesByTier(spell: Pick<SpellDef, 'tierMin' | 'tierMax' | 'scalesByTier'>): boolean {
+  return spell.scalesByTier ?? spell.tierMax > spell.tierMin;
+}
+
+/** Effective damage multiplier (fraction of ATK) of `spell` at `tier` (defaults to `spell.tierMin`). */
+export function spellDamageMultAtTier(
+  spell: Pick<SpellDef, 'tierMin' | 'tierMax' | 'scalesByTier' | 'damageMult'>,
+  tier?: number,
+): number {
+  const t = clampSpellTier(tier ?? spell.tierMin, spell);
+  return spellScalesByTier(spell) ? spell.damageMult * spellTierDamageMult(t) : spell.damageMult;
+}
+
+/** Effective mana cost of `spell` when fired at `tier` (defaults to `spell.tierMin`). */
+export function spellManaCostAtTier(
+  spell: Pick<SpellDef, 'tierMin' | 'tierMax' | 'scalesByTier' | 'manaCost'>,
+  tier?: number,
+): number {
+  const t = clampSpellTier(tier ?? spell.tierMin, spell);
+  return spellScalesByTier(spell) ? spell.manaCost * spellTierManaMult(t) : spell.manaCost;
+}
+
+/** Effective mana drain per second of a hold spell at `tier` (defaults to `spell.tierMin`). */
+export function spellManaPerSecondAtTier(
+  spell: Pick<SpellDef, 'tierMin' | 'tierMax' | 'scalesByTier' | 'manaPerSecond'>,
+  tier?: number,
+): number {
+  const t = clampSpellTier(tier ?? spell.tierMin, spell);
+  return spellScalesByTier(spell) ? spell.manaPerSecond * spellTierManaMult(t) : spell.manaPerSecond;
+}
+
+/** Effective cast time (s) of `spell` at `tier` (defaults to `spell.tierMin`). Excel: base × (1 + step × (tier − tierMin)). */
+export function spellCastTimeAtTier(
+  spell: Pick<SpellDef, 'tierMin' | 'tierMax' | 'castTime' | 'castTimeTierStep'>,
+  tier?: number,
+): number {
+  if (spell.castTime <= 0) return 0;
+  const t = clampSpellTier(tier ?? spell.tierMin, spell);
+  const step = spell.castTimeTierStep ?? SPELL_TIER_SCALING.defaultCastTimeStep;
+  return spell.castTime * (1 + step * Math.max(0, t - spell.tierMin));
+}
+
 export interface SpellDamageOptions {
+  /** Spell tier to evaluate (clamped to spell.tierMin..spell.tierMax; defaults to spell.tierMin). */
+  tier?: number;
   /** Target flat DEF stat (0 = no defense). */
   targetDef?: number;
   /** Attacker armor penetration 0..1. */
@@ -215,7 +316,7 @@ export interface SpellDamageOptions {
 export function computeSpellDamage(spell: SpellDef, attack: number, opts: SpellDamageOptions = {}): DamageOutput {
   const tickScale = spell.stream ? spell.stream.tickInterval : 1;
   return computeDamage({
-    base: attack * spell.damageMult * spell.tier * tickScale * (opts.mult ?? 1),
+    base: attack * spellDamageMultAtTier(spell, opts.tier) * tickScale * (opts.mult ?? 1),
     bonuses: opts.bonuses,
     elementMult: opts.elementMult,
     targetDef: opts.targetDef,
@@ -229,13 +330,13 @@ export function computeSpellDamage(spell: SpellDef, attack: number, opts: SpellD
 }
 
 /** Damage amount of a single hit/tick of `spell` at default SPELL_POWER against flat `targetDef`. */
-export function spellDamage(spell: SpellDef, targetDef = 0, mult = 1, reduction = 0): number {
-  return spellDamageAtAttack(spell, SPELL_POWER, targetDef, mult, reduction);
+export function spellDamage(spell: SpellDef, targetDef = 0, mult = 1, reduction = 0, tier?: number): number {
+  return spellDamageAtAttack(spell, SPELL_POWER, targetDef, mult, reduction, tier);
 }
 
 /** Damage amount of a single hit/tick of `spell` at given `attack` against flat `targetDef`. */
-export function spellDamageAtAttack(spell: SpellDef, attack: number, targetDef = 0, mult = 1, reduction = 0): number {
-  return computeSpellDamage(spell, attack, { targetDef, mult, reduction }).amount;
+export function spellDamageAtAttack(spell: SpellDef, attack: number, targetDef = 0, mult = 1, reduction = 0, tier?: number): number {
+  return computeSpellDamage(spell, attack, { targetDef, mult, reduction, tier }).amount;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -245,10 +346,10 @@ export function spellDamageAtAttack(spell: SpellDef, attack: number, targetDef =
 export type CastFailReason = 'empty' | 'cooldown' | 'no_mana' | 'busy';
 
 export type CastEvent =
-  | { type: 'cast'; slot: number; spell: SpellDef }
-  | { type: 'holdStart'; slot: number; spell: SpellDef }
-  | { type: 'holdTick'; slot: number; spell: SpellDef }
-  | { type: 'holdEnd'; slot: number; spell: SpellDef; reason: 'released' | 'no_mana' | 'interrupted' }
+  | { type: 'cast'; slot: number; spell: SpellDef; tier: SpellTier }
+  | { type: 'holdStart'; slot: number; spell: SpellDef; tier: SpellTier }
+  | { type: 'holdTick'; slot: number; spell: SpellDef; tier: SpellTier }
+  | { type: 'holdEnd'; slot: number; spell: SpellDef; tier: SpellTier; reason: 'released' | 'no_mana' | 'interrupted' }
   | { type: 'fail'; slot: number; spell: SpellDef | null; reason: CastFailReason };
 
 export class SpellCaster {
@@ -258,10 +359,10 @@ export class SpellCaster {
 
   private readonly cooldowns: number[];
   private cooldownReduction = 0;
-  // TODO(castSpeed): Tier-1 spells currently only support 'instant' and 'hold' activations with no
-  // cast/wind-up duration. Wire PlayerLevelStats.castSpeed here once spells gain a cast-time phase.
+  // TODO(castSpeed): Wire castSpeed in Commit 3 when 'cast' activation is implemented.
   private manaDelay = 0;
   private held = -1;
+  private heldTier: SpellTier = 1;
   private tickAcc = 0;
   private events: CastEvent[] = [];
 
@@ -304,35 +405,38 @@ export class SpellCaster {
     return Math.min(1, (this.cooldowns[slot] ?? 0) / cd);
   }
 
-  /** Whether pressing `slot` right now would start a cast. */
-  check(slot: number): 'ok' | CastFailReason {
+  /** Whether pressing `slot` at `tier` (default `spell.tierMin`) right now would start a cast. */
+  check(slot: number, tier?: number): 'ok' | CastFailReason {
     const spell = this.slots[slot];
     if (!spell) return 'empty';
     if (this.held >= 0) return 'busy';
     if (this.cooldowns[slot] > 0) return 'cooldown';
-    if (spell.activation === 'instant' && this.mana < spell.manaCost) return 'no_mana';
-    if (spell.activation === 'hold' && spell.manaPerSecond > 0 && this.mana < spell.minManaToStart) return 'no_mana';
+    if (spell.activation === 'instant' && this.mana < spellManaCostAtTier(spell, tier)) return 'no_mana';
+    if (spell.activation === 'hold' && spellManaPerSecondAtTier(spell, tier) > 0 && this.mana < spell.minManaToStart) return 'no_mana';
     return 'ok';
   }
 
-  press(slot: number): void {
+  press(slot: number, tier?: number): void {
     const spell = this.slots[slot] ?? null;
-    const status = this.check(slot);
+    const status = this.check(slot, tier);
     if (status !== 'ok') {
       this.events.push({ type: 'fail', slot, spell, reason: status });
       return;
     }
     const s = spell as SpellDef;
+    const resolvedTier = clampSpellTier(tier ?? s.tierMin, s);
     if (s.activation === 'instant') {
       // GDD: mana is only spent once the spell is actually fired.
-      this.mana -= s.manaCost;
-      if (s.manaCost > 0) this.manaDelay = MANA.regenDelay;
+      const cost = spellManaCostAtTier(s, resolvedTier);
+      this.mana -= cost;
+      if (cost > 0) this.manaDelay = MANA.regenDelay;
       this.cooldowns[slot] = this.effectiveCooldown(s);
-      this.events.push({ type: 'cast', slot, spell: s });
+      this.events.push({ type: 'cast', slot, spell: s, tier: resolvedTier });
     } else {
       this.held = slot;
+      this.heldTier = resolvedTier;
       this.tickAcc = 0;
-      this.events.push({ type: 'holdStart', slot, spell: s });
+      this.events.push({ type: 'holdStart', slot, spell: s, tier: resolvedTier });
     }
   }
 
@@ -358,10 +462,11 @@ export class SpellCaster {
 
   private endHold(reason: 'released' | 'no_mana' | 'interrupted'): void {
     const slot = this.held;
+    const tier = this.heldTier;
     const spell = this.slots[slot] as SpellDef;
     this.held = -1;
     this.cooldowns[slot] = this.effectiveCooldown(spell);
-    this.events.push({ type: 'holdEnd', slot, spell, reason });
+    this.events.push({ type: 'holdEnd', slot, spell, tier, reason });
   }
 
   /** Advances cooldowns, mana drain/regen and hold ticks. Returns the events since the last call. */
@@ -371,17 +476,18 @@ export class SpellCaster {
     }
 
     const spell = this.activeSpell;
-    const draining = spell !== null && spell.manaPerSecond > 0;
+    const mps = spell ? spellManaPerSecondAtTier(spell, this.heldTier) : 0;
+    const draining = spell !== null && mps > 0;
     if (spell && draining) {
       // Only pay for the time we can afford so ticks never out-damage the mana spent.
-      const paidDt = Math.min(dt, this.mana / spell.manaPerSecond);
-      this.mana = Math.max(0, this.mana - spell.manaPerSecond * paidDt);
+      const paidDt = Math.min(dt, this.mana / mps);
+      this.mana = Math.max(0, this.mana - mps * paidDt);
       this.manaDelay = MANA.regenDelay;
       this.tickAcc += paidDt;
       const interval = spell.stream?.tickInterval ?? 0.25;
       while (this.tickAcc >= interval) {
         this.tickAcc -= interval;
-        this.events.push({ type: 'holdTick', slot: this.held, spell });
+        this.events.push({ type: 'holdTick', slot: this.held, spell, tier: this.heldTier });
       }
       if (this.mana <= 0.0001) {
         this.mana = 0;

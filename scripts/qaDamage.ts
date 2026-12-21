@@ -12,7 +12,7 @@ import {
   STAT_TREE_CAPS,
   statsAtLevel,
 } from '../src/shared/leveling.ts';
-import { computeSpellDamage, SPELL_BOOK, SpellCaster, spellDamage } from '../src/shared/spells.ts';
+import { computeSpellDamage, SPELL_BOOK, SpellCaster, spellDamage, spellDamageMultAtTier } from '../src/shared/spells.ts';
 
 let passed = 0;
 function test(name: string, fn: () => void): void {
@@ -175,8 +175,8 @@ test('Default new stats preserve existing results when monster DEF = 0', () => {
     assert.equal(withNewStats.isCrit, false);
   }
 
-  // Spell damage at DEF = 0 matches attack * damageMult * tier
-  near(spellDamage(SPELL_BOOK.hoa_cau, 0), s1.atk * SPELL_BOOK.hoa_cau.damageMult * SPELL_BOOK.hoa_cau.tier, 1e-9);
+  // Spell damage at DEF = 0 matches attack * tier-scaled damageMult
+  near(spellDamage(SPELL_BOOK.hoa_cau, 0), s1.atk * spellDamageMultAtTier(SPELL_BOOK.hoa_cau, 1), 1e-9);
   near(
     computeSpellDamage(SPELL_BOOK.hoa_cau, s1.atk, {
       targetDef: 0,
