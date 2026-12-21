@@ -211,6 +211,88 @@ test('Spell tiers 1–10: damage and mana scale × tier per Excel, clamped to ti
   near(c.mana, 100 - 8 * 3, 1e-9, 'mana after tier-3 Hỏa Cầu');
 });
 
+test('Lưu Tinh Hỏa (cast): full chant then release fires, spends mana only on release, starts cooldown', () => {
+  const c = new SpellCaster(['luu_tinh_hoa'], 100);
+  assert.equal(SPELL_BOOK.luu_tinh_hoa.activation, 'cast');
+  assert.equal(SPELL_BOOK.luu_tinh_hoa.moveScale, 0.2);
+  c.press(0);
+  const startEvs = c.update(0);
+  assert.equal(count(startEvs, 'castStart'), 1);
+  assert.equal(c.isChanting, true);
+  assert.equal(c.castReady, false);
+  // Mana is NOT spent while chanting
+  assert.equal(c.mana, 100);
+  assert.equal(c.cooldownLeft(0), 0);
+
+  // Advance half-way (0.8s < 1.6s): still chanting, not ready
+  run(c, 0.8);
+  assert.equal(c.isChanting, true);
+  assert.equal(c.castReady, false);
+  assert.equal(c.mana, 100);
+
+  // Advance past full cast time (total ~1.7s): becomes ready but waits for release (no auto-fire)
+  const readyEvs = run(c, 0.9);
+  assert.equal(count(readyEvs, 'castReady'), 1);
+  assert.equal(count(readyEvs, 'cast'), 0);
+  assert.equal(c.castReady, true);
+  assert.equal(c.mana, 100);
+
+  // Release fires the spell, spends tier-3 mana (12 * 3 = 36), and starts 16s cooldown
+  c.release(0);
+  const fireEvs = c.update(0);
+  assert.equal(count(fireEvs, 'cast'), 1);
+  assert.equal((fireEvs[0] as { tier: number }).tier, 3);
+  assert.equal(c.isChanting, false);
+  near(c.mana, 100 - 36, 1e-9, 'mana spent on release');
+  near(c.cooldownLeft(0), SPELL_BOOK.luu_tinh_hoa.cooldown, 1e-9, 'cooldown after cast');
+});
+
+test('Cast spell: releasing early cancels with 0 mana lost and 0 cooldown', () => {
+  const c = new SpellCaster(['luu_tinh_hoa'], 100);
+  c.press(0);
+  run(c, 0.7);
+  c.release(0);
+  const evs = c.update(0);
+  const cancel = evs.find((e) => e.type === 'castCancel') as { reason: string } | undefined;
+  assert.equal(cancel?.reason, 'released_early');
+  assert.equal(count(evs, 'cast'), 0);
+  assert.equal(c.isChanting, false);
+  assert.equal(c.mana, 100);
+  assert.equal(c.cooldownLeft(0), 0);
+});
+
+test('Cast spell: interrupt (hit/stun) cancels chant with 0 mana lost and 0 cooldown', () => {
+  const c = new SpellCaster(['luu_tinh_hoa'], 100);
+  c.press(0);
+  run(c, 1.0);
+  c.interrupt();
+  const evs = c.update(0);
+  const cancel = evs.find((e) => e.type === 'castCancel') as { reason: string } | undefined;
+  assert.equal(cancel?.reason, 'interrupted');
+  assert.equal(count(evs, 'cast'), 0);
+  assert.equal(c.isChanting, false);
+  assert.equal(c.mana, 100);
+  assert.equal(c.cooldownLeft(0), 0);
+});
+
+test('Cast spell: not enough mana blocks starting the chant; castSpeed shortens cast time', () => {
+  const low = new SpellCaster(['luu_tinh_hoa'], 100);
+  low.mana = 35; // needs 12 * 3 = 36 MP at tier 3
+  assert.equal(low.check(0), 'no_mana');
+  low.press(0);
+  const evs = low.update(0);
+  assert.equal((evs[0] as { reason: string }).reason, 'no_mana');
+  assert.equal(low.isChanting, false);
+  assert.equal(low.mana, 35);
+
+  const fast = new SpellCaster(['luu_tinh_hoa'], 100);
+  fast.setCastSpeed(1.25); // 1.6 / 1.25 = 1.28s
+  fast.press(0);
+  near(fast.castDuration, 1.28, 1e-9, 'castSpeed shortens castDuration');
+  run(fast, 1.3);
+  assert.equal(fast.castReady, true);
+});
+
 const target = (x: number, z: number): CombatTarget => ({ id: 't', x, z, radius: 0.4, alive: true });
 const proj = (speed: number, range: number, radius: number): ProjectileState => ({ x: 0, z: 0, dirX: 0, dirZ: 1, speed, traveled: 0, range, radius });
 

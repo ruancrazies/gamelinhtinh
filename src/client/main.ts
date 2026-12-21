@@ -43,7 +43,7 @@ import { PlayerController } from './game/PlayerController';
 import { SuisuiAvatar } from './game/SuisuiAvatar';
 import { PlayerProgressStorage } from './game/PlayerProgressStorage';
 import { expLevelModifier } from '@shared/leveling';
-import { SPELL_KEYS } from '@shared/spells';
+import { SPELL_KEYS, spellManaCostAtTier } from '@shared/spells';
 import { REGIONS, RACE_START_REGION, type RegionId } from '@shared/regions';
 import { regionCenter } from '@shared/worldGrid';
 import { SEA_LEVEL, getMacroRegionAt, getRegionAt } from '@shared/worldTerrain';
@@ -475,6 +475,7 @@ function setCameraMode(mode: CameraMode): void {
   vitalsBox.style.display = mode === 'play' ? 'flex' : 'none';
   progressHud.setVisible(mode === 'play');
   slotsBox.style.display = mode === 'play' ? 'flex' : 'none';
+  if (mode !== 'play') castBarWrap.style.display = 'none';
   shotWrap.style.display = mode === 'play' ? 'none' : 'inline-flex';
   animPreview.style.display = mode === 'play' ? 'none' : 'inline-block';
   if (mode !== 'play') player.releaseAllSpells();
@@ -873,6 +874,21 @@ const slotEls: SlotEl[] = SPELL_KEYS.map((code) => {
   return { box, name, cd };
 });
 appEl.appendChild(slotsBox);
+
+// Simple cast bar for 'cast'-activation spells (GDD Ch.4 "Niệm chú")
+const castBarWrap = document.createElement('div');
+castBarWrap.style.cssText =
+  'position:fixed;bottom:124px;left:50%;transform:translateX(-50%);width:240px;display:none;flex-direction:column;gap:3px;z-index:21;pointer-events:none;font-family:"Segoe UI",system-ui,sans-serif;color:#fff;';
+const castBarLabel = document.createElement('div');
+castBarLabel.style.cssText = 'font:700 11px system-ui;text-align:center;text-shadow:0 1px 3px #000;';
+const castBarTrack = document.createElement('div');
+castBarTrack.style.cssText =
+  'height:10px;background:rgba(12,16,32,0.82);border:1px solid rgba(255,255,255,0.3);border-radius:5px;overflow:hidden;';
+const castBarFill = document.createElement('div');
+castBarFill.style.cssText = 'height:100%;width:0%;background:#ff8a2a;';
+castBarTrack.appendChild(castBarFill);
+castBarWrap.append(castBarLabel, castBarTrack);
+appEl.appendChild(castBarWrap);
 
 const playHint = document.createElement('div');
 playHint.style.cssText =
@@ -1799,13 +1815,24 @@ function animate(): void {
       if (el.name.textContent !== label) el.name.textContent = label;
       el.cd.style.height = `${caster.cooldownFraction(i) * 100}%`;
       const active = caster.castingSlot === i;
-      const noMana = !!sp && sp.activation === 'instant' && caster.mana < sp.manaCost;
-      el.box.style.borderColor = active ? '#ffb347' : 'rgba(255,255,255,0.25)';
+      const noMana = !!sp && (sp.activation === 'instant' || sp.activation === 'cast') && caster.mana < spellManaCostAtTier(sp);
+      el.box.style.borderColor = active ? (caster.castReady ? '#6dff9b' : '#ffb347') : 'rgba(255,255,255,0.25)';
       el.box.style.opacity = sp ? (noMana ? '0.45' : '1') : '0.4';
     });
+    const chanting = caster.chantingSpell;
+    if (chanting) {
+      castBarWrap.style.display = 'flex';
+      castBarFill.style.width = `${caster.castProgress * 100}%`;
+      castBarFill.style.background = caster.castReady ? '#6dff9b' : '#ff8a2a';
+      castBarLabel.textContent = caster.castReady
+        ? `${chanting.name} — Thả phím để phóng`
+        : `${chanting.name} (${caster.castTimeLeft.toFixed(1)}s)`;
+    } else {
+      castBarWrap.style.display = 'none';
+    }
     const locked = document.pointerLockElement === renderer.domElement;
     playHint.textContent = locked
-      ? 'WASD: Di chuyển | Shift: Chạy | Space: Nhảy | Chuột trái / J: Đánh (3 đòn) | Chuột phải / K: Né | Q E R T: Chiêu (giữ R để phun, giữ T để thắp lửa) | Lăn chuột: Zoom | I: Túi đồ | H: Debug | P: Thoát | Esc: Nhả chuột'
+      ? 'WASD: Di chuyển | Shift: Chạy | Space: Nhảy | Chuột trái / J: Đánh (3 đòn) | Chuột phải / K: Né | Q E R T F: Chiêu (giữ R phun, giữ T thắp lửa, giữ F niệm rồi thả) | Lăn chuột: Zoom | I: Túi đồ | H: Debug | P: Thoát | Esc: Nhả chuột'
       : 'Click vào màn hình để khóa chuột và điều khiển camera | P: Thoát chế độ chơi';
   }
   hudStats.textContent =

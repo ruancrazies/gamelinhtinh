@@ -16,8 +16,8 @@ import type { ElementType } from './types.ts';
 import { GAME_DATA } from './gameData.ts';
 
 export type SpellForm = 'orb' | 'bolt' | 'stream' | 'utility';
-export type SpellActivation = 'instant' | 'hold';
-export type SpellGroup = 'projectile' | 'basic_control' | 'small_scale';
+export type SpellActivation = 'instant' | 'hold' | 'cast';
+export type SpellGroup = 'projectile' | 'basic_control' | 'small_scale' | 'area';
 
 /** GDD Ch.1 "Bậc ma pháp": spell power scale 1..10 (separate from monster Cấp Bậc tiers). */
 export const MIN_SPELL_TIER = 1;
@@ -218,10 +218,36 @@ export const SPELL_BOOK: Readonly<Record<string, SpellDef>> = {
     color: 0xff8a2a,
     description: 'Giữ để phun ngọn lửa tầm ngắn. Tốn ma năng theo giây, đi chậm khi phun.',
   },
+
+  // ---- Nhóm 4: niệm chú (giữ để niệm, thả để phóng) ----
+  luu_tinh_hoa: {
+    id: 'luu_tinh_hoa',
+    name: 'Lưu Tinh Hỏa',
+    tierMin: 3,
+    tierMax: 6,
+    element: 'Hoa',
+    group: 'area',
+    form: 'orb',
+    activation: 'cast',
+    manaCost: 12,
+    manaPerSecond: 0,
+    minManaToStart: 0,
+    cooldown: 16,
+    castTime: 1.6,
+    castTimeTierStep: 0.25,
+    damageMult: 1.65,
+    reaction: 'knockdown',
+    knockback: 7,
+    moveScale: 0.2,
+    projectile: { speed: 22, range: 30, radius: 0.55, splashRadius: 4.5, splashMult: 0.8 },
+    burn: { dps: 4, seconds: 4 },
+    color: 0xff4e1a,
+    description: 'Niệm chú gọi thiên thạch lửa nổ bán kính 4,5 m, đẩy lùi mạnh và gây Bỏng.',
+  },
 };
 
 /** Default loadout for the prototype: slots Q E R T F. `null` = empty slot. */
-export const DEFAULT_LOADOUT: readonly (string | null)[] = ['hoa_cau', 'ma_luc_dan', 'phun_lua', 'dom_lua', null];
+export const DEFAULT_LOADOUT: readonly (string | null)[] = ['hoa_cau', 'ma_luc_dan', 'phun_lua', 'dom_lua', 'luu_tinh_hoa'];
 
 /** Keyboard codes of the 5 spell slots (GDD Ch.4 "Điều khiển"). */
 export const SPELL_KEYS: readonly string[] = ['KeyQ', 'KeyE', 'KeyR', 'KeyT', 'KeyF'];
@@ -345,8 +371,13 @@ export function spellDamageAtAttack(spell: SpellDef, attack: number, targetDef =
 
 export type CastFailReason = 'empty' | 'cooldown' | 'no_mana' | 'busy';
 
+export type CastCancelReason = 'released_early' | 'interrupted' | 'no_mana';
+
 export type CastEvent =
   | { type: 'cast'; slot: number; spell: SpellDef; tier: SpellTier }
+  | { type: 'castStart'; slot: number; spell: SpellDef; tier: SpellTier; duration: number }
+  | { type: 'castReady'; slot: number; spell: SpellDef; tier: SpellTier }
+  | { type: 'castCancel'; slot: number; spell: SpellDef; tier: SpellTier; reason: CastCancelReason }
   | { type: 'holdStart'; slot: number; spell: SpellDef; tier: SpellTier }
   | { type: 'holdTick'; slot: number; spell: SpellDef; tier: SpellTier }
   | { type: 'holdEnd'; slot: number; spell: SpellDef; tier: SpellTier; reason: 'released' | 'no_mana' | 'interrupted' }
@@ -359,10 +390,15 @@ export class SpellCaster {
 
   private readonly cooldowns: number[];
   private cooldownReduction = 0;
-  // TODO(castSpeed): Wire castSpeed in Commit 3 when 'cast' activation is implemented.
+  private castSpeed = 1;
   private manaDelay = 0;
   private held = -1;
   private heldTier: SpellTier = 1;
+  private castSlot = -1;
+  private castTierVal: SpellTier = 1;
+  private castElapsed = 0;
+  private castDurationVal = 0;
+  private castReadyEmitted = false;
   private tickAcc = 0;
   private events: CastEvent[] = [];
 
@@ -379,17 +415,65 @@ export class SpellCaster {
     this.cooldownReduction = Number.isFinite(cdr) ? Math.max(0, Math.min(1, cdr)) : 0;
   }
 
+  /** Sets cast speed multiplier (> 0, 1 = normal). Effective cast time = baseCastTime / castSpeed. */
+  setCastSpeed(speed: number): void {
+    this.castSpeed = Number.isFinite(speed) && speed > 0 ? speed : 1;
+  }
+
   private effectiveCooldown(spell: SpellDef): number {
     return Math.max(0, spell.cooldown * (1 - this.cooldownReduction));
   }
 
-  /** Slot index of the hold spell being cast, or -1. */
+  private effectiveCastTime(spell: SpellDef, tier: SpellTier): number {
+    const base = spellCastTimeAtTier(spell, tier);
+    return base <= 0 ? 0 : base / this.castSpeed;
+  }
+
+  /** Slot index of the spell currently being held or chanted, or -1. */
   get castingSlot(): number {
-    return this.held;
+    return this.castSlot >= 0 ? this.castSlot : this.held;
   }
 
   get activeSpell(): SpellDef | null {
-    return this.held >= 0 ? this.slots[this.held] : null;
+    const slot = this.castingSlot;
+    return slot >= 0 ? this.slots[slot] : null;
+  }
+
+  /** True while holding a 'cast'-activation spell (chanting / waiting for release). */
+  get isChanting(): boolean {
+    return this.castSlot >= 0;
+  }
+
+  /** The spell currently being chanted (null when idle or using 'hold'). */
+  get chantingSpell(): SpellDef | null {
+    return this.castSlot >= 0 ? this.slots[this.castSlot] : null;
+  }
+
+  /** Active tier of the spell currently being chanted (or 1 when idle). */
+  get chantingTier(): SpellTier {
+    return this.castTierVal;
+  }
+
+  /** Total effective cast duration (s) of the current chant, or 0. */
+  get castDuration(): number {
+    return this.castSlot >= 0 ? this.castDurationVal : 0;
+  }
+
+  /** 0..1 progress of the current chant (1 = ready to release and fire). */
+  get castProgress(): number {
+    if (this.castSlot < 0) return 0;
+    if (this.castDurationVal <= 0) return 1;
+    return Math.min(1, this.castElapsed / this.castDurationVal);
+  }
+
+  /** True when chanting has reached full duration and releasing will fire the spell. */
+  get castReady(): boolean {
+    return this.castSlot >= 0 && this.castElapsed >= this.castDurationVal;
+  }
+
+  /** Remaining chant seconds until ready (0 once ready or idle). */
+  get castTimeLeft(): number {
+    return this.castSlot >= 0 ? Math.max(0, this.castDurationVal - this.castElapsed) : 0;
   }
 
   cooldownLeft(slot: number): number {
@@ -409,9 +493,11 @@ export class SpellCaster {
   check(slot: number, tier?: number): 'ok' | CastFailReason {
     const spell = this.slots[slot];
     if (!spell) return 'empty';
-    if (this.held >= 0) return 'busy';
+    if (this.held >= 0 || this.castSlot >= 0) return 'busy';
     if (this.cooldowns[slot] > 0) return 'cooldown';
-    if (spell.activation === 'instant' && this.mana < spellManaCostAtTier(spell, tier)) return 'no_mana';
+    if ((spell.activation === 'instant' || spell.activation === 'cast') && this.mana < spellManaCostAtTier(spell, tier)) {
+      return 'no_mana';
+    }
     if (spell.activation === 'hold' && spellManaPerSecondAtTier(spell, tier) > 0 && this.mana < spell.minManaToStart) return 'no_mana';
     return 'ok';
   }
@@ -432,6 +518,18 @@ export class SpellCaster {
       if (cost > 0) this.manaDelay = MANA.regenDelay;
       this.cooldowns[slot] = this.effectiveCooldown(s);
       this.events.push({ type: 'cast', slot, spell: s, tier: resolvedTier });
+    } else if (s.activation === 'cast') {
+      // GDD: hold to chant, release after castTime to fire; mana is NOT spent until fired.
+      const duration = this.effectiveCastTime(s, resolvedTier);
+      this.castSlot = slot;
+      this.castTierVal = resolvedTier;
+      this.castElapsed = 0;
+      this.castDurationVal = duration;
+      this.castReadyEmitted = duration <= 0;
+      this.events.push({ type: 'castStart', slot, spell: s, tier: resolvedTier, duration });
+      if (duration <= 0) {
+        this.events.push({ type: 'castReady', slot, spell: s, tier: resolvedTier });
+      }
     } else {
       this.held = slot;
       this.heldTier = resolvedTier;
@@ -441,12 +539,49 @@ export class SpellCaster {
   }
 
   release(slot: number): void {
-    if (this.held === slot) this.endHold('released');
+    if (this.held === slot) {
+      this.endHold('released');
+      return;
+    }
+    if (this.castSlot === slot) {
+      const spell = this.slots[slot] as SpellDef;
+      const tier = this.castTierVal;
+      const ready = this.castElapsed >= this.castDurationVal;
+      this.clearCastState();
+      if (!ready) {
+        // Released before finishing chant: cancelled with zero mana spent and no cooldown.
+        this.events.push({ type: 'castCancel', slot, spell, tier, reason: 'released_early' });
+        return;
+      }
+      const cost = spellManaCostAtTier(spell, tier);
+      if (this.mana < cost) {
+        this.events.push({ type: 'castCancel', slot, spell, tier, reason: 'no_mana' });
+        return;
+      }
+      this.mana -= cost;
+      if (cost > 0) this.manaDelay = MANA.regenDelay;
+      this.cooldowns[slot] = this.effectiveCooldown(spell);
+      this.events.push({ type: 'cast', slot, spell, tier });
+    }
   }
 
-  /** Being hit / stunned / dodging cancels a hold spell. Mana already drained stays spent. */
+  /** Being hit / stunned / dodging cancels an active hold or chant. Chanting spends no mana when interrupted. */
   interrupt(): void {
     if (this.held >= 0) this.endHold('interrupted');
+    if (this.castSlot >= 0) {
+      const slot = this.castSlot;
+      const tier = this.castTierVal;
+      const spell = this.slots[slot] as SpellDef;
+      this.clearCastState();
+      this.events.push({ type: 'castCancel', slot, spell, tier, reason: 'interrupted' });
+    }
+  }
+
+  private clearCastState(): void {
+    this.castSlot = -1;
+    this.castElapsed = 0;
+    this.castDurationVal = 0;
+    this.castReadyEmitted = false;
   }
 
   refill(): void {
@@ -469,38 +604,48 @@ export class SpellCaster {
     this.events.push({ type: 'holdEnd', slot, spell, tier, reason });
   }
 
-  /** Advances cooldowns, mana drain/regen and hold ticks. Returns the events since the last call. */
+  /** Advances cooldowns, chanting progress, mana drain/regen and hold ticks. Returns the events since the last call. */
   update(dt: number): CastEvent[] {
+    const safeDt = Math.max(0, dt);
     for (let i = 0; i < this.cooldowns.length; i++) {
-      if (this.cooldowns[i] > 0) this.cooldowns[i] = Math.max(0, this.cooldowns[i] - dt);
+      if (this.cooldowns[i] > 0) this.cooldowns[i] = Math.max(0, this.cooldowns[i] - safeDt);
     }
 
-    const spell = this.activeSpell;
-    const mps = spell ? spellManaPerSecondAtTier(spell, this.heldTier) : 0;
-    const draining = spell !== null && mps > 0;
-    if (spell && draining) {
+    if (this.castSlot >= 0) {
+      this.castElapsed += safeDt;
+      if (!this.castReadyEmitted && this.castElapsed >= this.castDurationVal) {
+        this.castReadyEmitted = true;
+        const spell = this.slots[this.castSlot] as SpellDef;
+        this.events.push({ type: 'castReady', slot: this.castSlot, spell, tier: this.castTierVal });
+      }
+    }
+
+    const heldSpell = this.held >= 0 ? this.slots[this.held] : null;
+    const mps = heldSpell ? spellManaPerSecondAtTier(heldSpell, this.heldTier) : 0;
+    const draining = heldSpell !== null && mps > 0;
+    if (heldSpell && draining) {
       // Only pay for the time we can afford so ticks never out-damage the mana spent.
-      const paidDt = Math.min(dt, this.mana / mps);
+      const paidDt = Math.min(safeDt, this.mana / mps);
       this.mana = Math.max(0, this.mana - mps * paidDt);
       this.manaDelay = MANA.regenDelay;
       this.tickAcc += paidDt;
-      const interval = spell.stream?.tickInterval ?? 0.25;
+      const interval = heldSpell.stream?.tickInterval ?? 0.25;
       while (this.tickAcc >= interval) {
         this.tickAcc -= interval;
-        this.events.push({ type: 'holdTick', slot: this.held, spell, tier: this.heldTier });
+        this.events.push({ type: 'holdTick', slot: this.held, spell: heldSpell, tier: this.heldTier });
       }
       if (this.mana <= 0.0001) {
         this.mana = 0;
         this.endHold('no_mana');
       }
-    } else if (spell) {
+    } else if (heldSpell) {
       // Free hold (e.g. Đốm Lửa): no ticks, no drain.
       this.tickAcc = 0;
     }
 
     if (!draining) {
-      this.manaDelay = Math.max(0, this.manaDelay - dt);
-      if (this.manaDelay <= 0) this.mana = Math.min(this.maxMana, this.mana + MANA.regenPerSecond * dt);
+      this.manaDelay = Math.max(0, this.manaDelay - safeDt);
+      if (this.manaDelay <= 0) this.mana = Math.min(this.maxMana, this.mana + MANA.regenPerSecond * safeDt);
     }
 
     const out = this.events;

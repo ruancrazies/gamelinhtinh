@@ -461,10 +461,11 @@ export class SpellSystem {
       return m;
     };
     if (spell.form === 'orb') {
+      const sizeScale = Math.max(1, def.radius / 0.35);
       const core = new THREE.Mesh(this.sphereGeo, additive(0xfff6c8, 1));
-      core.scale.setScalar(0.2);
+      core.scale.setScalar(0.2 * sizeScale);
       const glow = new THREE.Mesh(this.sphereGeo, additive(spell.color, 0.55));
-      glow.scale.setScalar(0.42);
+      glow.scale.setScalar(0.42 * sizeScale);
       group.add(core, glow);
     } else {
       const core = new THREE.Mesh(this.boltGeo, additive(0xffffff, 1));

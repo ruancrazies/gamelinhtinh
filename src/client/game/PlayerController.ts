@@ -131,6 +131,7 @@ export class PlayerController implements NpcTarget {
     const initialStats = this.levelStats;
     this.vitals.hp = this.vitals.maxHp = initialStats.maxHp;
     this.caster = new SpellCaster(DEFAULT_LOADOUT, initialStats.maxMp, initialStats.cooldownReduction);
+    this.caster.setCastSpeed(initialStats.castSpeed);
     this.spells = new SpellSystem(npcs, colliders, fx, this.stats, () => this.levelStats);
     this.spells.worldSeed = seed;
     this.avatar = new Humanoid(HEIGHT, { skin: 0xe6bd98, shirt: 0xe9a93b, pants: 0x2b3350, hair: 0x2a1c14 });
@@ -177,6 +178,7 @@ export class PlayerController implements NpcTarget {
     this.vitals.hp = restoreVitals ? stats.maxHp : Math.min(this.vitals.hp, stats.maxHp);
     this.caster.setMaxMana(stats.maxMp, restoreVitals);
     this.caster.setCooldownReduction(stats.cooldownReduction);
+    this.caster.setCastSpeed(stats.castSpeed);
   }
 
   private buildSword(): void {
@@ -368,7 +370,7 @@ export class PlayerController implements NpcTarget {
 
   /** Call on right-mouse / J press. */
   pressAttack(): void {
-    if (this.attackPressed || this.dead || this.stagger > 0 || this.dodgeTime > 0 || this.spells.isStreaming) return;
+    if (this.attackPressed || this.dead || this.stagger > 0 || this.dodgeTime > 0 || this.spells.isStreaming || this.caster.isChanting) return;
     this.attackPressed = true;
     if (this.attackIdx < 0) {
       this.startAttack(this.comboTimer > 0 ? this.nextIdx : 0);
@@ -382,23 +384,32 @@ export class PlayerController implements NpcTarget {
     return this.spells.isStreaming;
   }
 
-  /** Q E R T F pressed (slot 0..4). */
+  /** Q E R T F... pressed (slot 0..N-1). */
   pressSpell(slot: number): void {
     if (!this.visible || this.dead || this.stagger > 0 || this.dodgeTime > 0) return;
+    const stats = this.levelStats;
+    this.caster.setCooldownReduction(stats.cooldownReduction);
+    this.caster.setCastSpeed(stats.castSpeed);
     const spell = this.caster.slots[slot];
     if (spell && this.caster.check(slot) === 'ok') {
-      if (spell.form === 'orb' || spell.form === 'bolt') {
+      if (spell.activation === 'instant' && (spell.form === 'orb' || spell.form === 'bolt')) {
         // Locate the shot in 3D: lock on to a target in view (also far above / below), else fire along the look
         this.aim = this.solveCastAim(spell.projectile?.range ?? 20);
         this.yaw = this.aim.yaw;
-      } else if (spell.form === 'stream') this.yaw = this.camYaw + Math.PI;
+      } else if (spell.form === 'stream' || spell.activation === 'cast') {
+        this.yaw = this.camYaw + Math.PI;
+      }
       if (spell.form !== 'utility') this.cancelAttack(); // casting cancels the basic chain
     }
-    this.caster.setCooldownReduction(this.levelStats.cooldownReduction);
     this.caster.press(slot);
   }
 
   releaseSpell(slot: number): void {
+    const chanting = this.caster.chantingSpell;
+    if (chanting && this.caster.castingSlot === slot && this.caster.castReady && chanting.projectile) {
+      this.aim = this.solveCastAim(chanting.projectile.range);
+      this.yaw = this.aim.yaw;
+    }
     this.caster.release(slot);
   }
 
@@ -607,7 +618,8 @@ export class PlayerController implements NpcTarget {
     // --- spells: mana / cooldowns / hold ticks → FX + damage ---
     const curStats = this.levelStats;
     this.caster.setCooldownReduction(curStats.cooldownReduction);
-    if (this.spells.isStreaming && !this.dead) this.yaw = this.camYaw + Math.PI; // flame follows the camera
+    this.caster.setCastSpeed(curStats.castSpeed);
+    if ((this.spells.isStreaming || this.caster.isChanting) && !this.dead) this.yaw = this.camYaw + Math.PI; // aim follows camera while streaming/chanting
     this.castAnim = Math.max(0, this.castAnim - dt);
     for (const ev of this.caster.update(dt)) {
       this.spells.handle(ev, this.castContext(), now);
