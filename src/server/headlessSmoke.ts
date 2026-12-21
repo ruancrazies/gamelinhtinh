@@ -152,20 +152,21 @@ function findOutdoorPoint(startX: number, startZ: number): { x: number; y: numbe
 }
 
 const pt1 = findOutdoorPoint(650, 650);
-const pt2 = findOutdoorPoint(920, 650);
-const makeMockPlayers = (): [MonsterPlayerTarget, MonsterPlayerTarget] => [
+const pt2Far = findOutdoorPoint(1200, 650); // > 2 * despawnDist (340 m) apart from pt1
+assert.ok(Math.hypot(pt2Far.x - pt1.x, pt2Far.z - pt1.z) > 360, 'far test points must have disjoint despawnDist circles');
+const makeFarPlayers = (): [MonsterPlayerTarget, MonsterPlayerTarget] => [
   { id: 'player_1', x: pt1.x, y: pt1.y, z: pt1.z, radius: RADIUS, height: HEIGHT, alive: true, defense: lv1.def },
-  { id: 'player_2', x: pt2.x, y: pt2.y, z: pt2.z, radius: RADIUS, height: HEIGHT, alive: true, defense: lv1.def },
+  { id: 'player_2', x: pt2Far.x, y: pt2Far.y, z: pt2Far.z, radius: RADIUS, height: HEIGHT, alive: true, defense: lv1.def },
 ];
 
 const simA = new MonsterSim(DEFAULT_SEED, grid);
 const simB = new MonsterSim(DEFAULT_SEED, grid);
-const [p1A, p2A] = makeMockPlayers();
-const [p1B, p2B] = makeMockPlayers();
+const [p1A, p2A] = makeFarPlayers();
+const [p1B, p2B] = makeFarPlayers();
 
 let spawnedCount = 0;
 let killedEvents: Extract<MonsterSimEvent, { type: 'monsterKilled' }>[] = [];
-const monsterSteps = 240; // 8 seconds @ 30 Hz
+const monsterSteps = 600; // 20 seconds @ 30 Hz — enough for both far players to saturate per-player cap (14 each)
 for (let i = 0; i < monsterSteps; i++) {
   const now = i * DT;
   // Pass players in opposite array orders to verify deterministic internal sorting
@@ -175,13 +176,30 @@ for (let i = 0; i < monsterSteps; i++) {
   assert.equal(simA.stateHash(), simB.stateHash(), `MonsterSim diverged at step ${i} for reversed player array order`);
   assert.equal(evsA.length, evsB.length, `MonsterSim event count diverged at step ${i}`);
 }
-assert.ok(simA.monsters.length > 0 && spawnedCount > 0, 'MonsterSim must spawn monsters around the 2 mock players');
-const nearP1 = simA.monsters.filter((m) => Math.hypot(m.x - p1A.x, m.z - p1A.z) < 130).length;
-const nearP2 = simA.monsters.filter((m) => Math.hypot(m.x - p2A.x, m.z - p2A.z) < 130).length;
-assert.ok(nearP1 > 0 && nearP2 > 0, `expected monsters near both players (p1=${nearP1}, p2=${nearP2})`);
+const despawnR = simA.spawnConfig.despawnDist;
+const farAliveBeforeKill = simA.monsters.filter((m) => m.alive && !m.summoned);
+const farNearP1 = farAliveBeforeKill.filter((m) => Math.hypot(m.x - p1A.x, m.z - p1A.z) <= despawnR).length;
+const farNearP2 = farAliveBeforeKill.filter((m) => Math.hypot(m.x - p2A.x, m.z - p2A.z) <= despawnR).length;
+assert.ok(farNearP1 >= 14 && farNearP2 >= 14, `far players must each reach >= 14 alive monsters (p1=${farNearP1}, p2=${farNearP2})`);
 for (const m of simA.monsters) {
   assert.ok(Number.isFinite(m.x) && Number.isFinite(m.y) && Number.isFinite(m.z), `monster ${m.id} position must be finite`);
 }
+
+// Close-together players (~10 m apart) share the same per-player cap (14 + at most 1 final pack overshoot, never ~28)
+const simClose = new MonsterSim(DEFAULT_SEED, grid);
+const closePlayers: MonsterPlayerTarget[] = [
+  { id: 'player_1', x: pt1.x, y: pt1.y, z: pt1.z, radius: RADIUS, height: HEIGHT, alive: true, defense: lv1.def },
+  { id: 'player_2', x: pt1.x + 8, y: pt1.y, z: pt1.z + 6, radius: RADIUS, height: HEIGHT, alive: true, defense: lv1.def },
+];
+for (let i = 0; i < 600; i++) simClose.step(DT, i * DT, closePlayers, false, true);
+const closeAlive = simClose.monsters.filter((m) => m.alive && !m.summoned).length;
+assert.ok(closeAlive >= 14 && closeAlive <= 20, `close players must share the 14-monster pool (got ${closeAlive})`);
+
+// Global cap override strictly bounds total non-summoned living monsters across far-apart players
+const simCapped = new MonsterSim(DEFAULT_SEED, grid, { spawnConfig: { maxAliveGlobal: 20 } });
+for (let i = 0; i < 600; i++) simCapped.step(DT, i * DT, makeFarPlayers(), false, true);
+const cappedAlive = simCapped.monsters.filter((m) => m.alive && !m.summoned).length;
+assert.equal(cappedAlive, 20, `maxAliveGlobal=20 must cap total alive monsters at 20 (got ${cappedAlive})`);
 
 // Kill one monster as player_2 and confirm monsterKilled carries killerId + exp
 const victim = simA.monsters[0];
@@ -194,8 +212,12 @@ assert.equal(killedEvents.length, 1, 'expected exactly one monsterKilled event')
 assert.equal(killedEvents[0].killerId, 'player_2', 'monsterKilled must carry killerId');
 assert.ok(killedEvents[0].exp > 0, 'player-killed monster must award positive EXP');
 
+const aliveAfterKill = simA.monsters.filter((m) => m.alive && !m.summoned);
+const afterP1 = aliveAfterKill.filter((m) => Math.hypot(m.x - p1A.x, m.z - p1A.z) <= despawnR).length;
+const afterP2 = aliveAfterKill.filter((m) => Math.hypot(m.x - p2A.x, m.z - p2A.z) <= despawnR).length;
+
 console.log('Headless Server Smoke OK');
 console.log(`  game_data: ${GAME_DATA.monsters.length} monsters, ${GAME_DATA.tiers.length} tiers, ${GAME_DATA.skills.length} skills`);
 console.log(`  terrain:   ${terrain.tilesLoaded} tiles loaded in ${terrain.loadMs.toFixed(1)} ms`);
 console.log(`  walkPhysics: ${STEPS} steps @ ${TICK_HZ} Hz in ${simMs.toFixed(2)} ms | dist=${totalDistance.toFixed(2)} m | jumps=${jumps} | landings=${landings} | end=(${walker.x.toFixed(2)}, ${walker.y.toFixed(2)}, ${walker.z.toFixed(2)})`);
-console.log(`  monsterSim: 2 players @ ${monsterSteps} steps | spawned=${spawnedCount} | alive=${simA.monsters.filter((m) => m.alive).length} (p1=${nearP1}, p2=${nearP2}) | hash=0x${simA.stateHash().toString(16)}`);
+console.log(`  monsterSim: far 2p alive=${aliveAfterKill.length} (p1=${afterP1}, p2=${afterP2}, spawned=${spawnedCount}) | close 2p alive=${closeAlive} | capped(20)=${cappedAlive} | hash=0x${simA.stateHash().toString(16)}`);

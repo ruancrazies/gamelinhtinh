@@ -54,14 +54,30 @@ import { getHubMask, getRegionAt } from './worldTerrain.ts';
 import { isInTown } from './worldTowns.ts';
 import { getWalkableWaterDepth, getWaterSurfaceHeight, MAX_WADE_DEPTH } from './worldWater.ts';
 
-export const MONSTER_SIM_CONSTANTS = {
+export interface MonsterSpawnConfig {
+  /** Max non-summoned living monsters within `despawnDist` of each player (default 14). */
+  readonly maxAlivePerPlayer: number;
+  /** Global world-wide cap on non-summoned living monsters across all players (tunable config). */
+  readonly maxAliveGlobal: number;
+  readonly spawnInterval: number;
+  readonly spawnMinDist: number;
+  readonly spawnMaxDist: number;
+  /** Radius around each player used for both per-player spawn cap and despawning un-aggroed monsters. */
+  readonly despawnDist: number;
+  readonly deathCleanupSeconds: number;
+}
+
+export const DEFAULT_MONSTER_SPAWN_CONFIG: MonsterSpawnConfig = {
   maxAlivePerPlayer: 14,
+  maxAliveGlobal: 140,
   spawnInterval: 0.75,
   spawnMinDist: 45,
   spawnMaxDist: 95,
   despawnDist: 170,
   deathCleanupSeconds: 3,
-} as const;
+};
+
+export const MONSTER_SIM_CONSTANTS = DEFAULT_MONSTER_SPAWN_CONFIG;
 
 export const MONSTER_BASIC_ATTACK: MonsterSkillDef = {
   id: '__basic',
@@ -276,6 +292,8 @@ export type MonsterSimEvent =
 export interface MonsterSimOptions {
   /** Optional warning callback when game_data contains a monster with invalid level/tier stats. */
   onWarn?: (message: string) => void;
+  /** Optional overrides for monster spawn caps & distances. */
+  spawnConfig?: Partial<MonsterSpawnConfig>;
 }
 
 export class MonsterSim {
@@ -283,11 +301,11 @@ export class MonsterSim {
   readonly projectiles: MonsterProjectileState[] = [];
   /** Active DoTs keyed by `playerId -> (dotName -> state)`. */
   readonly dots = new Map<string, Map<string, MonsterPlayerDotState>>();
+  readonly spawnConfig: MonsterSpawnConfig;
 
   private readonly byId = new Map<string, MonsterState>();
   private readonly warnedLevelData = new Set<string>();
   private spawnTimer = 0;
-  private spawnPlayerCursor = 0;
   private packCounter = 0;
   private nextId = 0;
   private nextProjectileId = 0;
@@ -301,6 +319,7 @@ export class MonsterSim {
   ) {
     this.rngState = (seed ^ 0x5bd1e995) >>> 0;
     this.onWarn = opts.onWarn;
+    this.spawnConfig = { ...DEFAULT_MONSTER_SPAWN_CONFIG, ...opts.spawnConfig };
   }
 
   private rand = (): number => {
@@ -459,23 +478,25 @@ export class MonsterSim {
       if (p.alive) alivePlayers.push(p);
     }
 
-    // Spawning around alive players (round-robin anchor; identical to single-player when alivePlayers.length === 1)
+    // Spawning around every alive player in deterministic ID order (1 player = 100% identical to legacy).
+    // Close players naturally share monsters within `despawnDist`; far players each fill up to `maxAlivePerPlayer`,
+    // bounded globally by `maxAliveGlobal`.
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0 && alivePlayers.length > 0) {
-      this.spawnTimer = MONSTER_SIM_CONSTANTS.spawnInterval;
-      const anchor = alivePlayers[this.spawnPlayerCursor % alivePlayers.length];
-      this.spawnPlayerCursor = (this.spawnPlayerCursor + 1) % alivePlayers.length;
-      this.trySpawn(anchor, alivePlayers, night, events);
+      this.spawnTimer = this.spawnConfig.spawnInterval;
+      for (const anchor of alivePlayers) {
+        this.trySpawn(anchor, alivePlayers, night, events);
+      }
     }
 
     // Update each monster in stable creation order
     for (const m of [...this.monsters]) {
       this.updateMonster(m, dt, orderedPlayers, alivePlayers, playerById, events);
-      if (m.aiState === 'dead' && m.deadTime > MONSTER_SIM_CONSTANTS.deathCleanupSeconds) {
+      if (m.aiState === 'dead' && m.deadTime > this.spawnConfig.deathCleanupSeconds) {
         this.remove(m, events);
       } else if (!m.aggro && orderedPlayers.length > 0) {
         const nearestDist = this.nearestDistanceToPlayers(m.x, m.z, orderedPlayers);
-        if (nearestDist > MONSTER_SIM_CONSTANTS.despawnDist) {
+        if (nearestDist > this.spawnConfig.despawnDist) {
           this.remove(m, events);
         }
       }
@@ -634,20 +655,21 @@ export class MonsterSim {
   ): void {
     const region = getRegionAt(anchor.x, anchor.z, this.seed);
     if (!region) return;
-    const nearCount = this.monsters.filter(
-      (m) =>
-        m.alive &&
-        !m.summoned &&
-        Math.hypot(m.x - anchor.x, m.z - anchor.z) <= MONSTER_SIM_CONSTANTS.despawnDist,
-    ).length;
-    if (nearCount >= MONSTER_SIM_CONSTANTS.maxAlivePerPlayer) return;
+    const { maxAlivePerPlayer, maxAliveGlobal, despawnDist, spawnMinDist, spawnMaxDist } = this.spawnConfig;
+    let globalAlive = 0;
+    let nearCount = 0;
+    let hasNearbyBoss = false;
+    for (const m of this.monsters) {
+      if (!m.alive) continue;
+      if (!m.summoned) globalAlive++;
+      if (Math.hypot(m.x - anchor.x, m.z - anchor.z) <= despawnDist) {
+        if (!m.summoned) nearCount++;
+        if (m.isBoss) hasNearbyBoss = true;
+      }
+    }
+    if (globalAlive >= maxAliveGlobal) return;
+    if (nearCount >= maxAlivePerPlayer) return;
 
-    const hasNearbyBoss = this.monsters.some(
-      (m) =>
-        m.alive &&
-        m.isBoss &&
-        Math.hypot(m.x - anchor.x, m.z - anchor.z) <= MONSTER_SIM_CONSTANTS.despawnDist,
-    );
     const table = spawnTable(region, night).filter((s) => {
       const def = MONSTERS.get(s.monster)!;
       if (def.tier > 8 || !monsterStatsAtLevel(def.id, def.levelMin)) {
@@ -664,9 +686,7 @@ export class MonsterSim {
 
     for (let attempt = 0; attempt < 8; attempt++) {
       const a = this.rand() * Math.PI * 2;
-      const d =
-        MONSTER_SIM_CONSTANTS.spawnMinDist +
-        this.rand() * (MONSTER_SIM_CONSTANTS.spawnMaxDist - MONSTER_SIM_CONSTANTS.spawnMinDist);
+      const d = spawnMinDist + this.rand() * (spawnMaxDist - spawnMinDist);
       const x = anchor.x + Math.sin(a) * d;
       const z = anchor.z + Math.cos(a) * d;
       if (getHubMask(x, z) > 0.05 || isInTown(x, z, 1.6)) continue; // never inside Hub City or a town
@@ -675,7 +695,7 @@ export class MonsterSim {
       // In multiplayer, avoid spawning right on top of another player.
       if (alivePlayers.length > 1) {
         const nearest = this.nearestDistanceToPlayers(x, z, alivePlayers);
-        if (nearest < MONSTER_SIM_CONSTANTS.spawnMinDist * 0.95) continue;
+        if (nearest < spawnMinDist * 0.95) continue;
       }
       const pack = ++this.packCounter;
       const n =
@@ -683,10 +703,13 @@ export class MonsterSim {
           ? 1
           : entry.packMin + Math.floor(this.rand() * (entry.packMax - entry.packMin + 1));
       for (let i = 0; i < n; i++) {
+        if (globalAlive >= maxAliveGlobal) break;
         const ox = i === 0 ? 0 : (this.rand() - 0.5) * 8;
         const oz = i === 0 ? 0 : (this.rand() - 0.5) * 8;
         if (this.groundOk(def, x + ox, z + oz)) {
-          this.spawnOne(def, x + ox, z + oz, pack, false, false, undefined, events);
+          if (this.spawnOne(def, x + ox, z + oz, pack, false, false, undefined, events)) {
+            globalAlive++;
+          }
         }
       }
       return;
@@ -1504,7 +1527,6 @@ export class MonsterSim {
 
     mixNum(this.rngState);
     mixNum(this.spawnTimer);
-    mixNum(this.spawnPlayerCursor);
     mixNum(this.packCounter);
     mixNum(this.nextId);
     mixNum(this.nextProjectileId);
