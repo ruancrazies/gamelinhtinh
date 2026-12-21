@@ -101,7 +101,7 @@ Mỗi ma pháp có sức mạnh tính bằng **bậc**, thang từ 1 (yếu nh�
 
 - **Ma pháp có dải bậc:** thi triển được ở nhiều bậc, người chơi tự chỉnh độ mạnh khi tung. Ví dụ Hỏa Cầu thi triển được ở bậc 1, 2, 3, 4, 5.
 - **Ma pháp bậc cố định:** chỉ thi triển ở một bậc, không chỉnh được độ mạnh.
-- Bậc càng cao thì sức mạnh càng lớn, ma năng càng nhiều và niệm càng lâu **(tạm)**. Mỗi ma pháp được định nghĩa bằng một giá trị gốc cùng một đường cong theo bậc, không viết riêng từng bậc. Với dữ liệu hiện có, hệ số sát thương tăng xấp xỉ gấp đôi mỗi bậc; đường cong chính thức sẽ cân bằng khi có prototype.
+- Bậc càng cao thì sức mạnh càng lớn, ma năng càng nhiều và niệm càng lâu **(tạm)**. Mỗi ma pháp được định nghĩa bằng một giá trị gốc cùng một đường cong theo bậc, không viết riêng từng bậc. **Đã chốt:** hệ số sát thương và ma năng tăng **tuyến tính theo bậc (`× bậc`)** cho ma pháp có dải bậc (khớp sheet Excel "Các loại ma pháp"; ma pháp bậc cố định giữ nguyên giá trị tổng, không nhân trùng).
 - **Chọn bậc lúc tung:** trong lúc niệm, người chơi bấm phím chỉnh bậc và một ô nhỏ hiện lên để chọn bậc (xem Chương 4).
 - **Điều kiện để tung một ma pháp ở một bậc.** Người chơi chỉ tung được khi thỏa cả ba:
   1. Đã học bậc đó (mỗi sách chỉ dạy một bậc, xem mục "Học ma pháp và kỹ năng").
@@ -568,8 +568,8 @@ Các giá trị đánh dấu **(tạm)** chỉ để chạy prototype và sẽ c
 | Chuột trái (giữ) | Đòn nặng, chính là đòn bọc ma pháp (xem mục "Đòn nặng") |
 | Chuột giữa | Khóa hoặc bỏ khóa mục tiêu **(tạm)** (xem mục "Khóa mục tiêu") |
 | Chuột phải | Né |
-| Q E R T F Z X (bấm) | Tung chiêu tức thời (7 ô chiêu, mỗi ô chứa một kỹ năng hoặc một ma pháp) **(tạm)** |
-| Q E R T F Z X (giữ) | Niệm chiêu có cách kích hoạt niệm chú, thả ra để phóng (xem mục "Niệm chú và ngắt niệm") |
+| Q E R T F (mở rộng: G V) (bấm) | Tung chiêu tức thời (**mặc định 5 ô chiêu**, hỗ trợ 7 ô qua cấu hình; mỗi ô chứa một kỹ năng hoặc một ma pháp) |
+| Q E R T F (mở rộng: G V) (giữ) | Niệm chiêu có cách kích hoạt niệm chú, đủ thời gian rồi thả ra để phóng; bấm-thả nhanh là hủy (xem mục "Niệm chú và ngắt niệm") |
 | Phím chỉnh bậc (khi đang niệm) | Tăng hoặc giảm bậc ma pháp; một ô nhỏ hiện lên để chọn bậc. Phím cụ thể chưa chốt (tạm: lăn chuột) |
 | 1 2 | Đổi vũ khí (mang tối đa 2 vũ khí) |
 | 3 4 | Dùng vật phẩm (như thuốc hồi máu) |
@@ -600,11 +600,11 @@ Các giá trị đánh dấu **(tạm)** chỉ để chạy prototype và sẽ c
 
 ### Niệm chú và ngắt niệm
 
-- Chiêu có cách kích hoạt **niệm chú**: giữ phím chiêu (Q E R T F Z X) để niệm, đủ thời gian niệm rồi thả ra để phóng. Chiêu **tức thời** thì phóng ngay khi bấm.
+- Chiêu có cách kích hoạt **niệm chú**: giữ phím chiêu (mặc định Q E R T F; mở rộng 7 ô thêm G V) để niệm, đủ thời gian niệm rồi thả ra để phóng. **Đã chốt:** bấm-thả nhanh phép niệm chú (thả trước khi đủ thời gian niệm) thì **hủy niệm**, không phóng và không mất ma năng. Chiêu **tức thời** thì phóng ngay khi bấm.
 - Niệm chú bị **ngắt** khi người niệm bị **trúng đòn** hoặc bị **choáng**. Chiêu bị ngắt không phóng ra.
 - **Ma năng chỉ tốn sau khi chiêu được tung ra.** Chiêu bị ngắt hoặc bị hủy giữa chừng thì không mất ma năng.
 - Khi đang niệm, người niệm chịu **ràng buộc**: giảm tốc độ di chuyển hoặc bắt buộc đứng yên, tùy chiêu. Mức ràng buộc cụ thể sẽ chỉnh khi thử **(tạm)**.
-- **Chọn bậc khi niệm:** với ma pháp có dải bậc, người chơi dùng phím chỉnh bậc trong lúc niệm, một ô nhỏ hiện lên để chọn bậc. Bậc càng cao niệm càng lâu **(tạm)**. Ma năng tính theo bậc đã chọn lúc tung. Bấm nhanh (không giữ) thì tung ngay ở bậc mặc định **(tạm: bậc thấp nhất đã học)**.
+- **Chọn bậc khi niệm:** với ma pháp có dải bậc, người chơi dùng phím chỉnh bậc trong lúc niệm, một ô nhỏ hiện lên để chọn bậc. Bậc càng cao niệm càng lâu **(tạm)**. Ma năng tính theo bậc đã chọn lúc tung. Với phép tức thời có dải bậc, bấm dùng bậc mặc định **(tạm: bậc thấp nhất của phép / đã học)**; với phép niệm chú, bấm-thả nhanh là **hủy niệm** (không phóng, không mất ma năng).
 - Kỹ năng có thể bị ngắt (như Song Bá Kiếm Trảm) cũng theo cùng quy tắc ngắt niệm ở trên.
 - Đây là đánh đổi thật của chiêu bậc cao ở Chương 1: niệm lâu thì dễ bị ngắt, và là chỗ để đồng đội bảo vệ hoặc đối thủ tự tìm cách phản công. Cái giá khi bị ngắt là mất thời gian và nhịp độ, không mất ma năng. Ràng buộc khi niệm cũng khiến việc niệm thử liên tục không phải là miễn phí.
 
@@ -639,7 +639,7 @@ Ngoài đi bộ, chạy và nhảy, nhân vật có các cách di chuyển sau:
 
 ### Ô chiêu và vật phẩm
 
-- **Ô chiêu** là các ô gắn sẵn trên phím Q E R T F Z X. Mỗi ô chứa một chiêu (kỹ năng hoặc ma pháp) để dùng trong trận, nên một người mang tối đa **7 chiêu** vào trận **(tạm)**. Việc nâng từ 5 lên 7 ô là đề xuất, chưa thử trên prototype.
+- **Ô chiêu** là các ô gắn sẵn trên phím **mặc định 5 ô (`Q E R T F`)** và hỗ trợ mở rộng **7 ô (`Q E R T F G V`)** qua cấu hình. Mỗi ô chứa một chiêu (kỹ năng hoặc ma pháp) để dùng trong trận.
 - Người chơi có thể học nhiều chiêu hơn thế, cất trong một danh sách chiêu, rồi chọn 7 chiêu để gắn vào ô. Giai đoạn đầu đây là các chiêu có sẵn; về sau thêm chiêu tự tạo, giới hạn bởi quỹ Điểm Kết Tinh (xem Chương 1).
 - Khi có chiêu tự tạo, ô chiêu tách khỏi quỹ điểm: quỹ giới hạn mức mạnh của chiêu được tạo, ô chiêu giới hạn số chiêu mang đi.
 - Không tách một phím thành "bấm = kỹ năng, giữ = ma pháp", vì giữ phím đã dành cho niệm chú và dễ bấm nhầm khi giao tranh. Nếu 7 ô vẫn không đủ, cân nhắc thêm hàng ô thứ hai đổi bằng một phím giữ **(chưa chốt)**.
@@ -674,7 +674,7 @@ Công thức sơ bộ **(tạm)**, **DEF giảm sát thương theo số, không 
 - **Hệ số hệ** áp dụng khi hệ của chiêu khắc chế hoặc cộng hưởng với mục tiêu hoặc môi trường (xem Chương 3, mục Hệ).
 - **DEF** đến từ đường cong theo cấp, cây thuộc tính và trang bị. **DEF của quái được bật**, nên xuyên giáp có tác dụng khi đánh quái.
 - **Xuyên giáp** là phần trăm DEF của mục tiêu bị bỏ qua **(tạm)**.
-- **Không có sàn sát thương.** DEF cao hơn sát thương trước giáp thì đòn bị chặn hoàn toàn (0 sát thương). Đây là chủ ý: người chơi phải tăng xuyên giáp, tăng sát thương hoặc đổi lối đánh (ví dụ sát thương theo thời gian). Giao diện cần báo rõ khi đòn bị chặn hết **(tạm)**.
+- **Không có sàn sát thương.** DEF hiệu dụng lớn hơn hoặc bằng sát thương trước giáp thì đòn bị chặn hoàn toàn (0 sát thương). Đây là chủ ý: người chơi phải tăng xuyên giáp, tăng sát thương hoặc đổi lối đánh (ví dụ sát thương theo thời gian). **Đã chốt hành vi đòn bị chặn (`blocked`):** không gây khựng, không đẩy lùi, không ngắt niệm, không áp hiệu ứng kèm theo (như Bỏng, Độc, Chảy máu...); phía client hiện chữ **"Chặn"**.
 - Sát thương theo thời gian (bỏng, độc...) bỏ qua DEF **(tạm)**.
 - Hiệu ứng giảm sát thương theo % (khiên, buff), nếu có, nhân thêm sau cùng **(tạm)**.
 
@@ -717,10 +717,10 @@ Với game nhiều người chơi, kết quả mỗi đòn (trúng hay trượt,
 
 - [ ] Cách hủy chiêu đang niệm (phím hủy hoặc thao tác nào), và có cần đủ ma năng mới bắt đầu niệm không?
 - [ ] Đỡ đòn (parry) sẽ có nhưng chưa thiết kế: cách kích hoạt, dấu hiệu báo trước trên quái, kết quả. Né đã chốt là không có phần thưởng. Hiện tạm chỉ có né, nên ví dụ "vừa né xong" ở chiêu không tốn ma năng (Chương 1) chưa áp dụng.
-- [ ] Phím chỉnh bậc là phím nào (lăn chuột có đụng chạm với zoom camera không), và bấm nhanh một ma pháp có dải bậc thì dùng bậc nào (thấp nhất, hay bậc dùng lần trước)?
-- [ ] Số ô chiêu cuối cùng (5, 7 hay có hàng thứ hai) và cách bố trí phím trên bàn phím.
+- [ ] Phím chỉnh bậc là phím nào (lăn chuột có đụng chạm với zoom camera không), và phép tức thời có dải bậc dùng bậc mặc định nào (thấp nhất hay bậc dùng lần trước)? *(Đã chốt: bấm-thả nhanh phép niệm chú là hủy.)*
+- [ ] Có cần bật mặc định 7 ô hay thêm hàng ô thứ hai sau này không? *(Đã chốt: mặc định 5 ô `Q E R T F`, hỗ trợ mở rộng 7 ô `G V` qua cấu hình.)*
 - [x] Giữ chuột trái: đã chốt là đòn nặng, chính là đòn bọc ma pháp (chi tiết xem mục "Đòn nặng").
-- [ ] Công thức sát thương chính thức: cách tính xuyên giáp, hệ số hệ, DEF của quái theo cấp, cách báo đòn bị chặn hết.
+- [ ] Công thức sát thương chính thức: cách tính xuyên giáp, hệ số hệ, DEF của quái theo cấp. *(Đã chốt: đòn bị chặn không khựng, không đẩy lùi, không ngắt niệm, không áp hiệu ứng kèm theo, hiện chữ "Chặn".)*
 - [ ] Giao hữu: máu và ma năng có được hồi lại sau trận không?
 - [ ] PvP tự do: "trận kết thúc" (để ma năng bắt đầu hồi lại) được tính thế nào khi không có điểm bắt đầu và kết thúc rõ ràng?
 - [ ] Thời gian khựng, choáng, đánh bay, và cách tính khoảng cách đánh bay theo vóc dáng chủng tộc.
