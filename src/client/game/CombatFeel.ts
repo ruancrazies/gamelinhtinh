@@ -40,7 +40,7 @@ export interface HitFeelEvent {
   target?: Combatant | null;
   damage?: number;
   element?: string;
-  /** Optional explicit FX color hex (e.g. from SpellDef.color). */
+  /** Optional explicit FX color hex (e.g. from SpellPresentation.color). */
   colorHex?: number;
   /** Viewer / player position used for distance falloff (e.g. spell_big). */
   viewerPos?: Vec3Like;

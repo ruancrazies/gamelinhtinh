@@ -66,9 +66,12 @@ export interface BurnDef {
   seconds: number;
 }
 
-export interface SpellDef {
+/**
+ * Pure simulation/server rules for a spell (NO display data: no name, colour, or description).
+ * Authoritative servers and `SpellCaster` operate solely on `SpellRule`.
+ */
+export interface SpellRule {
   id: string;
-  name: string;
   /** Lowest spell tier this spell can be cast at (1..10). Also the default tier until tier-selection UI exists. */
   tierMin: SpellTier;
   /** Highest spell tier this spell can be cast at (1..10). Equal to `tierMin` for fixed-tier spells. */
@@ -106,11 +109,20 @@ export interface SpellDef {
   projectile?: ProjectileDef;
   stream?: StreamDef;
   burn?: BurnDef;
+}
+
+/** Client-only presentation metadata for a spell (name, FX colour, UI description). */
+export interface SpellPresentation {
+  id: string;
+  name: string;
   /** Main colour for FX (hex). */
   color: number;
   /** One-line description for UI / tooltips. */
   description: string;
 }
+
+/** Combined rule + presentation record (convenience type for client tooling/UI). */
+export type SpellDef = SpellRule & SpellPresentation;
 
 /** Base spell damage before multipliers (stat-derived in the real game). (tạm) */
 export const SPELL_POWER = GAME_DATA.leveling.atk.base;
@@ -123,11 +135,11 @@ export const MANA = {
   regenDelay: 2,
 } as const;
 
-export const SPELL_BOOK: Readonly<Record<string, SpellDef>> = {
+/** Built-in spell simulation rules (pure gameplay data — zero display fields). */
+export const SPELL_RULES: Readonly<Record<string, SpellRule>> = {
   // ---- Nhóm 1: bắn tia / quả cầu ----
   hoa_cau: {
     id: 'hoa_cau',
-    name: 'Hỏa Cầu',
     tierMin: 1,
     tierMax: 5,
     element: 'Hoa',
@@ -145,12 +157,9 @@ export const SPELL_BOOK: Readonly<Record<string, SpellDef>> = {
     moveScale: 1,
     projectile: { speed: 17, range: 28, radius: 0.35, splashRadius: 1.7, splashMult: 0.5 },
     burn: { dps: 3, seconds: 3 },
-    color: 0xff7a1f,
-    description: 'Quả cầu lửa bay thẳng, nổ nhỏ khi trúng và đốt cháy mục tiêu.',
   },
   ma_luc_dan: {
     id: 'ma_luc_dan',
-    name: 'Ma Lực Đạn',
     tierMin: 1,
     tierMax: 1,
     element: 'pure',
@@ -167,14 +176,11 @@ export const SPELL_BOOK: Readonly<Record<string, SpellDef>> = {
     knockback: 2,
     moveScale: 1,
     projectile: { speed: 40, range: 32, radius: 0.22, splashRadius: 0, splashMult: 0 },
-    color: 0xb48cff,
-    description: 'Tia năng lượng thuần, nhanh và rẻ nhưng yếu.',
   },
 
   // ---- Nhóm 2: điều khiển cơ bản (0 ma năng) ----
   dom_lua: {
     id: 'dom_lua',
-    name: 'Đốm Lửa',
     tierMin: 1,
     tierMax: 1,
     element: 'Hoa',
@@ -190,14 +196,11 @@ export const SPELL_BOOK: Readonly<Record<string, SpellDef>> = {
     reaction: 'flinch',
     knockback: 0,
     moveScale: 1,
-    color: 0xffc04a,
-    description: 'Giữ để giữ một ngọn lửa nhỏ trên tay: thắp sáng, không tốn ma năng, gần như vô hại.',
   },
 
   // ---- Nhóm 3: quy mô nhỏ ----
   phun_lua: {
     id: 'phun_lua',
-    name: 'Phun Lửa',
     tierMin: 1,
     tierMax: 1,
     element: 'Hoa',
@@ -215,14 +218,11 @@ export const SPELL_BOOK: Readonly<Record<string, SpellDef>> = {
     moveScale: 0.45,
     stream: { range: 6.5, arc: Math.PI * 0.3, tickInterval: 0.12, pulseInterval: 0.5 },
     burn: { dps: 2, seconds: 2 },
-    color: 0xff8a2a,
-    description: 'Giữ để phun ngọn lửa tầm ngắn. Tốn ma năng theo giây, đi chậm khi phun.',
   },
 
   // ---- Nhóm 4: niệm chú (giữ để niệm, thả để phóng) ----
   luu_tinh_hoa: {
     id: 'luu_tinh_hoa',
-    name: 'Lưu Tinh Hỏa',
     tierMin: 3,
     tierMax: 6,
     element: 'Hoa',
@@ -241,10 +241,50 @@ export const SPELL_BOOK: Readonly<Record<string, SpellDef>> = {
     moveScale: 0.2,
     projectile: { speed: 22, range: 30, radius: 0.55, splashRadius: 4.5, splashMult: 0.8 },
     burn: { dps: 4, seconds: 4 },
+  },
+};
+
+/** Client-only spell presentation metadata (names, FX colours, descriptions), decoupled from `SPELL_RULES`. */
+export const SPELL_PRESENTATION: Readonly<Record<string, SpellPresentation>> = {
+  hoa_cau: {
+    id: 'hoa_cau',
+    name: 'Hỏa Cầu',
+    color: 0xff7a1f,
+    description: 'Quả cầu lửa bay thẳng, nổ nhỏ khi trúng và đốt cháy mục tiêu.',
+  },
+  ma_luc_dan: {
+    id: 'ma_luc_dan',
+    name: 'Ma Lực Đạn',
+    color: 0xb48cff,
+    description: 'Tia năng lượng thuần, nhanh và rẻ nhưng yếu.',
+  },
+  dom_lua: {
+    id: 'dom_lua',
+    name: 'Đốm Lửa',
+    color: 0xffc04a,
+    description: 'Giữ để giữ một ngọn lửa nhỏ trên tay: thắp sáng, không tốn ma năng, gần như vô hại.',
+  },
+  phun_lua: {
+    id: 'phun_lua',
+    name: 'Phun Lửa',
+    color: 0xff8a2a,
+    description: 'Giữ để phun ngọn lửa tầm ngắn. Tốn ma năng theo giây, đi chậm khi phun.',
+  },
+  luu_tinh_hoa: {
+    id: 'luu_tinh_hoa',
+    name: 'Lưu Tinh Hỏa',
     color: 0xff4e1a,
     description: 'Niệm chú gọi thiên thạch lửa nổ bán kính 4,5 m, đẩy lùi mạnh và gây Bỏng.',
   },
 };
+
+/** Looks up client presentation metadata for a spell ID. */
+export function getSpellPresentation(id: string): SpellPresentation | undefined {
+  return SPELL_PRESENTATION[id];
+}
+
+/** Alias to pure `SPELL_RULES` for callers migrating from the legacy `SPELL_BOOK` name. */
+export const SPELL_BOOK: Readonly<Record<string, SpellRule>> = SPELL_RULES;
 
 /** Supported active spell-bar sizes (GDD Ch.4 "Ô chiêu": 5 default, 7 supported). */
 export type SpellSlotCount = 5 | 7;
@@ -288,7 +328,7 @@ export const DEFAULT_LOADOUT: readonly (string | null)[] = createLoadout();
 export const SPELL_KEYS: readonly string[] = getSpellKeys();
 
 /** Clamps a requested spell tier into [1..10] and (if `spell` is given) into [spell.tierMin..spell.tierMax]. */
-export function clampSpellTier(tier: number, spell?: Pick<SpellDef, 'tierMin' | 'tierMax'>): SpellTier {
+export function clampSpellTier(tier: number, spell?: Pick<SpellRule, 'tierMin' | 'tierMax'>): SpellTier {
   const lo = spell ? Math.max(MIN_SPELL_TIER, spell.tierMin) : MIN_SPELL_TIER;
   const hi = spell ? Math.min(MAX_SPELL_TIER, Math.max(lo, spell.tierMax)) : MAX_SPELL_TIER;
   const floored = Number.isFinite(tier) ? Math.floor(tier) : lo;
@@ -306,13 +346,13 @@ export function spellTierManaMult(tier: SpellTier): number {
 }
 
 /** True when a spell multiplies its base damage & mana by `SPELL_TIER_SCALING` (ranged spells in Excel). */
-export function spellScalesByTier(spell: Pick<SpellDef, 'tierMin' | 'tierMax' | 'scalesByTier'>): boolean {
+export function spellScalesByTier(spell: Pick<SpellRule, 'tierMin' | 'tierMax' | 'scalesByTier'>): boolean {
   return spell.scalesByTier ?? spell.tierMax > spell.tierMin;
 }
 
 /** Effective damage multiplier (fraction of ATK) of `spell` at `tier` (defaults to `spell.tierMin`). */
 export function spellDamageMultAtTier(
-  spell: Pick<SpellDef, 'tierMin' | 'tierMax' | 'scalesByTier' | 'damageMult'>,
+  spell: Pick<SpellRule, 'tierMin' | 'tierMax' | 'scalesByTier' | 'damageMult'>,
   tier?: number,
 ): number {
   const t = clampSpellTier(tier ?? spell.tierMin, spell);
@@ -321,7 +361,7 @@ export function spellDamageMultAtTier(
 
 /** Effective mana cost of `spell` when fired at `tier` (defaults to `spell.tierMin`). */
 export function spellManaCostAtTier(
-  spell: Pick<SpellDef, 'tierMin' | 'tierMax' | 'scalesByTier' | 'manaCost'>,
+  spell: Pick<SpellRule, 'tierMin' | 'tierMax' | 'scalesByTier' | 'manaCost'>,
   tier?: number,
 ): number {
   const t = clampSpellTier(tier ?? spell.tierMin, spell);
@@ -330,7 +370,7 @@ export function spellManaCostAtTier(
 
 /** Effective mana drain per second of a hold spell at `tier` (defaults to `spell.tierMin`). */
 export function spellManaPerSecondAtTier(
-  spell: Pick<SpellDef, 'tierMin' | 'tierMax' | 'scalesByTier' | 'manaPerSecond'>,
+  spell: Pick<SpellRule, 'tierMin' | 'tierMax' | 'scalesByTier' | 'manaPerSecond'>,
   tier?: number,
 ): number {
   const t = clampSpellTier(tier ?? spell.tierMin, spell);
@@ -339,7 +379,7 @@ export function spellManaPerSecondAtTier(
 
 /** Effective cast time (s) of `spell` at `tier` (defaults to `spell.tierMin`). Excel: base × (1 + step × (tier − tierMin)). */
 export function spellCastTimeAtTier(
-  spell: Pick<SpellDef, 'tierMin' | 'tierMax' | 'castTime' | 'castTimeTierStep'>,
+  spell: Pick<SpellRule, 'tierMin' | 'tierMax' | 'castTime' | 'castTimeTierStep'>,
   tier?: number,
 ): number {
   if (spell.castTime <= 0) return 0;
@@ -374,7 +414,7 @@ export interface SpellDamageOptions {
 }
 
 /** Resolves a single hit/tick of `spell` through the unified `computeDamage` formula. */
-export function computeSpellDamage(spell: SpellDef, attack: number, opts: SpellDamageOptions = {}): DamageOutput {
+export function computeSpellDamage(spell: SpellRule, attack: number, opts: SpellDamageOptions = {}): DamageOutput {
   const tickScale = spell.stream ? spell.stream.tickInterval : 1;
   return computeDamage({
     base: attack * spellDamageMultAtTier(spell, opts.tier) * tickScale * (opts.mult ?? 1),
@@ -391,12 +431,12 @@ export function computeSpellDamage(spell: SpellDef, attack: number, opts: SpellD
 }
 
 /** Damage amount of a single hit/tick of `spell` at default SPELL_POWER against flat `targetDef`. */
-export function spellDamage(spell: SpellDef, targetDef = 0, mult = 1, reduction = 0, tier?: number): number {
+export function spellDamage(spell: SpellRule, targetDef = 0, mult = 1, reduction = 0, tier?: number): number {
   return spellDamageAtAttack(spell, SPELL_POWER, targetDef, mult, reduction, tier);
 }
 
 /** Damage amount of a single hit/tick of `spell` at given `attack` against flat `targetDef`. */
-export function spellDamageAtAttack(spell: SpellDef, attack: number, targetDef = 0, mult = 1, reduction = 0, tier?: number): number {
+export function spellDamageAtAttack(spell: SpellRule, attack: number, targetDef = 0, mult = 1, reduction = 0, tier?: number): number {
   return computeSpellDamage(spell, attack, { targetDef, mult, reduction, tier }).amount;
 }
 
@@ -412,19 +452,19 @@ export type CastFailReason = 'empty' | 'cooldown' | 'no_mana' | 'busy';
 export type CastCancelReason = 'released_early' | 'interrupted' | 'no_mana';
 
 export type CastEvent =
-  | { type: 'cast'; slot: number; spell: SpellDef; tier: SpellTier }
-  | { type: 'castStart'; slot: number; spell: SpellDef; tier: SpellTier; duration: number }
-  | { type: 'castReady'; slot: number; spell: SpellDef; tier: SpellTier }
-  | { type: 'castCancel'; slot: number; spell: SpellDef; tier: SpellTier; reason: CastCancelReason }
-  | { type: 'holdStart'; slot: number; spell: SpellDef; tier: SpellTier }
-  | { type: 'holdTick'; slot: number; spell: SpellDef; tier: SpellTier }
-  | { type: 'holdEnd'; slot: number; spell: SpellDef; tier: SpellTier; reason: 'released' | 'no_mana' | 'interrupted' }
-  | { type: 'fail'; slot: number; spell: SpellDef | null; reason: CastFailReason };
+  | { type: 'cast'; slot: number; spell: SpellRule; tier: SpellTier }
+  | { type: 'castStart'; slot: number; spell: SpellRule; tier: SpellTier; duration: number }
+  | { type: 'castReady'; slot: number; spell: SpellRule; tier: SpellTier }
+  | { type: 'castCancel'; slot: number; spell: SpellRule; tier: SpellTier; reason: CastCancelReason }
+  | { type: 'holdStart'; slot: number; spell: SpellRule; tier: SpellTier }
+  | { type: 'holdTick'; slot: number; spell: SpellRule; tier: SpellTier }
+  | { type: 'holdEnd'; slot: number; spell: SpellRule; tier: SpellTier; reason: 'released' | 'no_mana' | 'interrupted' }
+  | { type: 'fail'; slot: number; spell: SpellRule | null; reason: CastFailReason };
 
 export class SpellCaster {
   maxMana: number;
   mana: number;
-  readonly slots: (SpellDef | null)[];
+  readonly slots: (SpellRule | null)[];
 
   private readonly cooldowns: number[];
   private cooldownReduction = 0;
@@ -449,7 +489,7 @@ export class SpellCaster {
   ) {
     this.maxMana = Math.max(1, maxMana);
     this.mana = this.maxMana;
-    this.slots = loadout.map((id) => (id ? SPELL_BOOK[id] ?? null : null));
+    this.slots = loadout.map((id) => (id ? SPELL_RULES[id] ?? null : null));
     this.cooldowns = this.slots.map(() => 0);
     this.setCooldownReduction(cooldownReduction);
     this.manaContext = context;
@@ -475,11 +515,11 @@ export class SpellCaster {
     this.castSpeed = Number.isFinite(speed) && speed > 0 ? speed : 1;
   }
 
-  private effectiveCooldown(spell: SpellDef): number {
+  private effectiveCooldown(spell: SpellRule): number {
     return Math.max(0, spell.cooldown * (1 - this.cooldownReduction));
   }
 
-  private effectiveCastTime(spell: SpellDef, tier: SpellTier): number {
+  private effectiveCastTime(spell: SpellRule, tier: SpellTier): number {
     const base = spellCastTimeAtTier(spell, tier);
     return base <= 0 ? 0 : base / this.castSpeed;
   }
@@ -489,7 +529,7 @@ export class SpellCaster {
     return this.castSlot >= 0 ? this.castSlot : this.held;
   }
 
-  get activeSpell(): SpellDef | null {
+  get activeSpell(): SpellRule | null {
     const slot = this.castingSlot;
     return slot >= 0 ? this.slots[slot] : null;
   }
@@ -500,7 +540,7 @@ export class SpellCaster {
   }
 
   /** The spell currently being chanted (null when idle or using 'hold'). */
-  get chantingSpell(): SpellDef | null {
+  get chantingSpell(): SpellRule | null {
     return this.castSlot >= 0 ? this.slots[this.castSlot] : null;
   }
 
@@ -564,7 +604,7 @@ export class SpellCaster {
       this.events.push({ type: 'fail', slot, spell, reason: status });
       return;
     }
-    const s = spell as SpellDef;
+    const s = spell as SpellRule;
     const resolvedTier = clampSpellTier(tier ?? s.tierMin, s);
     if (s.activation === 'instant') {
       // GDD: mana is only spent once the spell is actually fired.
@@ -599,7 +639,7 @@ export class SpellCaster {
       return;
     }
     if (this.castSlot === slot) {
-      const spell = this.slots[slot] as SpellDef;
+      const spell = this.slots[slot] as SpellRule;
       const tier = this.castTierVal;
       const ready = this.castElapsed >= this.castDurationVal;
       this.clearCastState();
@@ -626,7 +666,7 @@ export class SpellCaster {
     if (this.castSlot >= 0) {
       const slot = this.castSlot;
       const tier = this.castTierVal;
-      const spell = this.slots[slot] as SpellDef;
+      const spell = this.slots[slot] as SpellRule;
       this.clearCastState();
       this.events.push({ type: 'castCancel', slot, spell, tier, reason: 'interrupted' });
     }
@@ -653,7 +693,7 @@ export class SpellCaster {
   private endHold(reason: 'released' | 'no_mana' | 'interrupted'): void {
     const slot = this.held;
     const tier = this.heldTier;
-    const spell = this.slots[slot] as SpellDef;
+    const spell = this.slots[slot] as SpellRule;
     this.held = -1;
     this.cooldowns[slot] = this.effectiveCooldown(spell);
     this.events.push({ type: 'holdEnd', slot, spell, tier, reason });
@@ -670,7 +710,7 @@ export class SpellCaster {
       this.castElapsed += safeDt;
       if (!this.castReadyEmitted && this.castElapsed >= this.castDurationVal) {
         this.castReadyEmitted = true;
-        const spell = this.slots[this.castSlot] as SpellDef;
+        const spell = this.slots[this.castSlot] as SpellRule;
         this.events.push({ type: 'castReady', slot: this.castSlot, spell, tier: this.castTierVal });
       }
     }

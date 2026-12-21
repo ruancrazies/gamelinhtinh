@@ -43,7 +43,7 @@ import { PlayerController } from './game/PlayerController';
 import { SuisuiAvatar } from './game/SuisuiAvatar';
 import { PlayerProgressStorage } from './game/PlayerProgressStorage';
 import { expLevelModifier } from '@shared/leveling';
-import { getSpellKeys, SPELL_BAR_CONFIG, spellManaCostAtTier } from '@shared/spells';
+import { getSpellKeys, getSpellPresentation, SPELL_BAR_CONFIG, spellManaCostAtTier } from '@shared/spells';
 import { REGIONS, RACE_START_REGION, type RegionId } from '@shared/regions';
 import { regionCenter } from '@shared/worldGrid';
 import { SEA_LEVEL, getMacroRegionAt, getRegionAt } from '@shared/worldTerrain';
@@ -1814,7 +1814,7 @@ function animate(): void {
     mpBar.label.textContent = `Ma năng ${Math.floor(caster.mana)} / ${caster.maxMana}`;
     slotEls.forEach((el, i) => {
       const sp = caster.slots[i];
-      const label = sp ? sp.name : '—';
+      const label = sp ? (getSpellPresentation(sp.id)?.name ?? sp.id) : '—';
       if (el.name.textContent !== label) el.name.textContent = label;
       el.cd.style.height = `${caster.cooldownFraction(i) * 100}%`;
       const active = caster.castingSlot === i;
@@ -1824,12 +1824,13 @@ function animate(): void {
     });
     const chanting = caster.chantingSpell;
     if (chanting) {
+      const chantName = getSpellPresentation(chanting.id)?.name ?? chanting.id;
       castBarWrap.style.display = 'flex';
       castBarFill.style.width = `${caster.castProgress * 100}%`;
       castBarFill.style.background = caster.castReady ? '#6dff9b' : '#ff8a2a';
       castBarLabel.textContent = caster.castReady
-        ? `${chanting.name} — Thả phím để phóng`
-        : `${chanting.name} (${caster.castTimeLeft.toFixed(1)}s)`;
+        ? `${chantName} — Thả phím để phóng`
+        : `${chantName} (${caster.castTimeLeft.toFixed(1)}s)`;
     } else {
       castBarWrap.style.display = 'none';
     }

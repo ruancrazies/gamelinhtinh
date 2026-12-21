@@ -12,6 +12,8 @@ import {
   SPELL_BAR_CONFIG,
   SPELL_BOOK,
   SPELL_POWER,
+  SPELL_PRESENTATION,
+  SPELL_RULES,
   SPELL_TIER_SCALING,
   SpellCaster,
   spellCastTimeAtTier,
@@ -21,7 +23,7 @@ import {
   targetsInRadius,
   type CastEvent,
   type ProjectileState,
-  type SpellDef,
+  type SpellRule,
 } from '../src/shared/spells.ts';
 import { isHit, type CombatTarget } from '../src/shared/combat.ts';
 
@@ -188,7 +190,7 @@ test('Spell tiers 1–10: damage and mana scale × tier per Excel, clamped to ti
   assert.equal(SPELL_TIER_SCALING.manaMult.length, 10);
 
   // Full 1..10 ranged spell: tier 1 vs tier 10
-  const ranged10: SpellDef = {
+  const ranged10: SpellRule = {
     ...SPELL_BOOK.hoa_cau,
     id: 'test_ranged_10',
     tierMin: 1,
@@ -211,7 +213,7 @@ test('Spell tiers 1–10: damage and mana scale × tier per Excel, clamped to ti
   assert.equal(spellDamage(SPELL_BOOK.hoa_cau, 0, 1, 0, 5), 24 * 5);
 
   // Fixed-tier spell (tierMin === tierMax) does NOT double-multiply mana or damage
-  const fixed5: SpellDef = {
+  const fixed5: SpellRule = {
     ...SPELL_BOOK.hoa_cau,
     id: 'test_fixed_5',
     tierMin: 5,
@@ -338,6 +340,19 @@ test('Spell bar config supports 5-slot (default) and 7-slot (Q E R T F G V) load
   const evs = c7.update(0);
   assert.equal(count(evs, 'cast'), 2);
   near(c7.mana, 100 - 8 - 5, 1e-9, 'slots 6 & 7 fire and spend mana');
+});
+
+test('SpellRule contains zero display fields and every rule has matching SpellPresentation', () => {
+  const displayKeys = ['name', 'color', 'description'];
+  for (const [id, rule] of Object.entries(SPELL_RULES)) {
+    for (const key of displayKeys) {
+      assert.equal(key in rule, false, `SPELL_RULES.${id} must not contain display key "${key}"`);
+    }
+    const pres = SPELL_PRESENTATION[id];
+    assert.ok(pres, `missing SPELL_PRESENTATION for ${id}`);
+    assert.equal(pres.id, id);
+    assert.ok(pres.name.length > 0 && pres.description.length > 0 && Number.isFinite(pres.color));
+  }
 });
 
 const target = (x: number, z: number): CombatTarget => ({ id: 't', x, z, radius: 0.4, alive: true });

@@ -10,12 +10,13 @@ import { MUZZLE_FORWARD, MUZZLE_HEIGHT, type AimSolution } from '@shared/aiming'
 import { isWorldSolid, segmentClear } from '@shared/walkPhysics';
 import {
   computeSpellDamage,
+  getSpellPresentation,
   SPELL_POWER,
   stepProjectile,
   targetsInRadius,
   type CastEvent,
   type ProjectileState,
-  type SpellDef,
+  type SpellRule,
   type SpellTier,
 } from '@shared/spells';
 import { BASE_COMBAT_STATS, type PlayerLevelStats } from '@shared/leveling';
@@ -64,7 +65,7 @@ interface Flash {
 }
 
 interface LiveProjectile {
-  spell: SpellDef;
+  spell: SpellRule;
   tier: SpellTier;
   state: ProjectileState;
   group: THREE.Group;
@@ -120,7 +121,7 @@ export class SpellSystem {
   private readonly lastCasterPos = new THREE.Vector3();
   private readonly tmpAt = new THREE.Vector3();
   private readonly tmpDir = new THREE.Vector3();
-  private streaming: SpellDef | null = null;
+  private streaming: SpellRule | null = null;
   private pulseTimer = 0;
   private handFlame = false;
   private emitAcc = 0;
@@ -287,7 +288,11 @@ export class SpellSystem {
   // Damage helpers
   // -------------------------------------------------------------------------------------------
 
-  private damageNpc(npc: Combatant, spell: SpellDef, tier: SpellTier, mult: number, dirX: number, dirZ: number, knockMult: number): void {
+  private colorOf(spell: SpellRule): number {
+    return getSpellPresentation(spell.id)?.color ?? 0xffffff;
+  }
+
+  private damageNpc(npc: Combatant, spell: SpellRule, tier: SpellTier, mult: number, dirX: number, dirZ: number, knockMult: number): void {
     const attacker = this.attackerStats();
     const hit = computeSpellDamage(spell, attacker.atk, {
       tier,
@@ -324,12 +329,12 @@ export class SpellSystem {
       target: npc,
       damage: result.damage,
       element: spell.element,
-      colorHex: spell.color,
+      colorHex: this.colorOf(spell),
       viewerPos: this.lastCasterPos,
     });
   }
 
-  private afterDamage(npc: Combatant, spell: SpellDef, killed: boolean, at: { x: number; y: number; z: number }): void {
+  private afterDamage(npc: Combatant, spell: SpellRule, killed: boolean, at: { x: number; y: number; z: number }): void {
     if (killed) {
       this.stats.kills++;
       this.burning.delete(npc);
@@ -424,7 +429,7 @@ export class SpellSystem {
   // Projectiles (Hỏa Cầu, Ma Lực Đạn)
   // -------------------------------------------------------------------------------------------
 
-  private spawnProjectile(spell: SpellDef, tier: SpellTier, ctx: CastContext): void {
+  private spawnProjectile(spell: SpellRule, tier: SpellTier, ctx: CastContext): void {
     const def = spell.projectile!;
     // Leaves the hand along the solved 3D aim (towards a locked target, or the look direction)
     const fx = Math.sin(ctx.yaw);
@@ -464,14 +469,14 @@ export class SpellSystem {
       const sizeScale = Math.max(1, def.radius / 0.35);
       const core = new THREE.Mesh(this.sphereGeo, additive(0xfff6c8, 1));
       core.scale.setScalar(0.2 * sizeScale);
-      const glow = new THREE.Mesh(this.sphereGeo, additive(spell.color, 0.55));
+      const glow = new THREE.Mesh(this.sphereGeo, additive(this.colorOf(spell), 0.55));
       glow.scale.setScalar(0.42 * sizeScale);
       group.add(core, glow);
     } else {
       const core = new THREE.Mesh(this.boltGeo, additive(0xffffff, 1));
       core.scale.set(0.05, 1.3, 0.05);
       core.rotation.x = Math.PI / 2;
-      const glow = new THREE.Mesh(this.boltGeo, additive(spell.color, 0.5));
+      const glow = new THREE.Mesh(this.boltGeo, additive(this.colorOf(spell), 0.5));
       glow.scale.set(0.13, 1.7, 0.13);
       glow.rotation.x = Math.PI / 2;
       group.add(core, glow);
@@ -546,7 +551,7 @@ export class SpellSystem {
       const s = 1.5 + Math.random() * (def.splashRadius > 0 ? 4.5 : 3);
       this.emit(ix, iy, iz, Math.cos(a) * s, 0.5 + Math.random() * 2.5, Math.sin(a) * s, 0.35 + Math.random() * 0.25, 0.3, 0.05, hot, cold, 1.5);
     }
-    this.spawnFlash(ix, iy, iz, def.splashRadius > 0 ? def.splashRadius : 0.8, spell.color);
+    this.spawnFlash(ix, iy, iz, def.splashRadius > 0 ? def.splashRadius : 0.8, this.colorOf(spell));
 
     let hitAny = false;
     if (direct) {
@@ -580,7 +585,7 @@ export class SpellSystem {
           dir: this.tmpDir,
           target: null,
           element: spell.element,
-          colorHex: spell.color,
+          colorHex: this.colorOf(spell),
           viewerPos: this.lastCasterPos,
         });
       }
@@ -594,7 +599,7 @@ export class SpellSystem {
         dir: this.tmpDir,
         target: null,
         element: spell.element,
-        colorHex: spell.color,
+        colorHex: this.colorOf(spell),
         viewerPos: this.lastCasterPos,
       });
     }
@@ -609,7 +614,7 @@ export class SpellSystem {
   // Flame stream (Phun Lửa)
   // -------------------------------------------------------------------------------------------
 
-  private streamTick(spell: SpellDef, tier: SpellTier, ctx: CastContext): void {
+  private streamTick(spell: SpellRule, tier: SpellTier, ctx: CastContext): void {
     const st = spell.stream!;
     this.pulseTimer += st.tickInterval;
     const pulse = this.pulseTimer >= st.pulseInterval;
@@ -653,7 +658,7 @@ export class SpellSystem {
           target: npc,
           damage: res.damage,
           element: spell.element,
-          colorHex: spell.color,
+          colorHex: this.colorOf(spell),
           viewerPos: this.lastCasterPos,
         });
       }
@@ -737,7 +742,7 @@ export class SpellSystem {
   // Particles / flashes
   // -------------------------------------------------------------------------------------------
 
-  private palette(spell: SpellDef): [THREE.Color, THREE.Color] {
+  private palette(spell: SpellRule): [THREE.Color, THREE.Color] {
     return spell.element === 'Hoa' ? [C_FIRE_HOT, C_FIRE_COLD] : [C_PURE_HOT, C_PURE_COLD];
   }
 
