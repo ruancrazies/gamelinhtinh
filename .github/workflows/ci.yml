@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check server/shared boundary
+        run: npm run check:server
+
+      - name: Build client
+        run: npm run build
+
+      - name: Headless server smoke test
+        run: npm run headless-smoke
+
+      - name: WorldSim 2-player replay determinism
+        run: npm run qa:replay
+
+      - name: Game data QA
+        run: npm run qa:data
+
+      - name: Spell QA
+        run: npm run qa:spells
+
+      - name: Damage formula & PvP QA
+        run: npm run qa:damage
