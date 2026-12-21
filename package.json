@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "check:server": "tsc -p tsconfig.server.json --noEmit && tsx src/server/checkBoundary.ts",
+    "headless-smoke": "tsx src/server/headlessSmoke.ts",
     "preview": "vite preview",
     "export:data": "tsx scripts/exportData.ts",
     "build:landmarks": "tsx scripts/buildMeshLandmarks.ts",
