@@ -165,6 +165,13 @@ export class PlayerController implements NpcTarget, Damageable {
     this.syncFromSim();
   }
 
+  /** Shows the avatar using state already restored into `PlayerSim` (online mode). */
+  showFromSim(): void {
+    this.avatar.body.rotation.x = 0;
+    this.avatar.group.visible = this.sim.spawned;
+    this.syncFromSim();
+  }
+
   hide(): void {
     this.sim.despawn();
     this.spells.reset();
@@ -273,9 +280,9 @@ export class PlayerController implements NpcTarget, Damageable {
   }
 
   /** Advances client-only visuals (avatar pose, sword, flash, spell particles/flashes) after `WorldSim` steps. */
-  updateVisuals(dt: number, now: number, keys: ReadonlySet<string>): void {
+  updateVisuals(dt: number, now: number, keys: ReadonlySet<string>, ox = 0, oy = 0, oz = 0): void {
     if (!this.sim.spawned) return;
-    this.syncFromSim();
+    this.syncFromSim(ox, oy, oz);
     this.spells.updateVisuals(dt, now, this.castContext());
     this.flash = Math.max(0, this.flash - dt * 4);
     this.avatar.setFlash(this.flash);
@@ -622,8 +629,8 @@ export class PlayerController implements NpcTarget, Damageable {
     this.setSwordPose(x, y, 0);
   }
 
-  private syncFromSim(): void {
-    this.position.set(this.sim.x, this.sim.y, this.sim.z);
+  private syncFromSim(ox = 0, oy = 0, oz = 0): void {
+    this.position.set(this.sim.x + ox, this.sim.y + oy, this.sim.z + oz);
     this.avatar.group.position.copy(this.position);
     this.avatar.group.rotation.y = this.sim.yaw;
     this.avatar.setWalk(this.sim.walkPhase, 0);

@@ -66,6 +66,7 @@ import { freezeWorldTime, isWorldTimeFrozen, setWorldTime, worldTime } from '@sh
 import { FLOATING_ISLAND_ID, islandPose } from '@shared/floatingIsland';
 import { RegionBanner, WorldMapUI } from './ui/WorldMapUI';
 import { ProgressDebugPanel, ProgressHud } from './ui/ProgressUI';
+import { OnlineSession, type OnlineStatus } from './net/OnlineSession';
 import { SHOT_BOOKMARKS, getShotBookmark, resolveShotPose, resolveShotXZ, type ShotBookmark } from './qa/shotBookmarks';
 import { getGpuInfo, measureFramePerformance } from './qa/perfProbe';
 
@@ -94,6 +95,9 @@ const urlPbrDebugParam = urlParams.get('pbrDebug');
 const urlBookmarkParam = urlParams.get('bm') ? Number(urlParams.get('bm')) : null;
 const urlFreezeParam = urlParams.get('freeze') === '1';
 const urlHideHudParam = urlParams.get('hud') === '0';
+const urlServerParam = urlParams.get('server')?.trim() || null;
+const urlNameParam = urlParams.get('name')?.trim() || undefined;
+const isOnlineMode = urlServerParam !== null;
 const parseBoolParam = (key: string): boolean | undefined => {
   const v = urlParams.get(key);
   if (v === '1' || v === 'true') return true;
@@ -310,7 +314,7 @@ npcs.setFeel(combatFeel);
 hubGroup.add(npcs.group);
 // Monsters from the designer workbook (npm run import:data), loot bag and death sacks.
 const progressStorage = new PlayerProgressStorage();
-const savedProgress = progressStorage.load();
+const savedProgress = isOnlineMode ? { progress: { level: 1, exp: 0 }, lifetimeExp: 0 } : progressStorage.load();
 const inventory = new Inventory();
 inventory.restoreLifetimeExp(savedProgress.lifetimeExp);
 let grantPlayerExperience: (monster: Monster, baseExp: number) => void = () => {};
@@ -408,7 +412,9 @@ function dispatchWorldEvents(worldEvents: readonly WorldSimEvent[], now: number)
   if (playerEvs.length) player.applyExternalEvents(playerEvs, now);
   if (spellEvs.length) player.spells.applyExternalEvents(spellEvs, now, player.position, spellResults);
 }
-progressStorage.attach(player.progress, () => inventory.exp);
+if (!isOnlineMode) {
+  progressStorage.attach(player.progress, () => inventory.exp);
+}
 const progressHud = new ProgressHud(appEl);
 let refreshProgressDebug = (): void => {};
 const applyPlayerExperience = (amount: number, at?: THREE.Vector3) => {
@@ -563,7 +569,10 @@ function setCameraMode(mode: CameraMode): void {
   if (mode === 'play') {
     controls.enabled = false;
     rightMouseDown = false;
-    if (!playerSpawned) {
+    if (isOnlineMode) {
+      player.showFromSim();
+      playerSpawned = true;
+    } else if (!playerSpawned) {
       const sp = spawns.spawns[0];
       if (meshLandmarkTestSpawn) player.spawnAt(meshLandmarkTestSpawn.x, meshLandmarkTestSpawn.z, meshLandmarkTestSpawn.yaw);
       else player.spawnAt(sp.x, sp.z, sp.rotationY);
@@ -1788,6 +1797,51 @@ post.beforeRender = () => {
   lightBudget.update();
 };
 
+// --- Online mode (?server=<ws-url>): 30 Hz input, local prediction, reconciliation ---
+let onlineBanner: HTMLDivElement | null = null;
+function updateOnlineBanner(status: OnlineStatus, detail: string): void {
+  if (!onlineBanner) {
+    onlineBanner = document.createElement('div');
+    onlineBanner.style.cssText =
+      'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:35;pointer-events:none;' +
+      "padding:8px 16px;border-radius:8px;font:600 13px 'Segoe UI',system-ui,sans-serif;" +
+      'background:rgba(15,20,32,0.88);border:1px solid rgba(255,255,255,0.22);color:#fff;box-shadow:0 4px 16px rgba(0,0,0,0.45);';
+    appEl.appendChild(onlineBanner);
+  }
+  if (status === 'connected') {
+    onlineBanner.style.display = 'none';
+  } else {
+    onlineBanner.style.display = 'block';
+    onlineBanner.style.borderColor = status === 'connecting' ? 'rgba(255,210,122,0.5)' : 'rgba(255,95,85,0.8)';
+    onlineBanner.style.background = status === 'connecting' ? 'rgba(15,20,32,0.88)' : 'rgba(72,18,18,0.92)';
+    onlineBanner.textContent = detail;
+  }
+}
+
+const onlineSession: OnlineSession | null = urlServerParam
+  ? new OnlineSession({
+      serverUrl: urlServerParam,
+      name: urlNameParam,
+      playerSim,
+      colliders: colliderGrid,
+      onStatusChange: (status, detail) => updateOnlineBanner(status, detail),
+      onFirstSelfSnapshot: (snap) => {
+        const s = snap.selfState;
+        if (!s) return;
+        void tileLoader.ensureTilesInRadius(s.x, s.z, 2400).then(() => {
+          terrain.warm(new THREE.Vector3(s.x, 0, s.z), 640);
+          player.showFromSim();
+          setCameraMode('play');
+        });
+      },
+    })
+  : null;
+
+if (onlineSession) {
+  onlineSession.connect();
+  window.addEventListener('beforeunload', () => onlineSession.disconnect());
+}
+
 function animate(): void {
   requestAnimationFrame(animate);
   if (perfMeasuring) return;
@@ -1836,21 +1890,45 @@ function animate(): void {
     player.carryOnMovingLandmarks(safeDt);
   }
   const isNight = sky.nightFactor > 0.5;
-  npcs.update(safeDt, elapsed, camera, player);
-  townPeople.update(safeDt, elapsed, camera, player, true, isNight);
-  const worldEvs = worldSim.advance(
-    safeDt,
-    () => ({ [player.id]: player.collectInputFrame(keysDown) }),
-    buildWorldStepOptions(isNight),
-  );
-  dispatchWorldEvents(worldEvs, elapsed);
-  player.updateVisuals(safeDt, elapsed, keysDown);
-  monsters.updatePresentation(safeDt, elapsed, camera, camMode === 'play');
-  if (camMode === 'play' && player.alive) {
-    const back = droppedBags.pickup(player.position.x, player.position.z, elapsed);
-    if (back.length) {
-      inventory.add(back);
-      combatFx.spawnText('Đã nhặt lại túi đồ', new THREE.Vector3(player.position.x, player.position.y + 2.4, player.position.z), 'heavy');
+  if (onlineSession) {
+    // Online mode: NPCs are ambient scenery only (no combat); player runs 30 Hz prediction + reconciliation
+    const dummyNpcTarget = {
+      x: 1e9,
+      y: 0,
+      z: 1e9,
+      radius: 0.4,
+      alive: false,
+      defense: 0,
+      receiveHit: () => false,
+    };
+    npcs.update(safeDt, elapsed, camera, dummyNpcTarget);
+    townPeople.update(safeDt, elapsed, camera, dummyNpcTarget, true, isNight);
+    onlineSession.update(safeDt, () => player.collectInputFrame(keysDown));
+    player.updateVisuals(
+      safeDt,
+      elapsed,
+      keysDown,
+      onlineSession.visualOffsetX,
+      onlineSession.visualOffsetY,
+      onlineSession.visualOffsetZ,
+    );
+  } else {
+    npcs.update(safeDt, elapsed, camera, player);
+    townPeople.update(safeDt, elapsed, camera, player, true, isNight);
+    const worldEvs = worldSim.advance(
+      safeDt,
+      () => ({ [player.id]: player.collectInputFrame(keysDown) }),
+      buildWorldStepOptions(isNight),
+    );
+    dispatchWorldEvents(worldEvs, elapsed);
+    player.updateVisuals(safeDt, elapsed, keysDown);
+    monsters.updatePresentation(safeDt, elapsed, camera, camMode === 'play');
+    if (camMode === 'play' && player.alive) {
+      const back = droppedBags.pickup(player.position.x, player.position.z, elapsed);
+      if (back.length) {
+        inventory.add(back);
+        combatFx.spawnText('Đã nhặt lại túi đồ', new THREE.Vector3(player.position.x, player.position.y + 2.4, player.position.z), 'heavy');
+      }
     }
   }
   updateCamera(dt);

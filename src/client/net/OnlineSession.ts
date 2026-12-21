@@ -1,0 +1,446 @@
+/**
+ * Client-side online WebSocket session with 30 Hz input streaming, local `PlayerSim` prediction,
+ * authoritative snapshot reconciliation by `lastInputSeq`, and exponential visual smoothing for
+ * small corrections (`src/client/net/OnlineSession.ts`).
+ */
+import type { ColliderGrid } from '@shared/collision';
+import type { Damageable } from '@shared/combat';
+import type { InputFrame, PlayerSim } from '@shared/playerSim';
+import {
+  parseServerMessage,
+  PROTOCOL_VERSION,
+  serializeMessage,
+  type ClientMessage,
+  type ServerGameEvent,
+  type SnapshotMessage,
+} from '@shared/protocol';
+import { makeSpellColliderProbe } from '@shared/spellSim';
+
+export type OnlineStatus = 'connecting' | 'connected' | 'disconnected' | 'error';
+
+export interface PendingInput {
+  readonly seq: number;
+  readonly input: InputFrame;
+}
+
+export interface TimedSnapshot {
+  readonly receivedAtMs: number;
+  readonly snapshot: SnapshotMessage;
+}
+
+export interface PredictionErrorMetrics {
+  readonly count: number;
+  readonly lastErrorM: number;
+  readonly meanErrorM: number;
+  readonly p50ErrorM: number;
+  readonly p95ErrorM: number;
+  readonly maxErrorM: number;
+}
+
+export interface NetEmulationOptions {
+  /** Artificial one-way latency in milliseconds (applied to both send and receive, so RTT ≈ 2 × latencyMs). */
+  readonly latencyMs: number;
+  /** Uniform ±jitter in milliseconds added to each delayed packet. */
+  readonly jitterMs: number;
+}
+
+export interface OnlineSessionOptions {
+  readonly serverUrl: string;
+  readonly name?: string;
+  readonly playerSim: PlayerSim;
+  readonly colliders: ColliderGrid;
+  /** Optional dev-only latency/jitter simulation (defaults to disabled: 0 ms). */
+  readonly emulation?: NetEmulationOptions;
+  readonly onJoined?: (ev: Extract<ServerGameEvent, { kind: 'joined' }>) => void;
+  readonly onFirstSelfSnapshot?: (snap: SnapshotMessage) => void;
+  readonly onStatusChange?: (status: OnlineStatus, detail: string) => void;
+}
+
+const MAX_PENDING_INPUTS = 120;
+const MAX_SNAPSHOT_BUFFER = 30;
+const MAX_SUBSTEPS = 4;
+/** Corrections smaller than this (m) are ignored; larger than SNAP_THRESHOLD snap immediately. */
+const SMOOTH_MIN_ERROR_M = 0.005;
+const SMOOTH_SNAP_THRESHOLD_M = 2.5;
+const SMOOTH_DECAY_RATE = 14;
+
+export function normalizeServerUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (/^wss?:\/\//i.test(trimmed)) return trimmed;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed.replace(/^http/i, 'ws');
+  return `ws://${trimmed}`;
+}
+
+function percentile(sorted: readonly number[], p: number): number {
+  if (sorted.length === 0) return 0;
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
+  return sorted[idx];
+}
+
+export class OnlineSession {
+  readonly serverUrl: string;
+  readonly name?: string;
+  readonly playerSim: PlayerSim;
+
+  status: OnlineStatus = 'connecting';
+  statusDetail = 'Đang kết nối...';
+  playerId: string | null = null;
+  serverSeed = 0;
+  tickHz = 30;
+  snapshotHz = 15;
+  lastAckedSeq = -1;
+  lastServerTick = 0;
+
+  /** Visual smoothing offset added to render position (decays smoothly toward 0). */
+  visualOffsetX = 0;
+  visualOffsetY = 0;
+  visualOffsetZ = 0;
+
+  private ws: WebSocket | null = null;
+  private readonly colliders: ColliderGrid;
+  private readonly colliderAt: ((x: number, y: number, z: number) => boolean) | undefined;
+  private readonly pendingInputs: PendingInput[] = [];
+  private readonly snapshotBuffer: TimedSnapshot[] = [];
+  private readonly eventQueue: ServerGameEvent[] = [];
+  private readonly errorSamples: number[] = [];
+  private readonly pendingTimers = new Set<ReturnType<typeof setTimeout>>();
+
+  private seq = 0;
+  private accumulator = 0;
+  private firstSelfSnapshotFired = false;
+  private joinedFired = false;
+  private emulation: NetEmulationOptions;
+  private readonly onJoined?: OnlineSessionOptions['onJoined'];
+  private readonly onFirstSelfSnapshot?: OnlineSessionOptions['onFirstSelfSnapshot'];
+  private readonly onStatusChange?: OnlineSessionOptions['onStatusChange'];
+
+  constructor(opts: OnlineSessionOptions) {
+    this.serverUrl = normalizeServerUrl(opts.serverUrl);
+    this.name = opts.name;
+    this.playerSim = opts.playerSim;
+    this.colliders = opts.colliders;
+    this.colliderAt = makeSpellColliderProbe(opts.colliders);
+    this.emulation = opts.emulation ?? { latencyMs: 0, jitterMs: 0 };
+    this.onJoined = opts.onJoined;
+    this.onFirstSelfSnapshot = opts.onFirstSelfSnapshot;
+    this.onStatusChange = opts.onStatusChange;
+  }
+
+  setEmulation(emulation: NetEmulationOptions): void {
+    this.emulation = {
+      latencyMs: Math.max(0, Number.isFinite(emulation.latencyMs) ? emulation.latencyMs : 0),
+      jitterMs: Math.max(0, Number.isFinite(emulation.jitterMs) ? emulation.jitterMs : 0),
+    };
+  }
+
+  get currentEmulation(): NetEmulationOptions {
+    return this.emulation;
+  }
+
+  get latestSnapshot(): SnapshotMessage | null {
+    return this.snapshotBuffer.length > 0 ? this.snapshotBuffer[this.snapshotBuffer.length - 1].snapshot : null;
+  }
+
+  get snapshots(): readonly TimedSnapshot[] {
+    return this.snapshotBuffer;
+  }
+
+  get pendingInputCount(): number {
+    return this.pendingInputs.length;
+  }
+
+  connect(): void {
+    this.setStatus('connecting', `Đang kết nối ${this.serverUrl}...`);
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(this.serverUrl);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.setStatus('error', `Không thể mở kết nối tới ${this.serverUrl}: ${msg}`);
+      return;
+    }
+    this.ws = ws;
+
+    ws.addEventListener('open', () => {
+      this.setStatus('connecting', 'Đã kết nối, đang tham gia thế giới...');
+      this.sendMessage({ v: PROTOCOL_VERSION, type: 'join', name: this.name });
+    });
+
+    ws.addEventListener('message', (ev) => {
+      const raw = typeof ev.data === 'string' ? ev.data : '';
+      if (!raw) return;
+      const delay = this.sampleEmulatedDelayMs();
+      if (delay > 0) {
+        const t = setTimeout(() => {
+          this.pendingTimers.delete(t);
+          if (this.ws === ws) this.handleIncomingRaw(raw);
+        }, delay);
+        this.pendingTimers.add(t);
+      } else {
+        this.handleIncomingRaw(raw);
+      }
+    });
+
+    ws.addEventListener('close', (ev) => {
+      if (this.ws !== ws) return;
+      this.ws = null;
+      const reason = ev.reason ? ` (${ev.reason})` : ` (mã ${ev.code})`;
+      this.setStatus('disconnected', `Mất kết nối máy chủ${reason}`);
+    });
+
+    ws.addEventListener('error', () => {
+      if (this.ws !== ws) return;
+      this.setStatus('error', `Lỗi kết nối tới máy chủ ${this.serverUrl}`);
+    });
+  }
+
+  disconnect(): void {
+    for (const t of this.pendingTimers) clearTimeout(t);
+    this.pendingTimers.clear();
+    const ws = this.ws;
+    this.ws = null;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      try {
+        ws.send(serializeMessage({ v: PROTOCOL_VERSION, type: 'leave' }));
+        ws.close(1000, 'client_leave');
+      } catch {
+        // ignore
+      }
+    }
+    this.setStatus('disconnected', 'Đã ngắt kết nối');
+  }
+
+  /** Drains all server events received since the previous frame. */
+  drainEvents(): ServerGameEvent[] {
+    if (this.eventQueue.length === 0) return [];
+    return this.eventQueue.splice(0, this.eventQueue.length);
+  }
+
+  /**
+   * Advances fixed 30 Hz input sending + local `PlayerSim` prediction and decays visual smoothing offset.
+   * Only sends inputs once joined and spawned.
+   */
+  update(frameDt: number, collectInput: () => InputFrame): void {
+    const safeDt = Number.isFinite(frameDt) ? Math.max(0, frameDt) : 0;
+
+    // Smoothly decay visual reconciliation offset toward 0 every render frame
+    if (this.visualOffsetX !== 0 || this.visualOffsetY !== 0 || this.visualOffsetZ !== 0) {
+      const decay = Math.exp(-SMOOTH_DECAY_RATE * safeDt);
+      this.visualOffsetX *= decay;
+      this.visualOffsetY *= decay;
+      this.visualOffsetZ *= decay;
+      if (Math.hypot(this.visualOffsetX, this.visualOffsetY, this.visualOffsetZ) < 0.001) {
+        this.visualOffsetX = this.visualOffsetY = this.visualOffsetZ = 0;
+      }
+    }
+
+    if (this.status !== 'connected' || !this.playerId || !this.playerSim.spawned) return;
+
+    const fixedDt = 1 / this.tickHz;
+    this.accumulator = Math.min(this.accumulator + safeDt, fixedDt * MAX_SUBSTEPS);
+    let steps = 0;
+    const predictTargets = this.buildPredictionTargets();
+
+    while (this.accumulator >= fixedDt - 1e-9 && steps < MAX_SUBSTEPS) {
+      this.accumulator -= fixedDt;
+      if (this.accumulator < 0) this.accumulator = 0;
+
+      const input = collectInput();
+      const seq = ++this.seq;
+      this.sendMessage({ v: PROTOCOL_VERSION, type: 'input', seq, input });
+
+      this.pendingInputs.push({ seq, input });
+      if (this.pendingInputs.length > MAX_PENDING_INPUTS) {
+        this.pendingInputs.shift();
+      }
+
+      // Predict locally (read-only targets purely for soft aim-assist / 3D aim solving)
+      this.playerSim.step(input, fixedDt, {
+        colliders: this.colliders,
+        targets: predictTargets,
+        colliderAt: this.colliderAt,
+        pvpEnabled: false,
+      });
+      steps++;
+    }
+  }
+
+  resetErrorMetrics(): void {
+    this.errorSamples.length = 0;
+  }
+
+  getPredictionMetrics(): PredictionErrorMetrics {
+    if (this.errorSamples.length === 0) {
+      return { count: 0, lastErrorM: 0, meanErrorM: 0, p50ErrorM: 0, p95ErrorM: 0, maxErrorM: 0 };
+    }
+    const sorted = [...this.errorSamples].sort((a, b) => a - b);
+    const sum = sorted.reduce((a, b) => a + b, 0);
+    return {
+      count: sorted.length,
+      lastErrorM: this.errorSamples[this.errorSamples.length - 1],
+      meanErrorM: sum / sorted.length,
+      p50ErrorM: percentile(sorted, 50),
+      p95ErrorM: percentile(sorted, 95),
+      maxErrorM: sorted[sorted.length - 1],
+    };
+  }
+
+  // --------------------------------------------------------------------------- internal networking
+
+  private setStatus(status: OnlineStatus, detail: string): void {
+    this.status = status;
+    this.statusDetail = detail;
+    this.onStatusChange?.(status, detail);
+  }
+
+  private sampleEmulatedDelayMs(): number {
+    const { latencyMs, jitterMs } = this.emulation;
+    if (latencyMs <= 0 && jitterMs <= 0) return 0;
+    const jitter = jitterMs > 0 ? (Math.random() * 2 - 1) * jitterMs : 0;
+    return Math.max(0, Math.round(latencyMs + jitter));
+  }
+
+  private sendMessage(msg: ClientMessage): void {
+    const ws = this.ws;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    const payload = serializeMessage(msg);
+    const delay = this.sampleEmulatedDelayMs();
+    if (delay > 0) {
+      const t = setTimeout(() => {
+        this.pendingTimers.delete(t);
+        if (this.ws === ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(payload);
+        }
+      }, delay);
+      this.pendingTimers.add(t);
+    } else {
+      ws.send(payload);
+    }
+  }
+
+  private handleIncomingRaw(raw: string): void {
+    const parsed = parseServerMessage(raw);
+    if (!parsed.ok) return;
+    const msg = parsed.message;
+
+    if (msg.type === 'event') {
+      for (const ev of msg.events) {
+        if (ev.kind === 'joined') {
+          this.playerId = ev.playerId;
+          this.serverSeed = ev.seed;
+          this.tickHz = ev.tickHz;
+          this.snapshotHz = ev.snapshotHz;
+          this.setStatus('connected', `Online (${ev.playerId})`);
+          if (!this.joinedFired) {
+            this.joinedFired = true;
+            this.onJoined?.(ev);
+          }
+        }
+        this.eventQueue.push(ev);
+      }
+      return;
+    }
+
+    if (msg.type === 'snapshot') {
+      if (msg.tick < this.lastServerTick) return; // ignore out-of-order stale snapshot under heavy jitter
+      this.lastServerTick = msg.tick;
+      this.lastAckedSeq = msg.lastInputSeq;
+      this.snapshotBuffer.push({ receivedAtMs: performance.now(), snapshot: msg });
+      while (this.snapshotBuffer.length > MAX_SNAPSHOT_BUFFER) {
+        this.snapshotBuffer.shift();
+      }
+      this.reconcileFromSnapshot(msg);
+    }
+  }
+
+  private reconcileFromSnapshot(snap: SnapshotMessage): void {
+    if (!snap.selfState) return;
+
+    // First authoritative self snapshot: snap directly without computing bogus initial error
+    if (!this.firstSelfSnapshotFired) {
+      this.firstSelfSnapshotFired = true;
+      this.playerSim.restoreState(snap.selfState);
+      this.visualOffsetX = this.visualOffsetY = this.visualOffsetZ = 0;
+      this.pendingInputs.length = 0;
+      this.onFirstSelfSnapshot?.(snap);
+      return;
+    }
+
+    // Current rendered predicted position (sim + existing smoothing offset)
+    const prevVisX = this.playerSim.x + this.visualOffsetX;
+    const prevVisY = this.playerSim.y + this.visualOffsetY;
+    const prevVisZ = this.playerSim.z + this.visualOffsetZ;
+    const prevPredX = this.playerSim.x;
+    const prevPredY = this.playerSim.y;
+    const prevPredZ = this.playerSim.z;
+
+    // 1. Restore exact authoritative server state
+    this.playerSim.restoreState(snap.selfState);
+
+    // 2. Drop all inputs already processed by server (`seq <= lastInputSeq`)
+    while (this.pendingInputs.length > 0 && this.pendingInputs[0].seq <= snap.lastInputSeq) {
+      this.pendingInputs.shift();
+    }
+
+    // 3. Replay remaining unacknowledged local inputs at exact server fixedDt
+    const fixedDt = 1 / this.tickHz;
+    const targets = this.buildPredictionTargets();
+    for (const entry of this.pendingInputs) {
+      this.playerSim.step(entry.input, fixedDt, {
+        colliders: this.colliders,
+        targets,
+        colliderAt: this.colliderAt,
+        pvpEnabled: false,
+      });
+    }
+
+    // 4. Measure pure prediction error and apply smooth correction for small deltas
+    const predErr = Math.hypot(
+      prevPredX - this.playerSim.x,
+      prevPredY - this.playerSim.y,
+      prevPredZ - this.playerSim.z,
+    );
+    this.errorSamples.push(predErr);
+    if (this.errorSamples.length > 600) this.errorSamples.shift();
+
+    const visDx = prevVisX - this.playerSim.x;
+    const visDy = prevVisY - this.playerSim.y;
+    const visDz = prevVisZ - this.playerSim.z;
+    const visErr = Math.hypot(visDx, visDy, visDz);
+
+    if (visErr <= SMOOTH_MIN_ERROR_M) {
+      this.visualOffsetX = this.visualOffsetY = this.visualOffsetZ = 0;
+    } else if (visErr <= SMOOTH_SNAP_THRESHOLD_M) {
+      this.visualOffsetX = visDx;
+      this.visualOffsetY = visDy;
+      this.visualOffsetZ = visDz;
+    } else {
+      // Large jump (e.g. death respawn): snap cleanly without rubber-banding across the map
+      this.visualOffsetX = this.visualOffsetY = this.visualOffsetZ = 0;
+    }
+  }
+
+  /** Lightweight read-only target list from latest server snapshot for client soft aim-assist. */
+  private buildPredictionTargets(): Damageable[] {
+    const snap = this.latestSnapshot;
+    if (!snap) return [];
+    const out: Damageable[] = [];
+    for (const m of snap.monsters) {
+      if (!m.alive) continue;
+      out.push({
+        id: m.id,
+        kind: 'monster',
+        x: m.x,
+        y: m.y,
+        z: m.z,
+        radius: 0.7,
+        height: 1.8,
+        alive: m.alive,
+        defense: 0,
+        reduction: 0,
+        vitals: { hp: m.hp, maxHp: m.maxHp },
+      });
+    }
+    return out;
+  }
+}
