@@ -404,6 +404,9 @@ export function spellDamageAtAttack(spell: SpellDef, attack: number, targetDef =
 // Cast state machine: mana, cooldowns, hold-to-cast. Emits events; the client turns them into FX.
 // ---------------------------------------------------------------------------------------------
 
+/** GDD Ch.1 "Hồi ma năng theo bối cảnh": 'world' regenerates over time; 'pvp' disables passive regen. */
+export type ManaContext = 'world' | 'pvp';
+
 export type CastFailReason = 'empty' | 'cooldown' | 'no_mana' | 'busy';
 
 export type CastCancelReason = 'released_early' | 'interrupted' | 'no_mana';
@@ -426,6 +429,7 @@ export class SpellCaster {
   private readonly cooldowns: number[];
   private cooldownReduction = 0;
   private castSpeed = 1;
+  private manaContext: ManaContext;
   private manaDelay = 0;
   private held = -1;
   private heldTier: SpellTier = 1;
@@ -437,12 +441,28 @@ export class SpellCaster {
   private tickAcc = 0;
   private events: CastEvent[] = [];
 
-  constructor(loadout: readonly (string | null)[] = DEFAULT_LOADOUT, maxMana: number = MANA.max, cooldownReduction = 0) {
+  constructor(
+    loadout: readonly (string | null)[] = DEFAULT_LOADOUT,
+    maxMana: number = MANA.max,
+    cooldownReduction = 0,
+    context: ManaContext = 'world',
+  ) {
     this.maxMana = Math.max(1, maxMana);
     this.mana = this.maxMana;
     this.slots = loadout.map((id) => (id ? SPELL_BOOK[id] ?? null : null));
     this.cooldowns = this.slots.map(() => 0);
     this.setCooldownReduction(cooldownReduction);
+    this.manaContext = context;
+  }
+
+  /** Active mana-regeneration context ('world' = passive regen; 'pvp' = no passive regen). */
+  get context(): ManaContext {
+    return this.manaContext;
+  }
+
+  /** Switches mana-regeneration context ('world' | 'pvp'). */
+  setContext(context: ManaContext): void {
+    this.manaContext = context;
   }
 
   /** Sets cooldown reduction fraction (0..1). Effective cooldown = spell.cooldown × (1 − CDR). */
@@ -680,7 +700,9 @@ export class SpellCaster {
 
     if (!draining) {
       this.manaDelay = Math.max(0, this.manaDelay - safeDt);
-      if (this.manaDelay <= 0) this.mana = Math.min(this.maxMana, this.mana + MANA.regenPerSecond * safeDt);
+      if (this.manaContext === 'world' && this.manaDelay <= 0) {
+        this.mana = Math.min(this.maxMana, this.mana + MANA.regenPerSecond * safeDt);
+      }
     }
 
     const out = this.events;

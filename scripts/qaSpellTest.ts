@@ -76,6 +76,7 @@ test('Empty slot reports "empty"', () => {
 
 test('Mana does not regenerate for regenDelay after spending, then regenerates', () => {
   const c = new SpellCaster(['hoa_cau']);
+  assert.equal(c.context, 'world');
   c.press(0);
   c.update(0);
   const after = c.mana;
@@ -83,6 +84,24 @@ test('Mana does not regenerate for regenDelay after spending, then regenerates',
   assert.equal(c.mana, after);
   run(c, 1.1 + 1);
   assert.ok(c.mana > after + MANA.regenPerSecond * 0.9, `mana ${c.mana}`);
+});
+
+test('Mana context "pvp": does not regenerate over time; resumes when switching back to "world"', () => {
+  const c = new SpellCaster(['hoa_cau'], 100, 0, 'pvp');
+  assert.equal(c.context, 'pvp');
+  c.press(0);
+  c.update(0);
+  const after = c.mana;
+  near(after, 100 - SPELL_BOOK.hoa_cau.manaCost, 1e-9, 'mana after cast in pvp');
+  // Cooldown recovers normally, but mana stays fixed even after 10 seconds
+  run(c, 10);
+  assert.equal(c.cooldownLeft(0), 0);
+  assert.equal(c.mana, after);
+
+  // Returning to 'world' context resumes passive regeneration
+  c.setContext('world');
+  run(c, 1);
+  assert.ok(c.mana > after + MANA.regenPerSecond * 0.9, `mana resumed ${c.mana}`);
 });
 
 test('Phun Lửa: drains ~14 mana/s, ticks every 0.12 s, release starts cooldown', () => {
