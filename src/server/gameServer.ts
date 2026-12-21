@@ -33,6 +33,7 @@ import {
 import type { HorizontalResolver } from '@shared/walkPhysics';
 import { WorldSim, type WorldSimEvent } from '@shared/worldSim';
 import { createServerConfig, type ServerConfig } from './config.ts';
+import { SparseInterestGrid } from './interestGrid.ts';
 
 interface QueuedInput {
   readonly seq: number;
@@ -55,6 +56,8 @@ interface ClientSession {
   // Outbound traffic telemetry
   bytesSent: number;
   messagesSent: number;
+  /** Player IDs currently visible to this session (ensures `playerLeft` reaches observers only). */
+  readonly knownPlayerIds: Set<string>;
 }
 
 export interface ServerMetrics {
@@ -104,6 +107,10 @@ export class GameServer {
   private readonly fixedDt: number;
   private readonly tickDurationsMs: number[] = [];
   private readonly pendingBroadcastEvents: ServerGameEvent[] = [];
+  private readonly playerGrid: SparseInterestGrid<PlayerSnapshot>;
+  private readonly monsterGrid: SparseInterestGrid<MonsterSnapshot>;
+  private readonly projectileGrid: SparseInterestGrid<ProjectileSnapshot>;
+  private readonly livePlayerPosGrid: SparseInterestGrid<{ readonly id: string; readonly x: number; readonly z: number }>;
   private startedAtMs = 0;
   private totalBytesSent = 0;
 
@@ -114,6 +121,10 @@ export class GameServer {
     this.config = createServerConfig(configOverrides);
     this.fixedDt = 1 / this.config.tickHz;
     this.snapshotEveryTicks = Math.max(1, Math.round(this.config.tickHz / this.config.snapshotHz));
+    this.playerGrid = new SparseInterestGrid(this.config.interestCellSize);
+    this.monsterGrid = new SparseInterestGrid(this.config.interestCellSize);
+    this.projectileGrid = new SparseInterestGrid(this.config.interestCellSize);
+    this.livePlayerPosGrid = new SparseInterestGrid(this.config.interestCellSize);
     this.world = new WorldSim({
       seed: this.config.seed,
       colliders,
@@ -233,6 +244,7 @@ export class GameServer {
       rateLimitedCount: 0,
       bytesSent: 0,
       messagesSent: 0,
+      knownPlayerIds: new Set(),
     };
     this.sessions.add(session);
 
@@ -291,6 +303,8 @@ export class GameServer {
         session.highestAcceptedSeq = -1;
         session.lastHeldInput = null;
         session.inputQueue.length = 0;
+        session.knownPlayerIds.clear();
+        session.knownPlayerIds.add(playerId);
         this.sessionByPlayerId.set(playerId, session);
 
         // Immediately send `joined` event to the new player
@@ -681,29 +695,135 @@ export class GameServer {
   }
 
   private broadcastEvents(events: readonly ServerGameEvent[]): void {
-    const msg: EventMessage = {
-      v: PROTOCOL_VERSION,
-      type: 'event',
-      tick: this.world.tick,
-      events,
+    if (this.sessionByPlayerId.size === 0) return;
+
+    // Rebuild live player position grid for spatial event filtering
+    this.livePlayerPosGrid.clear();
+    for (const pid of this.sessionByPlayerId.keys()) {
+      const p = this.world.getPlayer(pid);
+      if (p) this.livePlayerPosGrid.insert({ id: pid, x: p.x, z: p.z });
+    }
+
+    const perPlayer = new Map<string, ServerGameEvent[]>();
+    const pushFor = (pid: string, ev: ServerGameEvent) => {
+      if (!this.sessionByPlayerId.has(pid)) return;
+      let list = perPlayer.get(pid);
+      if (!list) {
+        list = [];
+        perPlayer.set(pid, list);
+      }
+      list.push(ev);
     };
-    const payload = serializeMessage(msg);
-    for (const session of this.sessionByPlayerId.values()) {
-      this.sendRawToSession(session, payload);
+
+    const radius = this.config.interestRadius;
+    for (const ev of events) {
+      switch (ev.kind) {
+        case 'expGained':
+          pushFor(ev.playerId, ev);
+          break;
+        case 'playerLeft':
+          for (const [pid, session] of this.sessionByPlayerId) {
+            if (session.knownPlayerIds.delete(ev.playerId)) {
+              pushFor(pid, ev);
+            }
+          }
+          break;
+        case 'playerJoined': {
+          const nearby = this.livePlayerPosGrid.queryRadius(ev.x, ev.z, radius);
+          for (const p of nearby) {
+            const s = this.sessionByPlayerId.get(p.id);
+            if (s) s.knownPlayerIds.add(ev.playerId);
+            pushFor(p.id, ev);
+          }
+          break;
+        }
+        case 'damage': {
+          const sent = new Set<string>();
+          for (const p of this.livePlayerPosGrid.queryRadius(ev.x, ev.z, radius)) {
+            sent.add(p.id);
+            pushFor(p.id, ev);
+          }
+          if (!sent.has(ev.attackerId)) pushFor(ev.attackerId, ev);
+          if (!sent.has(ev.targetId)) pushFor(ev.targetId, ev);
+          break;
+        }
+        case 'monsterKilled': {
+          const sent = new Set<string>();
+          for (const p of this.livePlayerPosGrid.queryRadius(ev.x, ev.z, radius)) {
+            sent.add(p.id);
+            pushFor(p.id, ev);
+          }
+          if (ev.killerId && !sent.has(ev.killerId)) pushFor(ev.killerId, ev);
+          break;
+        }
+        case 'playerDied':
+        case 'playerRespawned': {
+          const sent = new Set<string>();
+          for (const p of this.livePlayerPosGrid.queryRadius(ev.x, ev.z, radius)) {
+            sent.add(p.id);
+            pushFor(p.id, ev);
+          }
+          if (!sent.has(ev.playerId)) pushFor(ev.playerId, ev);
+          break;
+        }
+        case 'attackSlash':
+        case 'spellImpact':
+        case 'monsterSlash': {
+          for (const p of this.livePlayerPosGrid.queryRadius(ev.x, ev.z, radius)) {
+            pushFor(p.id, ev);
+          }
+          break;
+        }
+        case 'joined':
+        case 'error':
+          break;
+      }
+    }
+
+    for (const [pid, evs] of perPlayer) {
+      const session = this.sessionByPlayerId.get(pid);
+      if (!session || evs.length === 0) continue;
+      const msg: EventMessage = {
+        v: PROTOCOL_VERSION,
+        type: 'event',
+        tick: this.world.tick,
+        events: evs,
+      };
+      this.sendToSession(session, msg);
     }
   }
 
   private broadcastSnapshots(): void {
-    const allPlayers: PlayerSnapshot[] = [];
+    if (this.sessionByPlayerId.size === 0) return;
+
+    this.playerGrid.clear();
     for (const [pid, session] of this.sessionByPlayerId) {
       const p = this.world.getPlayer(pid);
-      if (p) allPlayers.push(this.serializePlayer(p, session.name));
+      if (p) this.playerGrid.insert(this.serializePlayer(p, session.name));
     }
-    const allMonsters = this.world.monsters.monsters.map((m) => this.serializeMonster(m));
-    const allProjectiles = this.collectProjectiles();
 
+    this.monsterGrid.clear();
+    for (const m of this.world.monsters.monsters) {
+      this.monsterGrid.insert(this.serializeMonster(m));
+    }
+
+    this.projectileGrid.clear();
+    for (const proj of this.collectProjectiles()) {
+      this.projectileGrid.insert(proj);
+    }
+
+    const radius = this.config.interestRadius;
     const serverTime = round3(this.world.now);
     for (const [pid, session] of this.sessionByPlayerId) {
+      const self = this.world.getPlayer(pid);
+      if (!self) continue;
+      const nearbyPlayers = this.playerGrid.queryRadius(self.x, self.z, radius);
+      const nearbyMonsters = this.monsterGrid.queryRadius(self.x, self.z, radius);
+      const nearbyProjectiles = this.projectileGrid.queryRadius(self.x, self.z, radius);
+
+      session.knownPlayerIds.clear();
+      for (const np of nearbyPlayers) session.knownPlayerIds.add(np.id);
+
       const snap: SnapshotMessage = {
         v: PROTOCOL_VERSION,
         type: 'snapshot',
@@ -711,9 +831,9 @@ export class GameServer {
         serverTime,
         lastInputSeq: session.lastInputSeq,
         selfId: pid,
-        players: allPlayers,
-        monsters: allMonsters,
-        projectiles: allProjectiles,
+        players: nearbyPlayers,
+        monsters: nearbyMonsters,
+        projectiles: nearbyProjectiles,
       };
       this.sendToSession(session, snap);
     }
