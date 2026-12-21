@@ -287,8 +287,14 @@ async function main(): Promise<void> {
         sendTracked(f);
         await new Promise((r) => setTimeout(r, 34));
       }
-      // Deliberate 140 ms delay to trigger multi-tick hold repetition on server
+      // Deliberate delay to trigger multi-tick hold repetition on server AND let dodge (320 ms) finish
+      // cleanly on both Linux (exact 34 ms timers) and Windows before Phase B combat/spell inputs.
       await new Promise((r) => setTimeout(r, 140));
+      await bot.waitUntil(
+        () => (server.world.getPlayer(botId)?.dodgeTime ?? 0) === 0,
+        2000,
+        'dodge finishes before Phase B',
+      );
 
       // Phase B: melee combo + instant spell + start chanting Lưu Tinh Hỏa (slot 4)
       const combatFrames: InputFrame[] = [
