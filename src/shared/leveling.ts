@@ -7,7 +7,104 @@ export interface PlayerProgress {
   exp: number;
 }
 
-export interface PlayerLevelStats { maxHp: number; maxMp: number; atk: number; def: number; damageReduction: number }
+/**
+ * Additive stat bonuses contributed by external sources (stat tree, equipment, buffs).
+ * Currently zero everywhere until stat tree & equipment are implemented.
+ */
+export interface StatModifiers {
+  maxHp?: number;
+  maxMp?: number;
+  atk?: number;
+  def?: number;
+  /** Critical hit chance bonus (0..1). */
+  critChance?: number;
+  /** Critical damage bonus (e.g. 0.5 means +50% damage on crit). */
+  critDamage?: number;
+  /** Additive attack speed multiplier bonus (e.g. +0.30 → 1.30× speed). */
+  attackSpeed?: number;
+  /** Additive cast speed multiplier bonus (e.g. +0.40 → 1.40× speed). */
+  castSpeed?: number;
+  /** Cooldown reduction bonus (0..1). */
+  cooldownReduction?: number;
+  /** Armor penetration bonus: fraction of target DEF ignored (0..1). */
+  armorPenetration?: number;
+  /** Movement speed bonus fraction (e.g. 0.20 = +20% move speed). */
+  moveSpeedBonus?: number;
+}
+
+/** Hook for combining future stat tree and equipment modifiers onto level baseline stats. */
+export interface PlayerStatSources {
+  tree?: StatModifiers;
+  equipment?: StatModifiers;
+}
+
+export const EMPTY_STAT_MODIFIERS: Readonly<Required<StatModifiers>> = {
+  maxHp: 0,
+  maxMp: 0,
+  atk: 0,
+  def: 0,
+  critChance: 0,
+  critDamage: 0,
+  attackSpeed: 0,
+  castSpeed: 0,
+  cooldownReduction: 0,
+  armorPenetration: 0,
+  moveSpeedBonus: 0,
+};
+
+/** Temporary baseline values for combat stats added from GDD Ch.1 "Cây thuộc tính" (tạm). */
+export const BASE_COMBAT_STATS = {
+  /** Tỉ lệ chí mạng nền (0..1). (tạm) */
+  critChance: 0,
+  /** Cộng thêm sát thương khi chí mạng (0.5 = gây 150%). (tạm) */
+  critDamage: 0.5,
+  /** Nhân tốc độ đánh nền (1 = bình thường). (tạm) */
+  attackSpeed: 1,
+  /** Nhân tốc độ niệm nền (1 = bình thường). (tạm) */
+  castSpeed: 1,
+  /** Phần trăm giảm hồi chiêu nền (0..). (tạm) */
+  cooldownReduction: 0,
+  /** Phần trăm DEF mục tiêu bị bỏ qua nền (0..1). (tạm) */
+  armorPenetration: 0,
+  /** Cộng thêm tốc chạy nền (phần trăm). (tạm) */
+  moveSpeedBonus: 0,
+} as const;
+
+/**
+ * Stat-tree bonus caps (GDD Ch.1 "Cây thuộc tính", tạm).
+ * Defined as constants only — not enforced yet until the stat tree is implemented.
+ */
+export const STAT_TREE_CAPS = {
+  critChance: 0.40,
+  cooldownReduction: 0.30,
+  castSpeed: 0.40,
+  moveSpeedBonus: 0.20,
+  attackSpeed: 0.30,
+  armorPenetration: 0.30,
+} as const;
+
+export interface PlayerLevelStats {
+  maxHp: number;
+  maxMp: number;
+  atk: number;
+  def: number;
+  /** Legacy percentage reduction from old formula; kept temporarily for QA comparison. */
+  damageReduction: number;
+  /** Critical hit chance (0..1). */
+  critChance: number;
+  /** Extra damage ratio on crit (e.g. 0.5 => 150% damage). */
+  critDamage: number;
+  /** Basic attack speed multiplier (1 = normal). */
+  attackSpeed: number;
+  /** Spell cast speed multiplier (1 = normal). */
+  castSpeed: number;
+  /** Cooldown reduction fraction (0..1). */
+  cooldownReduction: number;
+  /** Fraction of target DEF ignored (0..1). */
+  armorPenetration: number;
+  /** Movement speed bonus fraction (0 = normal). */
+  moveSpeedBonus: number;
+}
 export interface MonsterLevelStats { level: number; maxHp: number; atk: number; def: number; exp: number; title: string }
 export interface LevelUpResult { gainedLevels: number; levels: number[]; acceptedExp: number }
 
@@ -45,14 +142,49 @@ export function damageReduction(def: number, level: number): number {
   return safeDef / (safeDef + flat + levelFactor * safeLevel);
 }
 
-export function statsAtLevel(level: number, bonusMpFromItems = 0): PlayerLevelStats {
+const finiteOrZero = (n: number | undefined): number => (n !== undefined && Number.isFinite(n) ? n : 0);
+const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
+
+/** Sums any number of partial stat modifier sources into a single complete modifier set. */
+export function combineStatModifiers(...sources: ReadonlyArray<StatModifiers | undefined>): Required<StatModifiers> {
+  const total: Required<StatModifiers> = { ...EMPTY_STAT_MODIFIERS };
+  for (const s of sources) {
+    if (!s) continue;
+    total.maxHp += finiteOrZero(s.maxHp);
+    total.maxMp += finiteOrZero(s.maxMp);
+    total.atk += finiteOrZero(s.atk);
+    total.def += finiteOrZero(s.def);
+    total.critChance += finiteOrZero(s.critChance);
+    total.critDamage += finiteOrZero(s.critDamage);
+    total.attackSpeed += finiteOrZero(s.attackSpeed);
+    total.castSpeed += finiteOrZero(s.castSpeed);
+    total.cooldownReduction += finiteOrZero(s.cooldownReduction);
+    total.armorPenetration += finiteOrZero(s.armorPenetration);
+    total.moveSpeedBonus += finiteOrZero(s.moveSpeedBonus);
+  }
+  return total;
+}
+
+export function statsAtLevel(level: number, bonusMpOrSources: number | PlayerStatSources = 0): PlayerLevelStats {
   const l = boundedLevel(level);
+  const bonusMp = typeof bonusMpOrSources === 'number' ? Math.max(0, finiteOrZero(bonusMpOrSources)) : 0;
+  const mod = typeof bonusMpOrSources === 'number'
+    ? EMPTY_STAT_MODIFIERS
+    : combineStatModifiers(bonusMpOrSources.tree, bonusMpOrSources.equipment);
+  const def = Math.max(0, Math.round(curve(LEVELING.def, l) + mod.def));
   return {
-    maxHp: curve(LEVELING.hp, l),
-    maxMp: Math.max(1, additiveCurve(LEVELING.mp, l) + Math.round(Math.max(0, bonusMpFromItems))),
-    atk: curve(LEVELING.atk, l),
-    def: curve(LEVELING.def, l),
-    damageReduction: damageReduction(curve(LEVELING.def, l), l),
+    maxHp: Math.max(1, Math.round(curve(LEVELING.hp, l) + mod.maxHp)),
+    maxMp: Math.max(1, additiveCurve(LEVELING.mp, l) + Math.round(Math.max(0, bonusMp + mod.maxMp))),
+    atk: Math.max(1, Math.round(curve(LEVELING.atk, l) + mod.atk)),
+    def,
+    damageReduction: damageReduction(def, l),
+    critChance: clamp(BASE_COMBAT_STATS.critChance + mod.critChance, 0, 1),
+    critDamage: Math.max(0, BASE_COMBAT_STATS.critDamage + mod.critDamage),
+    attackSpeed: Math.max(0.1, BASE_COMBAT_STATS.attackSpeed + mod.attackSpeed),
+    castSpeed: Math.max(0.1, BASE_COMBAT_STATS.castSpeed + mod.castSpeed),
+    cooldownReduction: clamp(BASE_COMBAT_STATS.cooldownReduction + mod.cooldownReduction, 0, 1),
+    armorPenetration: clamp(BASE_COMBAT_STATS.armorPenetration + mod.armorPenetration, 0, 1),
+    moveSpeedBonus: Math.max(-0.9, BASE_COMBAT_STATS.moveSpeedBonus + mod.moveSpeedBonus),
   };
 }
 

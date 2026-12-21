@@ -217,16 +217,29 @@ export class SpellCaster {
   readonly slots: (SpellDef | null)[];
 
   private readonly cooldowns: number[];
+  private cooldownReduction = 0;
+  // TODO(castSpeed): Tier-1 spells currently only support 'instant' and 'hold' activations with no
+  // cast/wind-up duration. Wire PlayerLevelStats.castSpeed here once spells gain a cast-time phase.
   private manaDelay = 0;
   private held = -1;
   private tickAcc = 0;
   private events: CastEvent[] = [];
 
-  constructor(loadout: readonly (string | null)[] = DEFAULT_LOADOUT, maxMana: number = MANA.max) {
+  constructor(loadout: readonly (string | null)[] = DEFAULT_LOADOUT, maxMana: number = MANA.max, cooldownReduction = 0) {
     this.maxMana = Math.max(1, maxMana);
     this.mana = this.maxMana;
     this.slots = loadout.map((id) => (id ? SPELL_BOOK[id] ?? null : null));
     this.cooldowns = this.slots.map(() => 0);
+    this.setCooldownReduction(cooldownReduction);
+  }
+
+  /** Sets cooldown reduction fraction (0..1). Effective cooldown = spell.cooldown × (1 − CDR). */
+  setCooldownReduction(cdr: number): void {
+    this.cooldownReduction = Number.isFinite(cdr) ? Math.max(0, Math.min(1, cdr)) : 0;
+  }
+
+  private effectiveCooldown(spell: SpellDef): number {
+    return Math.max(0, spell.cooldown * (1 - this.cooldownReduction));
   }
 
   /** Slot index of the hold spell being cast, or -1. */
@@ -245,8 +258,10 @@ export class SpellCaster {
   /** 0..1 fraction of the cooldown still remaining (for HUD). */
   cooldownFraction(slot: number): number {
     const s = this.slots[slot];
-    if (!s || s.cooldown <= 0) return 0;
-    return Math.min(1, (this.cooldowns[slot] ?? 0) / s.cooldown);
+    if (!s) return 0;
+    const cd = this.effectiveCooldown(s);
+    if (cd <= 0) return 0;
+    return Math.min(1, (this.cooldowns[slot] ?? 0) / cd);
   }
 
   /** Whether pressing `slot` right now would start a cast. */
@@ -272,7 +287,7 @@ export class SpellCaster {
       // GDD: mana is only spent once the spell is actually fired.
       this.mana -= s.manaCost;
       if (s.manaCost > 0) this.manaDelay = MANA.regenDelay;
-      this.cooldowns[slot] = s.cooldown;
+      this.cooldowns[slot] = this.effectiveCooldown(s);
       this.events.push({ type: 'cast', slot, spell: s });
     } else {
       this.held = slot;
@@ -305,7 +320,7 @@ export class SpellCaster {
     const slot = this.held;
     const spell = this.slots[slot] as SpellDef;
     this.held = -1;
-    this.cooldowns[slot] = spell.cooldown;
+    this.cooldowns[slot] = this.effectiveCooldown(spell);
     this.events.push({ type: 'holdEnd', slot, spell, reason });
   }
 

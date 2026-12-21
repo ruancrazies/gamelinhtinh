@@ -12,7 +12,7 @@ import { carryOnMovingLandmark, moveHorizontal, stepVertical, supportHeight, sup
 import { lookPitchFromCamera, MUZZLE_FORWARD, MUZZLE_HEIGHT, PROJECTILE_AIM, solveAim, type AimSolution } from '@shared/aiming';
 import { applyDamage, BASIC_COMBO, computeDamage, findHits, MELEE_VERTICAL_REACH, PLAYER_COMBAT, verticalGap, type AttackDef, type HitReaction } from '@shared/combat';
 import { DEFAULT_LOADOUT, SpellCaster } from '@shared/spells';
-import { addExp, damageReduction, levelUpRestore, normalizePlayerProgress, scaleWeaponDamage, statsAtLevel, type LevelUpResult, type PlayerProgress } from '@shared/leveling';
+import { addExp, damageReduction, EMPTY_STAT_MODIFIERS, levelUpRestore, normalizePlayerProgress, scaleWeaponDamage, statsAtLevel, type LevelUpResult, type PlayerProgress, type StatModifiers } from '@shared/leveling';
 import { Humanoid } from './Humanoid';
 import { HumanoidAnimator, type HumanoidAction, type HumanoidAnimationState } from './HumanoidAnimator';
 import type { SuisuiAvatar } from './SuisuiAvatar';
@@ -47,6 +47,11 @@ export class PlayerController implements NpcTarget {
   readonly position = new THREE.Vector3();
   readonly stats: PlayerStats = { kills: 0, totalDamage: 0, hits: 0 };
   readonly progress: PlayerProgress;
+  /** External stat sources (stat tree & equipment) — currently zero until those systems exist. */
+  readonly statSources: { tree: StatModifiers; equipment: StatModifiers } = {
+    tree: { ...EMPTY_STAT_MODIFIERS },
+    equipment: { ...EMPTY_STAT_MODIFIERS },
+  };
   readonly vitals: { hp: number; maxHp: number } = { hp: 0, maxHp: 0 };
   stamina: number = PLAYER_COMBAT.maxStamina;
   readonly radius = RADIUS;
@@ -125,7 +130,7 @@ export class PlayerController implements NpcTarget {
     this.progress = normalizePlayerProgress(initialProgress);
     const initialStats = this.levelStats;
     this.vitals.hp = this.vitals.maxHp = initialStats.maxHp;
-    this.caster = new SpellCaster(DEFAULT_LOADOUT, initialStats.maxMp);
+    this.caster = new SpellCaster(DEFAULT_LOADOUT, initialStats.maxMp, initialStats.cooldownReduction);
     this.spells = new SpellSystem(npcs, colliders, fx, this.stats, () => this.levelStats.atk);
     this.spells.worldSeed = seed;
     this.avatar = new Humanoid(HEIGHT, { skin: 0xe6bd98, shirt: 0xe9a93b, pants: 0x2b3350, hair: 0x2a1c14 });
@@ -144,7 +149,7 @@ export class PlayerController implements NpcTarget {
   }
 
   get levelStats() {
-    return statsAtLevel(this.progress.level);
+    return statsAtLevel(this.progress.level, this.statSources);
   }
 
   gainExperience(amount: number): LevelUpResult {
@@ -171,6 +176,7 @@ export class PlayerController implements NpcTarget {
     this.vitals.maxHp = stats.maxHp;
     this.vitals.hp = restoreVitals ? stats.maxHp : Math.min(this.vitals.hp, stats.maxHp);
     this.caster.setMaxMana(stats.maxMp, restoreVitals);
+    this.caster.setCooldownReduction(stats.cooldownReduction);
   }
 
   private buildSword(): void {
@@ -384,6 +390,7 @@ export class PlayerController implements NpcTarget {
       } else if (spell.form === 'stream') this.yaw = this.camYaw + Math.PI;
       if (spell.form !== 'utility') this.cancelAttack(); // casting cancels the basic chain
     }
+    this.caster.setCooldownReduction(this.levelStats.cooldownReduction);
     this.caster.press(slot);
   }
 
@@ -588,6 +595,8 @@ export class PlayerController implements NpcTarget {
     }
 
     // --- spells: mana / cooldowns / hold ticks → FX + damage ---
+    const curStats = this.levelStats;
+    this.caster.setCooldownReduction(curStats.cooldownReduction);
     if (this.spells.isStreaming && !this.dead) this.yaw = this.camYaw + Math.PI; // flame follows the camera
     this.castAnim = Math.max(0, this.castAnim - dt);
     for (const ev of this.caster.update(dt)) {
@@ -639,7 +648,7 @@ export class PlayerController implements NpcTarget {
     if (castSpell) moveScale = Math.min(moveScale, castSpell.moveScale); // GDD: ràng buộc khi niệm/giữ
     if (this.attackIdx >= 0) {
       const atk = BASIC_COMBO[this.attackIdx];
-      this.attackTime += dt;
+      this.attackTime += dt * curStats.attackSpeed;
       moveScale = 0.25;
       if (!this.hitResolved && this.attackTime >= atk.hitTime) {
         this.hitResolved = true;
@@ -714,7 +723,8 @@ export class PlayerController implements NpcTarget {
       const wx = ix * cos + iz * sin;
       const wz = -ix * sin + iz * cos;
       const run = keys.has('ShiftLeft') || keys.has('ShiftRight');
-      const speed = (run ? RUN_SPEED : WALK_SPEED) * moveScale;
+      const moveBonus = 1 + curStats.moveSpeedBonus;
+      const speed = (run ? RUN_SPEED : WALK_SPEED) * moveScale * moveBonus;
       moveDx += wx * speed * dt;
       moveDz += wz * speed * dt;
       if (this.attackIdx < 0 && !this.spells.isStreaming) {
@@ -723,7 +733,7 @@ export class PlayerController implements NpcTarget {
         diff = Math.atan2(Math.sin(diff), Math.cos(diff));
         this.yaw += diff * Math.min(1, dt * 14);
       }
-      this.walkPhase += dt * (run ? 12 : 8);
+      this.walkPhase += dt * (run ? 12 : 8) * moveBonus;
     }
     if (moveDx !== 0 || moveDz !== 0) {
       this.tryMove(moveDx, moveDz);
@@ -739,7 +749,7 @@ export class PlayerController implements NpcTarget {
     this.animationTime += animDt;
     const action: HumanoidAction = this.previewAction ?? (this.attackIdx >= 0 ? 'attack' : this.recoveryTime > 0 ? 'rise' : this.caster.activeSpell || this.castAnim > 0 ? 'cast' : !this.grounded ? 'air' : (keys.has('ShiftLeft') || keys.has('ShiftRight')) && moving ? 'run' : moving ? 'walk' : 'idle');
     if (this.previewAction) this.previewClock += dt * 0.25;
-    this.animate({ dt: this.previewAction ? dt * 0.25 : animDt, time: now, speed: this.previewAction ? (action === 'run' ? RUN_SPEED : action === 'walk' ? WALK_SPEED : 0) : this.walkAmount * (sprinting ? RUN_SPEED : WALK_SPEED), moving: this.previewAction ? action === 'walk' || action === 'run' : moving, grounded: true, action, actionTime: this.previewAction ? this.previewClock : action === 'rise' ? 0.9 - this.recoveryTime : this.visualAttackTime, actionDuration: this.attackIdx >= 0 ? BASIC_COMBO[this.attackIdx].duration : action === 'rise' ? 0.9 : 0.8, attack: this.attackIdx >= 0 ? BASIC_COMBO[this.attackIdx] : BASIC_COMBO[0], attackIndex: this.attackIdx });
+    this.animate({ dt: this.previewAction ? dt * 0.25 : animDt, time: now, speed: this.previewAction ? (action === 'run' ? RUN_SPEED : action === 'walk' ? WALK_SPEED : 0) : this.walkAmount * (sprinting ? RUN_SPEED : WALK_SPEED) * (1 + curStats.moveSpeedBonus), moving: this.previewAction ? action === 'walk' || action === 'run' : moving, grounded: true, action, actionTime: this.previewAction ? this.previewClock : action === 'rise' ? 0.9 - this.recoveryTime : this.visualAttackTime, actionDuration: this.attackIdx >= 0 ? BASIC_COMBO[this.attackIdx].duration : action === 'rise' ? 0.9 : 0.8, attack: this.attackIdx >= 0 ? BASIC_COMBO[this.attackIdx] : BASIC_COMBO[0], attackIndex: this.attackIdx });
   }
 
   /** Pose the hidden Humanoid and keep the state for the Suisui model. */
