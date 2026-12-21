@@ -461,6 +461,21 @@ export type CastEvent =
   | { type: 'holdEnd'; slot: number; spell: SpellRule; tier: SpellTier; reason: 'released' | 'no_mana' | 'interrupted' }
   | { type: 'fail'; slot: number; spell: SpellRule | null; reason: CastFailReason };
 
+export interface SpellCasterStateSnapshot {
+  readonly mana: number;
+  readonly maxMana: number;
+  readonly manaDelay: number;
+  readonly cooldowns: readonly number[];
+  readonly held: number;
+  readonly heldTier: SpellTier;
+  readonly tickAcc: number;
+  readonly castSlot: number;
+  readonly castTier: SpellTier;
+  readonly castElapsed: number;
+  readonly castDuration: number;
+  readonly castReadyEmitted: boolean;
+}
+
 export class SpellCaster {
   maxMana: number;
   mana: number;
@@ -688,6 +703,44 @@ export class SpellCaster {
   setMaxMana(maxMana: number, refill = false): void {
     this.maxMana = Math.max(1, Number.isFinite(maxMana) ? maxMana : MANA.max);
     this.mana = refill ? this.maxMana : Math.min(this.maxMana, this.mana);
+  }
+
+  /** Exports full internal state for authoritative snapshot / client reconciliation. */
+  exportState(): SpellCasterStateSnapshot {
+    return {
+      mana: this.mana,
+      maxMana: this.maxMana,
+      manaDelay: this.manaDelay,
+      cooldowns: [...this.cooldowns],
+      held: this.held,
+      heldTier: this.heldTier,
+      tickAcc: this.tickAcc,
+      castSlot: this.castSlot,
+      castTier: this.castTierVal,
+      castElapsed: this.castElapsed,
+      castDuration: this.castDurationVal,
+      castReadyEmitted: this.castReadyEmitted,
+    };
+  }
+
+  /** Restores full internal state from an authoritative snapshot (clears unconsumed event queue). */
+  restoreState(s: SpellCasterStateSnapshot): void {
+    this.maxMana = Math.max(1, Number.isFinite(s.maxMana) ? s.maxMana : MANA.max);
+    this.mana = Number.isFinite(s.mana) ? Math.max(0, Math.min(this.maxMana, s.mana)) : 0;
+    this.manaDelay = Number.isFinite(s.manaDelay) ? Math.max(0, s.manaDelay) : 0;
+    for (let i = 0; i < this.cooldowns.length; i++) {
+      const cd = s.cooldowns[i];
+      this.cooldowns[i] = Number.isFinite(cd) ? Math.max(0, cd) : 0;
+    }
+    this.held = Number.isInteger(s.held) && s.held >= -1 && s.held < this.slots.length ? s.held : -1;
+    this.heldTier = clampSpellTier(s.heldTier);
+    this.tickAcc = Number.isFinite(s.tickAcc) ? Math.max(0, s.tickAcc) : 0;
+    this.castSlot = Number.isInteger(s.castSlot) && s.castSlot >= -1 && s.castSlot < this.slots.length ? s.castSlot : -1;
+    this.castTierVal = clampSpellTier(s.castTier);
+    this.castElapsed = Number.isFinite(s.castElapsed) ? Math.max(0, s.castElapsed) : 0;
+    this.castDurationVal = Number.isFinite(s.castDuration) ? Math.max(0, s.castDuration) : 0;
+    this.castReadyEmitted = Boolean(s.castReadyEmitted);
+    this.events = [];
   }
 
   private endHold(reason: 'released' | 'no_mana' | 'interrupted'): void {

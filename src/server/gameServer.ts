@@ -16,12 +16,14 @@ import type { AddressInfo } from 'node:net';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { expLevelModifier } from '@shared/leveling';
 import { DEFAULT_MONSTER_SPAWN_CONFIG, type MonsterState } from '@shared/monsterSim';
-import type { InputFrame, PlayerSim } from '@shared/playerSim';
+import { mergeEdgeInputs, stripEdgeInputs, type InputFrame, type PlayerSim } from '@shared/playerSim';
 import {
   parseClientMessage,
+  PROTOCOL_LIMITS,
   PROTOCOL_VERSION,
   serializeMessage,
   type EventMessage,
+  type InputTickEntry,
   type MonsterSnapshot,
   type PlayerSnapshot,
   type ProjectileSnapshot,
@@ -46,6 +48,8 @@ interface ClientSession {
   name: string;
   joinedAtMs: number;
   lastInputSeq: number;
+  lastInputTicks: number;
+  readonly pendingInputTickLog: Array<[number, number]>;
   highestAcceptedSeq: number;
   lastHeldInput: InputFrame | null;
   readonly inputQueue: QueuedInput[];
@@ -74,17 +78,6 @@ export interface ServerMetrics {
 
 function round3(n: number): number {
   return Math.round(n * 1000) / 1000;
-}
-
-function stripEdgeInputs(input: InputFrame): InputFrame {
-  return {
-    moveX: input.moveX,
-    moveZ: input.moveZ,
-    sprint: input.sprint,
-    jump: input.jump,
-    camYaw: input.camYaw,
-    camPitch: input.camPitch,
-  };
 }
 
 function percentile(sorted: readonly number[], p: number): number {
@@ -244,6 +237,8 @@ export class GameServer {
       name: '',
       joinedAtMs: nowMs,
       lastInputSeq: -1,
+      lastInputTicks: 0,
+      pendingInputTickLog: [],
       highestAcceptedSeq: -1,
       lastHeldInput: null,
       inputQueue: [],
@@ -308,6 +303,8 @@ export class GameServer {
         session.name = name;
         session.joinedAtMs = performance.now();
         session.lastInputSeq = -1;
+        session.lastInputTicks = 0;
+        session.pendingInputTickLog.length = 0;
         session.highestAcceptedSeq = -1;
         session.lastHeldInput = null;
         session.inputQueue.length = 0;
@@ -371,7 +368,22 @@ export class GameServer {
         }
         session.highestAcceptedSeq = msg.seq;
         if (session.inputQueue.length >= this.config.maxInputQueue) {
-          session.inputQueue.shift();
+          // Coalesce the oldest queued frame's one-shot presses into the surviving next frame
+          // so burst traffic never loses dodge/attack/spell clicks and never speeds up the server.
+          const dropped = session.inputQueue.shift()!;
+          if (session.inputQueue.length > 0) {
+            const next = session.inputQueue[0];
+            session.inputQueue[0] = {
+              seq: next.seq,
+              input: mergeEdgeInputs(dropped.input, next.input, PROTOCOL_LIMITS.maxSpellActionsPerInput),
+            };
+          } else {
+            session.inputQueue.push({
+              seq: msg.seq,
+              input: mergeEdgeInputs(dropped.input, msg.input, PROTOCOL_LIMITS.maxSpellActionsPerInput),
+            });
+            break;
+          }
         }
         session.inputQueue.push({ seq: msg.seq, input: msg.input });
         break;
@@ -426,7 +438,7 @@ export class GameServer {
   tickOnce(): void {
     const t0 = performance.now();
 
-    // 1. Collect one validated input per joined player (server controls `dt = 1 / tickHz`)
+    // 1. Collect strictly ONE validated input per joined player per tick (server owns `dt = 1 / tickHz`)
     const inputs = new Map<string, InputFrame>();
     const sortedPlayerIds = [...this.sessionByPlayerId.keys()].sort();
     for (const pid of sortedPlayerIds) {
@@ -434,9 +446,23 @@ export class GameServer {
       const queued = session.inputQueue.shift();
       if (queued) {
         session.lastInputSeq = queued.seq;
+        session.lastInputTicks = 1;
+        const log = session.pendingInputTickLog;
+        if (log.length > 0 && log[log.length - 1][0] === queued.seq) {
+          log[log.length - 1][1] += 1;
+        } else {
+          log.push([queued.seq, 1]);
+        }
         session.lastHeldInput = stripEdgeInputs(queued.input);
         inputs.set(pid, queued.input);
       } else if (session.lastHeldInput) {
+        session.lastInputTicks += 1;
+        const log = session.pendingInputTickLog;
+        if (log.length > 0 && log[log.length - 1][0] === session.lastInputSeq) {
+          log[log.length - 1][1] += 1;
+        } else if (session.lastInputSeq >= 0) {
+          log.push([session.lastInputSeq, 1]);
+        }
         inputs.set(pid, session.lastHeldInput);
       }
     }
@@ -832,13 +858,17 @@ export class GameServer {
       session.knownPlayerIds.clear();
       for (const np of nearbyPlayers) session.knownPlayerIds.add(np.id);
 
+      const inputTickLog: InputTickEntry[] = session.pendingInputTickLog.splice(0, session.pendingInputTickLog.length);
       const snap: SnapshotMessage = {
         v: PROTOCOL_VERSION,
         type: 'snapshot',
         tick: this.world.tick,
         serverTime,
         lastInputSeq: session.lastInputSeq,
+        lastInputTicks: session.lastInputTicks,
+        inputTickLog: inputTickLog.length > 0 ? inputTickLog : undefined,
         selfId: pid,
+        selfState: self.exportState(),
         players: nearbyPlayers,
         monsters: nearbyMonsters,
         projectiles: nearbyProjectiles,

@@ -42,6 +42,7 @@ import {
   SpellCaster,
   type CastEvent,
   type ManaContext,
+  type SpellCasterStateSnapshot,
 } from './spells.ts';
 import { getWalkableSurfaceHeight } from './terrainMath.ts';
 import {
@@ -90,6 +91,94 @@ export interface InputFrame {
   spellPresses?: readonly number[];
   /** Edge-triggered spell slot releases (0..N-1) this tick. */
   spellReleases?: readonly number[];
+}
+
+/** Returns a copy of `input` with all one-shot edge triggers stripped (for repeating held movement). */
+export function stripEdgeInputs(input: InputFrame): InputFrame {
+  return {
+    moveX: input.moveX,
+    moveZ: input.moveZ,
+    sprint: input.sprint,
+    jump: input.jump,
+    camYaw: input.camYaw,
+    camPitch: input.camPitch,
+  };
+}
+
+/**
+ * Merges one-shot edge triggers (`dodge`, `attack`, `spellPresses`, `spellReleases`) from an older
+ * coalesced frame into `into` so burst/queue compaction never drops one-shot button presses.
+ */
+export function mergeEdgeInputs(from: InputFrame, into: InputFrame, maxSpellActions = 8): InputFrame {
+  const mergeSlots = (a?: readonly number[], b?: readonly number[]): number[] | undefined => {
+    if (!a?.length && !b?.length) return undefined;
+    const out: number[] = [];
+    if (a) for (const s of a) if (out.length < maxSpellActions && !out.includes(s)) out.push(s);
+    if (b) for (const s of b) if (out.length < maxSpellActions && !out.includes(s)) out.push(s);
+    return out;
+  };
+  return {
+    ...into,
+    attackPressed: Boolean(from.attackPressed || into.attackPressed) || undefined,
+    attackReleased: Boolean(from.attackReleased || into.attackReleased) || undefined,
+    dodgePressed: Boolean(from.dodgePressed || into.dodgePressed) || undefined,
+    spellPresses: mergeSlots(from.spellPresses, into.spellPresses),
+    spellReleases: mergeSlots(from.spellReleases, into.spellReleases),
+  };
+}
+
+/**
+ * Complete serializable `PlayerSim` state snapshot sent only to the owning player so the client
+ * can restore and reconcile predicted inputs with bit-exact parity against the server.
+ */
+export interface PlayerSimStateSnapshot {
+  readonly spawned: boolean;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly yaw: number;
+  readonly camYaw: number;
+  readonly camPitch: number;
+  readonly vy: number;
+  readonly grounded: boolean;
+  readonly ridingLandmarkId: string | null;
+  readonly airVx: number;
+  readonly airVz: number;
+  readonly platformVx: number;
+  readonly platformVy: number;
+  readonly platformVz: number;
+  readonly walkPhase: number;
+  readonly walkAmount: number;
+  readonly recoveryTime: number;
+  readonly castAnim: number;
+  readonly hp: number;
+  readonly maxHp: number;
+  readonly stamina: number;
+  readonly staminaDelay: number;
+  readonly sinceHit: number;
+  readonly stagger: number;
+  readonly staggerDuration: number;
+  readonly invuln: number;
+  readonly dodgeTime: number;
+  readonly dodgeDirX: number;
+  readonly dodgeDirZ: number;
+  readonly dodgeBack: boolean;
+  readonly kx: number;
+  readonly kz: number;
+  readonly dead: boolean;
+  readonly deathTimer: number;
+  readonly attackIdx: number;
+  readonly attackTime: number;
+  readonly hitResolved: boolean;
+  readonly comboTimer: number;
+  readonly nextIdx: number;
+  readonly queued: boolean;
+  readonly attackPressed: boolean;
+  readonly lastMoving: boolean;
+  readonly lastSprinting: boolean;
+  readonly level: number;
+  readonly exp: number;
+  readonly caster: SpellCasterStateSnapshot;
 }
 
 export type SimCombatTarget = Damageable;
@@ -888,6 +977,118 @@ export class PlayerSim implements Damageable {
     const surfY = supportHeight(x, z, this.y, this.seed);
     if (!isDeepWater(x, z, this.seed, surfY)) return true;
     return this.y > getWaterSurfaceHeight(x, z) + 1.0;
+  }
+
+  // --------------------------------------------------------------------------- snapshot export / restore
+
+  /** Exports full `PlayerSim` state for server-to-owner reconciliation snapshots. */
+  exportState(): PlayerSimStateSnapshot {
+    return {
+      spawned: this.spawned,
+      x: this.x,
+      y: this.y,
+      z: this.z,
+      yaw: this.yaw,
+      camYaw: this.camYaw,
+      camPitch: this.camPitch,
+      vy: this.vy,
+      grounded: this.grounded,
+      ridingLandmarkId: this.ridingLandmarkId,
+      airVx: this.airVx,
+      airVz: this.airVz,
+      platformVx: this.platformVx,
+      platformVy: this.platformVy,
+      platformVz: this.platformVz,
+      walkPhase: this.walkPhase,
+      walkAmount: this.walkAmount,
+      recoveryTime: this.recoveryTime,
+      castAnim: this.castAnim,
+      hp: this.vitals.hp,
+      maxHp: this.vitals.maxHp,
+      stamina: this.stamina,
+      staminaDelay: this.staminaDelay,
+      sinceHit: this.sinceHit,
+      stagger: this.stagger,
+      staggerDuration: this.staggerDuration,
+      invuln: this.invuln,
+      dodgeTime: this.dodgeTime,
+      dodgeDirX: this.dodgeDirX,
+      dodgeDirZ: this.dodgeDirZ,
+      dodgeBack: this.dodgeBack,
+      kx: this.kx,
+      kz: this.kz,
+      dead: this.dead,
+      deathTimer: this.deathTimer,
+      attackIdx: this.attackIdx,
+      attackTime: this.attackTime,
+      hitResolved: this.hitResolved,
+      comboTimer: this.comboTimer,
+      nextIdx: this.nextIdx,
+      queued: this.queued,
+      attackPressed: this.attackPressed,
+      lastMoving: this.lastMoving,
+      lastSprinting: this.lastSprinting,
+      level: this.progress.level,
+      exp: this.progress.exp,
+      caster: this.caster.exportState(),
+    };
+  }
+
+  /** Restores full `PlayerSim` state from an authoritative snapshot before replaying unacked inputs. */
+  restoreState(s: PlayerSimStateSnapshot): void {
+    const normalized = normalizePlayerProgress({ level: s.level, exp: s.exp });
+    this.progress.level = normalized.level;
+    this.progress.exp = normalized.exp;
+    const stats = this.levelStats;
+    this.caster.setCooldownReduction(stats.cooldownReduction);
+    this.caster.setCastSpeed(stats.castSpeed);
+    this.caster.restoreState(s.caster);
+
+    this.spawned = s.spawned;
+    this.x = s.x;
+    this.y = s.y;
+    this.z = s.z;
+    this.yaw = s.yaw;
+    this.camYaw = s.camYaw;
+    this.camPitch = s.camPitch;
+    this.vy = s.vy;
+    this.grounded = s.grounded;
+    this.ridingLandmarkId = s.ridingLandmarkId;
+    this.airVx = s.airVx;
+    this.airVz = s.airVz;
+    this.platformVx = s.platformVx;
+    this.platformVy = s.platformVy;
+    this.platformVz = s.platformVz;
+    this.walkPhase = s.walkPhase;
+    this.walkAmount = s.walkAmount;
+    this.recoveryTime = s.recoveryTime;
+    this.castAnim = s.castAnim;
+    this.vitals.maxHp = s.maxHp;
+    this.vitals.hp = s.hp;
+    this.stamina = s.stamina;
+    this.staminaDelay = s.staminaDelay;
+    this.sinceHit = s.sinceHit;
+    this.stagger = s.stagger;
+    this.staggerDuration = s.staggerDuration;
+    this.invuln = s.invuln;
+    this.dodgeTime = s.dodgeTime;
+    this.dodgeDirX = s.dodgeDirX;
+    this.dodgeDirZ = s.dodgeDirZ;
+    this.dodgeBack = s.dodgeBack;
+    this.kx = s.kx;
+    this.kz = s.kz;
+    this.dead = s.dead;
+    this.deathTimer = s.deathTimer;
+    this.attackIdx = s.attackIdx;
+    this.attackTime = s.attackTime;
+    this.hitResolved = s.hitResolved;
+    this.comboTimer = s.comboTimer;
+    this.nextIdx = s.nextIdx;
+    this.queued = s.queued;
+    this.attackPressed = s.attackPressed;
+    this.lastMoving = s.lastMoving;
+    this.lastSprinting = s.lastSprinting;
+    this.aim = null;
   }
 
   // --------------------------------------------------------------------------- deterministic state hash

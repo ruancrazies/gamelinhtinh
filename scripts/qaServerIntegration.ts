@@ -18,7 +18,8 @@ import assert from 'node:assert/strict';
 import { generateCityLayout } from '@shared/cityGenerator';
 import { buildCollisionData, ColliderGrid } from '@shared/collision';
 import { DEFAULT_SEED } from '@shared/constants';
-import { parseClientMessage, PROTOCOL_VERSION, type MonsterSnapshot } from '@shared/protocol';
+import { parseClientMessage, PROTOCOL_VERSION, type InputTickEntry, type MonsterSnapshot, type SnapshotMessage } from '@shared/protocol';
+import { PlayerSim, stripEdgeInputs, type InputFrame } from '@shared/playerSim';
 import { getHubMask, getRegionAt } from '@shared/worldTerrain';
 import { isInTown } from '@shared/worldTowns';
 import { getWalkableWaterDepth } from '@shared/worldWater';
@@ -171,6 +172,155 @@ async function main(): Promise<void> {
     assert.deepEqual(nearA, ['a', 'b']);
     const nearFar = sg.queryRadius(5000, -4000, 150).map((e) => e.id);
     assert.deepEqual(nearFar, ['far']);
+  });
+
+  // 1b. Snapshot restore & reconciliation parity (including delayed input & burst queue compaction)
+  await test('Snapshot selfState restore + inputTickLog replay matches server bit-exact (delayed + burst inputs)', async () => {
+    assert.equal(PROTOCOL_VERSION, 2);
+    const server = new GameServer(grid, {
+      host: '127.0.0.1',
+      port: 0,
+      tickHz: 30,
+      snapshotHz: 15,
+      maxInputQueue: 3,
+      maxInputsPerSecond: 120,
+      maxInputBurst: 30,
+      simulateMonsters: false,
+      defaultSpawn: { x: OUTDOOR_SPAWN.x, z: OUTDOOR_SPAWN.z, yaw: Math.PI },
+    });
+    // Start WS listener only, then drive deterministic ticks via tickOnce() after stopping the auto timer?
+    // Even better: test over REAL live WebSocket with real 30 Hz server ticks!
+    const addr = await server.start();
+    const url = `ws://${addr.host}:${addr.port}`;
+    const bot = new BotClient({ url, name: 'ReconBot' });
+    const other = new BotClient({ url, name: 'OtherBot' });
+    try {
+      await bot.connect();
+      await other.connect();
+      const botId = await bot.join();
+      await other.join();
+
+      // Wait for initial snapshot containing selfState
+      await bot.waitUntil(() => bot.latestSnapshot?.selfState !== undefined, 3000, 'initial selfState snapshot');
+      const snap0 = bot.latestSnapshot!;
+      assert.ok(snap0.selfState, 'recipient snapshot must carry selfState');
+      // Compact players[] entries must NOT embed heavy selfState fields
+      const otherEntry = snap0.players.find((p) => p.id !== botId)!;
+      assert.equal('caster' in otherEntry, false, 'other players must remain compact PlayerSnapshot');
+
+      // Record all inputs sent by seq and every snapshot received after snap0
+      const sentBySeq = new Map<number, InputFrame>();
+      const snapshots: SnapshotMessage[] = [snap0];
+      bot.onSnapshot = (snap) => {
+        if (snap.tick > snapshots[snapshots.length - 1].tick) snapshots.push(snap);
+      };
+
+      const sendTracked = (input: InputFrame): number => {
+        const seq = bot.sendInput(input);
+        sentBySeq.set(seq, input);
+        return seq;
+      };
+
+      // Phase A: normal movement + jump + dodge
+      const script: InputFrame[] = [
+        { moveX: 0.4, moveZ: -1, sprint: true, jump: false, camYaw: Math.PI, camPitch: 0.25 },
+        { moveX: 0.4, moveZ: -1, sprint: true, jump: true, camYaw: Math.PI, camPitch: 0.25 },
+        { moveX: 0.2, moveZ: -1, sprint: false, jump: false, camYaw: Math.PI, camPitch: 0.25 },
+        { moveX: 0, moveZ: -1, sprint: false, jump: false, camYaw: Math.PI, camPitch: 0.25, dodgePressed: true },
+        { moveX: 0, moveZ: -1, sprint: false, jump: false, camYaw: Math.PI, camPitch: 0.25 },
+      ];
+      for (const f of script) {
+        sendTracked(f);
+        await new Promise((r) => setTimeout(r, 34));
+      }
+      // Deliberate 140 ms delay to trigger multi-tick hold repetition on server
+      await new Promise((r) => setTimeout(r, 140));
+
+      // Phase B: melee combo + instant spell + start chanting Lưu Tinh Hỏa (slot 4)
+      const combatFrames: InputFrame[] = [
+        { moveX: 0, moveZ: 0, sprint: false, jump: false, camYaw: Math.PI, camPitch: 0.25, attackPressed: true, attackReleased: true },
+        { moveX: 0, moveZ: 0, sprint: false, jump: false, camYaw: Math.PI, camPitch: 0.25 },
+        { moveX: 0, moveZ: 0, sprint: false, jump: false, camYaw: Math.PI, camPitch: 0.25, spellPresses: [0] },
+        { moveX: 0, moveZ: 0, sprint: false, jump: false, camYaw: Math.PI, camPitch: 0.25, spellPresses: [4] },
+        { moveX: 0, moveZ: 0, sprint: false, jump: false, camYaw: Math.PI, camPitch: 0.25 },
+      ];
+      for (const f of combatFrames) {
+        sendTracked(f);
+        await new Promise((r) => setTimeout(r, 34));
+      }
+
+      const lastSeq = bot.seq;
+      await bot.waitUntil(() => (bot.latestSnapshot?.lastInputSeq ?? -1) >= lastSeq, 4000, 'all tracked inputs acked');
+      bot.onSnapshot = null;
+
+      // Reconstruct the exact sequence of [seq, ticks] between snap0 and the latest snapshot
+      // Verify at least one seq ran for >1 tick due to the 140 ms gap
+      const allLogEntries: InputTickEntry[] = [];
+      for (let i = 1; i < snapshots.length; i++) {
+        const log = snapshots[i].inputTickLog;
+        if (log) allLogEntries.push(...log);
+      }
+      assert.ok(allLogEntries.some(([, ticks]) => ticks >= 2), 'delayed input must produce >1 tick count in inputTickLog');
+
+      // Reconcile from snap0.selfState using ONLY the snapshot log & local sent inputs — must match final snapshot!
+      const finalSnap = snapshots[snapshots.length - 1];
+      assert.ok(finalSnap.selfState, 'final snapshot must carry selfState');
+
+      const reconSim = new PlayerSim({ seed: DEFAULT_SEED, id: botId });
+      reconSim.restoreState(snap0.selfState);
+
+      const dt = 1 / 30;
+      const seenSeq = new Set<number>();
+      for (const [seq, ticks] of allLogEntries) {
+        const original = sentBySeq.get(seq);
+        assert.ok(original, `missing local sent input for seq ${seq}`);
+        for (let k = 0; k < ticks; k++) {
+          const isFirstUseOfSeq = k === 0 && !seenSeq.has(seq);
+          seenSeq.add(seq);
+          reconSim.step(isFirstUseOfSeq ? original : stripEdgeInputs(original), dt, {
+            colliders: grid,
+            targets: [],
+          });
+        }
+      }
+
+      const expectedSim = new PlayerSim({ seed: DEFAULT_SEED, id: botId });
+      expectedSim.restoreState(finalSnap.selfState);
+
+      assert.equal(
+        reconSim.stateHash(),
+        expectedSim.stateHash(),
+        `Reconciled PlayerSim stateHash must match server snapshot bit-exact (got pos=(${reconSim.x.toFixed(4)},${reconSim.y.toFixed(4)},${reconSim.z.toFixed(4)}) vs server=(${expectedSim.x.toFixed(4)},${expectedSim.y.toFixed(4)},${expectedSim.z.toFixed(4)}))`,
+      );
+      assert.ok(reconSim.caster.cooldownLeft(0) > 0, 'restored/replayed spell cooldown must be active');
+      assert.equal(reconSim.caster.isChanting, true, 'restored/replayed Lưu Tinh Hỏa chant must be active');
+
+      // Phase C: burst > maxInputQueue (3) with a one-shot dodge on the oldest frame -> dodge must NOT be lost!
+      const dodgeBefore = server.world.getPlayer(botId)!.dodgeTime;
+      assert.equal(dodgeBefore, 0, 'player should not already be dodging');
+      // Cancel chant first with a quick release, wait 1 tick, then send 5 bundled frames with dodge on frame #1
+      bot.sendInput({ moveX: 0, moveZ: 0, sprint: false, jump: false, camYaw: Math.PI, camPitch: 0.25, spellReleases: [4] });
+      await new Promise((r) => setTimeout(r, 70));
+      const tickBeforeBurst = server.world.tick;
+      for (let i = 0; i < 6; i++) {
+        bot.sendInput({
+          moveX: 0,
+          moveZ: -1,
+          sprint: false,
+          jump: false,
+          camYaw: Math.PI,
+          camPitch: 0.25,
+          dodgePressed: i === 0, // oldest frame in burst!
+        });
+      }
+      await bot.waitUntil(() => (server.world.getPlayer(botId)?.dodgeTime ?? 0) > 0, 2000, 'one-shot dodge preserved on burst compaction');
+      const ticksElapsed = server.world.tick - tickBeforeBurst;
+      assert.ok(ticksElapsed >= 1 && ticksElapsed < 60, 'server must keep ticking at 30 Hz without speed-up');
+    } finally {
+      bot.disconnect();
+      other.disconnect();
+      await server.stop();
+    }
   });
 
   // 2. Live server anti-cheat & interest isolation

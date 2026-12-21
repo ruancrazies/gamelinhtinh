@@ -29,6 +29,7 @@ export class BotClient {
   tickHz = 30;
   snapshotHz = 15;
   latestSnapshot: SnapshotMessage | null = null;
+  onSnapshot: ((snap: SnapshotMessage) => void) | null = null;
   readonly events: ServerGameEvent[] = [];
   snapshotCount = 0;
   bytesReceived = 0;
@@ -149,6 +150,7 @@ export class BotClient {
     if (msg.type === 'snapshot') {
       this.latestSnapshot = msg;
       this.snapshotCount++;
+      this.onSnapshot?.(msg);
     } else if (msg.type === 'event') {
       for (const ev of msg.events) {
         this.events.push(ev);

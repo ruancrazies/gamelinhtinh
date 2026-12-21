@@ -9,10 +9,10 @@
 import type { HitReaction } from './combat.ts';
 import type { LootRoll } from './gameData.ts';
 import type { MonsterAiState } from './monsterSim.ts';
-import type { InputFrame, SimAction } from './playerSim.ts';
+import type { InputFrame, PlayerSimStateSnapshot, SimAction } from './playerSim.ts';
 import { SPELL_BAR_CONFIG } from './spells.ts';
 
-export const PROTOCOL_VERSION = 1 as const;
+export const PROTOCOL_VERSION = 2 as const;
 
 export const PROTOCOL_LIMITS = {
   /** Maximum UTF-8 byte length of a single client JSON frame. */
@@ -109,6 +109,9 @@ export interface ProjectileSnapshot {
   readonly z: number;
 }
 
+/** Number of server simulation ticks executed using client input sequence `seq`. */
+export type InputTickEntry = readonly [seq: number, ticks: number];
+
 export interface SnapshotMessage {
   readonly v: typeof PROTOCOL_VERSION;
   readonly type: 'snapshot';
@@ -116,8 +119,14 @@ export interface SnapshotMessage {
   readonly serverTime: number;
   /** Last client `input.seq` processed for the receiving player (`-1` before first input). */
   readonly lastInputSeq: number;
+  /** Total server ticks executed so far using `lastInputSeq` (1 normally; >1 if next packet arrived late). */
+  readonly lastInputTicks: number;
+  /** Per-sequence server tick counts executed since the previous snapshot (`[seq, ticks][]`). */
+  readonly inputTickLog?: readonly InputTickEntry[];
   /** Recipient's own authoritative player ID. */
   readonly selfId: string;
+  /** Full authoritative `PlayerSim` state sent ONLY to the recipient for prediction reconciliation. */
+  readonly selfState?: PlayerSimStateSnapshot;
   readonly players: readonly PlayerSnapshot[];
   readonly monsters: readonly MonsterSnapshot[];
   readonly projectiles: readonly ProjectileSnapshot[];
