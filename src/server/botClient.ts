@@ -41,6 +41,8 @@ export class BotClient {
   private connectedAtMs = 0;
   private readonly emulation: { readonly rttMs: number; readonly jitterMs: number };
   private jitterRngState: number;
+  private lastSendDeliverMs = 0;
+  private lastRecvDeliverMs = 0;
   private readonly pendingTimers = new Set<ReturnType<typeof setTimeout>>();
 
   constructor(opts: BotClientOptions) {
@@ -53,7 +55,8 @@ export class BotClient {
     this.jitterRngState = ((opts.emulation?.seed ?? 1337) ^ 0x9e3779b9) >>> 0;
   }
 
-  private sampleDelayMs(): number {
+  /** Samples emulated delay preserving TCP FIFO ordering (WebSocket frames never reorder). */
+  private sampleDelayMs(dir: 'send' | 'recv'): number {
     if (this.emulation.rttMs <= 0 && this.emulation.jitterMs <= 0) return 0;
     this.jitterRngState = (this.jitterRngState + 0x6d2b79f5) >>> 0;
     let t = this.jitterRngState;
@@ -62,7 +65,16 @@ export class BotClient {
     const u = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     const oneWay = this.emulation.rttMs * 0.5;
     const jitter = (u * 2 - 1) * this.emulation.jitterMs;
-    return Math.max(0, Math.round(oneWay + jitter));
+    const now = performance.now();
+    const rawDeliver = now + Math.max(0, oneWay + jitter);
+    if (dir === 'send') {
+      const deliver = Math.max(this.lastSendDeliverMs, rawDeliver);
+      this.lastSendDeliverMs = deliver;
+      return Math.max(0, Math.round(deliver - now));
+    }
+    const deliver = Math.max(this.lastRecvDeliverMs, rawDeliver);
+    this.lastRecvDeliverMs = deliver;
+    return Math.max(0, Math.round(deliver - now));
   }
 
   get isOpen(): boolean {
@@ -99,7 +111,7 @@ export class BotClient {
         reject(err);
       });
       ws.on('message', (data: RawData) => {
-        const delay = this.sampleDelayMs();
+        const delay = this.sampleDelayMs('recv');
         if (delay > 0) {
           const t = setTimeout(() => {
             this.pendingTimers.delete(t);
@@ -126,7 +138,7 @@ export class BotClient {
   sendRaw(payload: string): void {
     const ws = this.ws;
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
-    const delay = this.sampleDelayMs();
+    const delay = this.sampleDelayMs('send');
     if (delay > 0) {
       const t = setTimeout(() => {
         this.pendingTimers.delete(t);

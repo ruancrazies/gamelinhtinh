@@ -20,6 +20,7 @@ import { buildCollisionData, ColliderGrid } from '@shared/collision';
 import { DEFAULT_SEED } from '@shared/constants';
 import { parseClientMessage, PROTOCOL_VERSION, type InputTickEntry, type MonsterSnapshot, type SnapshotMessage } from '@shared/protocol';
 import { PlayerSim, stripEdgeInputs, type InputFrame } from '@shared/playerSim';
+import { WorldSim } from '@shared/worldSim';
 import { getHubMask, getRegionAt } from '@shared/worldTerrain';
 import { isInTown } from '@shared/worldTowns';
 import { getWalkableWaterDepth } from '@shared/worldWater';
@@ -172,6 +173,59 @@ async function main(): Promise<void> {
     assert.deepEqual(nearA, ['a', 'b']);
     const nearFar = sg.queryRadius(5000, -4000, 150).map((e) => e.id);
     assert.deepEqual(nearFar, ['far']);
+  });
+
+  // 1a. Pure synchronous tick-by-tick reconciliation (no timers, no packet loss -> exact 0 m error)
+  await test('Synchronous tick-by-tick reconciliation (no timers) has exact 0.000 m error at 0/2/5-tick pipeline delay', () => {
+    const dt = 1 / 30;
+    for (const delayTicks of [0, 2, 5]) {
+      const world = new WorldSim({ seed: DEFAULT_SEED, colliders: grid, fixedDt: dt });
+      const serverP = world.addPlayer({ id: 'p_1' });
+      serverP.spawnAt(OUTDOOR_SPAWN.x, OUTDOOR_SPAWN.z, Math.PI);
+
+      const clientP = new PlayerSim({ seed: DEFAULT_SEED, id: 'p_1' });
+      clientP.restoreState(serverP.exportState());
+
+      const pending: Array<{ seq: number; input: InputFrame }> = [];
+      const pipe: Array<{ deliverAt: number; lastInputSeq: number; selfState: ReturnType<PlayerSim['exportState']> }> = [];
+      let maxErr = 0;
+
+      for (let t = 0; t < 120; t++) {
+        const seq = t + 1;
+        const input: InputFrame = {
+          moveX: t % 40 < 20 ? 0.35 : -0.35,
+          moveZ: -1,
+          sprint: t >= 15 && t < 60,
+          jump: t === 25,
+          camYaw: Math.PI + Math.sin(t * 0.06) * 0.4,
+          camPitch: 0.25,
+          dodgePressed: t === 50,
+          attackPressed: t === 70 || t === 80,
+          attackReleased: t === 70 || t === 80,
+          spellPresses: t === 90 ? [0] : t === 95 ? [4] : undefined,
+          spellReleases: t === 115 ? [4] : undefined,
+        };
+        pending.push({ seq, input });
+        clientP.step(input, dt, { colliders: grid, targets: [] });
+
+        world.step({ p_1: input }, dt, { simulateMonsters: false });
+        if (world.tick % 2 === 0) {
+          pipe.push({ deliverAt: t + delayTicks, lastInputSeq: seq, selfState: serverP.exportState() });
+        }
+        while (pipe.length > 0 && pipe[0].deliverAt <= t) {
+          const snap = pipe.shift()!;
+          const px = clientP.x;
+          const py = clientP.y;
+          const pz = clientP.z;
+          clientP.restoreState(snap.selfState);
+          while (pending.length > 0 && pending[0].seq <= snap.lastInputSeq) pending.shift();
+          for (const e of pending) clientP.step(e.input, dt, { colliders: grid, targets: [] });
+          const err = Math.hypot(px - clientP.x, py - clientP.y, pz - clientP.z);
+          if (err > maxErr) maxErr = err;
+        }
+      }
+      assert.equal(maxErr, 0, `synchronous reconciliation (delayTicks=${delayTicks}) must have exact 0 error`);
+    }
   });
 
   // 1b. Snapshot restore & reconciliation parity (including delayed input & burst queue compaction)
@@ -551,7 +605,7 @@ async function main(): Promise<void> {
   });
 
   // 5. Prediction / reconciliation drift benchmark under 0 ms, 80 ms, and 150 ms dev latency + jitter
-  await test('Prediction error measured under 0 ms, 80 ms, and 150 ms simulated RTT + jitter', async () => {
+  await test('Prediction error measured under 0 ms, 80 ms, and 150 ms simulated RTT + jitter (30 Hz drift-compensated)', async () => {
     const scenarios = [
       { label: '0ms (0ms jitter)', rttMs: 0, jitterMs: 0 },
       { label: '80ms (±12ms jitter)', rttMs: 80, jitterMs: 12 },
@@ -583,14 +637,50 @@ async function main(): Promise<void> {
 
         const localSim = new PlayerSim({ seed: DEFAULT_SEED, id: pid });
         localSim.restoreState(bot.latestSnapshot!.selfState!);
+        const exactCheckSim = new PlayerSim({ seed: DEFAULT_SEED, id: pid });
+        exactCheckSim.restoreState(bot.latestSnapshot!.selfState!);
+        const sentBySeq = new Map<number, InputFrame>();
+        const seenSeq = new Set<number>();
+
         const pending: Array<{ seq: number; input: InputFrame }> = [];
         const errors: number[] = [];
+        let maxSameTickErr = 0;
+        let repeatedTicks = 0;
         let lastServerTick = bot.latestSnapshot!.tick;
+        let activelySending = true;
         const fixedDt = 1 / 30;
 
         bot.onSnapshot = (snap) => {
           if (!snap.selfState || snap.tick <= lastServerTick) return;
           lastServerTick = snap.tick;
+
+          // Verify exact same-seq/same-tick parity against server via inputTickLog
+          for (const [seq, ticks] of snap.inputTickLog ?? []) {
+            if (seq < 0) {
+              for (let k = 0; k < ticks; k++) {
+                exactCheckSim.step(
+                  { moveX: 0, moveZ: 0, sprint: false, jump: false, camYaw: exactCheckSim.camYaw, camPitch: exactCheckSim.camPitch },
+                  fixedDt,
+                  { colliders: grid, targets: [] },
+                );
+              }
+            } else {
+              const orig = sentBySeq.get(seq)!;
+              for (let k = 0; k < ticks; k++) {
+                const first = k === 0 && !seenSeq.has(seq);
+                seenSeq.add(seq);
+                if (!first) repeatedTicks++;
+                exactCheckSim.step(first ? orig : stripEdgeInputs(orig), fixedDt, { colliders: grid, targets: [] });
+              }
+            }
+          }
+          const sameTickErr = Math.hypot(
+            exactCheckSim.x - snap.selfState.x,
+            exactCheckSim.y - snap.selfState.y,
+            exactCheckSim.z - snap.selfState.z,
+          );
+          if (sameTickErr > maxSameTickErr) maxSameTickErr = sameTickErr;
+
           const predX = localSim.x;
           const predY = localSim.y;
           const predZ = localSim.z;
@@ -599,38 +689,55 @@ async function main(): Promise<void> {
           for (const entry of pending) {
             localSim.step(entry.input, fixedDt, { colliders: grid, targets: [] });
           }
-          const err = Math.hypot(predX - localSim.x, predY - localSim.y, predZ - localSim.z);
-          errors.push(err);
+          // Sample ONLY while actively sending AND after server has acknowledged >= 1 input
+          if (activelySending && snap.lastInputSeq >= 1) {
+            errors.push(Math.hypot(predX - localSim.x, predY - localSim.y, predZ - localSim.z));
+          }
         };
 
-        // Run 90 ticks (3 seconds @ 30 Hz) of active movement, sprint, turns, jump, and dodge
-        for (let t = 0; t < 90; t++) {
-          const input: InputFrame = {
-            moveX: t % 40 < 20 ? 0.35 : -0.35,
-            moveZ: -1,
-            sprint: t >= 15 && t < 60,
-            jump: t === 25,
-            camYaw: Math.PI + Math.sin(t * 0.06) * 0.4,
-            camPitch: 0.25,
-            dodgePressed: t === 50,
-          };
-          const seq = bot.sendInput(input);
-          pending.push({ seq, input });
-          localSim.step(input, fixedDt, { colliders: grid, targets: [] });
-          await new Promise((r) => setTimeout(r, 33));
+        // Drift-compensated 30 Hz accumulator loop (matches OnlineSession fixed-dt client cadence)
+        const totalTicks = 120; // 4 seconds @ 30 Hz
+        const periodMs = 1000 / 30;
+        let sent = 0;
+        let accumMs = 0;
+        let prevMs = performance.now();
+        while (sent < totalTicks) {
+          const now = performance.now();
+          accumMs += Math.min(now - prevMs, periodMs * 4);
+          prevMs = now;
+          while (accumMs >= periodMs && sent < totalTicks) {
+            accumMs -= periodMs;
+            const input: InputFrame = {
+              moveX: sent % 40 < 20 ? 0.35 : -0.35,
+              moveZ: -1,
+              sprint: sent >= 15 && sent < 60,
+              jump: sent === 25,
+              camYaw: Math.PI + Math.sin(sent * 0.06) * 0.4,
+              camPitch: 0.25,
+              dodgePressed: sent === 50,
+            };
+            const seq = bot.sendInput(input);
+            sentBySeq.set(seq, input);
+            pending.push({ seq, input });
+            localSim.step(input, fixedDt, { colliders: grid, targets: [] });
+            sent++;
+          }
+          if (sent < totalTicks) await new Promise((r) => setTimeout(r, 8));
         }
-        await new Promise((r) => setTimeout(r, sc.rttMs + 120));
+        activelySending = false;
+        await new Promise((r) => setTimeout(r, sc.rttMs + 100));
         bot.onSnapshot = null;
 
-        assert.ok(errors.length >= 10, `${sc.label}: expected >= 10 reconciliation samples (got ${errors.length})`);
+        assert.equal(maxSameTickErr, 0, `${sc.label}: same-seq/same-tick error must be exact 0`);
+        assert.ok(errors.length >= 20, `${sc.label}: expected >= 20 active reconciliation samples (got ${errors.length})`);
         const sorted = [...errors].sort((a, b) => a - b);
         const mean = sorted.reduce((a, b) => a + b, 0) / sorted.length;
         const p50 = pct(sorted, 50);
         const p95 = pct(sorted, 95);
         const max = sorted[sorted.length - 1];
-        assert.ok(p95 < 2.5, `${sc.label}: p95 prediction error too high (${p95.toFixed(3)} m)`);
+        assert.ok(p95 < 1.0, `${sc.label}: p95 prediction error too high (${p95.toFixed(3)} m)`);
         console.log(
-          `      [Pred ${sc.label.padEnd(20)}] samples=${errors.length} | mean=${mean.toFixed(3)} m | p50=${p50.toFixed(3)} m | p95=${p95.toFixed(3)} m | max=${max.toFixed(3)} m`,
+          `      [Pred ${sc.label.padEnd(20)}] samples=${errors.length} | repeat=${repeatedTicks} | sameTick=${maxSameTickErr.toFixed(4)}m | mean=${mean.toFixed(4)}m | p50=${p50.toFixed(4)}m | p95=${p95.toFixed(4)}m | max=${max.toFixed(4)}m`,
         );
       } finally {
         bot.disconnect();

@@ -24,26 +24,37 @@ async function main(): Promise<void> {
   console.log(`[BotCLI] ${bots.length} bots joined ${url} for ${seconds}s`);
 
   const tickHz = bots[0]?.tickHz ?? 30;
+  const periodMs = 1000 / tickHz;
   const totalTicks = Math.round(seconds * tickHz);
-  for (let t = 0; t < totalTicks; t++) {
-    for (let i = 0; i < bots.length; i++) {
-      const bot = bots[i];
-      const self = bot.selfSnapshot;
-      const aliveMonsters = (bot.latestSnapshot?.monsters ?? []).filter((m) => m.alive);
-      let nearest = aliveMonsters[0] ?? null;
-      if (self && aliveMonsters.length > 1) {
-        let bestD = Infinity;
-        for (const m of aliveMonsters) {
-          const d = Math.hypot(m.x - self.x, m.z - self.z);
-          if (d < bestD) {
-            bestD = d;
-            nearest = m;
+  let t = 0;
+  let accumMs = 0;
+  let prevMs = performance.now();
+  while (t < totalTicks) {
+    const now = performance.now();
+    accumMs += Math.min(now - prevMs, periodMs * 4);
+    prevMs = now;
+    while (accumMs >= periodMs && t < totalTicks) {
+      accumMs -= periodMs;
+      for (let i = 0; i < bots.length; i++) {
+        const bot = bots[i];
+        const self = bot.selfSnapshot;
+        const aliveMonsters = (bot.latestSnapshot?.monsters ?? []).filter((m) => m.alive);
+        let nearest = aliveMonsters[0] ?? null;
+        if (self && aliveMonsters.length > 1) {
+          let bestD = Infinity;
+          for (const m of aliveMonsters) {
+            const d = Math.hypot(m.x - self.x, m.z - self.z);
+            if (d < bestD) {
+              bestD = d;
+              nearest = m;
+            }
           }
         }
+        bot.sendInput(buildBotHunterInput(self, nearest, t, i * 0.7));
       }
-      bot.sendInput(buildBotHunterInput(self, nearest, t, i * 0.7));
+      t++;
     }
-    await new Promise((r) => setTimeout(r, Math.round(1000 / tickHz)));
+    if (t < totalTicks) await new Promise((r) => setTimeout(r, 8));
   }
 
   for (const bot of bots) {

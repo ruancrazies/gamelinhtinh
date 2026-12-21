@@ -716,7 +716,13 @@ export class PlayerSim implements Damageable {
         this.hitResolved = true;
         this.resolveAttackHit(atk, env, events);
       }
-      if (this.attackTime < atk.hitTime && !env.targets.some((n) => n.alive && Math.hypot(n.x - this.x, n.z - this.z) < 1.1)) {
+      const pvpEnabled = env.pvpEnabled ?? DEFAULT_PVP_ENABLED;
+      if (
+        this.attackTime < atk.hitTime &&
+        !env.targets.some(
+          (n) => canAttackTarget(this.id, this.kind, n, pvpEnabled) && Math.hypot(n.x - this.x, n.z - this.z) < 1.1,
+        )
+      ) {
         this.tryMove(Math.sin(this.yaw) * 2.2 * dt, Math.cos(this.yaw) * 2.2 * dt, env);
       }
       if (this.attackTime >= atk.duration) {

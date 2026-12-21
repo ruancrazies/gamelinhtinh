@@ -110,6 +110,8 @@ export class OnlineSession {
   private firstSelfSnapshotFired = false;
   private joinedFired = false;
   private emulation: NetEmulationOptions;
+  private lastSendDeliverMs = 0;
+  private lastRecvDeliverMs = 0;
   private readonly onJoined?: OnlineSessionOptions['onJoined'];
   private readonly onFirstSelfSnapshot?: OnlineSessionOptions['onFirstSelfSnapshot'];
   private readonly onStatusChange?: OnlineSessionOptions['onStatusChange'];
@@ -169,7 +171,7 @@ export class OnlineSession {
     ws.addEventListener('message', (ev) => {
       const raw = typeof ev.data === 'string' ? ev.data : '';
       if (!raw) return;
-      const delay = this.sampleEmulatedDelayMs();
+      const delay = this.sampleTcpOrderedDelayMs('recv');
       if (delay > 0) {
         const t = setTimeout(() => {
           this.pendingTimers.delete(t);
@@ -293,19 +295,29 @@ export class OnlineSession {
     this.onStatusChange?.(status, detail);
   }
 
-  private sampleEmulatedDelayMs(): number {
+  /** Samples dev-only emulated delay preserving TCP FIFO ordering (WebSocket frames never reorder). */
+  private sampleTcpOrderedDelayMs(dir: 'send' | 'recv'): number {
     const { rttMs, jitterMs } = this.emulation;
     if (rttMs <= 0 && jitterMs <= 0) return 0;
     const oneWay = rttMs * 0.5;
     const jitter = jitterMs > 0 ? (Math.random() * 2 - 1) * jitterMs : 0;
-    return Math.max(0, Math.round(oneWay + jitter));
+    const now = performance.now();
+    const rawDeliver = now + Math.max(0, oneWay + jitter);
+    if (dir === 'send') {
+      const deliver = Math.max(this.lastSendDeliverMs, rawDeliver);
+      this.lastSendDeliverMs = deliver;
+      return Math.max(0, Math.round(deliver - now));
+    }
+    const deliver = Math.max(this.lastRecvDeliverMs, rawDeliver);
+    this.lastRecvDeliverMs = deliver;
+    return Math.max(0, Math.round(deliver - now));
   }
 
   private sendMessage(msg: ClientMessage): void {
     const ws = this.ws;
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     const payload = serializeMessage(msg);
-    const delay = this.sampleEmulatedDelayMs();
+    const delay = this.sampleTcpOrderedDelayMs('send');
     if (delay > 0) {
       const t = setTimeout(() => {
         this.pendingTimers.delete(t);
@@ -395,14 +407,16 @@ export class OnlineSession {
       });
     }
 
-    // 4. Measure pure prediction error and apply smooth correction for small deltas
+    // 4. Measure pure prediction error (only after server has acked >= 1 input) and smooth small deltas
     const predErr = Math.hypot(
       prevPredX - this.playerSim.x,
       prevPredY - this.playerSim.y,
       prevPredZ - this.playerSim.z,
     );
-    this.errorSamples.push(predErr);
-    if (this.errorSamples.length > 600) this.errorSamples.shift();
+    if (snap.lastInputSeq >= 1) {
+      this.errorSamples.push(predErr);
+      if (this.errorSamples.length > 600) this.errorSamples.shift();
+    }
 
     const visDx = prevVisX - this.playerSim.x;
     const visDy = prevVisY - this.playerSim.y;
