@@ -156,7 +156,7 @@ await test('Death drops a sack that survives a restart; two clients grab it, one
   // Killed outside a tick, so report it the way the simulation would.
   app.server.inventory.dropOnDeath(victim.entry, { x: WILD.x, y: victim.entry.sim.y, z: WILD.z }, { killer: 'qa' });
   await until('sack on the ground', () => app.server.inventory.sackCount === 1);
-  await until('bag emptied', () => victim.bot.eventsOf('inventory').at(-1)!.items.every((i) => i.loc !== 'bag'));
+  await until('bag emptied', () => victim.bot.eventsOf('inventory').at(-1)?.items.every((i) => i.loc !== 'bag') ?? false);
   await victim.bot.leave();
   await app.stop();
   app = await startServer(db.url);
