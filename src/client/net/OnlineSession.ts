@@ -10,6 +10,7 @@ import {
   parseServerMessage,
   PROTOCOL_VERSION,
   serializeMessage,
+  SnapshotReconstructor,
   type ClientMessage,
   type ServerGameEvent,
   type SnapshotMessage,
@@ -101,6 +102,7 @@ export class OnlineSession {
   private readonly colliderAt: ((x: number, y: number, z: number) => boolean) | undefined;
   private readonly pendingInputs: PendingInput[] = [];
   private readonly snapshotBuffer: TimedSnapshot[] = [];
+  private readonly snapshotReconstructor = new SnapshotReconstructor();
   private readonly eventQueue: ServerGameEvent[] = [];
   private readonly errorSamples: number[] = [];
   private readonly pendingTimers = new Set<ReturnType<typeof setTimeout>>();
@@ -358,11 +360,12 @@ export class OnlineSession {
       if (msg.tick < this.lastServerTick) return; // ignore out-of-order stale snapshot under heavy jitter
       this.lastServerTick = msg.tick;
       this.lastAckedSeq = msg.lastInputSeq;
-      this.snapshotBuffer.push({ receivedAtMs: performance.now(), snapshot: msg });
+      const fullSnap = this.snapshotReconstructor.apply(msg);
+      this.snapshotBuffer.push({ receivedAtMs: performance.now(), snapshot: fullSnap });
       while (this.snapshotBuffer.length > MAX_SNAPSHOT_BUFFER) {
         this.snapshotBuffer.shift();
       }
-      this.reconcileFromSnapshot(msg);
+      this.reconcileFromSnapshot(fullSnap);
     }
   }
 

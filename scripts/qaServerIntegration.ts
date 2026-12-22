@@ -230,7 +230,7 @@ async function main(): Promise<void> {
 
   // 1b. Snapshot restore & reconciliation parity (including delayed input & burst queue compaction)
   await test('Snapshot selfState restore + inputTickLog replay matches server bit-exact (delayed + burst inputs)', async () => {
-    assert.equal(PROTOCOL_VERSION, 2);
+    assert.equal(PROTOCOL_VERSION, 3);
     const server = new GameServer(grid, {
       host: '127.0.0.1',
       port: 0,
@@ -454,6 +454,29 @@ async function main(): Promise<void> {
 
       assert.deepEqual(b1.latestSnapshot!.players.map((p) => p.id), [b1.playerId]);
       assert.deepEqual(b2.latestSnapshot!.players.map((p) => p.id), [b2.playerId]);
+
+      // Verify v3 delta wire behavior: bring b2 back within near radius -> static fields sent once, then omitted when idle;
+      // move b2 into far tier (130 m) -> motion updates throttled to ~3.75 Hz while reconstruction remains accurate.
+      const wireSnaps: import('@shared/protocol').WireSnapshotMessage[] = [];
+      b1.onWireSnapshot = (w) => wireSnaps.push(w);
+      p2.spawnAt(OUTDOOR_SPAWN.x + 15, OUTDOOR_SPAWN.z, 0);
+      await b1.waitUntil(() => b1.latestSnapshot!.players.length === 2, 3000, 'b1 sees b2 re-enter');
+      const enterIdx = wireSnaps.findIndex((w) => w.players?.some((p) => p.id === b2Id && p.name === 'FarBot'));
+      assert.ok(enterIdx >= 0, 'v3 wire snapshot must include static name/maxHp on first enter');
+      const snapCountAfterEnter = wireSnaps.length;
+      await b1.waitUntil(() => wireSnaps.length >= snapCountAfterEnter + 4, 3000, '4 idle follow-up snapshots');
+      const followUps = wireSnaps.slice(snapCountAfterEnter);
+      assert.equal(
+        followUps.some((w) => w.players?.some((p) => p.id === b2Id && p.name !== undefined)),
+        false,
+        'v3 wire snapshot must omit unchanged static fields on follow-up frames',
+      );
+      assert.equal(
+        followUps.some((w) => w.selfState !== undefined),
+        false,
+        'v3 follow-up snapshots must use selfStateDelta (or omit) rather than resending full selfState',
+      );
+      b1.onWireSnapshot = null;
     } finally {
       b1.disconnect();
       b2.disconnect();

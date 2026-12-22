@@ -8,11 +8,13 @@ import {
   parseServerMessage,
   PROTOCOL_VERSION,
   serializeMessage,
+  SnapshotReconstructor,
   type ClientMessage,
   type MonsterSnapshot,
   type PlayerSnapshot,
   type ServerGameEvent,
   type SnapshotMessage,
+  type WireSnapshotMessage,
 } from '@shared/protocol';
 
 export interface BotClientOptions {
@@ -31,13 +33,16 @@ export class BotClient {
   tickHz = 30;
   snapshotHz = 15;
   latestSnapshot: SnapshotMessage | null = null;
+  latestWireSnapshot: WireSnapshotMessage | null = null;
   onSnapshot: ((snap: SnapshotMessage) => void) | null = null;
+  onWireSnapshot: ((wire: WireSnapshotMessage) => void) | null = null;
   readonly events: ServerGameEvent[] = [];
   snapshotCount = 0;
   bytesReceived = 0;
   seq = 0;
 
   private ws: WebSocket | null = null;
+  private readonly snapshotReconstructor = new SnapshotReconstructor();
   private connectedAtMs = 0;
   private readonly emulation: { readonly rttMs: number; readonly jitterMs: number };
   private jitterRngState: number;
@@ -205,9 +210,12 @@ export class BotClient {
     if (!parsed.ok) return;
     const msg = parsed.message;
     if (msg.type === 'snapshot') {
-      this.latestSnapshot = msg;
+      this.latestWireSnapshot = msg;
+      const fullSnap = this.snapshotReconstructor.apply(msg);
+      this.latestSnapshot = fullSnap;
       this.snapshotCount++;
-      this.onSnapshot?.(msg);
+      this.onWireSnapshot?.(msg);
+      this.onSnapshot?.(fullSnap);
     } else if (msg.type === 'event') {
       for (const ev of msg.events) {
         this.events.push(ev);

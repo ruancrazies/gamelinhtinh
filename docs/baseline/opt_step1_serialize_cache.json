@@ -1,0 +1,1557 @@
+{
+  "hardware": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "arch": "x64",
+    "nodeVersion": "v24.22.1",
+    "cpuModel": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+    "logicalCores": 8,
+    "cpuBaseMHz": 2419,
+    "totalRamGb": 15.73,
+    "measuredAtIso": "2026-12-21T10:26:47.388Z"
+  },
+  "warmupSec": 10,
+  "durationSec": 25,
+  "results": [
+    {
+      "label": "50bot_clustered",
+      "bots": 50,
+      "mode": "clustered",
+      "server": {
+        "mode": "clustered",
+        "maxPlayers": 50,
+        "playerLevel": 35,
+        "terrainTiles": 144,
+        "terrainLoadMs": 672.3,
+        "spawnPointCount": 1,
+        "minSpawnSpacingM": 0,
+        "durationSec": 24.98,
+        "tickCount": 749,
+        "expectedTicks": 749,
+        "actualTickHz": 29.99,
+        "tickMeanMs": 4.794,
+        "tickP50Ms": 4.691,
+        "tickP95Ms": 9.231,
+        "tickP99Ms": 10.881,
+        "tickMaxMs": 14.331,
+        "phaseMeanMs": {
+          "inputs": 0.054,
+          "worldStep": 1.993,
+          "events": 0.666,
+          "snapshots": 2.08
+        },
+        "phaseP99Ms": {
+          "inputs": 0.241,
+          "worldStep": 4.273,
+          "events": 3.534,
+          "snapshots": 6.313
+        },
+        "phasePct": {
+          "inputs": 1.1,
+          "worldStep": 41.6,
+          "events": 13.9,
+          "snapshots": 43.4
+        },
+        "lateTicks": {
+          "overFullBudget": 0,
+          "overHalfBudget": 0,
+          "scheduleLate": 0,
+          "maxScheduleLagMs": 15.71
+        },
+        "gc": {
+          "count": 125,
+          "minorCount": 107,
+          "majorCount": 9,
+          "otherCount": 9,
+          "totalMs": 66.62,
+          "pctOfWall": 0.27,
+          "p50Ms": 0.427,
+          "p99Ms": 2.203,
+          "maxMs": 2.315,
+          "pausesOver50Ms": 0,
+          "pausesOver100Ms": 0
+        },
+        "eventLoop": {
+          "p50Ms": 15.79,
+          "p99Ms": 25.76,
+          "maxMs": 28.8
+        },
+        "memory": {
+          "idleRssMb": 239.29,
+          "idleHeapUsedMb": 17.89,
+          "startRssMb": 265.81,
+          "peakRssMb": 300.5,
+          "endRssMb": 300.5,
+          "startHeapUsedMb": 31.58,
+          "peakHeapUsedMb": 50.85,
+          "endHeapUsedMb": 38.6,
+          "peakHeapTotalMb": 91.5,
+          "peakExternalMb": 140.98,
+          "series": [
+            {
+              "tSec": 0,
+              "rssMb": 265.81,
+              "heapUsedMb": 31.59,
+              "heapTotalMb": 58.25,
+              "externalMb": 140.89,
+              "activePlayers": 50,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 0
+            },
+            {
+              "tSec": 1,
+              "rssMb": 265.88,
+              "heapUsedMb": 33.34,
+              "heapTotalMb": 58.25,
+              "externalMb": 140.9,
+              "activePlayers": 50,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 8.22
+            },
+            {
+              "tSec": 2,
+              "rssMb": 269.22,
+              "heapUsedMb": 23.19,
+              "heapTotalMb": 58.75,
+              "externalMb": 140.88,
+              "activePlayers": 50,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 6.837
+            },
+            {
+              "tSec": 3,
+              "rssMb": 269.22,
+              "heapUsedMb": 31.85,
+              "heapTotalMb": 58.75,
+              "externalMb": 140.9,
+              "activePlayers": 50,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 7.226
+            },
+            {
+              "tSec": 4,
+              "rssMb": 269.22,
+              "heapUsedMb": 29.07,
+              "heapTotalMb": 58.75,
+              "externalMb": 140.89,
+              "activePlayers": 50,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 8.758
+            },
+            {
+              "tSec": 5,
+              "rssMb": 269.23,
+              "heapUsedMb": 31.61,
+              "heapTotalMb": 58.75,
+              "externalMb": 140.9,
+              "activePlayers": 50,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 8.477
+            },
+            {
+              "tSec": 6,
+              "rssMb": 269.43,
+              "heapUsedMb": 22.56,
+              "heapTotalMb": 59,
+              "externalMb": 140.94,
+              "activePlayers": 50,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 9.913
+            },
+            {
+              "tSec": 7,
+              "rssMb": 269.44,
+              "heapUsedMb": 32.58,
+              "heapTotalMb": 59,
+              "externalMb": 140.94,
+              "activePlayers": 50,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 12.989
+            },
+            {
+              "tSec": 8.1,
+              "rssMb": 269.77,
+              "heapUsedMb": 20.49,
+              "heapTotalMb": 58.75,
+              "externalMb": 140.86,
+              "activePlayers": 50,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 11.792
+            },
+            {
+              "tSec": 9.1,
+              "rssMb": 280.43,
+              "heapUsedMb": 17.6,
+              "heapTotalMb": 85.5,
+              "externalMb": 140.92,
+              "activePlayers": 50,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 8.703
+            },
+            {
+              "tSec": 10.1,
+              "rssMb": 295.95,
+              "heapUsedMb": 22.99,
+              "heapTotalMb": 86.5,
+              "externalMb": 140.87,
+              "activePlayers": 50,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 14.331
+            },
+            {
+              "tSec": 11.1,
+              "rssMb": 296.05,
+              "heapUsedMb": 32.53,
+              "heapTotalMb": 88.75,
+              "externalMb": 140.95,
+              "activePlayers": 50,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 10.053
+            },
+            {
+              "tSec": 12.1,
+              "rssMb": 297.53,
+              "heapUsedMb": 18.07,
+              "heapTotalMb": 89.25,
+              "externalMb": 140.92,
+              "activePlayers": 50,
+              "activeMonsters": 16,
+              "tickP99WindowMs": 8.162
+            },
+            {
+              "tSec": 13.1,
+              "rssMb": 298.37,
+              "heapUsedMb": 49.07,
+              "heapTotalMb": 89.25,
+              "externalMb": 140.94,
+              "activePlayers": 50,
+              "activeMonsters": 16,
+              "tickP99WindowMs": 7.745
+            },
+            {
+              "tSec": 14.1,
+              "rssMb": 298.45,
+              "heapUsedMb": 23.18,
+              "heapTotalMb": 89.25,
+              "externalMb": 140.92,
+              "activePlayers": 50,
+              "activeMonsters": 16,
+              "tickP99WindowMs": 9.713
+            },
+            {
+              "tSec": 15.1,
+              "rssMb": 298.89,
+              "heapUsedMb": 28.99,
+              "heapTotalMb": 91,
+              "externalMb": 140.88,
+              "activePlayers": 50,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 10.067
+            },
+            {
+              "tSec": 16.1,
+              "rssMb": 300.1,
+              "heapUsedMb": 31.75,
+              "heapTotalMb": 91,
+              "externalMb": 140.88,
+              "activePlayers": 50,
+              "activeMonsters": 16,
+              "tickP99WindowMs": 8.682
+            },
+            {
+              "tSec": 17.1,
+              "rssMb": 300.22,
+              "heapUsedMb": 38.73,
+              "heapTotalMb": 91,
+              "externalMb": 140.96,
+              "activePlayers": 50,
+              "activeMonsters": 15,
+              "tickP99WindowMs": 10.767
+            },
+            {
+              "tSec": 18.1,
+              "rssMb": 300.22,
+              "heapUsedMb": 20.15,
+              "heapTotalMb": 91.25,
+              "externalMb": 140.92,
+              "activePlayers": 50,
+              "activeMonsters": 18,
+              "tickP99WindowMs": 12.914
+            },
+            {
+              "tSec": 19.2,
+              "rssMb": 300.22,
+              "heapUsedMb": 21.97,
+              "heapTotalMb": 91.25,
+              "externalMb": 140.87,
+              "activePlayers": 50,
+              "activeMonsters": 17,
+              "tickP99WindowMs": 10.523
+            },
+            {
+              "tSec": 20.2,
+              "rssMb": 300.23,
+              "heapUsedMb": 29.66,
+              "heapTotalMb": 91.25,
+              "externalMb": 140.88,
+              "activePlayers": 50,
+              "activeMonsters": 17,
+              "tickP99WindowMs": 8.593
+            },
+            {
+              "tSec": 21.2,
+              "rssMb": 300.23,
+              "heapUsedMb": 31.89,
+              "heapTotalMb": 91.25,
+              "externalMb": 140.89,
+              "activePlayers": 50,
+              "activeMonsters": 17,
+              "tickP99WindowMs": 9.147
+            },
+            {
+              "tSec": 22.2,
+              "rssMb": 300.48,
+              "heapUsedMb": 32.57,
+              "heapTotalMb": 91.5,
+              "externalMb": 140.94,
+              "activePlayers": 50,
+              "activeMonsters": 18,
+              "tickP99WindowMs": 10.343
+            },
+            {
+              "tSec": 23.2,
+              "rssMb": 300.48,
+              "heapUsedMb": 21.9,
+              "heapTotalMb": 91.5,
+              "externalMb": 140.96,
+              "activePlayers": 50,
+              "activeMonsters": 16,
+              "tickP99WindowMs": 12.928
+            },
+            {
+              "tSec": 24.2,
+              "rssMb": 300.48,
+              "heapUsedMb": 50.85,
+              "heapTotalMb": 91.5,
+              "externalMb": 140.98,
+              "activePlayers": 50,
+              "activeMonsters": 17,
+              "tickP99WindowMs": 10.459
+            },
+            {
+              "tSec": 25,
+              "rssMb": 300.5,
+              "heapUsedMb": 38.6,
+              "heapTotalMb": 91.25,
+              "externalMb": 140.92,
+              "activePlayers": 50,
+              "activeMonsters": 17,
+              "tickP99WindowMs": 6.829
+            }
+          ]
+        },
+        "bandwidth": {
+          "totalBytesSent": 371482640,
+          "totalBytesPerSec": 14872277,
+          "totalMbps": 118.98,
+          "avgBytesPerPlayerPerSec": 297446
+        },
+        "entities": {
+          "activePlayersAvg": 50,
+          "activePlayersPeak": 50,
+          "activeMonstersAvg": 15.2,
+          "activeMonstersPeak": 18
+        },
+        "cpu": {
+          "userMs": 3250,
+          "systemMs": 1516,
+          "totalMs": 4766,
+          "cpuPctOfOneCore": 19.1
+        }
+      },
+      "botFleet": {
+        "count": 50,
+        "joinMs": 54.9,
+        "connectedAtEnd": 50,
+        "disconnects": 0,
+        "rateLimitErrors": 0,
+        "durationSec": 24.98,
+        "totalInputsSent": 37500,
+        "actualInputHzPerBot": 30.03,
+        "attackInputsSent": 101,
+        "spellInputsSent": 978,
+        "totalSnapshotsReceived": 18700,
+        "actualSnapshotHzPerBot": 14.97,
+        "totalEventsReceived": 56179,
+        "damageEvents": 28050,
+        "killEvents": 750,
+        "totalRxBytes": 370630058,
+        "totalRxBytesPerSec": 14839052,
+        "avgRxBytesPerBotPerSec": 296781,
+        "botCpuPctOfOneCore": 17.8,
+        "botElDelayP99Ms": 21.61,
+        "botElDelayMaxMs": 22.86,
+        "botRssMb": 128.45,
+        "botHeapUsedMb": 22.83,
+        "maxBufferedAmount": 0,
+        "botLoopOverruns": 0,
+        "botConstrained": false
+      }
+    },
+    {
+      "label": "50bot_spread",
+      "bots": 50,
+      "mode": "spread",
+      "server": {
+        "mode": "spread",
+        "maxPlayers": 50,
+        "playerLevel": 35,
+        "terrainTiles": 144,
+        "terrainLoadMs": 679.3,
+        "spawnPointCount": 50,
+        "minSpawnSpacingM": 480,
+        "durationSec": 24.98,
+        "tickCount": 745,
+        "expectedTicks": 750,
+        "actualTickHz": 29.82,
+        "tickMeanMs": 11.385,
+        "tickP50Ms": 10.911,
+        "tickP95Ms": 17.381,
+        "tickP99Ms": 26.589,
+        "tickMaxMs": 41.638,
+        "phaseMeanMs": {
+          "inputs": 0.065,
+          "worldStep": 9.19,
+          "events": 0.341,
+          "snapshots": 1.789
+        },
+        "phaseP99Ms": {
+          "inputs": 0.202,
+          "worldStep": 18.706,
+          "events": 0.795,
+          "snapshots": 6.893
+        },
+        "phasePct": {
+          "inputs": 0.6,
+          "worldStep": 80.7,
+          "events": 3,
+          "snapshots": 15.7
+        },
+        "lateTicks": {
+          "overFullBudget": 4,
+          "overHalfBudget": 48,
+          "scheduleLate": 4,
+          "maxScheduleLagMs": 126.67
+        },
+        "gc": {
+          "count": 185,
+          "minorCount": 161,
+          "majorCount": 12,
+          "otherCount": 12,
+          "totalMs": 155.69,
+          "pctOfWall": 0.62,
+          "p50Ms": 0.751,
+          "p99Ms": 2.152,
+          "maxMs": 3.556,
+          "pausesOver50Ms": 0,
+          "pausesOver100Ms": 0
+        },
+        "eventLoop": {
+          "p50Ms": 17.87,
+          "p99Ms": 37.06,
+          "maxMs": 129.37
+        },
+        "memory": {
+          "idleRssMb": 221.13,
+          "idleHeapUsedMb": 19.47,
+          "startRssMb": 349.31,
+          "peakRssMb": 362.05,
+          "endRssMb": 362.05,
+          "startHeapUsedMb": 19.57,
+          "peakHeapUsedMb": 78.81,
+          "endHeapUsedMb": 73.54,
+          "peakHeapTotalMb": 163,
+          "peakExternalMb": 140.95,
+          "series": [
+            {
+              "tSec": 0,
+              "rssMb": 349.31,
+              "heapUsedMb": 19.58,
+              "heapTotalMb": 154.25,
+              "externalMb": 140.86,
+              "activePlayers": 50,
+              "activeMonsters": 706,
+              "tickP99WindowMs": 0
+            },
+            {
+              "tSec": 1,
+              "rssMb": 350.23,
+              "heapUsedMb": 36.88,
+              "heapTotalMb": 155,
+              "externalMb": 140.93,
+              "activePlayers": 50,
+              "activeMonsters": 706,
+              "tickP99WindowMs": 14.491
+            },
+            {
+              "tSec": 2,
+              "rssMb": 350.82,
+              "heapUsedMb": 21.38,
+              "heapTotalMb": 156,
+              "externalMb": 140.9,
+              "activePlayers": 50,
+              "activeMonsters": 705,
+              "tickP99WindowMs": 13.983
+            },
+            {
+              "tSec": 3,
+              "rssMb": 351.94,
+              "heapUsedMb": 39.59,
+              "heapTotalMb": 156.75,
+              "externalMb": 140.88,
+              "activePlayers": 50,
+              "activeMonsters": 706,
+              "tickP99WindowMs": 14.639
+            },
+            {
+              "tSec": 4,
+              "rssMb": 352.25,
+              "heapUsedMb": 73.44,
+              "heapTotalMb": 156.25,
+              "externalMb": 140.89,
+              "activePlayers": 50,
+              "activeMonsters": 704,
+              "tickP99WindowMs": 14.515
+            },
+            {
+              "tSec": 5,
+              "rssMb": 355.34,
+              "heapUsedMb": 57.57,
+              "heapTotalMb": 156.5,
+              "externalMb": 140.88,
+              "activePlayers": 50,
+              "activeMonsters": 702,
+              "tickP99WindowMs": 16.213
+            },
+            {
+              "tSec": 6.1,
+              "rssMb": 355.34,
+              "heapUsedMb": 55.61,
+              "heapTotalMb": 156.5,
+              "externalMb": 140.87,
+              "activePlayers": 50,
+              "activeMonsters": 706,
+              "tickP99WindowMs": 15.135
+            },
+            {
+              "tSec": 7.1,
+              "rssMb": 355.44,
+              "heapUsedMb": 46.31,
+              "heapTotalMb": 156.5,
+              "externalMb": 140.88,
+              "activePlayers": 50,
+              "activeMonsters": 706,
+              "tickP99WindowMs": 14.477
+            },
+            {
+              "tSec": 8.1,
+              "rssMb": 355.44,
+              "heapUsedMb": 19.55,
+              "heapTotalMb": 156.5,
+              "externalMb": 140.89,
+              "activePlayers": 50,
+              "activeMonsters": 701,
+              "tickP99WindowMs": 15.715
+            },
+            {
+              "tSec": 9.1,
+              "rssMb": 355.45,
+              "heapUsedMb": 48.52,
+              "heapTotalMb": 156.5,
+              "externalMb": 140.88,
+              "activePlayers": 50,
+              "activeMonsters": 699,
+              "tickP99WindowMs": 12.522
+            },
+            {
+              "tSec": 10.1,
+              "rssMb": 355.7,
+              "heapUsedMb": 21.42,
+              "heapTotalMb": 157,
+              "externalMb": 140.89,
+              "activePlayers": 50,
+              "activeMonsters": 703,
+              "tickP99WindowMs": 19.469
+            },
+            {
+              "tSec": 11.1,
+              "rssMb": 355.7,
+              "heapUsedMb": 63.7,
+              "heapTotalMb": 157,
+              "externalMb": 140.88,
+              "activePlayers": 50,
+              "activeMonsters": 700,
+              "tickP99WindowMs": 14.468
+            },
+            {
+              "tSec": 12.1,
+              "rssMb": 356.48,
+              "heapUsedMb": 34.23,
+              "heapTotalMb": 158,
+              "externalMb": 140.87,
+              "activePlayers": 50,
+              "activeMonsters": 703,
+              "tickP99WindowMs": 17.305
+            },
+            {
+              "tSec": 13.1,
+              "rssMb": 357.07,
+              "heapUsedMb": 67.12,
+              "heapTotalMb": 158,
+              "externalMb": 140.88,
+              "activePlayers": 50,
+              "activeMonsters": 703,
+              "tickP99WindowMs": 17.879
+            },
+            {
+              "tSec": 14.1,
+              "rssMb": 357.11,
+              "heapUsedMb": 22.97,
+              "heapTotalMb": 157.5,
+              "externalMb": 140.89,
+              "activePlayers": 50,
+              "activeMonsters": 702,
+              "tickP99WindowMs": 18.612
+            },
+            {
+              "tSec": 15.1,
+              "rssMb": 357.11,
+              "heapUsedMb": 28.24,
+              "heapTotalMb": 157.5,
+              "externalMb": 140.9,
+              "activePlayers": 50,
+              "activeMonsters": 696,
+              "tickP99WindowMs": 34.243
+            },
+            {
+              "tSec": 16.2,
+              "rssMb": 358.02,
+              "heapUsedMb": 60.16,
+              "heapTotalMb": 158.75,
+              "externalMb": 140.88,
+              "activePlayers": 50,
+              "activeMonsters": 701,
+              "tickP99WindowMs": 17.705
+            },
+            {
+              "tSec": 17.2,
+              "rssMb": 358.15,
+              "heapUsedMb": 66,
+              "heapTotalMb": 158.75,
+              "externalMb": 140.88,
+              "activePlayers": 50,
+              "activeMonsters": 701,
+              "tickP99WindowMs": 19.721
+            },
+            {
+              "tSec": 18.2,
+              "rssMb": 360.52,
+              "heapUsedMb": 31.1,
+              "heapTotalMb": 161.25,
+              "externalMb": 140.87,
+              "activePlayers": 50,
+              "activeMonsters": 697,
+              "tickP99WindowMs": 15.076
+            },
+            {
+              "tSec": 19.2,
+              "rssMb": 360.52,
+              "heapUsedMb": 47.93,
+              "heapTotalMb": 161.25,
+              "externalMb": 140.95,
+              "activePlayers": 50,
+              "activeMonsters": 702,
+              "tickP99WindowMs": 41.638
+            },
+            {
+              "tSec": 20.2,
+              "rssMb": 360.52,
+              "heapUsedMb": 32.68,
+              "heapTotalMb": 159,
+              "externalMb": 140.87,
+              "activePlayers": 50,
+              "activeMonsters": 700,
+              "tickP99WindowMs": 26.795
+            },
+            {
+              "tSec": 21.2,
+              "rssMb": 360.52,
+              "heapUsedMb": 62.93,
+              "heapTotalMb": 159,
+              "externalMb": 140.89,
+              "activePlayers": 50,
+              "activeMonsters": 697,
+              "tickP99WindowMs": 19.41
+            },
+            {
+              "tSec": 22.2,
+              "rssMb": 360.52,
+              "heapUsedMb": 78.81,
+              "heapTotalMb": 159.5,
+              "externalMb": 140.9,
+              "activePlayers": 50,
+              "activeMonsters": 695,
+              "tickP99WindowMs": 22.475
+            },
+            {
+              "tSec": 23.2,
+              "rssMb": 360.52,
+              "heapUsedMb": 47.31,
+              "heapTotalMb": 160,
+              "externalMb": 140.87,
+              "activePlayers": 50,
+              "activeMonsters": 700,
+              "tickP99WindowMs": 25.043
+            },
+            {
+              "tSec": 24.3,
+              "rssMb": 360.71,
+              "heapUsedMb": 58.19,
+              "heapTotalMb": 160,
+              "externalMb": 140.88,
+              "activePlayers": 50,
+              "activeMonsters": 697,
+              "tickP99WindowMs": 27.164
+            },
+            {
+              "tSec": 25,
+              "rssMb": 362.05,
+              "heapUsedMb": 73.51,
+              "heapTotalMb": 163,
+              "externalMb": 140.88,
+              "activePlayers": 50,
+              "activeMonsters": 699,
+              "tickP99WindowMs": 17.719
+            }
+          ]
+        },
+        "bandwidth": {
+          "totalBytesSent": 81679584,
+          "totalBytesPerSec": 3269152,
+          "totalMbps": 26.15,
+          "avgBytesPerPlayerPerSec": 65383
+        },
+        "entities": {
+          "activePlayersAvg": 50,
+          "activePlayersPeak": 50,
+          "activeMonstersAvg": 701.5,
+          "activeMonstersPeak": 706
+        },
+        "cpu": {
+          "userMs": 9875,
+          "systemMs": 750,
+          "totalMs": 10625,
+          "cpuPctOfOneCore": 42.5
+        }
+      },
+      "botFleet": {
+        "count": 50,
+        "joinMs": 62,
+        "connectedAtEnd": 50,
+        "disconnects": 0,
+        "rateLimitErrors": 0,
+        "durationSec": 24.98,
+        "totalInputsSent": 37500,
+        "actualInputHzPerBot": 30.03,
+        "attackInputsSent": 4136,
+        "spellInputsSent": 941,
+        "totalSnapshotsReceived": 18600,
+        "actualSnapshotHzPerBot": 14.89,
+        "totalEventsReceived": 7738,
+        "damageEvents": 4443,
+        "killEvents": 140,
+        "totalRxBytes": 81677805,
+        "totalRxBytesPerSec": 3270218,
+        "avgRxBytesPerBotPerSec": 65404,
+        "botCpuPctOfOneCore": 9.4,
+        "botElDelayP99Ms": 23.07,
+        "botElDelayMaxMs": 112.46,
+        "botRssMb": 90.63,
+        "botHeapUsedMb": 17.31,
+        "maxBufferedAmount": 0,
+        "botLoopOverruns": 2,
+        "botConstrained": false
+      }
+    },
+    {
+      "label": "100bot_clustered",
+      "bots": 100,
+      "mode": "clustered",
+      "server": {
+        "mode": "clustered",
+        "maxPlayers": 100,
+        "playerLevel": 35,
+        "terrainTiles": 144,
+        "terrainLoadMs": 706,
+        "spawnPointCount": 1,
+        "minSpawnSpacingM": 0,
+        "durationSec": 24.99,
+        "tickCount": 747,
+        "expectedTicks": 750,
+        "actualTickHz": 29.89,
+        "tickMeanMs": 9.118,
+        "tickP50Ms": 8.556,
+        "tickP95Ms": 19.285,
+        "tickP99Ms": 30.927,
+        "tickMaxMs": 79.611,
+        "phaseMeanMs": {
+          "inputs": 0.082,
+          "worldStep": 3.323,
+          "events": 0.659,
+          "snapshots": 5.055
+        },
+        "phaseP99Ms": {
+          "inputs": 0.18,
+          "worldStep": 9.297,
+          "events": 5.048,
+          "snapshots": 16.952
+        },
+        "phasePct": {
+          "inputs": 0.9,
+          "worldStep": 36.4,
+          "events": 7.2,
+          "snapshots": 55.4
+        },
+        "lateTicks": {
+          "overFullBudget": 6,
+          "overHalfBudget": 73,
+          "scheduleLate": 5,
+          "maxScheduleLagMs": 80.77
+        },
+        "gc": {
+          "count": 172,
+          "minorCount": 126,
+          "majorCount": 23,
+          "otherCount": 23,
+          "totalMs": 111.62,
+          "pctOfWall": 0.45,
+          "p50Ms": 0.494,
+          "p99Ms": 2.021,
+          "maxMs": 2.378,
+          "pausesOver50Ms": 0,
+          "pausesOver100Ms": 0
+        },
+        "eventLoop": {
+          "p50Ms": 15.96,
+          "p99Ms": 36.7,
+          "maxMs": 79.76
+        },
+        "memory": {
+          "idleRssMb": 220.45,
+          "idleHeapUsedMb": 17.72,
+          "startRssMb": 295.11,
+          "peakRssMb": 353.61,
+          "endRssMb": 353.61,
+          "startHeapUsedMb": 38.6,
+          "peakHeapUsedMb": 74.34,
+          "endHeapUsedMb": 36.91,
+          "peakHeapTotalMb": 158.75,
+          "peakExternalMb": 141.04,
+          "series": [
+            {
+              "tSec": 0,
+              "rssMb": 295.11,
+              "heapUsedMb": 38.6,
+              "heapTotalMb": 96.75,
+              "externalMb": 140.91,
+              "activePlayers": 100,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 0
+            },
+            {
+              "tSec": 1,
+              "rssMb": 295.09,
+              "heapUsedMb": 44.45,
+              "heapTotalMb": 92.25,
+              "externalMb": 140.92,
+              "activePlayers": 100,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 14.578
+            },
+            {
+              "tSec": 2,
+              "rssMb": 295.14,
+              "heapUsedMb": 41.33,
+              "heapTotalMb": 91.5,
+              "externalMb": 140.98,
+              "activePlayers": 100,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 14.988
+            },
+            {
+              "tSec": 3,
+              "rssMb": 295.14,
+              "heapUsedMb": 39.03,
+              "heapTotalMb": 92.5,
+              "externalMb": 140.91,
+              "activePlayers": 100,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 16.056
+            },
+            {
+              "tSec": 4,
+              "rssMb": 295.76,
+              "heapUsedMb": 24.22,
+              "heapTotalMb": 93.75,
+              "externalMb": 140.89,
+              "activePlayers": 100,
+              "activeMonsters": 13,
+              "tickP99WindowMs": 16.196
+            },
+            {
+              "tSec": 5.1,
+              "rssMb": 295.77,
+              "heapUsedMb": 28.09,
+              "heapTotalMb": 93.75,
+              "externalMb": 140.94,
+              "activePlayers": 100,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 16.695
+            },
+            {
+              "tSec": 6.1,
+              "rssMb": 295.86,
+              "heapUsedMb": 22.52,
+              "heapTotalMb": 91.25,
+              "externalMb": 140.88,
+              "activePlayers": 100,
+              "activeMonsters": 15,
+              "tickP99WindowMs": 25.066
+            },
+            {
+              "tSec": 7.1,
+              "rssMb": 295.86,
+              "heapUsedMb": 30.71,
+              "heapTotalMb": 92.75,
+              "externalMb": 140.88,
+              "activePlayers": 100,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 22.481
+            },
+            {
+              "tSec": 8.1,
+              "rssMb": 296.05,
+              "heapUsedMb": 42.67,
+              "heapTotalMb": 93.5,
+              "externalMb": 140.97,
+              "activePlayers": 100,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 18.37
+            },
+            {
+              "tSec": 9.1,
+              "rssMb": 296.12,
+              "heapUsedMb": 31.53,
+              "heapTotalMb": 94.75,
+              "externalMb": 140.88,
+              "activePlayers": 100,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 15.312
+            },
+            {
+              "tSec": 10.1,
+              "rssMb": 296.16,
+              "heapUsedMb": 28.43,
+              "heapTotalMb": 94.75,
+              "externalMb": 140.9,
+              "activePlayers": 100,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 33.832
+            },
+            {
+              "tSec": 11.1,
+              "rssMb": 296.13,
+              "heapUsedMb": 38.98,
+              "heapTotalMb": 93.25,
+              "externalMb": 140.97,
+              "activePlayers": 100,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 19.336
+            },
+            {
+              "tSec": 12.1,
+              "rssMb": 296.13,
+              "heapUsedMb": 26.63,
+              "heapTotalMb": 92.75,
+              "externalMb": 140.88,
+              "activePlayers": 100,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 15.325
+            },
+            {
+              "tSec": 13.1,
+              "rssMb": 322.57,
+              "heapUsedMb": 40.06,
+              "heapTotalMb": 153.75,
+              "externalMb": 140.9,
+              "activePlayers": 100,
+              "activeMonsters": 16,
+              "tickP99WindowMs": 21.369
+            },
+            {
+              "tSec": 14.1,
+              "rssMb": 344.74,
+              "heapUsedMb": 65.76,
+              "heapTotalMb": 158.5,
+              "externalMb": 140.95,
+              "activePlayers": 100,
+              "activeMonsters": 16,
+              "tickP99WindowMs": 52.573
+            },
+            {
+              "tSec": 15.2,
+              "rssMb": 346.63,
+              "heapUsedMb": 58.81,
+              "heapTotalMb": 156.25,
+              "externalMb": 141.04,
+              "activePlayers": 100,
+              "activeMonsters": 16,
+              "tickP99WindowMs": 16.684
+            },
+            {
+              "tSec": 16.2,
+              "rssMb": 351.22,
+              "heapUsedMb": 26.17,
+              "heapTotalMb": 158,
+              "externalMb": 140.88,
+              "activePlayers": 100,
+              "activeMonsters": 15,
+              "tickP99WindowMs": 33.92
+            },
+            {
+              "tSec": 17.2,
+              "rssMb": 351.23,
+              "heapUsedMb": 48.12,
+              "heapTotalMb": 158.75,
+              "externalMb": 140.92,
+              "activePlayers": 100,
+              "activeMonsters": 15,
+              "tickP99WindowMs": 24.598
+            },
+            {
+              "tSec": 18.2,
+              "rssMb": 351.23,
+              "heapUsedMb": 46.28,
+              "heapTotalMb": 156.25,
+              "externalMb": 140.92,
+              "activePlayers": 100,
+              "activeMonsters": 15,
+              "tickP99WindowMs": 17.985
+            },
+            {
+              "tSec": 19.2,
+              "rssMb": 351.23,
+              "heapUsedMb": 46.76,
+              "heapTotalMb": 156.5,
+              "externalMb": 141,
+              "activePlayers": 100,
+              "activeMonsters": 15,
+              "tickP99WindowMs": 35.164
+            },
+            {
+              "tSec": 20.2,
+              "rssMb": 353.07,
+              "heapUsedMb": 30.83,
+              "heapTotalMb": 158,
+              "externalMb": 140.88,
+              "activePlayers": 100,
+              "activeMonsters": 15,
+              "tickP99WindowMs": 21.156
+            },
+            {
+              "tSec": 21.2,
+              "rssMb": 353.07,
+              "heapUsedMb": 51.16,
+              "heapTotalMb": 158,
+              "externalMb": 140.95,
+              "activePlayers": 100,
+              "activeMonsters": 14,
+              "tickP99WindowMs": 15.608
+            },
+            {
+              "tSec": 22.2,
+              "rssMb": 353.2,
+              "heapUsedMb": 74.34,
+              "heapTotalMb": 158.5,
+              "externalMb": 140.99,
+              "activePlayers": 100,
+              "activeMonsters": 15,
+              "tickP99WindowMs": 16.564
+            },
+            {
+              "tSec": 23.2,
+              "rssMb": 353.2,
+              "heapUsedMb": 48.37,
+              "heapTotalMb": 157.25,
+              "externalMb": 140.95,
+              "activePlayers": 100,
+              "activeMonsters": 15,
+              "tickP99WindowMs": 79.611
+            },
+            {
+              "tSec": 24.2,
+              "rssMb": 353.61,
+              "heapUsedMb": 35.92,
+              "heapTotalMb": 157.5,
+              "externalMb": 140.97,
+              "activePlayers": 100,
+              "activeMonsters": 15,
+              "tickP99WindowMs": 17.597
+            },
+            {
+              "tSec": 25,
+              "rssMb": 353.61,
+              "heapUsedMb": 36.91,
+              "heapTotalMb": 157.75,
+              "externalMb": 140.92,
+              "activePlayers": 100,
+              "activeMonsters": 15,
+              "tickP99WindowMs": 19.148
+            }
+          ]
+        },
+        "bandwidth": {
+          "totalBytesSent": 1208683563,
+          "totalBytesPerSec": 48369382,
+          "totalMbps": 386.96,
+          "avgBytesPerPlayerPerSec": 483694
+        },
+        "entities": {
+          "activePlayersAvg": 100,
+          "activePlayersPeak": 100,
+          "activeMonstersAvg": 14.6,
+          "activeMonstersPeak": 16
+        },
+        "cpu": {
+          "userMs": 6953,
+          "systemMs": 1812,
+          "totalMs": 8765,
+          "cpuPctOfOneCore": 35.1
+        }
+      },
+      "botFleet": {
+        "count": 100,
+        "joinMs": 130,
+        "connectedAtEnd": 100,
+        "disconnects": 0,
+        "rateLimitErrors": 0,
+        "durationSec": 25,
+        "totalInputsSent": 75000,
+        "actualInputHzPerBot": 30,
+        "attackInputsSent": 58,
+        "spellInputsSent": 1003,
+        "totalSnapshotsReceived": 37400,
+        "actualSnapshotHzPerBot": 14.96,
+        "totalEventsReceived": 81508,
+        "damageEvents": 34800,
+        "killEvents": 800,
+        "totalRxBytes": 1211893947,
+        "totalRxBytesPerSec": 48478936,
+        "avgRxBytesPerBotPerSec": 484789,
+        "botCpuPctOfOneCore": 44.7,
+        "botElDelayP99Ms": 26.48,
+        "botElDelayMaxMs": 163.97,
+        "botRssMb": 213.27,
+        "botHeapUsedMb": 47.45,
+        "maxBufferedAmount": 0,
+        "botLoopOverruns": 0,
+        "botConstrained": false
+      }
+    },
+    {
+      "label": "100bot_spread",
+      "bots": 100,
+      "mode": "spread",
+      "server": {
+        "mode": "spread",
+        "maxPlayers": 100,
+        "playerLevel": 35,
+        "terrainTiles": 144,
+        "terrainLoadMs": 593.5,
+        "spawnPointCount": 100,
+        "minSpawnSpacingM": 480,
+        "durationSec": 25,
+        "tickCount": 750,
+        "expectedTicks": 750,
+        "actualTickHz": 30.01,
+        "tickMeanMs": 25.839,
+        "tickP50Ms": 26.131,
+        "tickP95Ms": 33.703,
+        "tickP99Ms": 39.158,
+        "tickMaxMs": 56.365,
+        "phaseMeanMs": {
+          "inputs": 0.065,
+          "worldStep": 21.482,
+          "events": 0.536,
+          "snapshots": 3.756
+        },
+        "phaseP99Ms": {
+          "inputs": 0.144,
+          "worldStep": 32.046,
+          "events": 0.986,
+          "snapshots": 9.558
+        },
+        "phasePct": {
+          "inputs": 0.3,
+          "worldStep": 83.1,
+          "events": 2.1,
+          "snapshots": 14.5
+        },
+        "lateTicks": {
+          "overFullBudget": 45,
+          "overHalfBudget": 750,
+          "scheduleLate": 20,
+          "maxScheduleLagMs": 61
+        },
+        "gc": {
+          "count": 463,
+          "minorCount": 417,
+          "majorCount": 23,
+          "otherCount": 23,
+          "totalMs": 378.26,
+          "pctOfWall": 1.51,
+          "p50Ms": 0.726,
+          "p99Ms": 2.998,
+          "maxMs": 3.233,
+          "pausesOver50Ms": 0,
+          "pausesOver100Ms": 0
+        },
+        "eventLoop": {
+          "p50Ms": 30.33,
+          "p99Ms": 50.89,
+          "maxMs": 58.43
+        },
+        "memory": {
+          "idleRssMb": 222.66,
+          "idleHeapUsedMb": 21.01,
+          "startRssMb": 374.99,
+          "peakRssMb": 393.86,
+          "endRssMb": 393.86,
+          "startHeapUsedMb": 78.92,
+          "peakHeapUsedMb": 78.93,
+          "endHeapUsedMb": 58.16,
+          "peakHeapTotalMb": 179,
+          "peakExternalMb": 140.99,
+          "series": [
+            {
+              "tSec": 0,
+              "rssMb": 374.99,
+              "heapUsedMb": 78.93,
+              "heapTotalMb": 169.5,
+              "externalMb": 140.91,
+              "activePlayers": 100,
+              "activeMonsters": 1397,
+              "tickP99WindowMs": 0
+            },
+            {
+              "tSec": 1,
+              "rssMb": 377.57,
+              "heapUsedMb": 66.13,
+              "heapTotalMb": 169.5,
+              "externalMb": 140.91,
+              "activePlayers": 100,
+              "activeMonsters": 1406,
+              "tickP99WindowMs": 39.035
+            },
+            {
+              "tSec": 2,
+              "rssMb": 388.48,
+              "heapUsedMb": 66.29,
+              "heapTotalMb": 165.75,
+              "externalMb": 140.89,
+              "activePlayers": 100,
+              "activeMonsters": 1403,
+              "tickP99WindowMs": 34.217
+            },
+            {
+              "tSec": 3.1,
+              "rssMb": 388.11,
+              "heapUsedMb": 64.33,
+              "heapTotalMb": 162,
+              "externalMb": 140.9,
+              "activePlayers": 100,
+              "activeMonsters": 1404,
+              "tickP99WindowMs": 34.572
+            },
+            {
+              "tSec": 4.1,
+              "rssMb": 388.11,
+              "heapUsedMb": 42.95,
+              "heapTotalMb": 162.25,
+              "externalMb": 140.91,
+              "activePlayers": 100,
+              "activeMonsters": 1415,
+              "tickP99WindowMs": 31.15
+            },
+            {
+              "tSec": 5.1,
+              "rssMb": 389.34,
+              "heapUsedMb": 35.68,
+              "heapTotalMb": 165.25,
+              "externalMb": 140.97,
+              "activePlayers": 100,
+              "activeMonsters": 1415,
+              "tickP99WindowMs": 35.488
+            },
+            {
+              "tSec": 6.1,
+              "rssMb": 389.38,
+              "heapUsedMb": 41.52,
+              "heapTotalMb": 165.25,
+              "externalMb": 140.96,
+              "activePlayers": 100,
+              "activeMonsters": 1413,
+              "tickP99WindowMs": 32.736
+            },
+            {
+              "tSec": 7.1,
+              "rssMb": 389.38,
+              "heapUsedMb": 58.07,
+              "heapTotalMb": 167,
+              "externalMb": 140.92,
+              "activePlayers": 100,
+              "activeMonsters": 1420,
+              "tickP99WindowMs": 32.412
+            },
+            {
+              "tSec": 8.2,
+              "rssMb": 389.39,
+              "heapUsedMb": 65.7,
+              "heapTotalMb": 169.25,
+              "externalMb": 140.9,
+              "activePlayers": 100,
+              "activeMonsters": 1416,
+              "tickP99WindowMs": 33.484
+            },
+            {
+              "tSec": 9.2,
+              "rssMb": 392.65,
+              "heapUsedMb": 59.03,
+              "heapTotalMb": 168,
+              "externalMb": 140.87,
+              "activePlayers": 100,
+              "activeMonsters": 1413,
+              "tickP99WindowMs": 33.28
+            },
+            {
+              "tSec": 10.2,
+              "rssMb": 392.65,
+              "heapUsedMb": 67.9,
+              "heapTotalMb": 163.75,
+              "externalMb": 140.88,
+              "activePlayers": 100,
+              "activeMonsters": 1412,
+              "tickP99WindowMs": 37.486
+            },
+            {
+              "tSec": 11.2,
+              "rssMb": 392.65,
+              "heapUsedMb": 50.61,
+              "heapTotalMb": 162.75,
+              "externalMb": 140.9,
+              "activePlayers": 100,
+              "activeMonsters": 1408,
+              "tickP99WindowMs": 39.158
+            },
+            {
+              "tSec": 12.2,
+              "rssMb": 392.91,
+              "heapUsedMb": 29.08,
+              "heapTotalMb": 163.25,
+              "externalMb": 140.9,
+              "activePlayers": 100,
+              "activeMonsters": 1407,
+              "tickP99WindowMs": 32.651
+            },
+            {
+              "tSec": 13.3,
+              "rssMb": 393.1,
+              "heapUsedMb": 48.68,
+              "heapTotalMb": 166.25,
+              "externalMb": 140.88,
+              "activePlayers": 100,
+              "activeMonsters": 1418,
+              "tickP99WindowMs": 42.945
+            },
+            {
+              "tSec": 14.3,
+              "rssMb": 393.1,
+              "heapUsedMb": 44.95,
+              "heapTotalMb": 165.25,
+              "externalMb": 140.97,
+              "activePlayers": 100,
+              "activeMonsters": 1423,
+              "tickP99WindowMs": 56.365
+            },
+            {
+              "tSec": 15.3,
+              "rssMb": 393.1,
+              "heapUsedMb": 67.74,
+              "heapTotalMb": 165.25,
+              "externalMb": 140.9,
+              "activePlayers": 100,
+              "activeMonsters": 1422,
+              "tickP99WindowMs": 34.735
+            },
+            {
+              "tSec": 16.3,
+              "rssMb": 393.55,
+              "heapUsedMb": 71.22,
+              "heapTotalMb": 164.75,
+              "externalMb": 140.9,
+              "activePlayers": 100,
+              "activeMonsters": 1424,
+              "tickP99WindowMs": 38.56
+            },
+            {
+              "tSec": 17.3,
+              "rssMb": 393.55,
+              "heapUsedMb": 42.88,
+              "heapTotalMb": 164.5,
+              "externalMb": 140.91,
+              "activePlayers": 100,
+              "activeMonsters": 1429,
+              "tickP99WindowMs": 36.395
+            },
+            {
+              "tSec": 18.3,
+              "rssMb": 393.56,
+              "heapUsedMb": 76.67,
+              "heapTotalMb": 166,
+              "externalMb": 140.93,
+              "activePlayers": 100,
+              "activeMonsters": 1427,
+              "tickP99WindowMs": 37.197
+            },
+            {
+              "tSec": 19.3,
+              "rssMb": 393.56,
+              "heapUsedMb": 64.9,
+              "heapTotalMb": 166.25,
+              "externalMb": 140.98,
+              "activePlayers": 100,
+              "activeMonsters": 1433,
+              "tickP99WindowMs": 30.753
+            },
+            {
+              "tSec": 20.3,
+              "rssMb": 393.83,
+              "heapUsedMb": 75.93,
+              "heapTotalMb": 164,
+              "externalMb": 140.93,
+              "activePlayers": 100,
+              "activeMonsters": 1432,
+              "tickP99WindowMs": 45.628
+            },
+            {
+              "tSec": 21.4,
+              "rssMb": 393.83,
+              "heapUsedMb": 34.96,
+              "heapTotalMb": 164.75,
+              "externalMb": 140.91,
+              "activePlayers": 100,
+              "activeMonsters": 1429,
+              "tickP99WindowMs": 33.476
+            },
+            {
+              "tSec": 22.4,
+              "rssMb": 393.83,
+              "heapUsedMb": 66.74,
+              "heapTotalMb": 170,
+              "externalMb": 140.9,
+              "activePlayers": 100,
+              "activeMonsters": 1422,
+              "tickP99WindowMs": 29.637
+            },
+            {
+              "tSec": 23.4,
+              "rssMb": 393.83,
+              "heapUsedMb": 43.85,
+              "heapTotalMb": 170,
+              "externalMb": 140.93,
+              "activePlayers": 100,
+              "activeMonsters": 1436,
+              "tickP99WindowMs": 37.01
+            },
+            {
+              "tSec": 24.4,
+              "rssMb": 393.84,
+              "heapUsedMb": 69.17,
+              "heapTotalMb": 174.25,
+              "externalMb": 140.99,
+              "activePlayers": 100,
+              "activeMonsters": 1428,
+              "tickP99WindowMs": 38.065
+            },
+            {
+              "tSec": 25,
+              "rssMb": 393.86,
+              "heapUsedMb": 58.1,
+              "heapTotalMb": 179,
+              "externalMb": 140.88,
+              "activePlayers": 100,
+              "activeMonsters": 1436,
+              "tickP99WindowMs": 34.767
+            }
+          ]
+        },
+        "bandwidth": {
+          "totalBytesSent": 166370206,
+          "totalBytesPerSec": 6655970,
+          "totalMbps": 53.25,
+          "avgBytesPerPlayerPerSec": 66560
+        },
+        "entities": {
+          "activePlayersAvg": 100,
+          "activePlayersPeak": 100,
+          "activeMonstersAvg": 1418.3,
+          "activeMonstersPeak": 1440
+        },
+        "cpu": {
+          "userMs": 22063,
+          "systemMs": 1219,
+          "totalMs": 23282,
+          "cpuPctOfOneCore": 93.1
+        }
+      },
+      "botFleet": {
+        "count": 100,
+        "joinMs": 98.8,
+        "connectedAtEnd": 100,
+        "disconnects": 0,
+        "rateLimitErrors": 0,
+        "durationSec": 24.98,
+        "totalInputsSent": 75000,
+        "actualInputHzPerBot": 30.03,
+        "attackInputsSent": 7755,
+        "spellInputsSent": 1635,
+        "totalSnapshotsReceived": 37500,
+        "actualSnapshotHzPerBot": 15.01,
+        "totalEventsReceived": 14799,
+        "damageEvents": 8229,
+        "killEvents": 318,
+        "totalRxBytes": 166360742,
+        "totalRxBytesPerSec": 6660793,
+        "avgRxBytesPerBotPerSec": 66608,
+        "botCpuPctOfOneCore": 16.8,
+        "botElDelayP99Ms": 24.2,
+        "botElDelayMaxMs": 26.38,
+        "botRssMb": 112.54,
+        "botHeapUsedMb": 26.37,
+        "maxBufferedAmount": 0,
+        "botLoopOverruns": 0,
+        "botConstrained": false
+      }
+    }
+  ]
+}

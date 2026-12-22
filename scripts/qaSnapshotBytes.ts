@@ -11,7 +11,7 @@ import { generateCityLayout } from '@shared/cityGenerator';
 import { buildCollisionData, ColliderGrid } from '@shared/collision';
 import { DEFAULT_SEED } from '@shared/constants';
 import { spawnTable } from '@shared/gameData';
-import type { MonsterSnapshot, PlayerSnapshot, ProjectileSnapshot, SnapshotMessage } from '@shared/protocol';
+import type { MonsterSnapshot, PlayerSnapshot, SnapshotMessage } from '@shared/protocol';
 import { getHubMask, getRegionAt } from '@shared/worldTerrain';
 import { isInTown } from '@shared/worldTowns';
 import { getWalkableWaterDepth } from '@shared/worldWater';

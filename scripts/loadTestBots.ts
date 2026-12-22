@@ -9,7 +9,13 @@
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { WebSocket, type RawData } from 'ws';
 import type { InputFrame } from '@shared/playerSim';
-import { PROTOCOL_VERSION, type MonsterSnapshot, type PlayerSnapshot } from '@shared/protocol';
+import {
+  PROTOCOL_VERSION,
+  SnapshotReconstructor,
+  type MonsterSnapshot,
+  type PlayerSnapshot,
+  type WireSnapshotMessage,
+} from '@shared/protocol';
 
 function arg(flag: string, fallback: string): string {
   const idx = process.argv.indexOf(flag);
@@ -28,6 +34,7 @@ function round(n: number, digits = 2): number {
 interface LightBot {
   readonly index: number;
   readonly name: string;
+  readonly reconstructor: SnapshotReconstructor;
   ws: WebSocket | null;
   playerId: string | null;
   seq: number;
@@ -223,17 +230,9 @@ async function connectAndJoinBatch(
 
           if (msg.type === 'snapshot') {
             if (counters.measuring) counters.snapshotsReceived++;
-            if (bot.playerId && Array.isArray(msg.players)) {
-              for (let k = 0; k < msg.players.length; k++) {
-                if (msg.players[k].id === bot.playerId) {
-                  bot.self = msg.players[k];
-                  break;
-                }
-              }
-            }
-            if (Array.isArray(msg.monsters)) {
-              bot.monsters = msg.monsters;
-            }
+            const full = bot.reconstructor.apply(msg as unknown as WireSnapshotMessage);
+            bot.self = full.players.find((p) => p.id === full.selfId) ?? bot.self;
+            bot.monsters = full.monsters as MonsterSnapshot[];
           } else if (msg.type === 'event' && Array.isArray(msg.events)) {
             if (counters.measuring) counters.eventsReceived += msg.events.length;
             for (let k = 0; k < msg.events.length; k++) {
@@ -274,6 +273,7 @@ async function main(): Promise<void> {
     bots.push({
       index: i,
       name: `load_bot_${i + 1}`,
+      reconstructor: new SnapshotReconstructor(),
       ws: null,
       playerId: null,
       seq: 0,

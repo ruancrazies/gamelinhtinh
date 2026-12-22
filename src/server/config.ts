@@ -37,6 +37,10 @@ export interface ServerConfig {
   readonly interestCellSize: number;
   /** Visibility / event broadcast radius around each player (m). */
   readonly interestRadius: number;
+  /** Distance threshold (m) for full-rate 15 Hz entity snapshot updates (default 35 m). */
+  readonly snapshotNearRadius: number;
+  /** Distance threshold (m) for half-rate 7.5 Hz updates; beyond this up to `interestRadius` uses 3.75 Hz (default 85 m). */
+  readonly snapshotMidRadius: number;
   /** Enable outdoor monster spawning & AI. */
   readonly simulateMonsters: boolean;
   /** Optional overrides for `MonsterSim` spawn caps & distances. */
@@ -58,6 +62,8 @@ export const DEFAULT_SERVER_CONFIG: ServerConfig = {
   maxInputQueue: 8,
   interestCellSize: 100,
   interestRadius: 180,
+  snapshotNearRadius: 35,
+  snapshotMidRadius: 85,
   simulateMonsters: true,
 };
 
