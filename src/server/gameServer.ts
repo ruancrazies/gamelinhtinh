@@ -164,7 +164,6 @@ export class GameServer implements WorldEventHost, TravelHost {
   private readonly entryByCharacter = new Map<string, PlayerEntry>();
   private readonly connectionsByIp = new Map<string, number>();
   private readonly snapshots: SnapshotBroadcaster;
-  private readonly snapshotEveryTicks: number;
   private readonly fixedDt: number;
   private readonly stepOptions: WorldStepOptions;
   private readonly tickDurationsRing = new Float64Array(TICK_METRICS_RING_CAPACITY);
@@ -182,7 +181,6 @@ export class GameServer implements WorldEventHost, TravelHost {
     this.store = deps.store ?? null;
     this.httpHandler = deps.http ?? null;
     this.fixedDt = 1 / this.config.tickHz;
-    this.snapshotEveryTicks = Math.max(1, Math.round(this.config.tickHz / this.config.snapshotHz));
     this.livePlayerPosGrid = new SparseInterestGrid(this.config.interestCellSize);
     const maxAlivePerPlayer =
       this.config.monsterSpawnConfig?.maxAlivePerPlayer ?? DEFAULT_MONSTER_SPAWN_CONFIG.maxAlivePerPlayer;
@@ -202,7 +200,8 @@ export class GameServer implements WorldEventHost, TravelHost {
     });
     const worldEvents = deps.worldStore && this.config.worldEvents ? new WorldEventManager(this, deps.worldStore, this.queue, colliders) : null;
     this.worldEvents = worldEvents;
-    this.snapshots = new SnapshotBroadcaster(this.world, this.config, worldEvents ? () => worldEvents.snapshots() : undefined);
+    const snapshotEveryTicks = Math.max(1, Math.round(this.config.tickHz / this.config.snapshotHz));
+    this.snapshots = new SnapshotBroadcaster(this.world, this.config, snapshotEveryTicks, worldEvents ? () => worldEvents.snapshots() : undefined);
     this.parties = new PartyManager(this);
     this.chat = new ChatManager(this, this.parties);
     this.pvp = new PvpManager(this, this.parties);
@@ -875,10 +874,8 @@ export class GameServer implements WorldEventHost, TravelHost {
     }
     const t3 = hook ? performance.now() : 0;
 
-    // 5. Send snapshots at configured snapshotHz (15 Hz = every 2 ticks at 30 Hz)
-    if (this.world.tick % this.snapshotEveryTicks === 0) {
-      this.snapshots.broadcast(this.players, this.sessionByPlayerId, this.sendRaw);
-    }
+    // 5. Send snapshots: each viewer at snapshotHz, taking turns over the ticks of an interval
+    this.snapshots.broadcast(this.players, this.sessionByPlayerId, this.sendRaw);
 
     const t4 = performance.now();
     const durMs = t4 - t0;

@@ -5,6 +5,9 @@
  * Field values of an entity are kept in arrays that are never modified: an unchanged entity keeps its array from
  * frame to frame, and a viewer only remembers which array it was last sent. Encoded differences are cached per
  * (last sent, current) pair, so a crowd looking at the same entity costs one encoding instead of one per viewer.
+ *
+ * Viewers take turns: the state is captured once per snapshot interval and each tick of the interval serves its
+ * share of them, which spreads the sending cost instead of piling it on one tick.
  */
 import { round3 } from '@shared/numbers';
 import type { NpcSnapshot } from '@shared/protocol';
@@ -57,8 +60,12 @@ interface Sent {
   seenFrame: number;
 }
 
+let nextTurn = 0;
+
 /** What one viewer has been sent so far; the base every delta builds on. */
 export class ViewState {
+  /** Decides which tick of the snapshot interval serves this viewer. */
+  readonly turn = nextTurn++;
   lastInputSeq = -1;
   lastInputTicks = 0;
   readonly pendingInputTickLog: Array<[number, number]> = [];
@@ -156,10 +163,13 @@ export class SnapshotBroadcaster {
   private readonly channels: readonly Channel[];
   private readonly writer = new ByteWriter(16 * 1024);
   private seq = 0;
+  private capturedTick = -Infinity;
+  private capturedMs = 0;
 
   constructor(
     private readonly world: WorldSim,
     private readonly config: ServerConfig,
+    private readonly intervalTicks: number,
     private readonly listNpcs: () => Iterable<NpcSnapshot> = () => [],
   ) {
     const cell = config.interestCellSize;
@@ -218,26 +228,32 @@ export class SnapshotBroadcaster {
     for (const c of this.channels) c.end();
   }
 
-  /** Encodes one frame: `players` is everyone in the world, `viewers` those with a live connection. */
+  /** Call every tick. `players` is everyone in the world, `viewers` those with a live connection. */
   broadcast<V extends { readonly view: ViewState }>(
     players: ReadonlyMap<string, PlayerEntry>,
     viewers: ReadonlyMap<string, V>,
     send: (viewer: V, payload: Uint8Array) => void,
   ): void {
     if (viewers.size === 0) return;
-    this.seq++;
-    this.capture(players);
-    const serverMs = Math.round(round3(this.world.now) * 1000);
+    const { tick } = this.world;
+    if (tick - this.capturedTick >= this.intervalTicks) {
+      this.seq++;
+      this.capture(players);
+      this.capturedTick = tick;
+      this.capturedMs = Math.round(round3(this.world.now) * 1000);
+    }
 
     for (const [pid, viewer] of viewers) {
+      if ((tick + viewer.view.turn) % this.intervalTicks !== 0) continue;
       const entry = players.get(pid);
       if (!entry) continue;
       const { view } = viewer;
       const w = this.writer;
       w.length = 0;
       w.u8(SNAPSHOT_FRAME);
-      w.uv(this.world.tick);
-      w.uv(serverMs);
+      // The time of the entities below. The viewer's own state is current; it is matched by input, not by time.
+      w.uv(this.capturedTick);
+      w.uv(this.capturedMs);
       w.sv(view.lastInputSeq);
       w.uv(view.lastInputTicks);
       w.uv(view.pendingInputTickLog.length);

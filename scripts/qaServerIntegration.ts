@@ -255,7 +255,7 @@ async function main(): Promise<void> {
       await other.join();
 
       // Wait for initial snapshot containing selfState
-      await bot.waitUntil(() => bot.latestSnapshot?.selfState !== undefined, 3000, 'initial selfState snapshot');
+      await bot.waitUntil(() => bot.latestSnapshot?.selfState !== undefined && bot.latestSnapshot.players.length === 2, 3000, 'initial selfState snapshot');
       const snap0 = bot.latestSnapshot!;
       assert.ok(snap0.selfState, 'recipient snapshot must carry selfState');
       // Compact players[] entries must NOT embed heavy selfState fields
