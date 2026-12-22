@@ -173,6 +173,8 @@ export class MonsterState implements Damageable {
   revived = false;
   expAwarded = false;
   usedRage = false;
+  /** HP actually removed by each attacker, for splitting rewards by real contribution. */
+  readonly damageBy = new Map<AttackerId, number>();
   /** Movement speed during the most recent tick (m/s, read by client walk animation). */
   moveSpeed = 0;
   /** Cached (x, z) of the last ground-height sync (NaN forces evaluation on first sync). */
@@ -270,6 +272,8 @@ export type MonsterSimEvent =
       killerId: AttackerId | null;
       loot: LootRoll[];
       exp: number;
+      /** `[attackerId, damage]` for every non-environment attacker, in first-hit order. */
+      contributions: ReadonlyArray<readonly [AttackerId, number]>;
     }
   | { type: 'monsterTelegraphStart'; monsterId: string }
   | { type: 'monsterTelegraphClear'; monsterId: string }
@@ -375,7 +379,7 @@ export class MonsterSim {
       this.provoke(m, attackerId);
       return { result: { damage: 0, hp: m.vitals.hp, killed: false }, events };
     }
-    const result = applyDamage(m.vitals, damage);
+    const result = this.damageMonster(m, damage, attackerId);
     m.lastHitAt = now;
     this.provoke(m, attackerId);
     const push = knockback / Math.max(1, m.height / 2);
@@ -410,7 +414,7 @@ export class MonsterSim {
     if (!m || !m.alive || m.invulnLeft > 0) {
       return { result: { damage: 0, hp: m?.vitals.hp ?? 0, killed: false }, events };
     }
-    const result = applyDamage(m.vitals, damage);
+    const result = this.damageMonster(m, damage, attackerId);
     m.lastHitAt = now;
     this.provoke(m, attackerId);
     if (result.killed) this.kill(m, attackerId, events);
@@ -536,6 +540,14 @@ export class MonsterSim {
 
   // --------------------------------------------------------------------------- internal lifecycle helpers
 
+  private damageMonster(m: MonsterState, damage: number, attackerId: AttackerId): DamageResult {
+    const result = applyDamage(m.vitals, damage);
+    if (result.damage > 0 && !isEnvironmentAttacker(attackerId)) {
+      m.damageBy.set(attackerId, (m.damageBy.get(attackerId) ?? 0) + result.damage);
+    }
+    return result;
+  }
+
   private provoke(m: MonsterState, attackerId?: AttackerId | null): void {
     if (m.aiState === 'dead') return;
     const targetId = attackerId && !isEnvironmentAttacker(attackerId) ? attackerId : null;
@@ -607,6 +619,7 @@ export class MonsterSim {
       killerId,
       loot,
       exp,
+      contributions: [...m.damageBy],
     });
   }
 
@@ -857,6 +870,7 @@ export class MonsterSim {
         const hd = Math.hypot(hx, hz);
         if (hd < 2) {
           m.vitals.hp = m.vitals.maxHp; // reset like most action RPGs
+          m.damageBy.clear();
           m.targetPlayerId = null;
           this.setState(m, m.def.behavior === 'Phục kích' ? 'hidden' : 'idle', 0);
           this.syncY(m);

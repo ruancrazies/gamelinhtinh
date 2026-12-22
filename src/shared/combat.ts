@@ -48,6 +48,9 @@ export const ALLOW_NPC_DAMAGE_IN_SAFE_ZONE = true;
  */
 export const DEFAULT_PVP_ENABLED = false;
 
+/** Global on/off, or a rule deciding per (attacker, target) pair of players. */
+export type PvpPolicy = boolean | ((attackerId: string, targetId: string) => boolean);
+
 /** Identifies who dealt a hit (a player/entity ID, or `ENVIRONMENT_ATTACKER_ID`). */
 export type AttackerId = string;
 
@@ -229,22 +232,27 @@ export interface Damageable extends CombatTarget {
   readonly vitals: Vitals;
   /** Actor category (`player`, `npc`, `monster`) used for PvP / friendly-fire rules. */
   readonly kind?: DamageableKind;
+  /** True during dodge i-frames: attacks pass through instead of landing. */
+  readonly invulnerable?: boolean;
 }
 
 /**
  * Returns true if an attacker (`attackerId`, `attackerKind`) is allowed to damage `target`.
  * - Dead targets and self-hits (`target.id === attackerId`) are always rejected.
- * - Player-vs-player hits are disabled unless `pvpEnabled === true` (zone PvP rules arrive in Phase 4).
+ * - Targets in dodge i-frames cannot be hit, so projectiles fly through and no burn is applied.
+ * - Player-vs-player hits follow `pvp` (off by default; the server passes the zone / duel rule).
  */
 export function canAttackTarget(
   attackerId: AttackerId,
   attackerKind: DamageableKind,
-  target: Pick<Damageable, 'id' | 'alive' | 'kind'>,
-  pvpEnabled: boolean = DEFAULT_PVP_ENABLED,
+  target: Pick<Damageable, 'id' | 'alive' | 'kind' | 'invulnerable'>,
+  pvp: PvpPolicy = DEFAULT_PVP_ENABLED,
 ): boolean {
   if (!target.alive) return false;
-  if (target.id === attackerId) return false;
-  if (attackerKind === 'player' && target.kind === 'player' && !pvpEnabled) return false;
+  if (target.id === attackerId || target.invulnerable) return false;
+  if (attackerKind === 'player' && target.kind === 'player') {
+    return typeof pvp === 'function' ? pvp(attackerId, target.id) : pvp;
+  }
   return true;
 }
 

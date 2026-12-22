@@ -16,6 +16,7 @@ import {
   type AttackerId,
   type Damageable,
   type HitReaction,
+  type PvpPolicy,
 } from './combat.ts';
 import { BASE_COMBAT_STATS, type PlayerLevelStats } from './leveling.ts';
 import {
@@ -69,8 +70,8 @@ export interface SpellSimEnv {
   readonly elementMult?: (targetId: string, element: string) => number;
   /** Optional building/wall collider probe at `(x, y, z)`. */
   readonly colliderAt?: (x: number, y: number, z: number) => boolean;
-  /** Whether player-vs-player spell hits are allowed (default `false`). */
-  readonly pvpEnabled?: boolean;
+  /** Which player-vs-player spell hits are allowed (default none). */
+  readonly pvpEnabled?: PvpPolicy;
 }
 
 export interface SpellProjectileSimState {

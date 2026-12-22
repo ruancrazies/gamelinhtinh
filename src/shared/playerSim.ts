@@ -22,6 +22,7 @@ import {
   type Damageable,
   type DamageableKind,
   type HitReaction,
+  type PvpPolicy,
 } from './combat.ts';
 import {
   addExp,
@@ -193,8 +194,8 @@ export interface PlayerSimEnv {
   elementMult?: (targetId: string, element: string) => number;
   /** Optional world-collider probe for 3D projectile aim lock-on. */
   colliderAt?: (x: number, y: number, z: number) => boolean;
-  /** Whether player-vs-player damage is enabled in the current context (default `false`). */
-  readonly pvpEnabled?: boolean;
+  /** Which player-vs-player damage is allowed in the current context (default none). */
+  readonly pvpEnabled?: PvpPolicy;
 }
 
 export interface SimAttackHit {
@@ -243,12 +244,24 @@ export type SimEvent =
       reaction: HitReaction;
       element?: string;
       killed: boolean;
+      attackerId?: AttackerId;
+      isCrit?: boolean;
     }
-  | { type: 'playerBlocked'; dirX: number; dirZ: number; element?: string }
-  | { type: 'playerDot'; damage: number; label: string; killed: boolean }
-  | { type: 'playerDied'; x: number; y: number; z: number }
+  | { type: 'playerBlocked'; dirX: number; dirZ: number; element?: string; attackerId?: AttackerId }
+  | { type: 'playerDot'; damage: number; label: string; killed: boolean; attackerId?: AttackerId }
+  /** Reached 0 HP to a non-lethal attacker (friendly duel): beaten, but neither dead nor dropping items. */
+  | { type: 'playerDefeated'; attackerId?: AttackerId }
+  | { type: 'playerDied'; x: number; y: number; z: number; killerId?: AttackerId }
   | { type: 'playerRespawned'; x: number; y: number; z: number; yaw: number }
   | { type: 'playerDodged'; dirX: number; dirZ: number; dodgeBack: boolean };
+
+/** Who is hitting and under which rules. */
+export interface IncomingHitSource {
+  readonly attackerId?: AttackerId;
+  readonly isCrit?: boolean;
+  /** False in friendly duels: HP stops at 1 and `playerDefeated` is emitted instead of dying. */
+  readonly lethal?: boolean;
+}
 
 export type SimAction =
   | 'idle'
@@ -553,12 +566,15 @@ export class PlayerSim implements Damageable {
     reaction: HitReaction = 'flinch',
     element?: string,
     blocked = false,
+    source: IncomingHitSource = {},
   ): { landed: boolean; events: SimEvent[] } {
     if (this.dead || this.invuln > 0 || !this.spawned) return { landed: false, events: [] };
+    const { attackerId, isCrit, lethal = true } = source;
     if (blocked) {
-      return { landed: true, events: [{ type: 'playerBlocked', dirX, dirZ, element }] };
+      return { landed: true, events: [{ type: 'playerBlocked', dirX, dirZ, element, attackerId }] };
     }
-    const r = applyDamage(this.vitals, damage);
+    const defeated = !lethal && damage >= this.vitals.hp;
+    const r = applyDamage(this.vitals, defeated ? this.vitals.hp - 1 : damage);
     this.sinceHit = 0;
     this.stagger = this.staggerDuration = reaction === 'knockdown' ? 0.9 : reaction === 'stun' ? 0.6 : PLAYER_COMBAT.staggerSeconds;
     this.kx = dirX * knockback;
@@ -566,30 +582,30 @@ export class PlayerSim implements Damageable {
     this.cancelAttack();
     this.caster.interrupt();
     const events: SimEvent[] = [
-      { type: 'playerHit', damage: r.damage, dirX, dirZ, knockback, reaction, element, killed: r.killed },
+      { type: 'playerHit', damage: r.damage, dirX, dirZ, knockback, reaction, element, killed: r.killed, attackerId, isCrit },
     ];
-    if (r.killed) {
-      this.die(events);
-    }
+    if (defeated) events.push({ type: 'playerDefeated', attackerId });
+    if (r.killed) this.die(events, attackerId);
     return { landed: true, events };
   }
 
   /** Applies an incoming DoT tick (already resolved with `isDot: true`). */
-  receiveDot(damage: number, label: string): SimEvent[] {
+  receiveDot(damage: number, label: string, source: IncomingHitSource = {}): SimEvent[] {
     if (this.dead || !this.spawned) return [];
-    const r = applyDamage(this.vitals, damage);
+    const { attackerId, lethal = true } = source;
+    const defeated = !lethal && damage >= this.vitals.hp;
+    const r = applyDamage(this.vitals, defeated ? this.vitals.hp - 1 : damage);
     this.sinceHit = 0;
-    const events: SimEvent[] = [{ type: 'playerDot', damage: r.damage, label, killed: r.killed }];
-    if (r.killed) {
-      this.die(events);
-    }
+    const events: SimEvent[] = [{ type: 'playerDot', damage: r.damage, label, killed: r.killed, attackerId }];
+    if (defeated) events.push({ type: 'playerDefeated', attackerId });
+    if (r.killed) this.die(events, attackerId);
     return events;
   }
 
-  private die(events: SimEvent[]): void {
+  private die(events: SimEvent[], killerId?: AttackerId): void {
     this.dead = true;
     this.deathTimer = PLAYER_COMBAT.respawnSeconds;
-    events.push({ type: 'playerDied', x: this.x, y: this.y, z: this.z });
+    events.push({ type: 'playerDied', x: this.x, y: this.y, z: this.z, killerId });
   }
 
   private cancelAttack(): void {
