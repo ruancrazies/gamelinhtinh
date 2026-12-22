@@ -19,10 +19,20 @@ const ZOOMS = [1, 2, 4, 8, 16]; // metres per pixel
 const TILE_BUDGET_MS = 4;
 const REDRAW_EVERY = 1 / 20;
 
+const MARKER_COLOR: Record<MiniMapMarker['kind'], string> = {
+  monster: '#ff3b30',
+  boss: '#ff7a1a',
+  npc: '#ffe9a0',
+  bag: '#ffd24a',
+  player: '#6fb4ff',
+  ally: '#52d67a',
+  event: '#e07bff',
+};
+
 export interface MiniMapMarker {
   x: number;
   z: number;
-  kind: 'monster' | 'boss' | 'npc' | 'bag';
+  kind: 'monster' | 'boss' | 'npc' | 'bag' | 'player' | 'ally' | 'event';
 }
 
 export interface MiniMapIslandView {
@@ -436,10 +446,10 @@ export class MiniMap {
       const py = toY(m.z);
       if (px < -4 || px > SIZE + 4 || py < -4 || py > SIZE + 4) continue;
       c.beginPath();
-      const r = m.kind === 'boss' ? 5.5 : m.kind === 'bag' ? 4.5 : m.kind === 'npc' ? 2.5 : 3.2;
+      const r = m.kind === 'boss' || m.kind === 'event' ? 5.5 : m.kind === 'bag' ? 4.5 : m.kind === 'npc' ? 2.5 : 3.2;
       if (m.kind === 'bag') c.rect(px - r, py - r, r * 2, r * 2);
       else c.arc(px, py, r, 0, Math.PI * 2);
-      c.fillStyle = m.kind === 'boss' ? '#ff7a1a' : m.kind === 'bag' ? '#ffd24a' : m.kind === 'npc' ? '#ffe9a0' : '#ff3b30';
+      c.fillStyle = MARKER_COLOR[m.kind];
       c.fill();
       c.lineWidth = 1.2;
       c.strokeStyle = '#1a0e08';

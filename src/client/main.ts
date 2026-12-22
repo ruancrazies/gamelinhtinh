@@ -67,8 +67,15 @@ import { freezeWorldTime, isWorldTimeFrozen, setWorldTime, worldTime } from '@sh
 import { FLOATING_ISLAND_ID, islandPose } from '@shared/floatingIsland';
 import { RegionBanner, WorldMapUI } from './ui/WorldMapUI';
 import { ProgressDebugPanel, ProgressHud } from './ui/ProgressUI';
-import { OnlineSession, type OnlineStatus } from './net/OnlineSession';
+import { normalizeServerUrl, OnlineSession, type OnlineStatus } from './net/OnlineSession';
+import { OnlineState } from './net/OnlineState';
 import { OnlineWorldView } from './net/OnlineWorldView';
+import { hourAt } from '@shared/dayCycle';
+import { pvpModeAt } from '@shared/pvpRules';
+import { isTyping } from './ui/dom';
+import { LoginPanel, type EntryChoice } from './ui/LoginPanel';
+import { OnlineHud } from './ui/OnlineHud';
+import { OnlineItemsPanel } from './ui/OnlineItemsPanel';
 import { SHOT_BOOKMARKS, getShotBookmark, resolveShotPose, resolveShotXZ, type ShotBookmark } from './qa/shotBookmarks';
 import { getGpuInfo, measureFramePerformance } from './qa/perfProbe';
 
@@ -97,7 +104,11 @@ const urlPbrDebugParam = urlParams.get('pbrDebug');
 const urlBookmarkParam = urlParams.get('bm') ? Number(urlParams.get('bm')) : null;
 const urlFreezeParam = urlParams.get('freeze') === '1';
 const urlHideHudParam = urlParams.get('hud') === '0';
-const urlServerParam = urlParams.get('server')?.trim() || null;
+/** `?server=` wins; a build made for players carries its own address (`same-origin` = the host serving the page). */
+const builtInServer: string | undefined = import.meta.env.VITE_SERVER_URL;
+const urlServerParam =
+  urlParams.get('server')?.trim() ||
+  (urlParams.has('offline') || !builtInServer ? null : builtInServer === 'same-origin' ? `${window.location.origin.replace(/^http/, 'ws')}/ws` : builtInServer);
 const urlNameParam = urlParams.get('name')?.trim() || undefined;
 const isOnlineMode = urlServerParam !== null;
 // Dev-only network emulation (?netLatency=<rttMs>&netJitter=<jitterMs>); always 0 in production builds.
@@ -748,9 +759,13 @@ const todOrder: TimeOfDay[] = ['golden_hour', 'dawn', 'noon', 'sunset', 'twiligh
 let todIdx = 0;
 
 window.addEventListener('keydown', (e) => {
+  if (isTyping(e.target)) return;
+  if (camMode === 'play' && onlineHud?.handleKey(e)) {
+    e.preventDefault();
+    keysDown.clear();
+    return;
+  }
   if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
-    const target = e.target;
-    if (target instanceof HTMLElement && target.closest('input,textarea,select,[contenteditable="true"]')) return;
     e.preventDefault();
     progressDebug.toggle();
     return;
@@ -795,7 +810,10 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyI' && !e.repeat) {
     e.preventDefault();
-    inventoryPanel.toggle();
+    if (onlineState?.persistent) {
+      onlineItems?.toggle();
+      if (onlineItems?.isOpen && document.pointerLockElement) document.exitPointerLock();
+    } else inventoryPanel.toggle();
     return;
   }
   if (e.key === 'Escape' && worldMap.isOpen) {
@@ -1848,8 +1866,9 @@ function updateOnlineBanner(status: OnlineStatus, detail: string): void {
   }
 }
 
-const onlineWorldView: OnlineWorldView | null = isOnlineMode
-  ? new OnlineWorldView(appEl, combatFx, combatFeel, {
+const onlineState = isOnlineMode ? new OnlineState() : null;
+const onlineWorldView: OnlineWorldView | null = onlineState
+  ? new OnlineWorldView(appEl, combatFx, combatFeel, onlineState, {
       onSelfExpGained: (ev) => {
         inventory.addExp(ev.amount);
         progressHud.update(player.progress);
@@ -1868,29 +1887,101 @@ const onlineWorldView: OnlineWorldView | null = isOnlineMode
   : null;
 if (onlineWorldView) scene.add(onlineWorldView.group);
 
-const onlineSession: OnlineSession | null = urlServerParam
-  ? new OnlineSession({
-      serverUrl: urlServerParam,
-      name: urlNameParam,
-      playerSim,
-      colliders: colliderGrid,
-      emulation: import.meta.env.DEV ? { rttMs: devNetRttMs, jitterMs: devNetJitterMs } : { rttMs: 0, jitterMs: 0 },
-      onStatusChange: (status, detail) => updateOnlineBanner(status, detail),
-      onFirstSelfSnapshot: (snap) => {
-        const s = snap.selfState;
-        if (!s) return;
-        void tileLoader.ensureTilesInRadius(s.x, s.z, 2400).then(() => {
-          terrain.warm(new THREE.Vector3(s.x, 0, s.z), 640);
-          player.showFromSim();
-          setCameraMode('play');
-        });
-      },
-    })
-  : null;
+let onlineSession: OnlineSession | null = null;
+let onlineHud: OnlineHud | null = null;
+let onlineItems: OnlineItemsPanel | null = null;
+/** Where terrain was last loaded around the player; a jump far from it (ferry, respawn) loads again. */
+const loadedArea = { x: Infinity, z: Infinity };
 
-if (onlineSession) {
-  onlineSession.connect();
-  window.addEventListener('beforeunload', () => onlineSession.disconnect());
+function loadAreaAroundPlayer(x: number, z: number, then?: () => void): void {
+  loadedArea.x = x;
+  loadedArea.z = z;
+  void tileLoader.ensureTilesInRadius(x, z, 2400).then(() => {
+    regionLandmarks.syncLoadedTiles();
+    townsAndRoads.syncLoadedTiles();
+    terrain.warm(new THREE.Vector3(x, 0, z), 640);
+    then?.();
+  });
+}
+
+function startOnline(serverUrl: string, choice: EntryChoice): void {
+  const state = onlineState!;
+  const session = new OnlineSession({
+    serverUrl: choice.kind === 'character' ? choice.serverUrl : serverUrl,
+    name: choice.kind === 'guest' ? choice.name : undefined,
+    credentials: choice.kind === 'character' ? { token: choice.token, characterId: choice.characterId } : null,
+    playerSim,
+    colliders: colliderGrid,
+    emulation: import.meta.env.DEV ? { rttMs: devNetRttMs, jitterMs: devNetJitterMs } : { rttMs: 0, jitterMs: 0 },
+    onStatusChange: (status, detail) => updateOnlineBanner(status, detail),
+    onJoined: (ev) => {
+      if (!isWorldTimeFrozen()) setWorldTime(ev.worldTime);
+    },
+    onFirstSelfSnapshot: (snap) => {
+      const s = snap.selfState;
+      if (!s) return;
+      loadAreaAroundPlayer(s.x, s.z, () => {
+        player.showFromSim();
+        setCameraMode('play');
+      });
+    },
+  });
+  session.pvp = (attackerId, targetId) => state.mayFight(attackerId, targetId, session.latestSnapshot, clock.elapsedTime);
+  onlineSession = session;
+  onlineHud = new OnlineHud(appEl, session, state);
+  onlineItems = new OnlineItemsPanel(appEl, state, (action) => session.act(action), () => pvpModeAt(playerSim.x, playerSim.y, playerSim.z) === 'none');
+  session.connect();
+  window.addEventListener('beforeunload', () => session.disconnect());
+}
+
+if (urlServerParam) {
+  const serverUrl = normalizeServerUrl(urlServerParam);
+  // `?name=` goes straight in as a guest.
+  if (urlNameParam) startOnline(serverUrl, { kind: 'guest', name: urlNameParam });
+  else new LoginPanel(appEl, serverUrl, (choice) => startOnline(serverUrl, choice));
+}
+
+/** Feeds server events to everything that shows them. */
+function updateOnlineUi(session: OnlineSession, dt: number, elapsed: number): void {
+  const events = session.drainEvents();
+  const state = onlineState!;
+  let itemsChanged = false;
+  for (const ev of events) {
+    state.apply(ev, elapsed);
+    onlineHud?.onEvent(ev);
+    if (ev.kind === 'inventory') inventory.replace(ev.items.filter((i) => i.loc === 'bag'));
+    if (ev.kind === 'inventory' || ev.kind === 'trade' || ev.kind === 'tradeEnded' || ev.kind === 'joined') itemsChanged = true;
+    // The trade window needs the mouse.
+    if (ev.kind === 'trade' && document.pointerLockElement) document.exitPointerLock();
+  }
+  if (itemsChanged) onlineItems?.refresh();
+  onlineWorldView?.update(dt, elapsed, camera, session, events);
+  onlineHud?.update(elapsed, camMode === 'play' && hudVisible);
+  if (session.status === 'connected' && playerSim.spawned && Math.hypot(playerSim.x - loadedArea.x, playerSim.z - loadedArea.z) > 1200) {
+    loadAreaAroundPlayer(playerSim.x, playerSim.z);
+  }
+  if (!urlTodParam) followServerSky();
+}
+
+const SKY_BY_HOUR: ReadonlyArray<readonly [fromHour: number, preset: TimeOfDay]> = [
+  [0, 'dusk'],
+  [5, 'dawn'],
+  [8, 'noon'],
+  [16, 'golden_hour'],
+  [18.5, 'sunset'],
+  [20, 'dusk'],
+];
+let serverSky: TimeOfDay | null = null;
+
+/** Changes the sky with the server's hour. F1 still previews another one until the next change. */
+function followServerSky(): void {
+  if (onlineSession?.status !== 'connected') return;
+  const hour = hourAt(worldTime());
+  let preset = SKY_BY_HOUR[0][1];
+  for (const [from, p] of SKY_BY_HOUR) if (hour >= from) preset = p;
+  if (preset === serverSky) return;
+  serverSky = preset;
+  sky.applyTimeOfDay(preset);
 }
 
 function animate(): void {
@@ -1963,7 +2054,7 @@ function animate(): void {
       onlineSession.visualOffsetY,
       onlineSession.visualOffsetZ,
     );
-    onlineWorldView?.update(safeDt, elapsed, camera, onlineSession);
+    updateOnlineUi(onlineSession, safeDt, elapsed);
   } else {
     npcs.update(safeDt, elapsed, camera, player);
     townPeople.update(safeDt, elapsed, camera, player, true, isNight);
@@ -2071,7 +2162,7 @@ function animate(): void {
     }
     const locked = document.pointerLockElement === renderer.domElement;
     playHint.textContent = locked
-      ? `WASD: Di chuyển | Shift: Chạy | Space: Nhảy | Chuột trái / J: Đánh (3 đòn) | Chuột phải / K: Né | ${activeSpellKeyLabels}: Chiêu (giữ R phun, giữ T thắp lửa, giữ F niệm rồi thả) | Lăn chuột: Zoom | I: Túi đồ | H: Debug | P: Thoát | Esc: Nhả chuột`
+      ? `WASD: Di chuyển | Shift: Chạy | Space: Nhảy | Chuột trái / J: Đánh (3 đòn) | Chuột phải / K: Né | ${activeSpellKeyLabels}: Chiêu (giữ R phun, giữ T thắp lửa, giữ F niệm rồi thả) | Lăn chuột: Zoom | I: Túi đồ${onlineSession ? ' | X: Tương tác | Enter: Trò chuyện' : ''} | H: Debug | P: Thoát | Esc: Nhả chuột`
       : 'Click vào màn hình để khóa chuột và điều khiển camera | P: Thoát chế độ chơi';
   }
   hudStats.textContent =

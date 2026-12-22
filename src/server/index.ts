@@ -2,8 +2,6 @@
  * Server entrypoint (`npm run server`): reads the environment, loads the baked world and starts the app.
  * Every variable is described in `docs/SERVER_RUNBOOK.md`.
  */
-import { generateCityLayout } from '@shared/cityGenerator';
-import { buildCollisionData, ColliderGrid } from '@shared/collision';
 import { DEFAULT_SEED } from '@shared/constants';
 import { getHubMask, getRegionAt } from '@shared/worldTerrain';
 import { isInTown } from '@shared/worldTowns';
@@ -11,7 +9,7 @@ import { getWalkableWaterDepth } from '@shared/worldWater';
 import { startApp } from './app.ts';
 import { DEFAULT_SERVER_CONFIG } from './config.ts';
 import { errorText, log } from './log.ts';
-import { loadServerLandmarks, loadServerTerrain } from './worldLoader.ts';
+import { loadServerWorld } from './worldLoader.ts';
 
 function envInt(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -44,11 +42,7 @@ function findOutdoorSpawn(seed: number, startX = 650, startZ = 650): { x: number
 
 async function main(): Promise<void> {
   const seed = envInt('WORLD_SEED', DEFAULT_SEED);
-  const terrain = loadServerTerrain();
-  const landmarkColliders = loadServerLandmarks();
-  const layout = generateCityLayout(seed);
-  const collision = buildCollisionData(layout, seed);
-  const grid = new ColliderGrid([...collision.colliders, ...landmarkColliders]);
+  const world = loadServerWorld(seed);
 
   const spawnX = envFloat('SPAWN_X');
   const spawnZ = envFloat('SPAWN_Z');
@@ -64,7 +58,7 @@ async function main(): Promise<void> {
   if (databaseUrl === undefined) throw new Error('DATABASE_URL is required in production');
 
   const app = await startApp({
-    colliders: grid,
+    colliders: world.colliders,
     // An empty DATABASE_URL runs a throwaway guest-only server.
     databaseUrl: databaseUrl || null,
     config: {
@@ -101,7 +95,7 @@ async function main(): Promise<void> {
     pvp: config.pvp,
     guests: config.allowGuests,
     storage: databaseUrl.split(':')[0] || 'none',
-    terrainTiles: terrain.tilesLoaded,
+    terrainTiles: world.tilesLoaded,
   });
 
   let stopping = false;

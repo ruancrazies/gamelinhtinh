@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 5173
+    },
+    {
+      "name": "hub-city-shards",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:shards"],
+      "port": 8080
     }
   ]
 }

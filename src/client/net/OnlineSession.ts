@@ -17,6 +17,7 @@ import {
 } from '@shared/protocol';
 import { SnapshotDecoder } from '@shared/snapshotCodec';
 import { makeSpellColliderProbe } from '@shared/spellSim';
+import { terrainData } from '@shared/worldTerrainData';
 
 export type OnlineStatus = 'connecting' | 'connected' | 'disconnected' | 'error';
 
@@ -56,6 +57,7 @@ export interface OnlineSessionOptions {
   readonly colliders: ColliderGrid;
   /** Optional dev-only latency/jitter simulation (defaults to disabled: 0 ms). */
   readonly emulation?: NetEmulationOptions;
+  /** After every connection, shard changes included. */
   readonly onJoined?: (ev: Extract<ServerGameEvent, { kind: 'joined' }>) => void;
   readonly onFirstSelfSnapshot?: (snap: SnapshotMessage) => void;
   readonly onStatusChange?: (status: OnlineStatus, detail: string) => void;
@@ -123,7 +125,6 @@ export class OnlineSession {
   private seq = 0;
   private accumulator = 0;
   private firstSelfSnapshotFired = false;
-  private joinedFired = false;
   private readonly credentials: OnlineSessionOptions['credentials'];
   /** While set, a lost connection is retried until this time (ms). */
   private retryUntil = 0;
@@ -281,7 +282,7 @@ export class OnlineSession {
       }
     }
 
-    if (this.status !== 'connected' || !this.playerId || !this.playerSim.spawned) return;
+    if (this.status !== 'connected' || !this.playerId || !this.playerSim.spawned || !this.groundLoaded) return;
 
     const fixedDt = 1 / this.tickHz;
     this.accumulator = Math.min(this.accumulator + safeDt, fixedDt * MAX_SUBSTEPS);
@@ -396,10 +397,7 @@ export class OnlineSession {
         this.snapshotHz = ev.snapshotHz;
         this.retryUntil = 0;
         this.setStatus('connected', `Online (${ev.name})`);
-        if (!this.joinedFired) {
-          this.joinedFired = true;
-          this.onJoined?.(ev);
-        }
+        this.onJoined?.(ev);
       } else if (ev.kind === 'transfer') {
         this.moveTo(ev.url);
       } else if (ev.kind === 'error' && this.status !== 'connected') {
@@ -423,6 +421,11 @@ export class OnlineSession {
     this.serverUrl = url;
     this.retryUntil = performance.now() + RECONNECT_FOR_MS;
     this.connect();
+  }
+
+  /** Prediction needs the detailed terrain tile under the player. */
+  private get groundLoaded(): boolean {
+    return terrainData.hasTileAtWorld(this.playerSim.x, this.playerSim.z);
   }
 
   private reconcileFromSnapshot(snap: SnapshotMessage): void {
@@ -452,6 +455,13 @@ export class OnlineSession {
     // 2. Drop all inputs already processed by server (`seq <= lastInputSeq`)
     while (this.pendingInputs.length > 0 && this.pendingInputs[0].seq <= snap.lastInputSeq) {
       this.pendingInputs.shift();
+    }
+
+    // Thrown far away (ferry, respawn): wait for the ground there before predicting again.
+    if (!this.groundLoaded) {
+      this.pendingInputs.length = 0;
+      this.visualOffsetX = this.visualOffsetY = this.visualOffsetZ = 0;
+      return;
     }
 
     // 3. Replay remaining unacknowledged local inputs at exact server fixedDt

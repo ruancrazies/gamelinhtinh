@@ -6,6 +6,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
+import { generateCityLayout } from '@shared/cityGenerator';
+import { buildCollisionData, ColliderGrid } from '@shared/collision';
 import { catalogEntry, MESH_LANDMARK_CATALOG } from '@shared/meshLandmarkCatalog';
 import { meshLandmarks, type MeshLandmarkManifest } from '@shared/meshLandmarks';
 import type { ColliderPrimitive } from '@shared/types';
@@ -74,4 +76,12 @@ export function loadServerLandmarks(ids?: readonly string[], dir = SERVER_LANDMA
     colliders.push(...meshLandmarks.activate(entry, asset, bin));
   }
   return colliders;
+}
+
+/** Everything solid in the baked world: terrain (loaded globally), city, towns and landmarks. */
+export function loadServerWorld(seed: number): { colliders: ColliderGrid; tilesLoaded: number } {
+  const { tilesLoaded } = loadServerTerrain();
+  const landmarks = loadServerLandmarks();
+  const { colliders } = buildCollisionData(generateCityLayout(seed), seed);
+  return { colliders: new ColliderGrid([...colliders, ...landmarks]), tilesLoaded };
 }

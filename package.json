@@ -9,6 +9,7 @@
     "check:server": "tsc -p tsconfig.server.json --noEmit && tsx src/server/checkBoundary.ts",
     "headless-smoke": "tsx src/server/headlessSmoke.ts",
     "server": "tsx src/server/index.ts",
+    "dev:shards": "tsx scripts/devShards.ts",
     "bot": "tsx src/server/botCli.ts",
     "qa:server": "tsx scripts/qaServerIntegration.ts",
     "qa:db": "tsx scripts/qaPersistence.ts",
