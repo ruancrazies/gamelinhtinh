@@ -2,6 +2,32 @@
 
 Cập nhật 20/12/2026 · Dựa trên GDD (bản 20/12) và mã nguồn trong src.zip · Ước lượng thô cho một lập trình viên chính
 
+## Tiến độ (cập nhật 23/12/2026)
+
+| Phần | Trạng thái | Bằng chứng |
+| --- | --- | --- |
+| Cổng 0, giai đoạn 1, giai đoạn 2 | Xong | `qa:damage`, `qa:spells`, `qa:data`, `qa:replay`, `headless-smoke`, `qa:server` |
+| Cổng ngôn ngữ | **Giữ TypeScript**, 100 người mỗi shard | [Số đo, mục 0](SERVER_PERF_BASELINE.md) |
+| Giai đoạn 3: dữ liệu và tài khoản | Xong | `qa:db`, `qa:online`; đã khôi phục thử từ bản sao lưu |
+| Giai đoạn 4: PvP | Xong, trừ truy nã (chờ GDD chốt) | `qa:online`: né và ngắt niệm ở độ trễ 80, 120 và 150 ms, các kiểu gian lận bị từ chối |
+| Giai đoạn 5: thế giới sống | Xong lát cắt đoàn xe và cướp đường | `qa:world-events` |
+| Giai đoạn 6: nhiều shard | Xong | `qa:shards -- --transfers=1000`: không mất, không nhân đôi |
+| Giai đoạn 7: vận hành | Xong phần làm được trên máy cá nhân | [Runbook](SERVER_RUNBOOK.md); đã thử nguyên bộ Compose, cập nhật, quay lui và khôi phục |
+
+**Còn lại, cần bạn làm:** thuê VPS và tên miền, đo ping thật từ các nhà mạng, điền secret cho workflow Deploy, chọn nơi chép bản sao lưu ra ngoài máy chủ, chọn kênh nhận cảnh báo, và mời tester. CI và workflow Deploy chưa chạy lần nào trên GitHub.
+
+**Khác với kế hoạch ban đầu:**
+
+- World Service không phải tiến trình riêng. Mỗi shard chạy phần đó trên Postgres chung và thuê quyền giữ từng sự kiện có thời hạn, nên một shard chết thì shard khác nhận tiếp. Bớt được một dịch vụ phải vận hành; khi số sự kiện lớn thì vẫn tách ra được.
+- Không có gateway riêng. Caddy định tuyến, còn đăng nhập và danh bạ shard nằm trong từng shard.
+- Không dùng Redis.
+
+**Giới hạn đã biết:**
+
+- Nhóm, trò chuyện, giao hữu và giao dịch chỉ có trong một shard. Khách (không tài khoản) không đi phà được.
+- Ai đã rời shard lúc sự kiện kết thúc vẫn nhận uy tín, nhưng không nhận EXP.
+- Server sập đột ngột có thể mất EXP lẻ kể từ lần tự lưu gần nhất. Vật phẩm và cấp độ được ghi ngay nên không mất.
+
 ## 1. Mục tiêu và nguyên tắc
 
 Mục tiêu: một server có thẩm quyền (authoritative) chạy mô phỏng chiến đấu thời gian thực, giữ thế giới chạy liên tục và cho nhiều người chơi cùng sống trong một thế giới, đúng theo GDD: server quyết định kết quả mọi đòn, thế giới chỉ có một, lịch sử giữ vĩnh viễn.

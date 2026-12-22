@@ -39,6 +39,8 @@ Lần build Rust đầu tiên mất vài phút. Trên Windows app yêu cầu Web
 | `npm run qa:shots` | Chụp 4 góc máy chuẩn (`S1`, `S1_19`, `S2`, `S3`) bằng Chrome GPU thật, kiểm tra trùng khung hình giữa 2 lượt và ghi đo hiệu năng |
 | `npm run qa:spells` | Kiểm tra hệ thống kỹ năng & phép thuật |
 | `npm run qa:data` | Kiểm tra tính toàn vẹn dữ liệu game (`data/game_data.json`) |
+| `npm run dev:shards` | Chạy server nhiều người chơi trên máy (hai shard), rồi mở `http://localhost:5173/?server=localhost:8080` |
+| `npm run qa:server`, `qa:db`, `qa:online`, `qa:world-events`, `qa:shards` | Kiểm tra server; cách triển khai và vận hành ở [`docs/SERVER_RUNBOOK.md`](docs/SERVER_RUNBOOK.md) |
 | `npm run export:data` | Xuất `data/city_layout.json`, `data/collision.json`, `data/spawns.json` |
 | `npm run import:data` | Nhập dữ liệu Excel (tạo/cập nhật `data/game_data.json`) |
 
