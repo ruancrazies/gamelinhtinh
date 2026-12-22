@@ -115,7 +115,7 @@ await test('A dropped connection leaves the character in the world and a reconne
   const other = await connect(app, { name: 'Người xem' });
   const { bot, entry } = await connect(app, { login: hero });
   other.entry.sim.spawnAt(entry.sim.x + 5, entry.sim.z, 0);
-  await until('seen', () => other.bot.latestSnapshot!.players.some((p) => p.id === entry.id));
+  await until('seen', () => other.bot.latestSnapshot?.players.some((p) => p.id === entry.id) ?? false);
   bot.disconnect();
   await until('offline', () => !entry.online);
   await sleep(300);
