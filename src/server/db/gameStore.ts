@@ -20,7 +20,8 @@ export type StoreErrorCode =
   | 'not_found'
   | 'character_busy'
   | 'ownership_lost'
-  | 'items_changed';
+  | 'items_changed'
+  | 'overloaded';
 
 export class StoreError extends Error {
   constructor(
@@ -96,6 +97,7 @@ const hashWaiters: Array<() => void> = [];
 
 /** At most two hashes at once: each needs 32 MB and a libuv thread the database driver also relies on. */
 async function scryptHash(password: string, salt: Buffer): Promise<Buffer> {
+  if (hashWaiters.length >= 50) throw new StoreError('overloaded');
   if (hashing >= 2) await new Promise<void>((r) => hashWaiters.push(r));
   hashing++;
   try {

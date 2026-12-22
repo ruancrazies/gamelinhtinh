@@ -2,7 +2,7 @@
  * Versioned JSON network protocol (`src/shared/protocol.ts`).
  * Pure TypeScript — zero Three.js, zero DOM, zero Node-only APIs.
  *
- * Client -> Server messages: strictly `join`, `leave`, `input` (NO debug/cheat commands).
+ * Client -> Server messages: strictly `join`, `leave`, `input`, `action` (NO debug/cheat commands).
  * Server -> Client messages: `snapshot` (with recipient `lastInputSeq`) and `event` batches.
  * Every inbound client message is strictly validated for size, protocol version, types, and bounds.
  */
@@ -12,7 +12,7 @@ import type { MonsterAiState } from './monsterSim.ts';
 import type { InputFrame, PlayerSimStateSnapshot, SimAction } from './playerSim.ts';
 import { SPELL_BAR_CONFIG, type SpellCasterStateSnapshot } from './spells.ts';
 
-export const PROTOCOL_VERSION = 3 as const;
+export const PROTOCOL_VERSION = 4 as const;
 
 export const PROTOCOL_LIMITS = {
   /** Maximum UTF-8 byte length of a single client JSON frame. */
@@ -23,6 +23,12 @@ export const PROTOCOL_LIMITS = {
   maxSpellActionsPerInput: 8,
   /** Valid spell slot upper bound (exclusive). */
   maxSpellSlots: SPELL_BAR_CONFIG.keys.length,
+  /** Maximum characters of one chat line. */
+  maxChatLength: 200,
+  /** Maximum items named by one action (trade offer, stash move). */
+  maxItemsPerAction: 40,
+  /** Longest entity / item / token string accepted from a client. */
+  maxIdLength: 64,
 } as const;
 
 export type ProtocolErrorCode =
@@ -33,14 +39,24 @@ export type ProtocolErrorCode =
   | 'not_joined'
   | 'already_joined'
   | 'server_full'
-  | 'rate_limited';
+  | 'rate_limited'
+  | 'auth_required'
+  | 'auth_failed'
+  | 'character_busy'
+  | 'replaced'
+  | 'server_error'
+  | 'action_failed';
 
 // --------------------------------------------------------------------------- Client -> Server
 
 export interface JoinMessage {
   readonly v: typeof PROTOCOL_VERSION;
   readonly type: 'join';
+  /** Guest display name; ignored when joining with a character. */
   readonly name?: string;
+  /** Session token from `POST /api/login`. */
+  readonly token?: string;
+  readonly characterId?: string;
 }
 
 export interface LeaveMessage {
@@ -56,7 +72,34 @@ export interface InputMessage {
   readonly input: InputFrame;
 }
 
-export type ClientMessage = JoinMessage | LeaveMessage | InputMessage;
+export type ChatChannel = 'near' | 'party' | 'world';
+
+/** Everything a player can ask for besides moving and fighting. The server decides whether it happens. */
+export type ClientAction =
+  | { readonly kind: 'pickup'; readonly sackId: string }
+  | { readonly kind: 'moveItems'; readonly itemIds: readonly string[]; readonly to: 'bag' | 'stash' }
+  | { readonly kind: 'chat'; readonly channel: ChatChannel; readonly text: string }
+  | { readonly kind: 'partyInvite'; readonly targetId: string }
+  | { readonly kind: 'partyAnswer'; readonly fromId: string; readonly accept: boolean }
+  | { readonly kind: 'partyKick'; readonly targetId: string }
+  | { readonly kind: 'partyLeave' }
+  | { readonly kind: 'duelRequest'; readonly targetId: string; readonly team: boolean }
+  | { readonly kind: 'duelAnswer'; readonly fromId: string; readonly accept: boolean }
+  | { readonly kind: 'duelForfeit' }
+  | { readonly kind: 'tradeRequest'; readonly targetId: string }
+  | { readonly kind: 'tradeAnswer'; readonly fromId: string; readonly accept: boolean }
+  | { readonly kind: 'tradeOffer'; readonly itemIds: readonly string[] }
+  /** `revision` is the offer state the player saw, so a last-moment change cannot be confirmed by accident. */
+  | { readonly kind: 'tradeConfirm'; readonly revision: number }
+  | { readonly kind: 'tradeCancel' };
+
+export interface ActionMessage {
+  readonly v: typeof PROTOCOL_VERSION;
+  readonly type: 'action';
+  readonly action: ClientAction;
+}
+
+export type ClientMessage = JoinMessage | LeaveMessage | InputMessage | ActionMessage;
 
 // --------------------------------------------------------------------------- Server -> Client
 
@@ -173,7 +216,58 @@ export interface WireSnapshotMessage {
   readonly removedProjectiles?: readonly string[];
 }
 
+/** One item stack as shown to its owner. */
+export interface ItemView {
+  readonly id: string;
+  readonly defId: string;
+  readonly count: number;
+  readonly loc: 'bag' | 'stash';
+}
+
+export interface LootView {
+  readonly item: string;
+  readonly count: number;
+}
+
+export interface PartyMemberView {
+  readonly id: string;
+  readonly name: string;
+  readonly level: number;
+  readonly hp: number;
+  readonly maxHp: number;
+  readonly online: boolean;
+}
+
+export type DuelEndReason = 'defeated' | 'forfeit' | 'left_area' | 'timeout';
+
+/** Social, inventory and duel messages, always addressed to specific players. */
+export type ServerPlayerEvent =
+  | { readonly kind: 'inventory'; readonly items: readonly ItemView[] }
+  | { readonly kind: 'lootGained'; readonly loot: readonly LootView[]; readonly source: 'monster' | 'pickup' | 'event' }
+  | { readonly kind: 'sackAppeared'; readonly sackId: string; readonly x: number; readonly y: number; readonly z: number }
+  | { readonly kind: 'sackGone'; readonly sackId: string }
+  | { readonly kind: 'chat'; readonly channel: ChatChannel; readonly fromId: string; readonly from: string; readonly text: string }
+  | { readonly kind: 'notice'; readonly text: string }
+  | { readonly kind: 'partyInvited'; readonly fromId: string; readonly from: string }
+  | { readonly kind: 'party'; readonly leaderId: string | null; readonly members: readonly PartyMemberView[] }
+  | { readonly kind: 'duelInvited'; readonly fromId: string; readonly from: string; readonly team: boolean }
+  | { readonly kind: 'duelStarted'; readonly allies: readonly string[]; readonly opponents: readonly string[]; readonly seconds: number }
+  | { readonly kind: 'duelEnded'; readonly won: boolean | null; readonly reason: DuelEndReason }
+  | { readonly kind: 'tradeInvited'; readonly fromId: string; readonly from: string }
+  | {
+      readonly kind: 'trade';
+      readonly withId: string;
+      readonly with: string;
+      readonly revision: number;
+      readonly mine: readonly ItemView[];
+      readonly theirs: readonly ItemView[];
+      readonly myConfirm: boolean;
+      readonly theirConfirm: boolean;
+    }
+  | { readonly kind: 'tradeEnded'; readonly done: boolean; readonly reason: string };
+
 export type ServerGameEvent =
+  | ServerPlayerEvent
   | {
       readonly kind: 'joined';
       readonly playerId: string;
@@ -181,6 +275,9 @@ export type ServerGameEvent =
       readonly seed: number;
       readonly tickHz: number;
       readonly snapshotHz: number;
+      /** True when the player's progress and items are stored server-side. */
+      readonly persistent: boolean;
+      readonly pvp: boolean;
     }
   | { readonly kind: 'error'; readonly code: ProtocolErrorCode; readonly message: string }
   | { readonly kind: 'playerJoined'; readonly playerId: string; readonly name: string; readonly x: number; readonly y: number; readonly z: number }
@@ -363,6 +460,59 @@ export function validateInputFrame(raw: unknown): { ok: true; input: InputFrame 
   return { ok: true, input };
 }
 
+function isId(v: unknown): v is string {
+  return typeof v === 'string' && v.length > 0 && v.length <= PROTOCOL_LIMITS.maxIdLength;
+}
+
+export function isUuid(v: unknown): v is string {
+  return typeof v === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
+}
+
+function isIdList(v: unknown): v is string[] {
+  return Array.isArray(v) && v.length <= PROTOCOL_LIMITS.maxItemsPerAction && v.every(isId);
+}
+
+/** Rebuilds an untrusted action from its known fields only; null when it is not one. */
+export function validateAction(raw: unknown): ClientAction | null {
+  if (!isRecord(raw)) return null;
+  switch (raw.kind) {
+    case 'pickup':
+      return isId(raw.sackId) ? { kind: 'pickup', sackId: raw.sackId } : null;
+    case 'moveItems':
+      return isIdList(raw.itemIds) && raw.itemIds.length > 0 && (raw.to === 'bag' || raw.to === 'stash')
+        ? { kind: 'moveItems', itemIds: raw.itemIds, to: raw.to }
+        : null;
+    case 'chat': {
+      if (raw.channel !== 'near' && raw.channel !== 'party' && raw.channel !== 'world') return null;
+      if (typeof raw.text !== 'string') return null;
+      // Control and invisible formatting characters would let a line impersonate system text.
+      const text = raw.text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, ' ').trim();
+      if (text.length === 0 || text.length > PROTOCOL_LIMITS.maxChatLength) return null;
+      return { kind: 'chat', channel: raw.channel, text };
+    }
+    case 'partyInvite':
+    case 'partyKick':
+    case 'tradeRequest':
+      return isId(raw.targetId) ? { kind: raw.kind, targetId: raw.targetId } : null;
+    case 'duelRequest':
+      return isId(raw.targetId) && typeof raw.team === 'boolean' ? { kind: 'duelRequest', targetId: raw.targetId, team: raw.team } : null;
+    case 'partyAnswer':
+    case 'duelAnswer':
+    case 'tradeAnswer':
+      return isId(raw.fromId) && typeof raw.accept === 'boolean' ? { kind: raw.kind, fromId: raw.fromId, accept: raw.accept } : null;
+    case 'tradeOffer':
+      return isIdList(raw.itemIds) ? { kind: 'tradeOffer', itemIds: raw.itemIds } : null;
+    case 'tradeConfirm':
+      return Number.isSafeInteger(raw.revision) ? { kind: 'tradeConfirm', revision: raw.revision as number } : null;
+    case 'partyLeave':
+    case 'duelForfeit':
+    case 'tradeCancel':
+      return { kind: raw.kind };
+    default:
+      return null;
+  }
+}
+
 /**
  * Strictly parses and validates a raw JSON string received from a client socket.
  * Rejects oversized frames, version mismatches, unknown/debug message types, and invalid inputs.
@@ -408,7 +558,20 @@ export function parseClientMessage(
         }
         if (trimmed.length > 0) name = trimmed;
       }
-      return { ok: true, message: { v: PROTOCOL_VERSION, type: 'join', name } };
+      if (parsed.token !== undefined && !isId(parsed.token)) {
+        return { ok: false, code: 'invalid_message', error: 'join.token must be a short string' };
+      }
+      if (parsed.characterId !== undefined && !isUuid(parsed.characterId)) {
+        return { ok: false, code: 'auth_failed', error: 'join.characterId must be a UUID' };
+      }
+      const token = parsed.token as string | undefined;
+      const characterId = parsed.characterId as string | undefined;
+      return { ok: true, message: { v: PROTOCOL_VERSION, type: 'join', name, token, characterId } };
+    }
+    case 'action': {
+      const action = validateAction(parsed.action);
+      if (!action) return { ok: false, code: 'invalid_message', error: 'Unknown or malformed action' };
+      return { ok: true, message: { v: PROTOCOL_VERSION, type: 'action', action } };
     }
     case 'leave':
       return { ok: true, message: { v: PROTOCOL_VERSION, type: 'leave' } };

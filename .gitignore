@@ -22,3 +22,4 @@ docs/qa_shots/
 # Tauri
 src-tauri/target/
 src-tauri/gen/
+.data/

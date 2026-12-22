@@ -1,13 +1,13 @@
 /**
  * Authoritative WebSocket server configuration (`src/server/config.ts`).
- * Defaults to localhost (`127.0.0.1`) because authentication is not implemented yet.
+ * Defaults suit local development and tests; `index.ts` maps environment variables onto them.
  */
 import { DEFAULT_SEED } from '@shared/constants';
 import type { MonsterSpawnConfig } from '@shared/monsterSim';
 import { PROTOCOL_LIMITS } from '@shared/protocol';
 
 export interface ServerConfig {
-  /** Bind address — defaults to `127.0.0.1` (localhost only until auth exists). */
+  /** Bind address — defaults to `127.0.0.1`; production binds all interfaces behind the TLS proxy. */
   readonly host: string;
   /** Listening TCP port (`0` selects an OS-assigned ephemeral port). */
   readonly port: number;
@@ -45,6 +45,41 @@ export interface ServerConfig {
   readonly simulateMonsters: boolean;
   /** Optional overrides for `MonsterSim` spawn caps & distances. */
   readonly monsterSpawnConfig?: Partial<MonsterSpawnConfig>;
+  /** Unique ID of this process in the shard directory and in character ownership. */
+  readonly shardId: string;
+  /** Apply the zone PvP rules; false turns player-vs-player damage off everywhere. */
+  readonly pvp: boolean;
+  /** Allow joining by name only, with progress that is not stored. */
+  readonly allowGuests: boolean;
+  /** How long a character stays in the world after its connection drops (s). */
+  readonly reconnectGraceSeconds: number;
+  /** Interval between saves of a character whose state changed (s). */
+  readonly autosaveSeconds: number;
+  readonly partyMax: number;
+  /** Party members within this distance of a kill share its reward (m). */
+  readonly partyShareRadius: number;
+  readonly chatNearRadius: number;
+  /** Mana stops regenerating for this long after the last hit between players (s). */
+  readonly pvpCombatSeconds: number;
+  /** Upper bound of the dodge tolerance granted to laggy players (ms). */
+  readonly maxDodgeGraceMs: number;
+  /** How far in the past clients render other entities (ms); part of the dodge tolerance. */
+  readonly clientInterpolationMs: number;
+  /** Sustained `action` messages allowed per second per connection, and the burst on top. */
+  readonly maxActionsPerSecond: number;
+  readonly maxActionBurst: number;
+  /** Rejected messages within 10 s after which a connection is closed. */
+  readonly maxViolations: number;
+  /** Connections that have not joined after this long are closed (s). */
+  readonly joinTimeoutSeconds: number;
+  /** Simultaneous connections per client address; 0 = unlimited. */
+  readonly maxConnectionsPerIp: number;
+  /** Browser origins allowed besides localhost and the desktop app. */
+  readonly allowedOrigins: readonly string[];
+  /** Trust the last `X-Forwarded-For` entry; only behind our own reverse proxy. */
+  readonly trustProxy: boolean;
+  /** Bearer token for `/metrics` from non-loopback addresses; null = loopback only. */
+  readonly metricsToken: string | null;
 }
 
 export const DEFAULT_SERVER_CONFIG: ServerConfig = {
@@ -65,6 +100,25 @@ export const DEFAULT_SERVER_CONFIG: ServerConfig = {
   snapshotNearRadius: 35,
   snapshotMidRadius: 85,
   simulateMonsters: true,
+  shardId: 'hub',
+  pvp: false,
+  allowGuests: true,
+  reconnectGraceSeconds: 10,
+  autosaveSeconds: 5,
+  partyMax: 5,
+  partyShareRadius: 60,
+  chatNearRadius: 40,
+  pvpCombatSeconds: 10,
+  maxDodgeGraceMs: 150,
+  clientInterpolationMs: 100,
+  maxActionsPerSecond: 4,
+  maxActionBurst: 12,
+  maxViolations: 300,
+  joinTimeoutSeconds: 20,
+  maxConnectionsPerIp: 0,
+  allowedOrigins: [],
+  trustProxy: false,
+  metricsToken: null,
 };
 
 export function createServerConfig(overrides: Partial<ServerConfig> = {}): ServerConfig {

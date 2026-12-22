@@ -1,142 +1,73 @@
 /**
- * Authoritative WebSocket game server (`src/server/gameServer.ts`).
+ * Authoritative game server for one shard (`src/server/gameServer.ts`).
  *
- * Runs `WorldSim` at `config.tickHz` (default 30 Hz) with a fixed server-controlled `dt` and
- * broadcasts snapshots at `config.snapshotHz` (default 15 Hz).
+ * Runs `WorldSim` at `config.tickHz` with a fixed server-controlled `dt` and sends delta snapshots at
+ * `config.snapshotHz`. Clients only ever send inputs and requests, validated by `@shared/protocol`;
+ * the server decides every outcome. There are no debug or cheat commands.
  *
- * Security / authority rules:
- *   - Never trusts client state: accepts only `join`, `leave`, `input` validated via `@shared/protocol`.
- *   - Enforces payload byte limits, strict schema validation, per-socket input rate limits, and queue caps.
- *   - No debug/cheat commands (teleport, QA spawn, etc.) exist in the protocol.
- *   - Binds to `127.0.0.1` by default (localhost only until auth is added).
- *   - Awards monster kill EXP server-side to `killerId`.
- *   - NPCs are not online yet; PvP remains disabled (`pvpEnabled: false`).
+ * A player is an entry in `players`, a connection is a `ClientSession`. An entry can outlive its connection
+ * (reconnect grace, no combat logging) and be picked up again by a new one.
  */
+import { createServer, type IncomingMessage, type RequestListener, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
+import type { LootRoll } from '@shared/gameData';
 import { expLevelModifier } from '@shared/leveling';
-import { DEFAULT_MONSTER_SPAWN_CONFIG, type MonsterState } from '@shared/monsterSim';
-import { mergeEdgeInputs, stripEdgeInputs, type InputFrame, type PlayerSim, type PlayerSimStateSnapshot } from '@shared/playerSim';
+import { DEFAULT_MONSTER_SPAWN_CONFIG } from '@shared/monsterSim';
+import { mergeEdgeInputs, stripEdgeInputs, type InputFrame } from '@shared/playerSim';
 import {
   parseClientMessage,
   PROTOCOL_LIMITS,
   PROTOCOL_VERSION,
   serializeMessage,
-  type CasterStateDelta,
-  type EventMessage,
-  type InputTickEntry,
-  type MonsterSnapshot,
-  type PlayerSimStateDelta,
-  type PlayerSnapshot,
-  type ProjectileSnapshot,
+  type ClientAction,
+  type JoinMessage,
   type ProtocolErrorCode,
   type ServerGameEvent,
   type ServerMessage,
+  type ServerPlayerEvent,
 } from '@shared/protocol';
 import type { HorizontalResolver } from '@shared/walkPhysics';
-import { WorldSim, type WorldSimEvent } from '@shared/worldSim';
+import { WorldSim, type WorldSimEvent, type WorldStepOptions } from '@shared/worldSim';
 import { createServerConfig, type ServerConfig } from './config.ts';
+import { StoreError, type CharacterState, type GameStore } from './db/gameStore.ts';
+import type { PlayerEntry, ShardHost } from './host.ts';
+import { clientIp, isOriginAllowed, RateLimit } from './netGuard.ts';
 import { SparseInterestGrid } from './interestGrid.ts';
+import { InventoryManager } from './inventory.ts';
+import { errorText, log } from './log.ts';
+import { PersistQueue } from './persistQueue.ts';
+import { PvpManager } from './pvp.ts';
+import { pickLooter, splitKill } from './rewards.ts';
+import { round3, SnapshotBroadcaster, ViewState } from './snapshots.ts';
+import { ChatManager, PartyManager } from './social.ts';
 
 interface QueuedInput {
   readonly seq: number;
   readonly input: InputFrame;
 }
 
-interface SentRemotePlayer {
-  name: string;
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-  hp: number;
-  maxHp: number;
-  level: number;
-  alive: boolean;
-  action: string;
-  attackIdx: number;
-  castingSlot: number;
-  castProgress: number;
-  lastSnapSeq: number;
-}
-
-interface SentMonster {
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-  hp: number;
-  maxHp: number;
-  level: number;
-  alive: boolean;
-  aiState: string;
-  aggro: boolean;
-  lastSnapSeq: number;
-}
-
-interface SentProjectile {
-  x: number;
-  y: number;
-  z: number;
-  lastSnapSeq: number;
-}
-
-interface FramePlayer {
-  readonly id: string;
-  readonly bucket: number;
-  readonly snap: PlayerSnapshot;
-  readonly x: number;
-  readonly z: number;
-  fullJson: string | null;
-  readonly posDeltaJson: string | null;
-}
-
-interface FrameMonster {
-  readonly id: string;
-  readonly bucket: number;
-  readonly snap: MonsterSnapshot;
-  readonly x: number;
-  readonly z: number;
-  fullJson: string | null;
-  readonly posDeltaJson: string | null;
-}
-
-interface FrameProjectile {
-  readonly id: string;
-  readonly bucket: number;
-  readonly snap: ProjectileSnapshot;
-  readonly x: number;
-  readonly z: number;
-  fullJson: string | null;
-  readonly posDeltaJson: string | null;
-}
-
 interface ClientSession {
   readonly ws: WebSocket;
+  readonly ip: string;
+  readonly connectedAtMs: number;
   playerId: string | null;
-  name: string;
+  joining: boolean;
   joinedAtMs: number;
-  lastInputSeq: number;
-  lastInputTicks: number;
-  readonly pendingInputTickLog: Array<[number, number]>;
+  view: ViewState;
   highestAcceptedSeq: number;
   lastHeldInput: InputFrame | null;
   readonly inputQueue: QueuedInput[];
-  // Token-bucket rate limiter for inbound `input` frames
-  tokens: number;
-  lastRefillMs: number;
-  rateLimitedCount: number;
-  // Outbound traffic telemetry
+  readonly inputLimit: RateLimit;
+  readonly actionLimit: RateLimit;
+  /** Rejected messages in the current 10 s window. */
+  violations: number;
+  violationsSinceMs: number;
+  /** Smoothed round trip measured with WebSocket pings (ms); null until the first pong. */
+  rttMs: number | null;
+  /** When the outstanding ping was sent; 0 when none is. */
+  pingSentAtMs: number;
   bytesSent: number;
-  messagesSent: number;
-  /** Player IDs currently visible to this session (ensures `playerLeft` reaches observers only). */
-  readonly knownPlayerIds: Set<string>;
-  // v3 per-session delta snapshot state
-  sentSelfName: boolean;
-  lastSelfState: PlayerSimStateSnapshot | null;
-  readonly seenPlayers: Map<string, SentRemotePlayer>;
-  readonly seenMonsters: Map<string, SentMonster>;
-  readonly seenProjectiles: Map<string, SentProjectile>;
 }
 
 export interface TickTimingSample {
@@ -164,141 +95,78 @@ export interface ServerMetrics {
   readonly avgBytesPerPlayerPerSec: number;
 }
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
-
-function round3(n: number): number {
-  return Math.round(n * 1000) / 1000;
-}
-
-function entityBucket(id: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < id.length; i++) {
-    h ^= id.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h & 3;
-}
-
-function diffSelfState(prev: PlayerSimStateSnapshot, cur: PlayerSimStateSnapshot): PlayerSimStateDelta | null {
-  const delta: Record<string, unknown> = {};
-  let changed = false;
-
-  const keys = Object.keys(cur) as Array<keyof PlayerSimStateSnapshot>;
-  for (let i = 0; i < keys.length; i++) {
-    const k = keys[i];
-    if (k === 'caster') continue;
-    if (cur[k] !== prev[k]) {
-      delta[k] = cur[k];
-      changed = true;
-    }
-  }
-
-  const pc = prev.caster;
-  const cc = cur.caster;
-  const cDelta: Record<string, unknown> = {};
-  let casterChanged = false;
-  const cKeys = Object.keys(cc) as Array<keyof typeof cc>;
-  for (let i = 0; i < cKeys.length; i++) {
-    const k = cKeys[i];
-    if (k === 'cooldowns') {
-      const a = pc.cooldowns;
-      const b = cc.cooldowns;
-      let cdDiff = a.length !== b.length;
-      if (!cdDiff) {
-        for (let j = 0; j < b.length; j++) {
-          if (a[j] !== b[j]) {
-            cdDiff = true;
-            break;
-          }
-        }
-      }
-      if (cdDiff) {
-        cDelta.cooldowns = [...b];
-        casterChanged = true;
-      }
-    } else if (cc[k] !== pc[k]) {
-      cDelta[k] = cc[k];
-      casterChanged = true;
-    }
-  }
-  if (casterChanged) {
-    delta.caster = cDelta as CasterStateDelta;
-    changed = true;
-  }
-
-  return changed ? (delta as PlayerSimStateDelta) : null;
-}
-
-function buildPosDeltaJson(
-  id: string,
-  x: number,
-  y: number,
-  z: number,
-  yaw: number | null,
-  px: number,
-  py: number,
-  pz: number,
-  pyaw: number | null,
-): string | null {
-  let parts = '';
-  if (x !== px) parts += `,"x":${x}`;
-  if (y !== py) parts += `,"y":${y}`;
-  if (z !== pz) parts += `,"z":${z}`;
-  if (yaw !== null && yaw !== pyaw) parts += `,"yaw":${yaw}`;
-  if (parts.length === 0) return null;
-  return `{"id":${JSON.stringify(id)}${parts}}`;
-}
-
 function percentile(sorted: readonly number[], p: number): number {
   if (sorted.length === 0) return 0;
   const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
   return sorted[idx];
 }
 
-const TICK_METRICS_RING_CAPACITY = 1800; // 60s rolling window at 30 Hz (bounded memory)
+class JoinRefused extends Error {
+  constructor(
+    readonly code: ProtocolErrorCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 
-export class GameServer {
+const TICK_METRICS_RING_CAPACITY = 1800; // 60s rolling window at 30 Hz (bounded memory)
+const PING_INTERVAL_MS = 2000;
+/** A client this far behind on reading is cut off instead of growing the server's memory. */
+const MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
+
+export interface GameServerDeps {
+  /** Durable storage; without it everyone is a guest and nothing is kept. */
+  readonly store?: GameStore | null;
+  /** Handles plain HTTP requests on the same port (accounts, health, metrics). */
+  readonly http?: RequestListener;
+}
+
+export class GameServer implements ShardHost {
   readonly config: ServerConfig;
   readonly world: WorldSim;
+  readonly players = new Map<string, PlayerEntry>();
+  readonly store: GameStore | null;
+  readonly queue = new PersistQueue();
+  readonly parties: PartyManager;
+  readonly chat: ChatManager;
+  readonly pvp: PvpManager;
+  readonly inventory: InventoryManager;
   /** Optional per-tick timing hook for load profiling (null by default). */
   onTickTiming: ((sample: TickTimingSample) => void) | null = null;
 
+  private http: HttpServer | null = null;
+  private readonly httpHandler: RequestListener | null;
   private wss: WebSocketServer | null = null;
   private tickTimer: ReturnType<typeof setTimeout> | null = null;
+  private pingTimer: ReturnType<typeof setInterval> | null = null;
   private running = false;
   private nextPlayerNum = 1;
   private spawnCursor = 0;
   private readonly sessions = new Set<ClientSession>();
   private readonly sessionByPlayerId = new Map<string, ClientSession>();
+  private readonly entryByCharacter = new Map<string, PlayerEntry>();
+  private readonly connectionsByIp = new Map<string, number>();
+  private readonly snapshots: SnapshotBroadcaster;
   private readonly snapshotEveryTicks: number;
   private readonly fixedDt: number;
+  private readonly stepOptions: WorldStepOptions;
   private readonly tickDurationsRing = new Float64Array(TICK_METRICS_RING_CAPACITY);
   private tickDurationsHead = 0;
   private tickDurationsCount = 0;
   private readonly pendingBroadcastEvents: ServerGameEvent[] = [];
-  private readonly playerGrid: SparseInterestGrid<FramePlayer>;
-  private readonly monsterGrid: SparseInterestGrid<FrameMonster>;
-  private readonly projectileGrid: SparseInterestGrid<FrameProjectile>;
+  private readonly outbox = new Map<string, ServerGameEvent[]>();
   private readonly livePlayerPosGrid: SparseInterestGrid<{ readonly id: string; readonly x: number; readonly z: number }>;
-  private snapshotSeq = 0;
-  private prevFramePlayers = new Map<string, PlayerSnapshot>();
-  private prevFrameMonsters = new Map<string, MonsterSnapshot>();
-  private prevFrameProjectiles = new Map<string, ProjectileSnapshot>();
   private startedAtMs = 0;
+  private lastTickAtMs = 0;
   private totalBytesSent = 0;
 
-  constructor(
-    colliders: HorizontalResolver | null,
-    configOverrides: Partial<ServerConfig> = {},
-  ) {
+  constructor(colliders: HorizontalResolver | null, configOverrides: Partial<ServerConfig> = {}, deps: GameServerDeps = {}) {
     this.config = createServerConfig(configOverrides);
+    this.store = deps.store ?? null;
+    this.httpHandler = deps.http ?? null;
     this.fixedDt = 1 / this.config.tickHz;
     this.snapshotEveryTicks = Math.max(1, Math.round(this.config.tickHz / this.config.snapshotHz));
-    this.playerGrid = new SparseInterestGrid(this.config.interestCellSize);
-    this.monsterGrid = new SparseInterestGrid(this.config.interestCellSize);
-    this.projectileGrid = new SparseInterestGrid(this.config.interestCellSize);
     this.livePlayerPosGrid = new SparseInterestGrid(this.config.interestCellSize);
     const maxAlivePerPlayer =
       this.config.monsterSpawnConfig?.maxAlivePerPlayer ?? DEFAULT_MONSTER_SPAWN_CONFIG.maxAlivePerPlayer;
@@ -308,7 +176,6 @@ export class GameServer {
       seed: this.config.seed,
       colliders,
       fixedDt: this.fixedDt,
-      pvpEnabled: false, // PvP remains disabled in Phase 2
       monsterOptions: {
         spawnConfig: {
           ...this.config.monsterSpawnConfig,
@@ -317,59 +184,81 @@ export class GameServer {
         },
       },
     });
+    this.snapshots = new SnapshotBroadcaster(this.world, this.config);
+    this.parties = new PartyManager(this);
+    this.chat = new ChatManager(this, this.parties);
+    this.pvp = new PvpManager(this, this.parties);
+    this.inventory = new InventoryManager(this, this.store, this.queue);
+    this.stepOptions = {
+      night: false,
+      simulateMonsters: this.config.simulateMonsters,
+      pvpEnabled: this.config.pvp ? this.pvp.mayFight : false,
+      isLethal: this.pvp.isLethal,
+      hitGraceTicks: (playerId) => this.hitGraceTicks(playerId),
+    };
   }
 
   get address(): { host: string; port: number } | null {
-    if (!this.wss) return null;
-    const addr = this.wss.address();
+    const addr = this.http?.address();
     if (!addr || typeof addr === 'string') return null;
     return { host: (addr as AddressInfo).address, port: (addr as AddressInfo).port };
   }
 
+  /** Characters in the world, including the ones waiting for a reconnect. */
   get playerCount(): number {
-    return this.sessionByPlayerId.size;
+    return this.players.size;
   }
 
-  /** Starts the WebSocket listener and the 30 Hz authoritative simulation loop. */
+  /** False when the simulation loop has stalled or stopped. */
+  get healthy(): boolean {
+    return this.running && performance.now() - this.lastTickAtMs < 5000;
+  }
+
+  /** Starts the HTTP + WebSocket listener and the authoritative simulation loop. */
   async start(): Promise<{ host: string; port: number }> {
     if (this.running) {
       const addr = this.address;
       if (addr) return addr;
     }
+    await this.inventory.loadSacks();
     this.running = true;
-    this.startedAtMs = performance.now();
+    this.startedAtMs = this.lastTickAtMs = performance.now();
     this.tickDurationsHead = 0;
     this.tickDurationsCount = 0;
-    this.snapshotSeq = 0;
-    this.prevFramePlayers.clear();
-    this.prevFrameMonsters.clear();
-    this.prevFrameProjectiles.clear();
     this.totalBytesSent = 0;
 
-    await new Promise<void>((resolve, reject) => {
-      const wss = new WebSocketServer({
-        host: this.config.host,
-        port: this.config.port,
-        // Hard transport ceiling prevents memory DoS; protocol parser enforces exact `maxMessageBytes`.
-        maxPayload: Math.max(4096, this.config.maxMessageBytes * 4),
-      });
-      this.wss = wss;
-      wss.once('listening', () => resolve());
-      wss.once('error', (err) => reject(err));
-      wss.on('connection', (ws) => this.handleConnection(ws));
+    const http = createServer(
+      { requestTimeout: 15_000, headersTimeout: 10_000 },
+      this.httpHandler ?? ((_req, res) => void res.writeHead(404).end()),
+    );
+    this.http = http;
+    const wss = new WebSocketServer({
+      server: http,
+      // Hard transport ceiling prevents memory DoS; protocol parser enforces exact `maxMessageBytes`.
+      maxPayload: Math.max(4096, this.config.maxMessageBytes * 4),
+      verifyClient: ({ req, origin }: { req: IncomingMessage; origin: string }) => this.mayConnect(req, origin),
     });
+    this.wss = wss;
+    wss.on('connection', (ws, req) => this.handleConnection(ws, req));
+    await new Promise<void>((resolve, reject) => {
+      http.once('listening', () => resolve());
+      wss.once('error', (err) => reject(err));
+      http.listen(this.config.port, this.config.host);
+    });
+    wss.on('error', (err) => log('error', 'listener error', { error: errorText(err) }));
 
+    this.pingTimer = setInterval(() => this.pingClients(), PING_INTERVAL_MS);
     this.scheduleNextTick(performance.now() + 1000 / this.config.tickHz);
     return this.address!;
   }
 
-  /** Stops the simulation loop and closes all sockets cleanly. */
+  /** Stops the loop, stores every character, then closes all sockets. Safe to call twice. */
   async stop(): Promise<void> {
     this.running = false;
-    if (this.tickTimer !== null) {
-      clearTimeout(this.tickTimer);
-      this.tickTimer = null;
-    }
+    if (this.tickTimer !== null) clearTimeout(this.tickTimer);
+    if (this.pingTimer !== null) clearInterval(this.pingTimer);
+    this.tickTimer = this.pingTimer = null;
+    for (const entry of [...this.players.values()]) this.removePlayer(entry);
     for (const s of this.sessions) {
       try {
         s.ws.close(1001, 'server_shutdown');
@@ -377,13 +266,26 @@ export class GameServer {
         // ignore close errors during shutdown
       }
     }
+    await this.queue.drain();
+    // Joins that were still waiting for the database may have added someone meanwhile.
+    for (const entry of [...this.players.values()]) this.removePlayer(entry);
+    await this.queue.drain();
     this.sessions.clear();
     this.sessionByPlayerId.clear();
-    const wss = this.wss;
+    const { wss, http } = this;
     this.wss = null;
-    if (wss) {
-      await new Promise<void>((resolve) => wss.close(() => resolve()));
+    this.http = null;
+    if (wss) await new Promise<void>((resolve) => wss.close(() => resolve()));
+    if (http) {
+      http.closeAllConnections();
+      await new Promise<void>((resolve) => http.close(() => resolve()));
     }
+  }
+
+  /** Dies like a killed process: nothing is saved. Tests use it to check what a crash can lose. */
+  async crash(): Promise<void> {
+    for (const entry of [...this.players.values()]) this.dropEntry(entry);
+    await this.stop();
   }
 
   /** Returns tick timing percentiles (p50/p99/max) over the rolling ring buffer and outbound bytes/sec per player. */
@@ -393,13 +295,10 @@ export class GameServer {
     const elapsedSec = this.startedAtMs > 0 ? Math.max(0.001, (nowMs - this.startedAtMs) / 1000) : 0;
 
     let rateSum = 0;
-    let joinedCount = 0;
     for (const s of this.sessionByPlayerId.values()) {
-      const dur = Math.max(0.001, (nowMs - s.joinedAtMs) / 1000);
-      rateSum += s.bytesSent / dur;
-      joinedCount++;
+      rateSum += s.bytesSent / Math.max(0.001, (nowMs - s.joinedAtMs) / 1000);
     }
-    const avgBytesPerPlayerPerSec = joinedCount > 0 ? rateSum / joinedCount : 0;
+    const joinedCount = this.sessionByPlayerId.size;
 
     return {
       tickCount: this.world.tick,
@@ -407,224 +306,449 @@ export class GameServer {
       tickP50Ms: percentile(sorted, 50),
       tickP99Ms: percentile(sorted, 99),
       tickMaxMs: sorted.length ? sorted[sorted.length - 1] : 0,
-      activePlayers: this.sessionByPlayerId.size,
+      activePlayers: joinedCount,
       activeMonsters: this.world.monsters.monsters.filter((m) => m.alive).length,
       totalBytesSent: this.totalBytesSent,
-      avgBytesPerPlayerPerSec,
+      avgBytesPerPlayerPerSec: joinedCount > 0 ? rateSum / joinedCount : 0,
     };
   }
 
   // --------------------------------------------------------------------------- connection handling
 
-  private handleConnection(ws: WebSocket): void {
+  private mayConnect(req: IncomingMessage, origin: string | undefined): boolean {
+    if (!isOriginAllowed(origin, this.config.allowedOrigins)) return false;
+    const limit = this.config.maxConnectionsPerIp;
+    return limit <= 0 || (this.connectionsByIp.get(clientIp(req, this.config.trustProxy)) ?? 0) < limit;
+  }
+
+  private handleConnection(ws: WebSocket, req: IncomingMessage): void {
     const nowMs = performance.now();
+    const cfg = this.config;
     const session: ClientSession = {
       ws,
+      ip: clientIp(req, cfg.trustProxy),
+      connectedAtMs: nowMs,
       playerId: null,
-      name: '',
+      joining: false,
       joinedAtMs: nowMs,
-      lastInputSeq: -1,
-      lastInputTicks: 0,
-      pendingInputTickLog: [],
+      view: new ViewState(),
       highestAcceptedSeq: -1,
       lastHeldInput: null,
       inputQueue: [],
-      tokens: this.config.maxInputBurst,
-      lastRefillMs: nowMs,
-      rateLimitedCount: 0,
+      inputLimit: new RateLimit(cfg.maxInputsPerSecond, cfg.maxInputBurst),
+      actionLimit: new RateLimit(cfg.maxActionsPerSecond, cfg.maxActionBurst),
+      violations: 0,
+      violationsSinceMs: nowMs,
+      rttMs: null,
+      pingSentAtMs: nowMs,
       bytesSent: 0,
-      messagesSent: 0,
-      knownPlayerIds: new Set(),
-      sentSelfName: false,
-      lastSelfState: null,
-      seenPlayers: new Map(),
-      seenMonsters: new Map(),
-      seenProjectiles: new Map(),
     };
     this.sessions.add(session);
+    this.connectionsByIp.set(session.ip, (this.connectionsByIp.get(session.ip) ?? 0) + 1);
 
     ws.on('message', (data: RawData, isBinary: boolean) => {
       if (isBinary) {
-        this.sendError(session, 'invalid_message', 'Binary messages are not supported');
+        this.reject(session, 'invalid_message', 'Binary messages are not supported');
         return;
       }
-      const raw = typeof data === 'string' ? data : data.toString('utf8');
-      this.handleRawMessage(session, raw);
+      this.handleRawMessage(session, data.toString('utf8'));
     });
+    ws.on('pong', () => {
+      if (session.pingSentAtMs === 0) return;
+      const sample = performance.now() - session.pingSentAtMs;
+      session.pingSentAtMs = 0;
+      session.rttMs = session.rttMs === null ? sample : session.rttMs * 0.8 + sample * 0.2;
+    });
+    ws.on('close', () => this.handleDisconnect(session));
+    ws.on('error', () => ws.terminate());
+    ws.ping();
+  }
 
-    ws.on('close', () => {
-      this.handleDisconnect(session);
-    });
+  private handleDisconnect(session: ClientSession): void {
+    if (!this.sessions.delete(session)) return;
+    const left = (this.connectionsByIp.get(session.ip) ?? 1) - 1;
+    if (left > 0) this.connectionsByIp.set(session.ip, left);
+    else this.connectionsByIp.delete(session.ip);
+    this.detach(session);
+  }
 
-    ws.on('error', () => {
-      this.handleDisconnect(session);
-    });
+  private pingClients(): void {
+    const nowMs = performance.now();
+    for (const s of this.sessions) {
+      if (s.playerId === null && !s.joining && nowMs - s.connectedAtMs > this.config.joinTimeoutSeconds * 1000) {
+        s.ws.close(1008, 'join_timeout');
+      } else if (s.pingSentAtMs !== 0 && nowMs - s.pingSentAtMs > 30_000) {
+        s.ws.terminate();
+      } else if (s.pingSentAtMs === 0 && s.ws.readyState === WebSocket.OPEN) {
+        s.pingSentAtMs = nowMs;
+        s.ws.ping();
+      }
+    }
+  }
+
+  /** Reports a refused message; a connection that keeps sending them is closed. */
+  private reject(session: ClientSession, code: ProtocolErrorCode, message: string): void {
+    const nowMs = performance.now();
+    if (nowMs - session.violationsSinceMs > 10_000) {
+      session.violations = 0;
+      session.violationsSinceMs = nowMs;
+    }
+    session.violations++;
+    if (session.violations < this.config.maxViolations) {
+      this.sendError(session, code, message);
+    } else if (session.violations === this.config.maxViolations) {
+      log('warn', 'connection closed for abuse', { ip: session.ip, playerId: session.playerId, last: code });
+      session.ws.close(1008, 'too_many_violations');
+    }
   }
 
   private handleRawMessage(session: ClientSession, raw: string): void {
     const parsed = parseClientMessage(raw, this.config.maxMessageBytes);
     if (!parsed.ok) {
-      this.sendError(session, parsed.code, parsed.error);
+      this.reject(session, parsed.code, parsed.error);
       return;
     }
 
     const msg = parsed.message;
+    if (msg.type === 'join') {
+      if (session.playerId !== null || session.joining) {
+        this.reject(session, 'already_joined', 'Session already joined');
+      } else {
+        this.join(session, msg);
+      }
+      return;
+    }
+    const entry = session.playerId === null ? undefined : this.players.get(session.playerId);
+    if (!entry) {
+      this.reject(session, 'not_joined', 'Send join first');
+      return;
+    }
     switch (msg.type) {
-      case 'join': {
-        if (session.playerId !== null) {
-          this.sendError(session, 'already_joined', 'Session already joined');
-          return;
-        }
-        if (this.sessionByPlayerId.size >= this.config.maxPlayers) {
-          this.sendError(session, 'server_full', `Server reached maxPlayers (${this.config.maxPlayers})`);
-          return;
-        }
-        const playerId = `p_${this.nextPlayerNum++}`;
-        const name = msg.name ?? playerId;
-        const player = this.world.addPlayer({
-          id: playerId,
-          initialProgress: { level: this.config.defaultPlayerLevel, exp: 0 },
-        });
-        const spawnPool = this.config.spawnPoints;
-        const sp =
-          spawnPool && spawnPool.length > 0
-            ? spawnPool[this.spawnCursor++ % spawnPool.length]
-            : this.config.defaultSpawn;
-        player.respawn.x = sp.x;
-        player.respawn.z = sp.z;
-        player.respawn.yaw = sp.yaw;
-        player.spawnAt(sp.x, sp.z, sp.yaw);
-
-        session.playerId = playerId;
-        session.name = name;
-        session.joinedAtMs = performance.now();
-        session.lastInputSeq = -1;
-        session.lastInputTicks = 0;
-        session.pendingInputTickLog.length = 0;
-        session.highestAcceptedSeq = -1;
-        session.lastHeldInput = null;
-        session.inputQueue.length = 0;
-        session.knownPlayerIds.clear();
-        session.knownPlayerIds.add(playerId);
-        session.sentSelfName = false;
-        session.lastSelfState = null;
-        session.seenPlayers.clear();
-        session.seenMonsters.clear();
-        session.seenProjectiles.clear();
-        this.sessionByPlayerId.set(playerId, session);
-
-        // Immediately send `joined` event to the new player
-        this.sendToSession(session, {
-          v: PROTOCOL_VERSION,
-          type: 'event',
-          tick: this.world.tick,
-          events: [
-            {
-              kind: 'joined',
-              playerId,
-              name,
-              seed: this.config.seed,
-              tickHz: this.config.tickHz,
-              snapshotHz: this.config.snapshotHz,
-            },
-          ],
-        });
-
-        this.pendingBroadcastEvents.push({
-          kind: 'playerJoined',
-          playerId,
-          name,
-          x: round3(player.x),
-          y: round3(player.y),
-          z: round3(player.z),
-        });
+      case 'leave': {
+        // Leaving mid-fight is the same as pulling the plug: the character stays for a while.
+        this.detach(session);
+        if (!this.pvp.inPvp(entry.id) && this.players.get(entry.id) === entry) this.removePlayer(entry);
+        session.ws.close(1000, 'client_left');
         break;
       }
-      case 'leave': {
-        if (session.playerId === null) {
-          this.sendError(session, 'not_joined', 'Not joined');
+      case 'action': {
+        if (!session.actionLimit.take()) {
+          this.reject(session, 'rate_limited', 'Bạn đang thao tác quá nhanh');
           return;
         }
-        this.removeJoinedPlayer(session);
-        try {
-          session.ws.close(1000, 'client_left');
-        } catch {
-          // ignore
-        }
+        const problem = this.act(entry, msg.action);
+        if (problem) this.sendError(session, 'action_failed', problem);
         break;
       }
       case 'input': {
-        if (session.playerId === null) {
-          this.sendError(session, 'not_joined', 'Send join before input');
+        if (!session.inputLimit.take()) {
+          this.reject(session, 'rate_limited', 'Input rate limit exceeded');
           return;
         }
-        if (!this.consumeInputToken(session)) {
-          session.rateLimitedCount++;
-          this.sendError(session, 'rate_limited', 'Input rate limit exceeded');
-          return;
-        }
-        if (msg.seq <= session.highestAcceptedSeq) {
-          // Ignore stale or duplicate sequence numbers silently
-          return;
-        }
+        // Stale or duplicate sequence numbers are ignored silently.
+        if (msg.seq <= session.highestAcceptedSeq) return;
         session.highestAcceptedSeq = msg.seq;
-        if (session.inputQueue.length >= this.config.maxInputQueue) {
+        const queue = session.inputQueue;
+        let input = msg.input;
+        if (queue.length >= this.config.maxInputQueue) {
           // Coalesce the oldest queued frame's one-shot presses into the surviving next frame
           // so burst traffic never loses dodge/attack/spell clicks and never speeds up the server.
-          const dropped = session.inputQueue.shift()!;
-          if (session.inputQueue.length > 0) {
-            const next = session.inputQueue[0];
-            session.inputQueue[0] = {
-              seq: next.seq,
-              input: mergeEdgeInputs(dropped.input, next.input, PROTOCOL_LIMITS.maxSpellActionsPerInput),
+          const dropped = queue.shift()!;
+          if (queue.length > 0) {
+            queue[0] = {
+              seq: queue[0].seq,
+              input: mergeEdgeInputs(dropped.input, queue[0].input, PROTOCOL_LIMITS.maxSpellActionsPerInput),
             };
           } else {
-            session.inputQueue.push({
-              seq: msg.seq,
-              input: mergeEdgeInputs(dropped.input, msg.input, PROTOCOL_LIMITS.maxSpellActionsPerInput),
-            });
-            break;
+            input = mergeEdgeInputs(dropped.input, input, PROTOCOL_LIMITS.maxSpellActionsPerInput);
           }
         }
-        session.inputQueue.push({ seq: msg.seq, input: msg.input });
+        queue.push({ seq: msg.seq, input });
         break;
       }
     }
   }
 
-  private consumeInputToken(session: ClientSession): boolean {
-    const nowMs = performance.now();
-    const dtSec = Math.max(0, (nowMs - session.lastRefillMs) / 1000);
-    session.lastRefillMs = nowMs;
-    session.tokens = Math.min(this.config.maxInputBurst, session.tokens + dtSec * this.config.maxInputsPerSecond);
-    if (session.tokens < 1) return false;
-    session.tokens -= 1;
-    return true;
-  }
-
-  private handleDisconnect(session: ClientSession): void {
-    this.sessions.delete(session);
-    if (session.playerId !== null) {
-      this.removeJoinedPlayer(session);
+  /** Carries out a player's request. Returns the reason to show them when it is refused. */
+  private act(entry: PlayerEntry, a: ClientAction): string | null {
+    switch (a.kind) {
+      case 'pickup':
+        return this.inventory.pickUp(entry, a.sackId);
+      case 'moveItems':
+        return this.inventory.move(entry, a.itemIds, a.to);
+      case 'chat':
+        return this.chat.say(entry, a.channel, a.text);
+      case 'partyInvite':
+        return this.parties.invite(entry, a.targetId);
+      case 'partyAnswer':
+        return this.parties.answer(entry, a.fromId, a.accept);
+      case 'partyKick':
+        return this.parties.kick(entry, a.targetId);
+      case 'partyLeave':
+        this.parties.leave(entry.id);
+        return null;
+      case 'duelRequest':
+        return this.config.pvp ? this.pvp.request(entry, a.targetId, a.team) : 'Máy chủ này tắt PvP';
+      case 'duelAnswer':
+        return this.pvp.answer(entry, a.fromId, a.accept);
+      case 'duelForfeit':
+        this.pvp.knockOut(entry.id, 'forfeit');
+        return null;
+      case 'tradeRequest':
+        return this.inventory.requestTrade(entry, a.targetId);
+      case 'tradeAnswer':
+        return this.inventory.answerTrade(entry, a.fromId, a.accept);
+      case 'tradeOffer':
+        return this.inventory.offer(entry, a.itemIds);
+      case 'tradeConfirm':
+        return this.inventory.confirmTrade(entry, a.revision);
+      case 'tradeCancel':
+        this.inventory.cancelTrade(entry.id, 'Giao dịch bị hủy');
+        return null;
     }
   }
 
-  private removeJoinedPlayer(session: ClientSession): void {
-    const playerId = session.playerId;
-    if (!playerId) return;
-    session.playerId = null;
-    session.inputQueue.length = 0;
-    session.sentSelfName = false;
-    session.lastSelfState = null;
-    session.seenPlayers.clear();
-    session.seenMonsters.clear();
-    session.seenProjectiles.clear();
-    this.sessionByPlayerId.delete(playerId);
-    this.world.removePlayer(playerId);
-    this.pendingBroadcastEvents.push({ kind: 'playerLeft', playerId });
+  // --------------------------------------------------------------------------- joining and leaving
+
+  private join(session: ClientSession, msg: JoinMessage): void {
+    if (msg.token === undefined) {
+      if (!this.config.allowGuests) {
+        this.reject(session, 'auth_required', 'Cần đăng nhập');
+      } else if (this.players.size >= this.config.maxPlayers) {
+        this.reject(session, 'server_full', `Server reached maxPlayers (${this.config.maxPlayers})`);
+      } else {
+        const id = `p_${this.nextPlayerNum++}`;
+        this.attach(session, this.addPlayer(id, msg.name ?? id, null));
+      }
+      return;
+    }
+    const { store } = this;
+    const { token, characterId } = msg;
+    if (!store || !characterId) {
+      this.reject(session, 'auth_failed', store ? 'Thiếu nhân vật' : 'Máy chủ này không lưu nhân vật');
+      return;
+    }
+    session.joining = true;
+    this.enter(store, token, characterId)
+      .then((entry) => {
+        session.joining = false;
+        if (this.players.get(entry.id) !== entry) this.reject(session, 'server_error', 'Hãy thử vào lại');
+        else if (this.sessions.has(session)) this.attach(session, entry);
+        // The player hung up while the character was loading.
+        else if (!this.sessionByPlayerId.has(entry.id) && entry.lingerUntil === Infinity) this.goOffline(entry);
+      })
+      .catch((err: unknown) => {
+        session.joining = false;
+        if (err instanceof JoinRefused) this.reject(session, err.code, err.message);
+        else if (err instanceof StoreError && err.code === 'character_busy') {
+          this.reject(session, 'character_busy', 'Nhân vật đang ở khu khác, thử lại sau ít giây');
+        } else if (err instanceof StoreError) this.reject(session, 'auth_failed', 'Không tìm thấy nhân vật');
+        else {
+          log('error', 'join failed', { characterId, error: errorText(err) });
+          this.reject(session, 'server_error', 'Máy chủ dữ liệu đang gặp sự cố, thử lại sau');
+        }
+      });
   }
 
-  // --------------------------------------------------------------------------- fixed 30 Hz loop
+  /** Finds the character in the world, or claims it from the database and spawns it. */
+  private async enter(store: GameStore, token: string, characterId: string): Promise<PlayerEntry> {
+    const accountId = await store.authenticate(token);
+    if (!accountId) throw new JoinRefused('auth_failed', 'Phiên đăng nhập đã hết hạn');
+    // Same queue as the character's saves: a claim waits for the previous visit's final save, and two
+    // simultaneous joins cannot both claim (which would strand the first one with a stale epoch).
+    return this.queue.run(characterId, async () => {
+      const present = this.entryByCharacter.get(characterId);
+      if (present) {
+        if (present.accountId !== accountId) throw new JoinRefused('auth_failed', 'Không tìm thấy nhân vật');
+        return present;
+      }
+      if (!this.running) throw new JoinRefused('server_error', 'Máy chủ đang tắt');
+      if (this.players.size >= this.config.maxPlayers) throw new JoinRefused('server_full', 'Khu này đã đầy');
+      const { character, owner } = await store.claimCharacter(accountId, characterId, this.config.shardId);
+      const items = await store.listItems(characterId);
+      const entry = this.addPlayer(`p_${this.nextPlayerNum++}`, character.name, { state: character, owner, accountId });
+      this.inventory.attach(entry, items);
+      return entry;
+    });
+  }
+
+  private addPlayer(
+    id: string,
+    name: string,
+    stored: { readonly state: CharacterState; readonly owner: PlayerEntry['owner']; readonly accountId: string } | null,
+  ): PlayerEntry {
+    const state = stored?.state;
+    const sim = this.world.addPlayer({
+      id,
+      initialProgress: { level: state?.level ?? this.config.defaultPlayerLevel, exp: state?.exp ?? 0 },
+    });
+    const pool = this.config.spawnPoints;
+    const home = pool && pool.length > 0 ? pool[this.spawnCursor++ % pool.length] : this.config.defaultSpawn;
+    Object.assign(sim.respawn, { x: home.x, z: home.z, yaw: home.yaw });
+    if (state && state.x !== null && state.y !== null && state.z !== null) {
+      sim.spawnAt(state.x, state.z, state.yaw);
+      sim.snapToLayer(state.y);
+    } else {
+      sim.spawnAt(home.x, home.z, home.yaw);
+    }
+    if (state && state.hp !== null) sim.vitals.hp = Math.min(sim.vitals.maxHp, Math.max(1, state.hp));
+    if (state && state.mp !== null) sim.caster.mana = Math.min(sim.caster.maxMana, Math.max(0, state.mp));
+
+    const entry: PlayerEntry = {
+      id,
+      name,
+      sim,
+      owner: stored?.owner ?? null,
+      accountId: stored?.accountId ?? null,
+      online: false,
+      lingerUntil: Infinity,
+      savedAt: this.world.now,
+      savedState: '',
+      savePending: false,
+    };
+    this.players.set(id, entry);
+    if (entry.owner) this.entryByCharacter.set(entry.owner.characterId, entry);
+    this.pendingBroadcastEvents.push({ kind: 'playerJoined', playerId: id, name, x: round3(sim.x), y: round3(sim.y), z: round3(sim.z) });
+    return entry;
+  }
+
+  /** Connects a session to a character already in the world, taking it over from an older connection. */
+  private attach(session: ClientSession, entry: PlayerEntry): void {
+    const old = this.sessionByPlayerId.get(entry.id);
+    if (old) {
+      old.playerId = null;
+      this.sendError(old, 'replaced', 'Nhân vật vừa được đăng nhập ở nơi khác');
+      old.ws.close(4001, 'replaced');
+    }
+    session.playerId = entry.id;
+    session.joinedAtMs = performance.now();
+    session.view = new ViewState();
+    session.view.knownPlayerIds.add(entry.id);
+    session.highestAcceptedSeq = -1;
+    session.lastHeldInput = null;
+    session.inputQueue.length = 0;
+    this.sessionByPlayerId.set(entry.id, session);
+    this.outbox.delete(entry.id);
+    entry.online = true;
+    entry.lingerUntil = Infinity;
+
+    this.sendToSession(session, {
+      v: PROTOCOL_VERSION,
+      type: 'event',
+      tick: this.world.tick,
+      events: [
+        {
+          kind: 'joined',
+          playerId: entry.id,
+          name: entry.name,
+          seed: this.config.seed,
+          tickHz: this.config.tickHz,
+          snapshotHz: this.config.snapshotHz,
+          persistent: entry.owner !== null,
+          pvp: this.config.pvp,
+        },
+      ],
+    });
+    this.inventory.resend(entry);
+  }
+
+  /** Separates a connection from its character, which lingers so the player can reconnect. */
+  private detach(session: ClientSession): void {
+    const entry = session.playerId === null ? undefined : this.players.get(session.playerId);
+    session.playerId = null;
+    session.inputQueue.length = 0;
+    if (!entry || this.sessionByPlayerId.get(entry.id) !== session) return;
+    this.sessionByPlayerId.delete(entry.id);
+    this.goOffline(entry);
+  }
+
+  private goOffline(entry: PlayerEntry): void {
+    entry.online = false;
+    entry.lingerUntil = this.world.now + this.config.reconnectGraceSeconds;
+    // A guest has no way back in, so there is nothing to wait for.
+    if (!entry.owner && !this.pvp.inPvp(entry.id)) this.removePlayer(entry);
+  }
+
+  /** Takes the character out of the world and stores it. */
+  private removePlayer(entry: PlayerEntry): void {
+    this.dropEntry(entry);
+    const { owner } = entry;
+    if (!owner) return;
+    const state = this.stateOf(entry);
+    this.queue
+      .run(owner.characterId, () => this.store!.releaseCharacter(owner, state))
+      .catch((err: unknown) => log('error', 'final save failed', { characterId: owner.characterId, state, error: errorText(err) }));
+  }
+
+  private dropEntry(entry: PlayerEntry): void {
+    if (this.players.get(entry.id) !== entry) return;
+    this.pvp.forget(entry.id);
+    this.inventory.forget(entry.id);
+    this.parties.leave(entry.id);
+    this.chat.forget(entry.id);
+    this.players.delete(entry.id);
+    this.outbox.delete(entry.id);
+    if (entry.owner) this.entryByCharacter.delete(entry.owner.characterId);
+    this.world.removePlayer(entry.id);
+    this.pendingBroadcastEvents.push({ kind: 'playerLeft', playerId: entry.id });
+  }
+
+  evict(entry: PlayerEntry): void {
+    if (this.players.get(entry.id) !== entry) return;
+    log('warn', 'character taken over by another process', { characterId: entry.owner?.characterId });
+    const session = this.sessionByPlayerId.get(entry.id);
+    this.sessionByPlayerId.delete(entry.id);
+    this.dropEntry(entry);
+    if (session) {
+      session.playerId = null;
+      this.sendError(session, 'replaced', 'Nhân vật vừa được đăng nhập ở nơi khác');
+      session.ws.close(4001, 'replaced');
+    }
+  }
+
+  // --------------------------------------------------------------------------- saving
+
+  private stateOf(entry: PlayerEntry): CharacterState {
+    const { sim } = entry;
+    const progress = { level: sim.progress.level, exp: sim.progress.exp };
+    if (!sim.alive) {
+      // Quitting while dead must not skip the walk back: wake up at the respawn point.
+      return { ...progress, hp: null, mp: null, x: null, y: null, z: null, yaw: 0 };
+    }
+    return {
+      ...progress,
+      hp: round3(sim.vitals.hp),
+      mp: round3(sim.caster.mana),
+      x: round3(sim.x),
+      y: round3(sim.y),
+      z: round3(sim.z),
+      yaw: round3(sim.yaw),
+    };
+  }
+
+  /** Queues a save of whatever the character's state is when the write runs. */
+  private save(entry: PlayerEntry): void {
+    const { owner } = entry;
+    if (!owner || entry.savePending) return;
+    entry.savePending = true;
+    entry.savedAt = this.world.now;
+    this.queue
+      .run(owner.characterId, async () => {
+        entry.savePending = false;
+        if (this.players.get(entry.id) !== entry) return;
+        const state = this.stateOf(entry);
+        const json = JSON.stringify(state);
+        if (json === entry.savedState) return;
+        await this.store!.saveCharacter(owner, state);
+        entry.savedState = json;
+      })
+      .catch((err: unknown) => {
+        if (err instanceof StoreError && err.code === 'ownership_lost') this.evict(entry);
+        else log('error', 'save failed', { characterId: owner.characterId, error: errorText(err) });
+      });
+  }
+
+  // --------------------------------------------------------------------------- fixed-rate loop
 
   private scheduleNextTick(targetMs: number): void {
     if (!this.running) return;
@@ -644,62 +768,54 @@ export class GameServer {
   /** Runs exactly one fixed-dt authoritative simulation tick and emits events / 15 Hz snapshots. */
   tickOnce(scheduleLagMs = 0): void {
     const t0 = performance.now();
+    this.lastTickAtMs = t0;
     const hook = this.onTickTiming;
     const bytesBefore = hook ? this.totalBytesSent : 0;
 
     // 1. Collect strictly ONE validated input per joined player per tick (server owns `dt = 1 / tickHz`)
     const inputs = new Map<string, InputFrame>();
-    const sortedPlayerIds = [...this.sessionByPlayerId.keys()].sort();
-    for (const pid of sortedPlayerIds) {
-      const session = this.sessionByPlayerId.get(pid)!;
+    for (const [pid, session] of this.sessionByPlayerId) {
+      const { view } = session;
       const queued = session.inputQueue.shift();
       if (queued) {
-        session.lastInputSeq = queued.seq;
-        session.lastInputTicks = 1;
-        const log = session.pendingInputTickLog;
-        if (log.length > 0 && log[log.length - 1][0] === queued.seq) {
-          log[log.length - 1][1] += 1;
-        } else {
-          log.push([queued.seq, 1]);
-        }
+        view.lastInputSeq = queued.seq;
+        view.lastInputTicks = 0;
         session.lastHeldInput = stripEdgeInputs(queued.input);
-        inputs.set(pid, queued.input);
-      } else {
-        session.lastInputTicks += 1;
-        const log = session.pendingInputTickLog;
-        if (log.length > 0 && log[log.length - 1][0] === session.lastInputSeq) {
-          log[log.length - 1][1] += 1;
-        } else {
-          log.push([session.lastInputSeq, 1]);
-        }
-        if (session.lastHeldInput) {
-          inputs.set(pid, session.lastHeldInput);
-        }
       }
+      view.lastInputTicks += 1;
+      const tickLog = view.pendingInputTickLog;
+      const last = tickLog[tickLog.length - 1];
+      if (last && last[0] === view.lastInputSeq) last[1] += 1;
+      else tickLog.push([view.lastInputSeq, 1]);
+      const input = queued?.input ?? session.lastHeldInput;
+      if (input) inputs.set(pid, input);
     }
     const t1 = hook ? performance.now() : 0;
 
-    // 2. Advance WorldSim at exact fixedDt (PvP disabled, no NPCs)
-    const worldEvents = this.world.step(inputs, this.fixedDt, {
-      night: false,
-      simulateMonsters: this.config.simulateMonsters,
-      pvpEnabled: false,
-    });
+    // 2. Advance WorldSim at exact fixedDt
+    this.pvp.update();
+    const worldEvents = this.world.step(inputs, this.fixedDt, this.stepOptions);
     const t2 = hook ? performance.now() : 0;
 
-    // 3. Process authoritative server-side side effects (EXP to killerId) and map events
+    // 3. Apply server-side consequences (rewards, drops, duels) and map events
     const tickEvents: ServerGameEvent[] = this.pendingBroadcastEvents.splice(0, this.pendingBroadcastEvents.length);
     this.translateWorldEvents(worldEvents, tickEvents);
+    this.parties.update();
+    this.inventory.update();
+    for (const entry of this.players.values()) {
+      if (!entry.online && this.world.now >= entry.lingerUntil && !this.pvp.inPvp(entry.id)) this.removePlayer(entry);
+      else if (entry.owner && this.world.now - entry.savedAt >= this.config.autosaveSeconds) this.save(entry);
+    }
 
     // 4. Send event batch (when non-empty)
-    if (tickEvents.length > 0) {
+    if (tickEvents.length > 0 || this.outbox.size > 0) {
       this.broadcastEvents(tickEvents);
     }
     const t3 = hook ? performance.now() : 0;
 
     // 5. Send snapshots at configured snapshotHz (15 Hz = every 2 ticks at 30 Hz)
     if (this.world.tick % this.snapshotEveryTicks === 0) {
-      this.broadcastSnapshots();
+      this.snapshots.broadcast(this.players, this.sessionByPlayerId, this.sendRaw);
     }
 
     const t4 = performance.now();
@@ -727,96 +843,98 @@ export class GameServer {
     }
   }
 
+  /**
+   * How long a hit on this player waits for a dodge already on its way: their round trip plus the delay at which
+   * they see other entities, capped so a fake or terrible ping gains little. Unmeasured connections get none.
+   */
+  private hitGraceTicks(playerId: string): number {
+    const rtt = this.sessionByPlayerId.get(playerId)?.rttMs ?? null;
+    if (rtt === null) return 0;
+    return Math.floor((Math.min(this.config.maxDodgeGraceMs, rtt + this.config.clientInterpolationMs) * this.config.tickHz) / 1000);
+  }
+
   // --------------------------------------------------------------------------- event translation
 
   private positionOfEntity(id: string): { x: number; y: number; z: number } {
-    const m = this.world.monsters.getMonster(id);
-    if (m) return { x: round3(m.x), y: round3(m.y), z: round3(m.z) };
-    const p = this.world.getPlayer(id);
-    if (p) return { x: round3(p.x), y: round3(p.y), z: round3(p.z) };
-    return { x: 0, y: 0, z: 0 };
+    const e = this.world.monsters.getMonster(id) ?? this.world.getPlayer(id);
+    return e ? { x: round3(e.x), y: round3(e.y), z: round3(e.z) } : { x: 0, y: 0, z: 0 };
   }
 
   private translateWorldEvents(worldEvents: readonly WorldSimEvent[], out: ServerGameEvent[]): void {
     for (const we of worldEvents) {
       if (we.kind === 'player') {
         const ev = we.event;
-        if (ev.type === 'attackSlash') {
-          out.push({
-            kind: 'attackSlash',
-            playerId: we.playerId,
-            attackIndex: ev.attackIndex,
-            x: round3(ev.x),
-            y: round3(ev.y),
-            z: round3(ev.z),
-            yaw: round3(ev.yaw),
-            range: ev.range,
-            arc: ev.arc,
-            reaction: ev.reaction,
-          });
-        } else if (ev.type === 'attackHit') {
-          const pos = this.positionOfEntity(ev.hit.targetId);
-          out.push({
-            kind: 'damage',
-            attackerId: ev.hit.attackerId,
-            targetId: ev.hit.targetId,
-            amount: round3(we.damageResult?.damage ?? ev.hit.damage),
-            isCrit: ev.hit.isCrit,
-            blocked: ev.hit.blocked,
-            killed: we.damageResult?.killed ?? false,
-            isDot: false,
-            x: pos.x,
-            y: pos.y,
-            z: pos.z,
-          });
-        } else if (ev.type === 'playerHit' || ev.type === 'playerBlocked') {
-          const pos = this.positionOfEntity(we.playerId);
-          out.push({
-            kind: 'damage',
-            attackerId: 'monster',
-            targetId: we.playerId,
-            amount: ev.type === 'playerHit' ? round3(ev.damage) : 0,
-            isCrit: false,
-            blocked: ev.type === 'playerBlocked',
-            killed: ev.type === 'playerHit' ? ev.killed : false,
-            isDot: false,
-            element: ev.element,
-            x: pos.x,
-            y: pos.y,
-            z: pos.z,
-          });
-        } else if (ev.type === 'playerDot') {
-          const pos = this.positionOfEntity(we.playerId);
-          out.push({
-            kind: 'damage',
-            attackerId: 'monster',
-            targetId: we.playerId,
-            amount: round3(ev.damage),
-            isCrit: false,
-            blocked: false,
-            killed: ev.killed,
-            isDot: true,
-            element: ev.label,
-            x: pos.x,
-            y: pos.y,
-            z: pos.z,
-          });
-        } else if (ev.type === 'playerDied') {
-          out.push({ kind: 'playerDied', playerId: we.playerId, x: round3(ev.x), y: round3(ev.y), z: round3(ev.z) });
-        } else if (ev.type === 'playerRespawned') {
-          out.push({
-            kind: 'playerRespawned',
-            playerId: we.playerId,
-            x: round3(ev.x),
-            y: round3(ev.y),
-            z: round3(ev.z),
-            yaw: round3(ev.yaw),
-          });
+        switch (ev.type) {
+          case 'attackSlash':
+            out.push({
+              kind: 'attackSlash',
+              playerId: we.playerId,
+              attackIndex: ev.attackIndex,
+              x: round3(ev.x),
+              y: round3(ev.y),
+              z: round3(ev.z),
+              yaw: round3(ev.yaw),
+              range: ev.range,
+              arc: ev.arc,
+              reaction: ev.reaction,
+            });
+            break;
+          case 'attackHit':
+            // Hits on players are reported by the victim's own events once they really land.
+            if (this.players.has(ev.hit.targetId)) break;
+            out.push({
+              kind: 'damage',
+              attackerId: ev.hit.attackerId,
+              targetId: ev.hit.targetId,
+              amount: round3(we.damageResult?.damage ?? ev.hit.damage),
+              isCrit: ev.hit.isCrit,
+              blocked: ev.hit.blocked,
+              killed: we.damageResult?.killed ?? false,
+              isDot: false,
+              ...this.positionOfEntity(ev.hit.targetId),
+            });
+            break;
+          case 'playerHit':
+          case 'playerBlocked':
+          case 'playerDot': {
+            const attackerId = ev.attackerId ?? 'monster';
+            this.pvp.noteHit(attackerId, we.playerId);
+            out.push({
+              kind: 'damage',
+              attackerId,
+              targetId: we.playerId,
+              amount: ev.type === 'playerBlocked' ? 0 : round3(ev.damage),
+              isCrit: ev.type === 'playerHit' && (ev.isCrit ?? false),
+              blocked: ev.type === 'playerBlocked',
+              killed: ev.type !== 'playerBlocked' && ev.killed,
+              isDot: ev.type === 'playerDot',
+              element: ev.type === 'playerDot' ? ev.label : ev.element,
+              ...this.positionOfEntity(we.playerId),
+            });
+            break;
+          }
+          case 'playerDefeated':
+            this.pvp.knockOut(we.playerId, 'defeated');
+            break;
+          case 'playerDied':
+            out.push({ kind: 'playerDied', playerId: we.playerId, x: round3(ev.x), y: round3(ev.y), z: round3(ev.z) });
+            this.onPlayerDied(we.playerId, { x: round3(ev.x), y: round3(ev.y), z: round3(ev.z) }, ev.killerId);
+            break;
+          case 'playerRespawned':
+            out.push({
+              kind: 'playerRespawned',
+              playerId: we.playerId,
+              x: round3(ev.x),
+              y: round3(ev.y),
+              z: round3(ev.z),
+              yaw: round3(ev.yaw),
+            });
+            break;
         }
       } else if (we.kind === 'spell') {
         const ev = we.event;
         if (ev.type === 'spellHit') {
-          const pos = this.positionOfEntity(ev.targetId);
+          if (this.players.has(ev.targetId)) continue;
           out.push({
             kind: 'damage',
             attackerId: ev.attackerId,
@@ -827,9 +945,7 @@ export class GameServer {
             killed: we.damageResult?.killed ?? false,
             isDot: ev.mode === 'burn' || ev.mode === 'stream_tick',
             element: ev.element,
-            x: pos.x,
-            y: pos.y,
-            z: pos.z,
+            ...this.positionOfEntity(ev.targetId),
           });
         } else if (ev.type === 'spellProjectileImpact') {
           out.push({
@@ -846,6 +962,7 @@ export class GameServer {
       } else if (we.kind === 'monster') {
         const ev = we.event;
         if (ev.type === 'monsterKilled') {
+          const killer = ev.killerId ? this.players.get(ev.killerId) : undefined;
           out.push({
             kind: 'monsterKilled',
             monsterId: ev.monsterId,
@@ -856,24 +973,10 @@ export class GameServer {
             z: round3(ev.z),
             killerId: ev.killerId,
             exp: ev.exp,
-            loot: ev.loot,
+            // Stored players get their share through `lootGained`; guests keep the roll client-side.
+            loot: killer && !killer.owner ? ev.loot : [],
           });
-          // Server-authoritative EXP grant to killerId
-          if (ev.killerId && ev.exp > 0) {
-            const killer = this.world.getPlayer(ev.killerId);
-            if (killer) {
-              const reward = Math.max(1, Math.floor(ev.exp * expLevelModifier(killer.progress.level, ev.level)));
-              const res = killer.gainExperience(reward);
-              out.push({
-                kind: 'expGained',
-                playerId: killer.id,
-                amount: reward,
-                level: killer.progress.level,
-                exp: killer.progress.exp,
-                gainedLevels: res.gainedLevels,
-              });
-            }
-          }
+          this.rewardKill(ev, out);
         } else if (ev.type === 'monsterSlashFx') {
           out.push({
             kind: 'monsterSlash',
@@ -890,80 +993,72 @@ export class GameServer {
     }
   }
 
-  // --------------------------------------------------------------------------- serialization & broadcast
-
-  private serializePlayer(p: PlayerSim, name: string): PlayerSnapshot {
-    return {
-      id: p.id,
-      name,
-      x: round2(p.x),
-      y: round2(p.y),
-      z: round2(p.z),
-      yaw: round2(p.yaw),
-      hp: round2(p.vitals.hp),
-      maxHp: p.vitals.maxHp,
-      mp: round2(p.caster.mana),
-      maxMp: p.caster.maxMana,
-      stamina: round2(p.stamina),
-      level: p.progress.level,
-      exp: p.progress.exp,
-      alive: p.alive,
-      action: p.currentAction,
-      attackIdx: p.attackIdx,
-      castingSlot: p.caster.castingSlot,
-      castProgress: round2(p.caster.castProgress),
-    };
+  private onPlayerDied(playerId: string, at: { x: number; y: number; z: number }, killerId: string | undefined): void {
+    this.pvp.knockOut(playerId, 'defeated');
+    const entry = this.players.get(playerId);
+    if (!entry) return;
+    const killer = killerId ? this.players.get(killerId) : undefined;
+    this.inventory.dropOnDeath(entry, at, killer ? { killerPlayer: killer.owner?.characterId ?? killer.name } : { killer: killerId ?? 'unknown' });
+    this.save(entry);
   }
 
-  private serializeMonster(m: MonsterState): MonsterSnapshot {
-    return {
-      id: m.id,
-      defId: m.def.id,
-      level: m.level,
-      x: round2(m.x),
-      y: round2(m.y),
-      z: round2(m.z),
-      yaw: round2(m.yaw),
-      hp: round2(m.vitals.hp),
-      maxHp: m.vitals.maxHp,
-      alive: m.alive,
-      aiState: m.aiState,
-      aggro: m.aggro,
-      split: m.split,
-      summoned: m.summoned,
-    };
+  /** EXP and loot go to everyone who dealt damage, pooled per party. */
+  private rewardKill(
+    kill: {
+      readonly x: number;
+      readonly z: number;
+      readonly level: number;
+      readonly exp: number;
+      readonly loot: readonly LootRoll[];
+      readonly def: { readonly id: string };
+      readonly contributions: readonly (readonly [string, number])[];
+    },
+    out: ServerGameEvent[],
+  ): void {
+    // Whoever hit the monster has earned a share, even dead by now; party mates must be alive and near.
+    const eligible = (attackerId: string): string[] =>
+      this.parties.membersOf(attackerId).filter((id) => {
+        const p = this.players.get(id)?.sim;
+        return p !== undefined && (id === attackerId || (p.alive && Math.hypot(p.x - kill.x, p.z - kill.z) <= this.config.partyShareRadius));
+      });
+    const shares = splitKill(kill.contributions, eligible);
+
+    if (kill.exp > 0) {
+      for (const { playerId, fraction } of shares) {
+        const entry = this.players.get(playerId)!;
+        const { sim } = entry;
+        const reward = Math.max(1, Math.floor(kill.exp * fraction * expLevelModifier(sim.progress.level, kill.level)));
+        const res = sim.gainExperience(reward);
+        out.push({ kind: 'expGained', playerId, amount: reward, level: sim.progress.level, exp: sim.progress.exp, gainedLevels: res.gainedLevels });
+        if (res.gainedLevels > 0) this.save(entry);
+      }
+    }
+
+    const looted = new Map<string, LootRoll[]>();
+    for (const roll of kill.loot) {
+      const winner = pickLooter(shares, Math.random());
+      if (!winner) break;
+      const list = looted.get(winner);
+      if (list) list.push(roll);
+      else looted.set(winner, [roll]);
+    }
+    for (const [playerId, loot] of looted) {
+      this.inventory.grantLoot(this.players.get(playerId)!, loot, 'monster', { monster: kill.def.id, level: kill.level });
+    }
   }
 
-  private collectProjectiles(): ProjectileSnapshot[] {
-    const out: ProjectileSnapshot[] = [];
-    for (const p of this.world.spells.projectiles) {
-      out.push({
-        id: p.id,
-        owner: 'spell',
-        ownerId: p.casterId,
-        kind: p.spell.id,
-        element: p.spell.element,
-        x: round2(p.state.x),
-        y: round2(p.state.y ?? 0),
-        z: round2(p.state.z),
-      });
-    }
-    for (const p of this.world.monsters.projectiles) {
-      out.push({
-        id: p.id,
-        owner: 'monster',
-        ownerId: p.monsterId,
-        kind: p.skill.id,
-        element: p.skill.element,
-        x: round2(p.x),
-        y: round2(p.y),
-        z: round2(p.z),
-      });
-    }
-    return out;
+  // --------------------------------------------------------------------------- sending
+
+  send(playerId: string, event: ServerPlayerEvent): void {
+    if (!this.sessionByPlayerId.has(playerId)) return;
+    const list = this.outbox.get(playerId);
+    if (list) list.push(event);
+    else this.outbox.set(playerId, [event]);
   }
 
   private broadcastEvents(events: readonly ServerGameEvent[]): void {
+    const perPlayer = new Map(this.outbox);
+    this.outbox.clear();
     if (this.sessionByPlayerId.size === 0) return;
 
     // Rebuild live player position grid for spatial event filtering
@@ -973,7 +1068,6 @@ export class GameServer {
       if (p) this.livePlayerPosGrid.insert({ id: pid, x: p.x, z: p.z });
     }
 
-    const perPlayer = new Map<string, ServerGameEvent[]>();
     const pushFor = (pid: string, ev: ServerGameEvent) => {
       if (!this.sessionByPlayerId.has(pid)) return;
       let list = perPlayer.get(pid);
@@ -983,8 +1077,19 @@ export class GameServer {
       }
       list.push(ev);
     };
-
     const radius = this.config.interestRadius;
+    /** Everyone near the event, plus the people it is about wherever they are. */
+    const pushNear = (ev: ServerGameEvent & { readonly x: number; readonly z: number }, ...involved: (string | null)[]) => {
+      const sent = new Set<string>();
+      for (const p of this.livePlayerPosGrid.queryRadius(ev.x, ev.z, radius)) {
+        sent.add(p.id);
+        pushFor(p.id, ev);
+      }
+      for (const id of involved) {
+        if (id && !sent.has(id)) pushFor(id, ev);
+      }
+    };
+
     for (const ev of events) {
       switch (ev.kind) {
         case 'expGained':
@@ -992,423 +1097,36 @@ export class GameServer {
           break;
         case 'playerLeft':
           for (const [pid, session] of this.sessionByPlayerId) {
-            if (session.knownPlayerIds.delete(ev.playerId)) {
-              pushFor(pid, ev);
-            }
+            if (session.view.knownPlayerIds.delete(ev.playerId)) pushFor(pid, ev);
           }
           break;
-        case 'playerJoined': {
-          const nearby = this.livePlayerPosGrid.queryRadius(ev.x, ev.z, radius);
-          for (const p of nearby) {
-            const s = this.sessionByPlayerId.get(p.id);
-            if (s) s.knownPlayerIds.add(ev.playerId);
-            pushFor(p.id, ev);
-          }
-          break;
-        }
-        case 'damage': {
-          const sent = new Set<string>();
+        case 'playerJoined':
           for (const p of this.livePlayerPosGrid.queryRadius(ev.x, ev.z, radius)) {
-            sent.add(p.id);
+            this.sessionByPlayerId.get(p.id)?.view.knownPlayerIds.add(ev.playerId);
             pushFor(p.id, ev);
           }
-          if (!sent.has(ev.attackerId)) pushFor(ev.attackerId, ev);
-          if (!sent.has(ev.targetId)) pushFor(ev.targetId, ev);
           break;
-        }
-        case 'monsterKilled': {
-          const sent = new Set<string>();
-          for (const p of this.livePlayerPosGrid.queryRadius(ev.x, ev.z, radius)) {
-            sent.add(p.id);
-            pushFor(p.id, ev);
-          }
-          if (ev.killerId && !sent.has(ev.killerId)) pushFor(ev.killerId, ev);
+        case 'damage':
+          pushNear(ev, ev.attackerId, ev.targetId);
           break;
-        }
+        case 'monsterKilled':
+          pushNear(ev, ev.killerId);
+          break;
         case 'playerDied':
-        case 'playerRespawned': {
-          const sent = new Set<string>();
-          for (const p of this.livePlayerPosGrid.queryRadius(ev.x, ev.z, radius)) {
-            sent.add(p.id);
-            pushFor(p.id, ev);
-          }
-          if (!sent.has(ev.playerId)) pushFor(ev.playerId, ev);
+        case 'playerRespawned':
+          pushNear(ev, ev.playerId);
           break;
-        }
         case 'attackSlash':
         case 'spellImpact':
-        case 'monsterSlash': {
-          for (const p of this.livePlayerPosGrid.queryRadius(ev.x, ev.z, radius)) {
-            pushFor(p.id, ev);
-          }
-          break;
-        }
-        case 'joined':
-        case 'error':
+        case 'monsterSlash':
+          pushNear(ev);
           break;
       }
     }
 
     for (const [pid, evs] of perPlayer) {
       const session = this.sessionByPlayerId.get(pid);
-      if (!session || evs.length === 0) continue;
-      const msg: EventMessage = {
-        v: PROTOCOL_VERSION,
-        type: 'event',
-        tick: this.world.tick,
-        events: evs,
-      };
-      this.sendToSession(session, msg);
-    }
-  }
-
-  private broadcastSnapshots(): void {
-    if (this.sessionByPlayerId.size === 0) return;
-
-    const snapSeq = ++this.snapshotSeq;
-    const nextPrevPlayers = new Map<string, PlayerSnapshot>();
-    const nextPrevMonsters = new Map<string, MonsterSnapshot>();
-    const nextPrevProjectiles = new Map<string, ProjectileSnapshot>();
-
-    // Build per-entity snapshots and pre-serialize shared position-only deltas ONCE per frame (O(N)).
-    this.playerGrid.clear();
-    for (const [pid, session] of this.sessionByPlayerId) {
-      const p = this.world.getPlayer(pid);
-      if (!p) continue;
-      const snap = this.serializePlayer(p, session.name);
-      nextPrevPlayers.set(pid, snap);
-      const prev = this.prevFramePlayers.get(pid);
-      const posDeltaJson = prev
-        ? buildPosDeltaJson(pid, snap.x, snap.y, snap.z, snap.yaw, prev.x, prev.y, prev.z, prev.yaw)
-        : null;
-      this.playerGrid.insert({
-        id: pid,
-        bucket: entityBucket(pid),
-        snap,
-        x: snap.x,
-        z: snap.z,
-        fullJson: null,
-        posDeltaJson,
-      });
-    }
-
-    this.monsterGrid.clear();
-    for (const m of this.world.monsters.monsters) {
-      const snap = this.serializeMonster(m);
-      nextPrevMonsters.set(m.id, snap);
-      const prev = this.prevFrameMonsters.get(m.id);
-      const posDeltaJson = prev
-        ? buildPosDeltaJson(m.id, snap.x, snap.y, snap.z, snap.yaw, prev.x, prev.y, prev.z, prev.yaw)
-        : null;
-      this.monsterGrid.insert({
-        id: m.id,
-        bucket: entityBucket(m.id),
-        snap,
-        x: snap.x,
-        z: snap.z,
-        fullJson: null,
-        posDeltaJson,
-      });
-    }
-
-    this.projectileGrid.clear();
-    for (const proj of this.collectProjectiles()) {
-      nextPrevProjectiles.set(proj.id, proj);
-      const prev = this.prevFrameProjectiles.get(proj.id);
-      const posDeltaJson = prev
-        ? buildPosDeltaJson(proj.id, proj.x, proj.y, proj.z, null, prev.x, prev.y, prev.z, null)
-        : null;
-      this.projectileGrid.insert({
-        id: proj.id,
-        bucket: entityBucket(proj.id),
-        snap: proj,
-        x: proj.x,
-        z: proj.z,
-        fullJson: null,
-        posDeltaJson,
-      });
-    }
-
-    this.prevFramePlayers = nextPrevPlayers;
-    this.prevFrameMonsters = nextPrevMonsters;
-    this.prevFrameProjectiles = nextPrevProjectiles;
-
-    const radius = this.config.interestRadius;
-    const nearR2 = this.config.snapshotNearRadius * this.config.snapshotNearRadius;
-    const midR2 = this.config.snapshotMidRadius * this.config.snapshotMidRadius;
-    const serverTime = round3(this.world.now);
-    const framePrefix = `{"v":${PROTOCOL_VERSION},"type":"snapshot","tick":${this.world.tick},"serverTime":${serverTime},`;
-
-    const isTierDue = (d2: number, bucket: number): boolean => {
-      if (d2 <= nearR2) return true;
-      if (d2 <= midR2) return ((snapSeq + bucket) & 1) === 0;
-      return ((snapSeq + bucket) & 3) === 0;
-    };
-
-    for (const [pid, session] of this.sessionByPlayerId) {
-      const self = this.world.getPlayer(pid);
-      if (!self) continue;
-      const sx = self.x;
-      const sz = self.z;
-
-      const nearbyPlayers = this.playerGrid.queryRadius(sx, sz, radius);
-      const nearbyMonsters = this.monsterGrid.queryRadius(sx, sz, radius);
-      const nearbyProjectiles = this.projectileGrid.queryRadius(sx, sz, radius);
-
-      // Update knownPlayerIds for `playerLeft` event scoping
-      session.knownPlayerIds.clear();
-      session.knownPlayerIds.add(pid);
-
-      // --- 1. Self state (full on first snapshot, exact delta thereafter) ---
-      const curSelfState = self.exportState();
-      let selfPart = '';
-      if (!session.lastSelfState) {
-        selfPart = `,"selfState":${JSON.stringify(curSelfState)}`;
-        if (!session.sentSelfName) {
-          selfPart += `,"selfName":${JSON.stringify(session.name)}`;
-          session.sentSelfName = true;
-        }
-      } else {
-        const selfDelta = diffSelfState(session.lastSelfState, curSelfState);
-        if (selfDelta) {
-          selfPart = `,"selfStateDelta":${JSON.stringify(selfDelta)}`;
-        }
-      }
-      session.lastSelfState = curSelfState;
-
-      // --- 2. Remote players (static fields on enter/change, delta-only, distance-tiered) ---
-      const playerJsonParts: string[] = [];
-      const visitedPlayers = new Set<string>();
-      for (let i = 0; i < nearbyPlayers.length; i++) {
-        const fp = nearbyPlayers[i];
-        if (fp.id === pid) continue; // self comes from selfState + selfName
-        session.knownPlayerIds.add(fp.id);
-        visitedPlayers.add(fp.id);
-        const s = fp.snap;
-        const prev = session.seenPlayers.get(fp.id);
-        if (!prev) {
-          if (fp.fullJson === null) fp.fullJson = JSON.stringify(s);
-          playerJsonParts.push(fp.fullJson);
-          session.seenPlayers.set(fp.id, {
-            name: s.name,
-            x: s.x,
-            y: s.y,
-            z: s.z,
-            yaw: s.yaw,
-            hp: s.hp,
-            maxHp: s.maxHp,
-            level: s.level,
-            alive: s.alive,
-            action: s.action,
-            attackIdx: s.attackIdx,
-            castingSlot: s.castingSlot,
-            castProgress: s.castProgress,
-            lastSnapSeq: snapSeq,
-          });
-          continue;
-        }
-
-        const stateChanged =
-          s.hp !== prev.hp ||
-          s.maxHp !== prev.maxHp ||
-          s.alive !== prev.alive ||
-          s.action !== prev.action ||
-          s.attackIdx !== prev.attackIdx ||
-          s.castingSlot !== prev.castingSlot ||
-          s.castProgress !== prev.castProgress ||
-          s.level !== prev.level ||
-          s.name !== prev.name;
-        const posChanged = s.x !== prev.x || s.y !== prev.y || s.z !== prev.z || s.yaw !== prev.yaw;
-        if (!stateChanged && !posChanged) continue;
-
-        const dx = s.x - sx;
-        const dz = s.z - sz;
-        const d2 = dx * dx + dz * dz;
-        if (!stateChanged && !isTierDue(d2, fp.bucket)) continue;
-
-        if (!stateChanged && prev.lastSnapSeq === snapSeq - 1 && fp.posDeltaJson !== null) {
-          playerJsonParts.push(fp.posDeltaJson);
-        } else {
-          let parts = '';
-          if (s.name !== prev.name) parts += `,"name":${JSON.stringify(s.name)}`;
-          if (s.x !== prev.x) parts += `,"x":${s.x}`;
-          if (s.y !== prev.y) parts += `,"y":${s.y}`;
-          if (s.z !== prev.z) parts += `,"z":${s.z}`;
-          if (s.yaw !== prev.yaw) parts += `,"yaw":${s.yaw}`;
-          if (s.hp !== prev.hp) parts += `,"hp":${s.hp}`;
-          if (s.maxHp !== prev.maxHp) parts += `,"maxHp":${s.maxHp}`;
-          if (s.level !== prev.level) parts += `,"level":${s.level}`;
-          if (s.alive !== prev.alive) parts += `,"alive":${s.alive}`;
-          if (s.action !== prev.action) parts += `,"action":${JSON.stringify(s.action)}`;
-          if (s.attackIdx !== prev.attackIdx) parts += `,"attackIdx":${s.attackIdx}`;
-          if (s.castingSlot !== prev.castingSlot) parts += `,"castingSlot":${s.castingSlot}`;
-          if (s.castProgress !== prev.castProgress) parts += `,"castProgress":${s.castProgress}`;
-          if (parts.length > 0) playerJsonParts.push(`{"id":${JSON.stringify(fp.id)}${parts}}`);
-        }
-
-        prev.name = s.name;
-        prev.x = s.x;
-        prev.y = s.y;
-        prev.z = s.z;
-        prev.yaw = s.yaw;
-        prev.hp = s.hp;
-        prev.maxHp = s.maxHp;
-        prev.level = s.level;
-        prev.alive = s.alive;
-        prev.action = s.action;
-        prev.attackIdx = s.attackIdx;
-        prev.castingSlot = s.castingSlot;
-        prev.castProgress = s.castProgress;
-        prev.lastSnapSeq = snapSeq;
-      }
-
-      const removedPlayers: string[] = [];
-      for (const seenId of session.seenPlayers.keys()) {
-        if (!visitedPlayers.has(seenId)) {
-          session.seenPlayers.delete(seenId);
-          removedPlayers.push(seenId);
-        }
-      }
-
-      // --- 3. Monsters (static defId/level/maxHp/split/summoned on enter, delta-only, distance-tiered) ---
-      const monsterJsonParts: string[] = [];
-      const visitedMonsters = new Set<string>();
-      for (let i = 0; i < nearbyMonsters.length; i++) {
-        const fm = nearbyMonsters[i];
-        visitedMonsters.add(fm.id);
-        const s = fm.snap;
-        const prev = session.seenMonsters.get(fm.id);
-        if (!prev) {
-          if (fm.fullJson === null) fm.fullJson = JSON.stringify(s);
-          monsterJsonParts.push(fm.fullJson);
-          session.seenMonsters.set(fm.id, {
-            x: s.x,
-            y: s.y,
-            z: s.z,
-            yaw: s.yaw,
-            hp: s.hp,
-            maxHp: s.maxHp,
-            level: s.level,
-            alive: s.alive,
-            aiState: s.aiState,
-            aggro: s.aggro,
-            lastSnapSeq: snapSeq,
-          });
-          continue;
-        }
-
-        const stateChanged =
-          s.hp !== prev.hp ||
-          s.maxHp !== prev.maxHp ||
-          s.alive !== prev.alive ||
-          s.aiState !== prev.aiState ||
-          s.aggro !== prev.aggro ||
-          s.level !== prev.level;
-        const posChanged = s.x !== prev.x || s.y !== prev.y || s.z !== prev.z || s.yaw !== prev.yaw;
-        if (!stateChanged && !posChanged) continue;
-
-        const dx = s.x - sx;
-        const dz = s.z - sz;
-        const d2 = dx * dx + dz * dz;
-        if (!stateChanged && !isTierDue(d2, fm.bucket)) continue;
-
-        if (!stateChanged && prev.lastSnapSeq === snapSeq - 1 && fm.posDeltaJson !== null) {
-          monsterJsonParts.push(fm.posDeltaJson);
-        } else {
-          let parts = '';
-          if (s.x !== prev.x) parts += `,"x":${s.x}`;
-          if (s.y !== prev.y) parts += `,"y":${s.y}`;
-          if (s.z !== prev.z) parts += `,"z":${s.z}`;
-          if (s.yaw !== prev.yaw) parts += `,"yaw":${s.yaw}`;
-          if (s.hp !== prev.hp) parts += `,"hp":${s.hp}`;
-          if (s.maxHp !== prev.maxHp) parts += `,"maxHp":${s.maxHp}`;
-          if (s.level !== prev.level) parts += `,"level":${s.level}`;
-          if (s.alive !== prev.alive) parts += `,"alive":${s.alive}`;
-          if (s.aiState !== prev.aiState) parts += `,"aiState":${JSON.stringify(s.aiState)}`;
-          if (s.aggro !== prev.aggro) parts += `,"aggro":${s.aggro}`;
-          if (parts.length > 0) monsterJsonParts.push(`{"id":${JSON.stringify(fm.id)}${parts}}`);
-        }
-
-        prev.x = s.x;
-        prev.y = s.y;
-        prev.z = s.z;
-        prev.yaw = s.yaw;
-        prev.hp = s.hp;
-        prev.maxHp = s.maxHp;
-        prev.level = s.level;
-        prev.alive = s.alive;
-        prev.aiState = s.aiState;
-        prev.aggro = s.aggro;
-        prev.lastSnapSeq = snapSeq;
-      }
-
-      const removedMonsters: string[] = [];
-      for (const seenId of session.seenMonsters.keys()) {
-        if (!visitedMonsters.has(seenId)) {
-          session.seenMonsters.delete(seenId);
-          removedMonsters.push(seenId);
-        }
-      }
-
-      // --- 4. Projectiles (static owner/ownerId/kind/element on enter, {id,x,y,z} delta, distance-tiered) ---
-      const projJsonParts: string[] = [];
-      const visitedProjs = new Set<string>();
-      for (let i = 0; i < nearbyProjectiles.length; i++) {
-        const fpr = nearbyProjectiles[i];
-        visitedProjs.add(fpr.id);
-        const s = fpr.snap;
-        const prev = session.seenProjectiles.get(fpr.id);
-        if (!prev) {
-          if (fpr.fullJson === null) fpr.fullJson = JSON.stringify(s);
-          projJsonParts.push(fpr.fullJson);
-          session.seenProjectiles.set(fpr.id, { x: s.x, y: s.y, z: s.z, lastSnapSeq: snapSeq });
-          continue;
-        }
-
-        const posChanged = s.x !== prev.x || s.y !== prev.y || s.z !== prev.z;
-        if (!posChanged) continue;
-
-        const dx = s.x - sx;
-        const dz = s.z - sz;
-        const d2 = dx * dx + dz * dz;
-        if (!isTierDue(d2, fpr.bucket)) continue;
-
-        if (prev.lastSnapSeq === snapSeq - 1 && fpr.posDeltaJson !== null) {
-          projJsonParts.push(fpr.posDeltaJson);
-        } else {
-          const delta = buildPosDeltaJson(fpr.id, s.x, s.y, s.z, null, prev.x, prev.y, prev.z, null);
-          if (delta) projJsonParts.push(delta);
-        }
-
-        prev.x = s.x;
-        prev.y = s.y;
-        prev.z = s.z;
-        prev.lastSnapSeq = snapSeq;
-      }
-
-      const removedProjectiles: string[] = [];
-      for (const seenId of session.seenProjectiles.keys()) {
-        if (!visitedProjs.has(seenId)) {
-          session.seenProjectiles.delete(seenId);
-          removedProjectiles.push(seenId);
-        }
-      }
-
-      // --- 5. Assemble minimal v3 JSON frame ---
-      const inputTickLog: InputTickEntry[] = session.pendingInputTickLog.splice(0, session.pendingInputTickLog.length);
-      let payload =
-        `${framePrefix}"lastInputSeq":${session.lastInputSeq},"lastInputTicks":${session.lastInputTicks}` +
-        (inputTickLog.length > 0 ? `,"inputTickLog":${JSON.stringify(inputTickLog)}` : '') +
-        `,"selfId":${JSON.stringify(pid)}${selfPart}`;
-      if (playerJsonParts.length > 0) payload += `,"players":[${playerJsonParts.join(',')}]`;
-      if (monsterJsonParts.length > 0) payload += `,"monsters":[${monsterJsonParts.join(',')}]`;
-      if (projJsonParts.length > 0) payload += `,"projectiles":[${projJsonParts.join(',')}]`;
-      if (removedPlayers.length > 0) payload += `,"removedPlayers":${JSON.stringify(removedPlayers)}`;
-      if (removedMonsters.length > 0) payload += `,"removedMonsters":${JSON.stringify(removedMonsters)}`;
-      if (removedProjectiles.length > 0) payload += `,"removedProjectiles":${JSON.stringify(removedProjectiles)}`;
-      payload += '}';
-
-      this.sendRawToSession(session, payload);
+      if (session) this.sendToSession(session, { v: PROTOCOL_VERSION, type: 'event', tick: this.world.tick, events: evs });
     }
   }
 
@@ -1422,15 +1140,19 @@ export class GameServer {
   }
 
   private sendToSession(session: ClientSession, msg: ServerMessage): void {
-    this.sendRawToSession(session, serializeMessage(msg));
+    this.sendRaw(session, serializeMessage(msg));
   }
 
-  private sendRawToSession(session: ClientSession, payload: string): void {
-    if (session.ws.readyState !== WebSocket.OPEN) return;
+  private readonly sendRaw = (session: ClientSession, payload: string): void => {
+    const { ws } = session;
+    if (ws.readyState !== WebSocket.OPEN) return;
+    if (ws.bufferedAmount > MAX_BUFFERED_BYTES) {
+      ws.terminate();
+      return;
+    }
     const bytes = Buffer.byteLength(payload, 'utf8');
     session.bytesSent += bytes;
-    session.messagesSent++;
     this.totalBytesSent += bytes;
-    session.ws.send(payload);
-  }
+    ws.send(payload);
+  };
 }

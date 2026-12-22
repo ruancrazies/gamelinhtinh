@@ -230,7 +230,7 @@ async function main(): Promise<void> {
 
   // 1b. Snapshot restore & reconciliation parity (including delayed input & burst queue compaction)
   await test('Snapshot selfState restore + inputTickLog replay matches server bit-exact (delayed + burst inputs)', async () => {
-    assert.equal(PROTOCOL_VERSION, 3);
+    assert.equal(PROTOCOL_VERSION, 4);
     const server = new GameServer(grid, {
       host: '127.0.0.1',
       port: 0,

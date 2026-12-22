@@ -12,6 +12,7 @@
     "bot": "tsx src/server/botCli.ts",
     "qa:server": "tsx scripts/qaServerIntegration.ts",
     "qa:db": "tsx scripts/qaPersistence.ts",
+    "qa:online": "tsx scripts/qaOnlinePersistence.ts && tsx scripts/qaOnlineCombat.ts",
     "qa:load": "tsx scripts/qaServerLoad.ts --suite matrix",
     "qa:soak": "tsx scripts/qaServerLoad.ts --suite soak --bots 50 --duration 1800",
     "preview": "vite preview",
