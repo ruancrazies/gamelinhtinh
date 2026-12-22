@@ -486,7 +486,7 @@ export function validateAction(raw: unknown): ClientAction | null {
       if (raw.channel !== 'near' && raw.channel !== 'party' && raw.channel !== 'world') return null;
       if (typeof raw.text !== 'string') return null;
       // Control and invisible formatting characters would let a line impersonate system text.
-      const text = raw.text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, ' ').trim();
+      const text = raw.text.replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ').trim();
       if (text.length === 0 || text.length > PROTOCOL_LIMITS.maxChatLength) return null;
       return { kind: 'chat', channel: raw.channel, text };
     }
