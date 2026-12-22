@@ -17,6 +17,7 @@ export interface SpatialEntry<T> {
 }
 
 const CELL_OFFSET = 65536;
+const SPARE_CELLS = 4096;
 const CELL_STRIDE = 131072; // supports ±65,536 cells (±3,276 km at 50 m cells)
 
 export class SpatialGrid<T> {
@@ -43,6 +44,8 @@ export class SpatialGrid<T> {
     for (let i = 0; i < this.activeBuckets.length; i++) {
       this.activeBuckets[i].length = 0;
     }
+    // Cells are kept for reuse, but not every cell anyone ever crossed: that would grow for weeks.
+    if (this.cells.size > SPARE_CELLS + this.activeBuckets.length * 4) this.cells.clear();
     this.activeBuckets.length = 0;
     this.entryCount = 0;
   }
