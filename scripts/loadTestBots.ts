@@ -2,7 +2,7 @@
  * Standalone headless bot fleet process for two-process load & soak testing (`scripts/loadTestBots.ts`).
  *
  * Runs completely outside the server OS process. Connects `N` WebSocket clients speaking the exact
- * public `@shared/protocol` JSON messages (`join`, `input`, `leave`), drives active movement,
+ * public `@shared/protocol` messages (`join`, `input`, `leave`), drives active movement,
  * melee combat, and spells (instant orbs/bolts, stream flame, and chanted cast spell), and tracks
  * the bot process's own CPU / event-loop health so host contention is never misattributed to the server.
  */
@@ -11,11 +11,10 @@ import { WebSocket, type RawData } from 'ws';
 import type { InputFrame } from '@shared/playerSim';
 import {
   PROTOCOL_VERSION,
-  SnapshotReconstructor,
   type MonsterSnapshot,
   type PlayerSnapshot,
-  type WireSnapshotMessage,
 } from '@shared/protocol';
+import { SnapshotDecoder } from '@shared/snapshotCodec';
 
 function arg(flag: string, fallback: string): string {
   const idx = process.argv.indexOf(flag);
@@ -34,7 +33,7 @@ function round(n: number, digits = 2): number {
 interface LightBot {
   readonly index: number;
   readonly name: string;
-  readonly reconstructor: SnapshotReconstructor;
+  readonly snapshots: SnapshotDecoder;
   ws: WebSocket | null;
   playerId: string | null;
   seq: number;
@@ -210,30 +209,27 @@ async function connectAndJoinBatch(
           if (counters.measuring) counters.disconnects++;
         });
 
-        ws.on('message', (data: RawData) => {
-          const raw = typeof data === 'string' ? data : data.toString('utf8');
-          if (counters.measuring) {
-            counters.rxBytes += Buffer.byteLength(raw, 'utf8');
+        ws.on('message', (data: RawData, isBinary: boolean) => {
+          const bytes = data as Buffer;
+          if (counters.measuring) counters.rxBytes += bytes.length;
+          if (isBinary) {
+            if (counters.measuring) counters.snapshotsReceived++;
+            const full = bot.snapshots.apply(bytes);
+            bot.self = full.players.find((p) => p.id === full.selfId) ?? bot.self;
+            bot.monsters = full.monsters as MonsterSnapshot[];
+            return;
           }
           let msg: {
             type?: string;
-            selfId?: string;
-            players?: PlayerSnapshot[];
-            monsters?: MonsterSnapshot[];
             events?: Array<{ kind?: string; playerId?: string; code?: string }>;
           };
           try {
-            msg = JSON.parse(raw);
+            msg = JSON.parse(bytes.toString('utf8'));
           } catch {
             return;
           }
 
-          if (msg.type === 'snapshot') {
-            if (counters.measuring) counters.snapshotsReceived++;
-            const full = bot.reconstructor.apply(msg as unknown as WireSnapshotMessage);
-            bot.self = full.players.find((p) => p.id === full.selfId) ?? bot.self;
-            bot.monsters = full.monsters as MonsterSnapshot[];
-          } else if (msg.type === 'event' && Array.isArray(msg.events)) {
+          if (msg.type === 'event' && Array.isArray(msg.events)) {
             if (counters.measuring) counters.eventsReceived += msg.events.length;
             for (let k = 0; k < msg.events.length; k++) {
               const ev = msg.events[k];
@@ -273,7 +269,7 @@ async function main(): Promise<void> {
     bots.push({
       index: i,
       name: `load_bot_${i + 1}`,
-      reconstructor: new SnapshotReconstructor(),
+      snapshots: new SnapshotDecoder(),
       ws: null,
       playerId: null,
       seq: 0,

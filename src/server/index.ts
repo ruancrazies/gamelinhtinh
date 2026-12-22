@@ -77,6 +77,8 @@ async function main(): Promise<void> {
       defaultSpawn,
       defaultPlayerLevel: envInt('PLAYER_LEVEL', DEFAULT_SERVER_CONFIG.defaultPlayerLevel),
       shardId: process.env.SHARD_ID ?? DEFAULT_SERVER_CONFIG.shardId,
+      worldEvents: process.env.WORLD_EVENTS !== '0',
+      worldEventGapSeconds: envInt('WORLD_EVENT_GAP_SECONDS', DEFAULT_SERVER_CONFIG.worldEventGapSeconds),
       pvp: process.env.PVP !== '0',
       allowGuests: process.env.ALLOW_GUESTS ? process.env.ALLOW_GUESTS === '1' : !production,
       maxConnectionsPerIp: envInt('MAX_CONNECTIONS_PER_IP', 20),

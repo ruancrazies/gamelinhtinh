@@ -47,6 +47,12 @@ export interface ServerConfig {
   readonly monsterSpawnConfig?: Partial<MonsterSpawnConfig>;
   /** Unique ID of this process in the shard directory and in character ownership. */
   readonly shardId: string;
+  /** Territory from `data/shard_map.json` this process simulates; `*` = the whole world. */
+  readonly territory: string;
+  /** Let story NPCs travel and be ambushed (needs a database). */
+  readonly worldEvents: boolean;
+  /** Quiet time between two world events (s). */
+  readonly worldEventGapSeconds: number;
   /** Apply the zone PvP rules; false turns player-vs-player damage off everywhere. */
   readonly pvp: boolean;
   /** Allow joining by name only, with progress that is not stored. */
@@ -101,6 +107,9 @@ export const DEFAULT_SERVER_CONFIG: ServerConfig = {
   snapshotMidRadius: 85,
   simulateMonsters: true,
   shardId: 'hub',
+  territory: '*',
+  worldEvents: false,
+  worldEventGapSeconds: 600,
   pvp: false,
   allowGuests: true,
   reconnectGraceSeconds: 10,

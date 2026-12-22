@@ -11,9 +11,11 @@
 import { createServer, type IncomingMessage, type RequestListener, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
+import { isNightAt } from '@shared/dayCycle';
 import type { LootRoll } from '@shared/gameData';
 import { expLevelModifier } from '@shared/leveling';
 import { DEFAULT_MONSTER_SPAWN_CONFIG } from '@shared/monsterSim';
+import { round3 } from '@shared/numbers';
 import { mergeEdgeInputs, stripEdgeInputs, type InputFrame } from '@shared/playerSim';
 import {
   parseClientMessage,
@@ -28,10 +30,12 @@ import {
   type ServerPlayerEvent,
 } from '@shared/protocol';
 import type { HorizontalResolver } from '@shared/walkPhysics';
+import { worldTime } from '@shared/worldClock';
 import { WorldSim, type WorldSimEvent, type WorldStepOptions } from '@shared/worldSim';
 import { createServerConfig, type ServerConfig } from './config.ts';
 import { StoreError, type CharacterState, type GameStore } from './db/gameStore.ts';
-import type { PlayerEntry, ShardHost } from './host.ts';
+import type { WorldStore } from './db/worldStore.ts';
+import type { PlayerEntry } from './host.ts';
 import { clientIp, isOriginAllowed, RateLimit } from './netGuard.ts';
 import { SparseInterestGrid } from './interestGrid.ts';
 import { InventoryManager } from './inventory.ts';
@@ -39,8 +43,9 @@ import { errorText, log } from './log.ts';
 import { PersistQueue } from './persistQueue.ts';
 import { PvpManager } from './pvp.ts';
 import { pickLooter, splitKill } from './rewards.ts';
-import { round3, SnapshotBroadcaster, ViewState } from './snapshots.ts';
+import { SnapshotBroadcaster, ViewState } from './snapshots.ts';
 import { ChatManager, PartyManager } from './social.ts';
+import { WorldEventManager, type WorldEventHost } from './worldEvents.ts';
 
 interface QueuedInput {
   readonly seq: number;
@@ -118,11 +123,13 @@ const MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
 export interface GameServerDeps {
   /** Durable storage; without it everyone is a guest and nothing is kept. */
   readonly store?: GameStore | null;
+  /** Story NPCs and world events; none happen without it. */
+  readonly worldStore?: WorldStore | null;
   /** Handles plain HTTP requests on the same port (accounts, health, metrics). */
   readonly http?: RequestListener;
 }
 
-export class GameServer implements ShardHost {
+export class GameServer implements WorldEventHost {
   readonly config: ServerConfig;
   readonly world: WorldSim;
   readonly players = new Map<string, PlayerEntry>();
@@ -132,6 +139,7 @@ export class GameServer implements ShardHost {
   readonly chat: ChatManager;
   readonly pvp: PvpManager;
   readonly inventory: InventoryManager;
+  readonly worldEvents: WorldEventManager | null;
   /** Optional per-tick timing hook for load profiling (null by default). */
   onTickTiming: ((sample: TickTimingSample) => void) | null = null;
 
@@ -184,7 +192,9 @@ export class GameServer implements ShardHost {
         },
       },
     });
-    this.snapshots = new SnapshotBroadcaster(this.world, this.config);
+    const worldEvents = deps.worldStore && this.config.worldEvents ? new WorldEventManager(this, deps.worldStore, this.queue, colliders) : null;
+    this.worldEvents = worldEvents;
+    this.snapshots = new SnapshotBroadcaster(this.world, this.config, worldEvents ? () => worldEvents.snapshots() : undefined);
     this.parties = new PartyManager(this);
     this.chat = new ChatManager(this, this.parties);
     this.pvp = new PvpManager(this, this.parties);
@@ -195,6 +205,8 @@ export class GameServer implements ShardHost {
       pvpEnabled: this.config.pvp ? this.pvp.mayFight : false,
       isLethal: this.pvp.isLethal,
       hitGraceTicks: (playerId) => this.hitGraceTicks(playerId),
+      applyExternalHit: (id, damage, reaction, _dx, _dz, _knockback, _now, attackerId) => worldEvents?.hit(id, damage, reaction, attackerId) ?? null,
+      applyExternalDot: (id, damage, _now, attackerId) => worldEvents?.hit(id, damage, null, attackerId) ?? null,
     };
   }
 
@@ -258,6 +270,7 @@ export class GameServer implements ShardHost {
     if (this.tickTimer !== null) clearTimeout(this.tickTimer);
     if (this.pingTimer !== null) clearInterval(this.pingTimer);
     this.tickTimer = this.pingTimer = null;
+    this.worldEvents?.stop();
     for (const entry of [...this.players.values()]) this.removePlayer(entry);
     for (const s of this.sessions) {
       try {
@@ -284,6 +297,7 @@ export class GameServer implements ShardHost {
 
   /** Dies like a killed process: nothing is saved. Tests use it to check what a crash can lose. */
   async crash(): Promise<void> {
+    this.worldEvents?.crash();
     for (const entry of [...this.players.values()]) this.dropEntry(entry);
     await this.stop();
   }
@@ -505,6 +519,10 @@ export class GameServer implements ShardHost {
       case 'tradeCancel':
         this.inventory.cancelTrade(entry.id, 'Giao dịch bị hủy');
         return null;
+      case 'npcTalk':
+        return this.worldEvents ? this.worldEvents.talk(entry, a.npcId, a.topic) : 'Không có ai ở đây';
+      case 'ferry':
+        return 'Phà chưa chạy';
     }
   }
 
@@ -646,10 +664,12 @@ export class GameServer implements ShardHost {
           snapshotHz: this.config.snapshotHz,
           persistent: entry.owner !== null,
           pvp: this.config.pvp,
+          worldTime: round3(worldTime()),
         },
       ],
     });
     this.inventory.resend(entry);
+    this.worldEvents?.brief(entry);
   }
 
   /** Separates a connection from its character, which lingers so the player can reconnect. */
@@ -794,11 +814,14 @@ export class GameServer implements ShardHost {
 
     // 2. Advance WorldSim at exact fixedDt
     this.pvp.update();
+    this.stepOptions.night = isNightAt(worldTime());
+    this.stepOptions.extraTargets = this.worldEvents?.targets();
     const worldEvents = this.world.step(inputs, this.fixedDt, this.stepOptions);
     const t2 = hook ? performance.now() : 0;
 
     // 3. Apply server-side consequences (rewards, drops, duels) and map events
     const tickEvents: ServerGameEvent[] = this.pendingBroadcastEvents.splice(0, this.pendingBroadcastEvents.length);
+    this.stepWorldEvents(worldEvents, tickEvents);
     this.translateWorldEvents(worldEvents, tickEvents);
     this.parties.update();
     this.inventory.update();
@@ -856,8 +879,35 @@ export class GameServer implements ShardHost {
   // --------------------------------------------------------------------------- event translation
 
   private positionOfEntity(id: string): { x: number; y: number; z: number } {
-    const e = this.world.monsters.getMonster(id) ?? this.world.getPlayer(id);
+    const e = this.world.monsters.getMonster(id) ?? this.world.getPlayer(id) ?? this.worldEvents?.find(id)?.npc;
     return e ? { x: round3(e.x), y: round3(e.y), z: round3(e.z) } : { x: 0, y: 0, z: 0 };
+  }
+
+  /** Plays the live world events; their blows on players land through the same path as a monster's. */
+  private stepWorldEvents(simEvents: WorldSimEvent[], out: ServerGameEvent[]): void {
+    for (const ev of this.worldEvents?.step(this.fixedDt) ?? []) {
+      if (ev.type === 'npcSlash') {
+        const { npcId, range, arc } = ev;
+        out.push({ kind: 'npcSlash', npcId, x: round3(ev.x), y: round3(ev.y), z: round3(ev.z), yaw: round3(ev.yaw), range, arc });
+      } else if (ev.type === 'npcDamaged') {
+        out.push({
+          kind: 'damage',
+          attackerId: ev.attackerId,
+          targetId: ev.npcId,
+          amount: round3(ev.damage),
+          isCrit: false,
+          blocked: false,
+          killed: ev.killed,
+          isDot: false,
+          ...this.positionOfEntity(ev.npcId),
+        });
+      } else {
+        const target = this.world.getPlayer(ev.playerId);
+        const { damage, dirX, dirZ, blocked } = ev;
+        const hit = { damage, dirX, dirZ, knockback: 3, reaction: 'flinch', element: undefined, blocked, attackerId: ev.npcId, isCrit: false } as const;
+        if (target) this.world.hitPlayer(target, hit, this.stepOptions, simEvents);
+      }
+    }
   }
 
   private translateWorldEvents(worldEvents: readonly WorldSimEvent[], out: ServerGameEvent[]): void {
@@ -976,7 +1026,7 @@ export class GameServer implements ShardHost {
             // Stored players get their share through `lootGained`; guests keep the roll client-side.
             loot: killer && !killer.owner ? ev.loot : [],
           });
-          this.rewardKill(ev, out);
+          this.rewardKill(ev);
         } else if (ev.type === 'monsterSlashFx') {
           out.push({
             kind: 'monsterSlash',
@@ -1013,7 +1063,6 @@ export class GameServer implements ShardHost {
       readonly def: { readonly id: string };
       readonly contributions: readonly (readonly [string, number])[];
     },
-    out: ServerGameEvent[],
   ): void {
     // Whoever hit the monster has earned a share, even dead by now; party mates must be alive and near.
     const eligible = (attackerId: string): string[] =>
@@ -1026,11 +1075,7 @@ export class GameServer implements ShardHost {
     if (kill.exp > 0) {
       for (const { playerId, fraction } of shares) {
         const entry = this.players.get(playerId)!;
-        const { sim } = entry;
-        const reward = Math.max(1, Math.floor(kill.exp * fraction * expLevelModifier(sim.progress.level, kill.level)));
-        const res = sim.gainExperience(reward);
-        out.push({ kind: 'expGained', playerId, amount: reward, level: sim.progress.level, exp: sim.progress.exp, gainedLevels: res.gainedLevels });
-        if (res.gainedLevels > 0) this.save(entry);
+        this.grantExp(entry, Math.max(1, Math.floor(kill.exp * fraction * expLevelModifier(entry.sim.progress.level, kill.level))));
       }
     }
 
@@ -1054,6 +1099,13 @@ export class GameServer implements ShardHost {
     const list = this.outbox.get(playerId);
     if (list) list.push(event);
     else this.outbox.set(playerId, [event]);
+  }
+
+  grantExp(entry: PlayerEntry, amount: number): void {
+    const { sim } = entry;
+    const { gainedLevels } = sim.gainExperience(amount);
+    this.send(entry.id, { kind: 'expGained', playerId: entry.id, amount, level: sim.progress.level, exp: sim.progress.exp, gainedLevels });
+    if (gainedLevels > 0) this.save(entry);
   }
 
   private broadcastEvents(events: readonly ServerGameEvent[]): void {
@@ -1092,9 +1144,6 @@ export class GameServer implements ShardHost {
 
     for (const ev of events) {
       switch (ev.kind) {
-        case 'expGained':
-          pushFor(ev.playerId, ev);
-          break;
         case 'playerLeft':
           for (const [pid, session] of this.sessionByPlayerId) {
             if (session.view.knownPlayerIds.delete(ev.playerId)) pushFor(pid, ev);
@@ -1119,6 +1168,7 @@ export class GameServer implements ShardHost {
         case 'attackSlash':
         case 'spellImpact':
         case 'monsterSlash':
+        case 'npcSlash':
           pushNear(ev);
           break;
       }
@@ -1143,14 +1193,14 @@ export class GameServer implements ShardHost {
     this.sendRaw(session, serializeMessage(msg));
   }
 
-  private readonly sendRaw = (session: ClientSession, payload: string): void => {
+  private readonly sendRaw = (session: ClientSession, payload: string | Uint8Array): void => {
     const { ws } = session;
     if (ws.readyState !== WebSocket.OPEN) return;
     if (ws.bufferedAmount > MAX_BUFFERED_BYTES) {
       ws.terminate();
       return;
     }
-    const bytes = Buffer.byteLength(payload, 'utf8');
+    const bytes = typeof payload === 'string' ? Buffer.byteLength(payload, 'utf8') : payload.length;
     session.bytesSent += bytes;
     this.totalBytesSent += bytes;
     ws.send(payload);

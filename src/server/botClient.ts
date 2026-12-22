@@ -8,15 +8,14 @@ import {
   parseServerMessage,
   PROTOCOL_VERSION,
   serializeMessage,
-  SnapshotReconstructor,
   type ClientAction,
   type ClientMessage,
   type MonsterSnapshot,
   type PlayerSnapshot,
   type ServerGameEvent,
   type SnapshotMessage,
-  type WireSnapshotMessage,
 } from '@shared/protocol';
+import { SnapshotDecoder, type FrameSummary } from '@shared/snapshotCodec';
 
 export interface BotClientOptions {
   readonly url: string;
@@ -36,9 +35,8 @@ export class BotClient {
   tickHz = 30;
   snapshotHz = 15;
   latestSnapshot: SnapshotMessage | null = null;
-  latestWireSnapshot: WireSnapshotMessage | null = null;
   onSnapshot: ((snap: SnapshotMessage) => void) | null = null;
-  onWireSnapshot: ((wire: WireSnapshotMessage) => void) | null = null;
+  onFrame: ((frame: FrameSummary) => void) | null = null;
   readonly events: ServerGameEvent[] = [];
   snapshotCount = 0;
   bytesReceived = 0;
@@ -49,7 +47,7 @@ export class BotClient {
 
   private readonly login: BotClientOptions['login'];
   private ws: WebSocket | null = null;
-  private readonly snapshotReconstructor = new SnapshotReconstructor();
+  private snapshots = new SnapshotDecoder();
   private connectedAtMs = 0;
   private readonly emulation: { readonly rttMs: number; readonly jitterMs: number };
   private jitterRngState: number;
@@ -126,16 +124,16 @@ export class BotClient {
       ws.once('close', (code, reason) => {
         this.closed = { code, reason: reason.toString() };
       });
-      ws.on('message', (data: RawData) => {
+      ws.on('message', (data: RawData, isBinary: boolean) => {
         const delay = this.sampleDelayMs('recv');
         if (delay > 0) {
           const t = setTimeout(() => {
             this.pendingTimers.delete(t);
-            if (this.ws === ws) this.handleMessage(data);
+            if (this.ws === ws) this.handleMessage(data as Buffer, isBinary);
           }, delay);
           this.pendingTimers.add(t);
         } else {
-          this.handleMessage(data);
+          this.handleMessage(data as Buffer, isBinary);
         }
       });
     });
@@ -224,28 +222,24 @@ export class BotClient {
     }
   }
 
-  private handleMessage(data: RawData): void {
-    const raw = typeof data === 'string' ? data : data.toString('utf8');
-    this.bytesReceived += Buffer.byteLength(raw, 'utf8');
-    const parsed = parseServerMessage(raw);
-    if (!parsed.ok) return;
-    const msg = parsed.message;
-    if (msg.type === 'snapshot') {
-      this.latestWireSnapshot = msg;
-      const fullSnap = this.snapshotReconstructor.apply(msg);
-      this.latestSnapshot = fullSnap;
+  private handleMessage(data: Buffer, isBinary: boolean): void {
+    this.bytesReceived += data.length;
+    if (isBinary) {
+      this.latestSnapshot = this.snapshots.apply(data);
       this.snapshotCount++;
-      this.onWireSnapshot?.(msg);
-      this.onSnapshot?.(fullSnap);
-    } else if (msg.type === 'event') {
-      for (const ev of msg.events) {
-        this.events.push(ev);
-        if (ev.kind === 'joined') {
-          this.playerId = ev.playerId;
-          this.seed = ev.seed;
-          this.tickHz = ev.tickHz;
-          this.snapshotHz = ev.snapshotHz;
-        }
+      this.onFrame?.(this.snapshots.lastFrame!);
+      this.onSnapshot?.(this.latestSnapshot);
+      return;
+    }
+    const parsed = parseServerMessage(data.toString('utf8'));
+    if (!parsed.ok) return;
+    for (const ev of parsed.message.events) {
+      this.events.push(ev);
+      if (ev.kind === 'joined') {
+        this.playerId = ev.playerId;
+        this.seed = ev.seed;
+        this.tickHz = ev.tickHz;
+        this.snapshotHz = ev.snapshotHz;
       }
     }
   }

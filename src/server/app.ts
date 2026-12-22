@@ -4,8 +4,10 @@ import { createServerConfig, type ServerConfig } from './config.ts';
 import { openDb, type Db } from './db/db.ts';
 import { GameStore } from './db/gameStore.ts';
 import { migrate } from './db/migrate.ts';
+import { WorldStore } from './db/worldStore.ts';
+import { startDirector } from './director.ts';
 import { GameServer } from './gameServer.ts';
-import { createHttpApi } from './httpApi.ts';
+import { createHttpApi, type Route } from './httpApi.ts';
 import { errorText, log } from './log.ts';
 import { renderMetrics } from './metrics.ts';
 
@@ -36,11 +38,20 @@ export async function startApp(opts: AppOptions): Promise<App> {
       if (applied.length > 0) log('info', 'migrations applied', { applied });
       await store.maintenance();
     }
+    const worldStore = db && store && config.worldEvents ? new WorldStore(db, store) : null;
+    await worldStore?.seed();
+    const routes: Record<string, Route> = {
+      'GET /api/world/history': async ({ query }) => ({
+        events: (await worldStore?.history(Math.min(100, Math.max(1, Math.floor(Number(query.get('limit'))) || 30)))) ?? [],
+      }),
+    };
     const server: GameServer = new GameServer(opts.colliders, config, {
       store,
-      http: createHttpApi({ config, store, healthy: () => server.healthy, metrics: () => renderMetrics(server) }),
+      worldStore,
+      http: createHttpApi({ config, store, routes, healthy: () => server.healthy, metrics: () => renderMetrics(server) }),
     });
     const { host, port } = await server.start();
+    const stopDirector = worldStore ? startDirector(worldStore, { gapSeconds: config.worldEventGapSeconds }) : null;
     const maintenance = setInterval(() => {
       store?.maintenance().catch((err: unknown) => log('error', 'maintenance failed', { error: errorText(err) }));
     }, MAINTENANCE_MS);
@@ -51,6 +62,7 @@ export async function startApp(opts: AppOptions): Promise<App> {
       port,
       stop: async () => {
         clearInterval(maintenance);
+        await stopDirector?.();
         await server.stop();
         await db?.close();
       },

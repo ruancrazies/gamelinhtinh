@@ -14,6 +14,7 @@ export function renderMetrics(server: GameServer): string {
     ['game_players_max', 'gauge', 'Hard player limit', server.config.maxPlayers],
     ['game_monsters', 'gauge', 'Living monsters', m.activeMonsters],
     ['game_sacks', 'gauge', 'Item sacks lying on the ground', server.inventory.sackCount],
+    ['game_world_events', 'gauge', 'World events played in detail here', server.worldEvents?.liveCount ?? 0],
     ['game_sent_bytes_total', 'counter', 'Bytes sent to clients', m.totalBytesSent],
     ['game_db_queue_depth', 'gauge', 'Database writes waiting or running', server.queue.depth],
     ['game_db_write_ms', 'gauge', 'Duration of the last database write', server.queue.lastLatencyMs],
