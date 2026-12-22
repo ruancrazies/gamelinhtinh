@@ -15,7 +15,7 @@ const MAX_BODY_BYTES = 4096;
 const USERNAME = /^[a-zA-Z0-9_.-]{3,32}$/;
 const CHARACTER_NAME = /^[\p{L}\p{M}\p{N} _'-]{2,24}$/u;
 
-class HttpError extends Error {
+export class HttpError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,

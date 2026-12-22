@@ -330,6 +330,24 @@ export class GameStore {
     });
   }
 
+  /**
+   * Final save + hand-over to another shard. From here on nobody owns the character until `toShard` claims it.
+   * Repeating it with the same `transferId` changes nothing.
+   */
+  async beginTransfer(owner: Ownership, transferId: string, toShard: string, s: CharacterState): Promise<void> {
+    await this.db.tx(async (q) => {
+      const cur = await q.query<{ epoch: string | number; transfer_id: string | null }>('select epoch, transfer_id from characters where id = $1 for update', [owner.characterId]);
+      // Already written by an earlier attempt, and perhaps even claimed by the target since.
+      if (cur.rows[0]?.transfer_id === transferId || Number(cur.rows[0]?.epoch) > owner.epoch) {
+        const sent = await q.query(`select 1 from event_log where kind = 'transfer' and subject_id = $1`, [transferId]);
+        if (sent.rows.length > 0) return;
+      }
+      await this.saveCharacter(owner, s, q);
+      await q.query('update characters set owner_shard = null, transfer_id = $2, transfer_to = $3 where id = $1', [owner.characterId, transferId, toShard]);
+      await this.log({ kind: 'transfer', shard: owner.shardId, characterId: owner.characterId, subjectId: transferId, data: { to: toShard, x: s.x, z: s.z } }, q);
+    });
+  }
+
   /** Locks the character row and proves `owner` is still current. */
   private async lockOwned(q: Queryable, owner: Ownership): Promise<void> {
     const r = await q.query('select 1 from characters where id = $1 and owner_shard = $2 and epoch = $3 for update', [owner.characterId, owner.shardId, owner.epoch]);

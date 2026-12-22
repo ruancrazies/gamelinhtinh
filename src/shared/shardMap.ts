@@ -15,6 +15,8 @@ export interface Territory {
   readonly id: string;
   readonly name: string;
   readonly areas: readonly Area[];
+  /** Where new characters appear and the dead wake up. */
+  readonly spawn: { readonly x: number; readonly z: number; readonly yaw: number };
 }
 
 export interface FerryStop {

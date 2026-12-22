@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { startApp, type App } from '../../src/server/app.ts';
 import { BotClient, type BotClientOptions } from '../../src/server/botClient.ts';
 import type { ServerConfig } from '../../src/server/config.ts';
-import { openDb } from '../../src/server/db/db.ts';
+import { openDb, type Db } from '../../src/server/db/db.ts';
 import type { PlayerEntry } from '../../src/server/host.ts';
 import { setLogSilent } from '../../src/server/log.ts';
 import type { InputFrame } from '../../src/shared/playerSim.ts';
@@ -27,8 +27,10 @@ export async function testDatabase(): Promise<{ url: string; real: boolean; clea
   return { url: real, real: true, cleanUp: () => {} };
 }
 
-export function startServer(databaseUrl: string | null, config: Partial<ServerConfig> = {}): Promise<App> {
-  return startApp({ colliders: null, databaseUrl, config: { port: 0, maxPlayers: 32, simulateMonsters: false, ...config } });
+/** `database` is a URL, or an open database shared by several shards. */
+export function startServer(database: string | Db | null, config: Partial<ServerConfig> = {}): Promise<App> {
+  const where = typeof database === 'object' && database !== null ? { databaseUrl: null, db: database } : { databaseUrl: database };
+  return startApp({ colliders: null, ...where, config: { port: 0, maxPlayers: 32, simulateMonsters: false, ...config } });
 }
 
 export interface Reply {

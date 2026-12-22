@@ -57,7 +57,7 @@ async function main(): Promise<void> {
       ? { x: spawnX, z: spawnZ, yaw: Math.PI }
       : process.env.SPAWN_OUTDOOR === '1'
         ? findOutdoorSpawn(seed)
-        : DEFAULT_SERVER_CONFIG.defaultSpawn;
+        : undefined;
 
   const production = process.env.NODE_ENV === 'production';
   const databaseUrl = process.env.DATABASE_URL ?? (production ? undefined : 'pglite:.data/dev');
@@ -77,6 +77,9 @@ async function main(): Promise<void> {
       defaultSpawn,
       defaultPlayerLevel: envInt('PLAYER_LEVEL', DEFAULT_SERVER_CONFIG.defaultPlayerLevel),
       shardId: process.env.SHARD_ID ?? DEFAULT_SERVER_CONFIG.shardId,
+      territory: process.env.TERRITORY ?? DEFAULT_SERVER_CONFIG.territory,
+      publicUrl: process.env.PUBLIC_URL || null,
+      softCap: envInt('SOFT_CAP', 0) || null,
       worldEvents: process.env.WORLD_EVENTS !== '0',
       worldEventGapSeconds: envInt('WORLD_EVENT_GAP_SECONDS', DEFAULT_SERVER_CONFIG.worldEventGapSeconds),
       pvp: process.env.PVP !== '0',
@@ -91,6 +94,7 @@ async function main(): Promise<void> {
   log('info', 'server listening', {
     url: `ws://${app.host}:${app.port}`,
     shard: config.shardId,
+    territory: config.territory,
     tickHz: config.tickHz,
     snapshotHz: config.snapshotHz,
     maxPlayers: config.maxPlayers,
@@ -113,6 +117,7 @@ async function main(): Promise<void> {
       },
     );
   };
+  void app.replaced.then(() => shutdown('replaced by a newer process'));
   process.on('SIGINT', () => shutdown('SIGINT'));
   process.on('SIGTERM', () => shutdown('SIGTERM'));
 }

@@ -29,11 +29,13 @@ import {
   type ServerMessage,
   type ServerPlayerEvent,
 } from '@shared/protocol';
+import { getWalkableSurfaceHeight } from '@shared/terrainMath';
 import type { HorizontalResolver } from '@shared/walkPhysics';
 import { worldTime } from '@shared/worldClock';
 import { WorldSim, type WorldSimEvent, type WorldStepOptions } from '@shared/worldSim';
 import { createServerConfig, type ServerConfig } from './config.ts';
 import { StoreError, type CharacterState, type GameStore } from './db/gameStore.ts';
+import type { ShardDirectory } from './db/shardDirectory.ts';
 import type { WorldStore } from './db/worldStore.ts';
 import type { PlayerEntry } from './host.ts';
 import { clientIp, isOriginAllowed, RateLimit } from './netGuard.ts';
@@ -45,6 +47,7 @@ import { PvpManager } from './pvp.ts';
 import { pickLooter, splitKill } from './rewards.ts';
 import { SnapshotBroadcaster, ViewState } from './snapshots.ts';
 import { ChatManager, PartyManager } from './social.ts';
+import { TravelManager, type Departure, type TravelHost } from './travel.ts';
 import { WorldEventManager, type WorldEventHost } from './worldEvents.ts';
 
 interface QueuedInput {
@@ -58,6 +61,8 @@ interface ClientSession {
   readonly connectedAtMs: number;
   playerId: string | null;
   joining: boolean;
+  /** The character is on its way to another shard; anything still arriving is ignored. */
+  leaving: boolean;
   joinedAtMs: number;
   view: ViewState;
   highestAcceptedSeq: number;
@@ -125,11 +130,13 @@ export interface GameServerDeps {
   readonly store?: GameStore | null;
   /** Story NPCs and world events; none happen without it. */
   readonly worldStore?: WorldStore | null;
+  /** Knows the other shards; without it nobody leaves this one. */
+  readonly directory?: ShardDirectory | null;
   /** Handles plain HTTP requests on the same port (accounts, health, metrics). */
   readonly http?: RequestListener;
 }
 
-export class GameServer implements WorldEventHost {
+export class GameServer implements WorldEventHost, TravelHost {
   readonly config: ServerConfig;
   readonly world: WorldSim;
   readonly players = new Map<string, PlayerEntry>();
@@ -140,6 +147,7 @@ export class GameServer implements WorldEventHost {
   readonly pvp: PvpManager;
   readonly inventory: InventoryManager;
   readonly worldEvents: WorldEventManager | null;
+  readonly travel: TravelManager;
   /** Optional per-tick timing hook for load profiling (null by default). */
   onTickTiming: ((sample: TickTimingSample) => void) | null = null;
 
@@ -199,6 +207,7 @@ export class GameServer implements WorldEventHost {
     this.chat = new ChatManager(this, this.parties);
     this.pvp = new PvpManager(this, this.parties);
     this.inventory = new InventoryManager(this, this.store, this.queue);
+    this.travel = new TravelManager(this, this.store, deps.directory ?? null, this.queue);
     this.stepOptions = {
       night: false,
       simulateMonsters: this.config.simulateMonsters,
@@ -344,6 +353,7 @@ export class GameServer implements WorldEventHost {
       connectedAtMs: nowMs,
       playerId: null,
       joining: false,
+      leaving: false,
       joinedAtMs: nowMs,
       view: new ViewState(),
       highestAcceptedSeq: -1,
@@ -389,7 +399,7 @@ export class GameServer implements WorldEventHost {
   private pingClients(): void {
     const nowMs = performance.now();
     for (const s of this.sessions) {
-      if (s.playerId === null && !s.joining && nowMs - s.connectedAtMs > this.config.joinTimeoutSeconds * 1000) {
+      if (s.playerId === null && !s.joining && !s.leaving && nowMs - s.connectedAtMs > this.config.joinTimeoutSeconds * 1000) {
         s.ws.close(1008, 'join_timeout');
       } else if (s.pingSentAtMs !== 0 && nowMs - s.pingSentAtMs > 30_000) {
         s.ws.terminate();
@@ -417,6 +427,7 @@ export class GameServer implements WorldEventHost {
   }
 
   private handleRawMessage(session: ClientSession, raw: string): void {
+    if (session.leaving) return;
     const parsed = parseClientMessage(raw, this.config.maxMessageBytes);
     if (!parsed.ok) {
       this.reject(session, parsed.code, parsed.error);
@@ -522,7 +533,7 @@ export class GameServer implements WorldEventHost {
       case 'npcTalk':
         return this.worldEvents ? this.worldEvents.talk(entry, a.npcId, a.topic) : 'Không có ai ở đây';
       case 'ferry':
-        return 'Phà chưa chạy';
+        return this.travel.ferry(entry);
     }
   }
 
@@ -581,7 +592,11 @@ export class GameServer implements WorldEventHost {
         return present;
       }
       if (!this.running) throw new JoinRefused('server_error', 'Máy chủ đang tắt');
-      if (this.players.size >= this.config.maxPlayers) throw new JoinRefused('server_full', 'Khu này đã đầy');
+      if (this.players.size >= this.config.maxPlayers) {
+        // Someone already on the way here has nowhere else to go.
+        const c = await store.getCharacter(accountId, characterId);
+        if (c?.transferTo !== this.config.shardId) throw new JoinRefused('server_full', 'Khu này đã đầy');
+      }
       const { character, owner } = await store.claimCharacter(accountId, characterId, this.config.shardId);
       const items = await store.listItems(characterId);
       const entry = this.addPlayer(`p_${this.nextPlayerNum++}`, character.name, { state: character, owner, accountId });
@@ -713,6 +728,28 @@ export class GameServer implements WorldEventHost {
     this.pendingBroadcastEvents.push({ kind: 'playerLeft', playerId: entry.id });
   }
 
+  inFight(entry: PlayerEntry): boolean {
+    return this.pvp.inPvp(entry.id);
+  }
+
+  extract(entry: PlayerEntry): Departure {
+    const session = this.sessionByPlayerId.get(entry.id);
+    this.sessionByPlayerId.delete(entry.id);
+    this.dropEntry(entry);
+    if (session) {
+      session.playerId = null;
+      session.leaving = true;
+    }
+    return {
+      sendTo: (url) => {
+        if (!session) return;
+        this.sendToSession(session, { v: PROTOCOL_VERSION, type: 'event', tick: this.world.tick, events: [{ kind: 'transfer', url }] });
+        session.ws.close(4002, 'transferred');
+      },
+      fail: () => session?.ws.close(1011, 'transfer_failed'),
+    };
+  }
+
   evict(entry: PlayerEntry): void {
     if (this.players.get(entry.id) !== entry) return;
     log('warn', 'character taken over by another process', { characterId: entry.owner?.characterId });
@@ -728,12 +765,13 @@ export class GameServer implements WorldEventHost {
 
   // --------------------------------------------------------------------------- saving
 
-  private stateOf(entry: PlayerEntry): CharacterState {
+  stateOf(entry: PlayerEntry): CharacterState {
     const { sim } = entry;
     const progress = { level: sim.progress.level, exp: sim.progress.exp };
     if (!sim.alive) {
       // Quitting while dead must not skip the walk back: wake up at the respawn point.
-      return { ...progress, hp: null, mp: null, x: null, y: null, z: null, yaw: 0 };
+      const { x, z, yaw } = sim.respawn;
+      return { ...progress, hp: null, mp: null, x, y: round3(getWalkableSurfaceHeight(x, z, this.config.seed)), z, yaw };
     }
     return {
       ...progress,
@@ -825,6 +863,7 @@ export class GameServer implements WorldEventHost {
     this.translateWorldEvents(worldEvents, tickEvents);
     this.parties.update();
     this.inventory.update();
+    this.travel.update();
     for (const entry of this.players.values()) {
       if (!entry.online && this.world.now >= entry.lingerUntil && !this.pvp.inPvp(entry.id)) this.removePlayer(entry);
       else if (entry.owner && this.world.now - entry.savedAt >= this.config.autosaveSeconds) this.save(entry);

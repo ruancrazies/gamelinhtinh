@@ -5,6 +5,7 @@
 import type { LootRoll } from '@shared/gameData';
 import type { ItemView } from '@shared/protocol';
 import { pvpModeAt } from '@shared/pvpRules';
+import { isInTerritory } from '@shared/shardMap';
 import { randomUUID } from 'node:crypto';
 import { StoreError, type GameStore, type GroundItem, type ItemStack } from './db/gameStore.ts';
 import { horizontalDistance, type PlayerEntry, type ShardHost } from './host.ts';
@@ -57,8 +58,8 @@ export class InventoryManager {
     private readonly queue: PersistQueue,
   ) {}
 
-  async loadSacks(bounds?: { minX: number; maxX: number; minZ: number; maxZ: number }): Promise<void> {
-    if (this.store) this.addSacks(await this.store.listGroundItems(bounds));
+  async loadSacks(): Promise<void> {
+    if (this.store) this.addSacks((await this.store.listGroundItems()).filter((i) => isInTerritory(this.host.config.territory, i.x, i.z)));
   }
 
   get sackCount(): number {

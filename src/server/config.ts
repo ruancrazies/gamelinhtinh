@@ -5,6 +5,7 @@
 import { DEFAULT_SEED } from '@shared/constants';
 import type { MonsterSpawnConfig } from '@shared/monsterSim';
 import { PROTOCOL_LIMITS } from '@shared/protocol';
+import { TERRITORIES, WHOLE_WORLD } from '@shared/shardMap';
 
 export interface ServerConfig {
   /** Bind address — defaults to `127.0.0.1`; production binds all interfaces behind the TLS proxy. */
@@ -49,6 +50,10 @@ export interface ServerConfig {
   readonly shardId: string;
   /** Territory from `data/shard_map.json` this process simulates; `*` = the whole world. */
   readonly territory: string;
+  /** Address clients reach this process at (`wss://...`); null = where it listens. */
+  readonly publicUrl: string | null;
+  /** New arrivals go to another process of the same territory beyond this many players. */
+  readonly softCap: number | null;
   /** Let story NPCs travel and be ambushed (needs a database). */
   readonly worldEvents: boolean;
   /** Quiet time between two world events (s). */
@@ -108,6 +113,8 @@ export const DEFAULT_SERVER_CONFIG: ServerConfig = {
   simulateMonsters: true,
   shardId: 'hub',
   territory: '*',
+  publicUrl: null,
+  softCap: null,
   worldEvents: false,
   worldEventGapSeconds: 600,
   pvp: false,
@@ -131,10 +138,13 @@ export const DEFAULT_SERVER_CONFIG: ServerConfig = {
 };
 
 export function createServerConfig(overrides: Partial<ServerConfig> = {}): ServerConfig {
+  const territory = overrides.territory ?? DEFAULT_SERVER_CONFIG.territory;
+  const home = TERRITORIES.find((t) => t.id === territory);
+  if (!home && territory !== WHOLE_WORLD) throw new Error(`Unknown territory "${territory}"`);
   const cfg: ServerConfig = {
     ...DEFAULT_SERVER_CONFIG,
     ...overrides,
-    defaultSpawn: overrides.defaultSpawn ?? DEFAULT_SERVER_CONFIG.defaultSpawn,
+    defaultSpawn: overrides.defaultSpawn ?? home?.spawn ?? DEFAULT_SERVER_CONFIG.defaultSpawn,
   };
   if (cfg.tickHz <= 0 || cfg.snapshotHz <= 0) {
     throw new Error('tickHz and snapshotHz must be positive');

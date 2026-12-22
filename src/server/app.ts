@@ -2,12 +2,13 @@
 import type { HorizontalResolver } from '@shared/walkPhysics';
 import { createServerConfig, type ServerConfig } from './config.ts';
 import { openDb, type Db } from './db/db.ts';
+import { ShardDirectory } from './db/shardDirectory.ts';
 import { GameStore } from './db/gameStore.ts';
 import { migrate } from './db/migrate.ts';
 import { WorldStore } from './db/worldStore.ts';
 import { startDirector } from './director.ts';
 import { GameServer } from './gameServer.ts';
-import { createHttpApi, type Route } from './httpApi.ts';
+import { characterIdFrom, createHttpApi, HttpError, type Route } from './httpApi.ts';
 import { errorText, log } from './log.ts';
 import { renderMetrics } from './metrics.ts';
 
@@ -16,6 +17,8 @@ export interface AppOptions {
   readonly config?: Partial<ServerConfig>;
   /** Null runs without accounts: guests only, nothing stored. */
   readonly databaseUrl: string | null;
+  /** An open database to use instead; it stays open afterwards. Lets tests run several shards on one PGlite. */
+  readonly db?: Db;
 }
 
 export interface App {
@@ -23,14 +26,20 @@ export interface App {
   readonly db: Db | null;
   readonly host: string;
   readonly port: number;
+  /** Resolves when a newer process has taken over this shard id. */
+  readonly replaced: Promise<void>;
   stop(): Promise<void>;
 }
 
+const HEARTBEAT_MS = 5000;
 const MAINTENANCE_MS = 6 * 60 * 60 * 1000;
 
 export async function startApp(opts: AppOptions): Promise<App> {
   const config = createServerConfig(opts.config);
-  const db = opts.databaseUrl ? await openDb(opts.databaseUrl) : null;
+  const db = opts.db ?? (opts.databaseUrl ? await openDb(opts.databaseUrl) : null);
+  const closeDb = async () => {
+    if (!opts.db) await db?.close();
+  };
   try {
     const store = db ? new GameStore(db) : null;
     if (db && store) {
@@ -40,7 +49,15 @@ export async function startApp(opts: AppOptions): Promise<App> {
     }
     const worldStore = db && store && config.worldEvents ? new WorldStore(db, store) : null;
     await worldStore?.seed();
+    const directory = db ? new ShardDirectory(db) : null;
     const routes: Record<string, Route> = {
+      // Which shard a character should connect to.
+      'POST /api/enter': async ({ account, body }) => {
+        const accountId = await account();
+        const shard = await directory!.locate(store!, accountId, characterIdFrom(await body()));
+        if (!shard) throw new HttpError(503, 'server_full', 'Mọi khu đều đang đầy hoặc bảo trì, thử lại sau');
+        return { url: shard.url, shardId: shard.id };
+      },
       'GET /api/world/history': async ({ query }) => ({
         events: (await worldStore?.history(Math.min(100, Math.max(1, Math.floor(Number(query.get('limit'))) || 30)))) ?? [],
       }),
@@ -48,9 +65,31 @@ export async function startApp(opts: AppOptions): Promise<App> {
     const server: GameServer = new GameServer(opts.colliders, config, {
       store,
       worldStore,
+      directory,
       http: createHttpApi({ config, store, routes, healthy: () => server.healthy, metrics: () => renderMetrics(server) }),
     });
     const { host, port } = await server.start();
+    let onReplaced = () => {};
+    const replaced = new Promise<void>((resolve) => {
+      onReplaced = resolve;
+    });
+    let heartbeat: ReturnType<typeof setInterval> | null = null;
+    if (directory) {
+      const url = config.publicUrl ?? `ws://${host}:${port}`;
+      const softCap = Math.min(config.maxPlayers, config.softCap ?? Math.max(1, Math.floor(config.maxPlayers * 0.7)));
+      await directory.register({ id: config.shardId, territory: config.territory, url }, { softCap, hardCap: config.maxPlayers });
+      heartbeat = setInterval(() => {
+        directory
+          .heartbeat(config.shardId, server.playerCount)
+          .then((mine) => {
+            if (mine) return;
+            log('error', 'another process runs under this shard id', { shard: config.shardId });
+            if (heartbeat) clearInterval(heartbeat);
+            onReplaced();
+          })
+          .catch((err: unknown) => log('warn', 'heartbeat failed', { error: errorText(err) }));
+      }, HEARTBEAT_MS);
+    }
     const stopDirector = worldStore ? startDirector(worldStore, { gapSeconds: config.worldEventGapSeconds }) : null;
     const maintenance = setInterval(() => {
       store?.maintenance().catch((err: unknown) => log('error', 'maintenance failed', { error: errorText(err) }));
@@ -60,15 +99,18 @@ export async function startApp(opts: AppOptions): Promise<App> {
       db,
       host,
       port,
+      replaced,
       stop: async () => {
+        if (heartbeat) clearInterval(heartbeat);
         clearInterval(maintenance);
         await stopDirector?.();
         await server.stop();
-        await db?.close();
+        await directory?.unregister(config.shardId).catch((err: unknown) => log('warn', 'could not unregister', { error: errorText(err) }));
+        await closeDb();
       },
     };
   } catch (err) {
-    await db?.close();
+    await closeDb();
     throw err;
   }
 }

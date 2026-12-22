@@ -1,8 +1,8 @@
 {
   "$comment": "Địa bàn của các shard. Điểm không thuộc vùng nào trong danh sách `areas` nằm trong địa bàn mặc định (dòng đầu tiên). Biên phía đông cắt giữa town_thao_nguyen (x 8986) và Cảng Bờ Đông (x 17702).",
   "territories": [
-    { "id": "hub", "name": "Hub City và miền Tây", "areas": [] },
-    { "id": "east", "name": "Miền Đông", "areas": [{ "minX": 12000 }] }
+    { "id": "hub", "name": "Hub City và miền Tây", "areas": [], "spawn": { "x": 0, "z": 7, "yaw": 3.14159 } },
+    { "id": "east", "name": "Miền Đông", "areas": [{ "minX": 12000 }], "spawn": { "x": 17702, "z": -55, "yaw": 1.5708 } }
   ],
   "ferries": [
     {
