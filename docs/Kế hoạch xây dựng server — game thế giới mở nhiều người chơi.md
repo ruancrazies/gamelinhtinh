@@ -14,7 +14,7 @@ Cập nhật 20/12/2026 · Dựa trên GDD (bản 20/12) và mã nguồn trong s
 | Giai đoạn 6: nhiều shard | Xong | `qa:shards -- --transfers=1000`: không mất, không nhân đôi |
 | Giai đoạn 7: vận hành | Xong phần làm được trên máy cá nhân | [Runbook](SERVER_RUNBOOK.md); đã thử nguyên bộ Compose, cập nhật, quay lui và khôi phục |
 
-**Còn lại, cần bạn làm:** thuê VPS và tên miền, đo ping thật từ các nhà mạng, điền secret cho workflow Deploy, chọn nơi chép bản sao lưu ra ngoài máy chủ, chọn kênh nhận cảnh báo, và mời tester. CI và workflow Deploy chưa chạy lần nào trên GitHub.
+**Còn lại, cần bạn làm:** thuê VPS và tên miền, đo ping thật từ các nhà mạng, điền secret cho workflow Deploy, chọn nơi chép bản sao lưu ra ngoài máy chủ, chọn kênh nhận cảnh báo, và mời tester. Workflow Deploy chưa chạy lần nào trên GitHub.
 
 **Khác với kế hoạch ban đầu:**
 
