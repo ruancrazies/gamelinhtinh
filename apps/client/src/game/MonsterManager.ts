@@ -425,62 +425,25 @@ export class MonsterManager implements CombatantSource {
     }
 
     const frozen = this.feel?.isTargetFrozen(m) ?? false;
-    const animDt = frozen ? 0 : dt;
     const st = m.simState;
-
-    if (st.aiState !== 'dead' && st.aiState !== 'knockdown' && st.aiState !== 'flinch') {
-      m.body.setLean(0);
-    }
-    if (st.aiState !== 'windup' && st.aiState !== 'recover') {
-      m.body.windup(0);
-    }
-
-    switch (st.aiState) {
-      case 'dead':
-        if (!frozen) m.body.setLean((-Math.PI / 2) * Math.min(1, st.deadTime / 0.35));
-        if (st.deadTime > 2) m.body.setOpacity(Math.max(0, 1 - (st.deadTime - 2)));
-        return;
-      case 'knockdown': {
-        const t = st.stateTime;
-        const rise = t > st.stateDuration - 0.45 ? (t - (st.stateDuration - 0.45)) / 0.45 : 0;
-        if (!frozen) m.body.setLean((-Math.PI / 2) * Math.min(1, t / 0.22) * (1 - Math.min(1, rise)));
-        return;
-      }
-      case 'flinch': {
-        const u = Math.min(1, st.stateTime / Math.max(0.01, st.stateDuration));
-        if (!frozen) m.body.setLean(-0.35 * Math.sin(Math.PI * u));
-        return;
-      }
-      case 'hidden':
-        m.body.animate(animDt, 0, 0, now);
-        return;
-      case 'windup': {
-        const u = Math.min(1, st.stateTime / Math.max(0.01, st.stateDuration));
-        if (animDt > 0) m.body.windup(u);
-        m.body.animate(animDt, m.walkPhase, 0, now);
-        if (m.telegraph) {
-          const mat = m.telegraph.material as THREE.MeshBasicMaterial;
-          mat.opacity = 0.18 + 0.32 * u;
-          this.placeTelegraph(m);
-        }
-        return;
-      }
-      case 'dash':
-        m.walkPhase += dt * 20;
-        m.body.animate(dt, m.walkPhase, 1, 0);
-        return;
-      case 'recover':
-        if (!frozen) m.body.windup(Math.max(0, 1 - st.stateTime / Math.max(0.01, st.stateDuration)) * 0.3);
-        m.body.animate(animDt, m.walkPhase, 0, now);
-        return;
-      default: {
-        if (st.moveSpeed > 0) {
-          m.walkPhase += animDt * st.moveSpeed * (4 / Math.max(0.6, Math.sqrt(m.height)));
-          m.body.animate(animDt, m.walkPhase, 1, now);
-        } else {
-          m.body.animate(animDt, m.walkPhase, 0, now);
-        }
-      }
+    const moving = !['dead', 'knockdown', 'flinch', 'hidden', 'windup', 'dash', 'recover'].includes(st.aiState) && st.moveSpeed > 0;
+    if (moving && !frozen) m.walkPhase += dt * st.moveSpeed * (4 / Math.max(0.6, Math.sqrt(m.height)));
+    if (st.aiState === 'dash') m.walkPhase += dt * 20;
+    m.body.pose({
+      state: st.aiState,
+      time: st.aiState === 'dead' ? st.deadTime : st.stateTime,
+      duration: st.stateDuration,
+      phase: m.walkPhase,
+      moving,
+      dt: frozen && st.aiState !== 'dash' ? 0 : dt,
+      now,
+      skill: st.skill?.id,
+    });
+    if (st.aiState === 'dead' && st.deadTime > 2) m.body.setOpacity(Math.max(0, 1 - (st.deadTime - 2)));
+    if (st.aiState === 'windup' && m.telegraph) {
+      const mat = m.telegraph.material as THREE.MeshBasicMaterial;
+      mat.opacity = 0.18 + 0.32 * Math.min(1, st.stateTime / Math.max(0.01, st.stateDuration));
+      this.placeTelegraph(m);
     }
   }
 

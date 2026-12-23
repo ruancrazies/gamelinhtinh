@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { BASIC_COMBO } from '@shared/combat';
 import { BOSS_TIER, MONSTERS } from '@shared/gameData';
+import type { MonsterAiState } from '@shared/monsterSim';
 import type { LootView, MonsterSnapshot, NpcAnim, NpcRole, NpcSnapshot, PlayerSnapshot, ProjectileSnapshot, ServerGameEvent } from '@shared/protocol';
 import { getSpellPresentation } from '@shared/spells';
 import type { CombatFeel } from '../game/CombatFeel';
@@ -92,7 +93,13 @@ interface RemoteMonsterView {
   lastZ: number;
   deadTime: number;
   alive: boolean;
+  state: MonsterAiState;
+  /** Seconds since `state` was first seen. */
+  stateTime: number;
 }
+
+/** How long the timed monster states last (the server does not send it); used to pace the animation. */
+const STATE_SECONDS: Partial<Record<MonsterAiState, number>> = { windup: 0.55, dash: 0.4, recover: 0.5, flinch: 0.3, knockdown: 1.4 };
 
 interface RemoteProjectileView {
   readonly id: string;
@@ -375,6 +382,8 @@ export class OnlineWorldView {
           lastZ: b.z,
           deadTime: 0,
           alive: b.alive,
+          state: b.aiState,
+          stateTime: 0,
         };
         this.remoteMonsters.set(b.id, view);
       }
@@ -395,19 +404,26 @@ export class OnlineWorldView {
 
       if (!b.alive || b.aiState === 'dead') {
         view.deadTime += dt;
-        view.body.setLean((-Math.PI / 2) * Math.min(1, view.deadTime / 0.35));
         if (view.deadTime > 2) view.body.setOpacity(Math.max(0, 1 - (view.deadTime - 2)));
       } else {
         view.deadTime = 0;
-        view.body.setLean(b.aiState === 'knockdown' ? -Math.PI / 2.2 : b.aiState === 'flinch' ? -0.28 : 0);
-        view.body.windup(b.aiState === 'windup' ? 0.65 : 0);
-        if (speed > 0.25) {
-          view.walkPhase += dt * speed * (4 / Math.max(0.6, Math.sqrt(view.body.height)));
-          view.body.animate(dt, view.walkPhase, 1, now);
-        } else {
-          view.body.animate(dt, view.walkPhase, 0, now);
-        }
+        if (speed > 0.25) view.walkPhase += dt * speed * (4 / Math.max(0.6, Math.sqrt(view.body.height)));
       }
+      const state = b.alive ? b.aiState : 'dead';
+      if (state !== view.state) {
+        view.state = state;
+        view.stateTime = 0;
+      } else view.stateTime += dt;
+      view.body.pose({
+        state,
+        time: view.stateTime,
+        duration: STATE_SECONDS[state] ?? 0,
+        phase: view.walkPhase,
+        moving: speed > 0.25,
+        dt,
+        now,
+        skill: b.skill,
+      });
 
       view.barFill.style.width = `${Math.max(0, Math.min(100, (b.hp / Math.max(1, b.maxHp)) * 100))}%`;
       view.plate.style.opacity = b.aggro ? '1' : '0.78';

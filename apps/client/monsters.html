@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Xem quái — Hub City</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #c9c9c7; overflow: hidden; font: 14px 'Segoe UI', system-ui, sans-serif; color: #222; }
+      canvas { display: block; }
+      #bar { position: fixed; left: 12px; top: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+      #bar select, #bar button { font: inherit; padding: 4px 8px; }
+      #info { position: fixed; left: 12px; bottom: 12px; white-space: pre; background: #fff9; padding: 6px 10px; }
+      body.shot #bar, body.shot #info { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="bar"></div>
+    <div id="info"></div>
+    <script type="module" src="/src/dev/monsterViewer.ts"></script>
+  </body>
+</html>

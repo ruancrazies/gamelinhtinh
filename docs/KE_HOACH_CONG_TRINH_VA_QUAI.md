@@ -112,6 +112,14 @@ Cỡ việc là so tương đối giữa các giai đoạn: S nhỏ, M vừa, L 
 
 **Đạt khi:** `qa:monsters` đạt, 82 loài còn lại trông như cũ, và **bạn duyệt ảnh 3 loài mẫu** trước khi tôi làm tiếp.
 
+**Tình trạng (23/12/2026): đã code xong, chờ duyệt ảnh 3 loài mẫu.**
+
+- Mô hình được tạc bằng code trong `apps/client/scripts/creatures/`, nung thành file GLB có xương và ảnh bề mặt bằng `npm run build:creatures`. Muốn sửa dáng thì sửa code rồi dựng lại, không sửa file GLB.
+- Cử động viết bằng code trong `apps/client/src/game/monsters/`. Trong lúc file GLB đang tải, quái tạm dùng thân kiểu cũ.
+- Khi gần: Chuột 1 lệnh vẽ, Nhện 2, Chất nhờn 3; mỗi con 4.500–5.700 tam giác. Xa hơn 35 m: 1 lệnh vẽ và dưới 1.200 tam giác.
+- Xem quái: chạy `npm run dev` rồi mở `/monsters.html`.
+- Giao thức online có thêm trường tùy chọn `skill` để quái ra đúng thế đòn khi chơi online.
+
 ### Giai đoạn 2 — Sáu loài còn lại (M)
 
 - Rương bẫy, Kobold, Bộ xương, Thây ma, Quỷ ăn xác, Gargoyle.
