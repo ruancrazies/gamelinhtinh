@@ -4,7 +4,7 @@ Tài liệu thiết kế thư viện dùng chung **18 vật liệu mặt đất 
 
 ---
 
-## 0. Kiểm kê Chính xác Số lượng Vùng (`src/shared/regions.ts`)
+## 0. Kiểm kê Chính xác Số lượng Vùng (`packages/shared/src/regions.ts`)
 
 Tổng số định nghĩa trong `REGIONS`: **22 vùng**:
 - **2 vùng tầng ngầm (chưa có bản đồ riêng):** `[3]` Vực Hoàng Hôn, `[16]` Mê Cung Đồng Hoang.

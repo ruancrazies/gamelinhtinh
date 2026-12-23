@@ -1,6 +1,6 @@
 # Phase 4A Stage 3 — Núi & cao nguyên: `[4]`, `[5]`, `[9]`, `[12]`, `[17]`, `[21]`
 
-Thay `conifer`, `snowpine`, `rock`, `spire`, `icespire`, `deadtree`, `broadleaf` low-poly bằng vân sam (thường và phủ tuyết), tảng đá, khối đá địa tầng 6 dáng, cụm tinh thể băng, cỏ và bụi cao nguyên. Gameplay, `src/shared` và vật liệu nền đất không đổi. Vị trí giữ đúng hàm băm ô `14 m` cũ.
+Thay `conifer`, `snowpine`, `rock`, `spire`, `icespire`, `deadtree`, `broadleaf` low-poly bằng vân sam (thường và phủ tuyết), tảng đá, khối đá địa tầng 6 dáng, cụm tinh thể băng, cỏ và bụi cao nguyên. Gameplay, `packages/shared/src` và vật liệu nền đất không đổi. Vị trí giữ đúng hàm băm ô `14 m` cũ.
 
 ## Tiêu chí (viết trước khi sửa và đo)
 
@@ -12,7 +12,7 @@ Thay `conifer`, `snowpine`, `rock`, `spire`, `icespire`, `deadtree`, `broadleaf`
 | Đá mỗi vùng | Đọc được chất đá riêng: `[4]` xám sắt, `[5]` phiến lam phủ tuyết, `[9]` đá vôi vàng nhạt, `[12]` xám kem, `[17]` đá tuyết + băng, `[21]` xám nâu |
 | Hồi quy | `[11]`, `[2]`, `[10]`, `[13]`, `[20]`, `[8]` không đổi hình |
 
-Góc chụp: bộ `HIGHLANDS` trong `scripts/qaForestCanopy.ts` (góc gốc của Phase 3C không còn lưu).
+Góc chụp: bộ `HIGHLANDS` trong `apps/client/scripts/qaForestCanopy.ts` (góc gốc của Phase 3C không còn lưu).
 
 ## Kết quả (2026-12-13)
 

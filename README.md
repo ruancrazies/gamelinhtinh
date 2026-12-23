@@ -2,7 +2,7 @@
 
 Môi trường 3D thế giới mở thời gian thực bằng Three.js + TypeScript cho **Hub City** và **quần đảo Aurelia** (`46.08 × 46.08 km`, `WORLD_SCALE = 7.68`, **`972.14 km²` đất liền** trải trên **7 khối lục địa/đảo tách biệt bởi biển** và 22 vùng sinh thái `[1]`–`[21]` + `[6b]`).
 
-Dự án đang trong lộ trình **xây dựng lại tầng địa hình và đồ họa từ nền** theo [`docs/REBUILD_BLUEPRINT.md`](docs/REBUILD_BLUEPRINT.md) và [`docs/KE_HOACH_DO_HOA_VA_DIA_DIEM_MOI.md`](docs/KE_HOACH_DO_HOA_VA_DIA_DIEM_MOI.md) — giữ nguyên gameplay, logic thuần TypeScript trong `src/shared/` (không phụ thuộc Three.js/DOM để dùng cho server sau này), Hub City nguyên bản tại `(0, 0)` và toàn bộ hệ thống vùng/công trình/chiến đấu.
+Dự án đang trong lộ trình **xây dựng lại tầng địa hình và đồ họa từ nền** theo [`docs/REBUILD_BLUEPRINT.md`](docs/REBUILD_BLUEPRINT.md) và [`docs/KE_HOACH_DO_HOA_VA_DIA_DIEM_MOI.md`](docs/KE_HOACH_DO_HOA_VA_DIA_DIEM_MOI.md) — giữ nguyên gameplay, logic thuần TypeScript trong `packages/shared/src/` (không phụ thuộc Three.js/DOM để dùng cho server sau này), Hub City nguyên bản tại `(0, 0)` và toàn bộ hệ thống vùng/công trình/chiến đấu.
 
 ## Khởi chạy nhanh
 
@@ -20,7 +20,7 @@ Yêu cầu một lần (Windows): [Rust](https://rustup.rs/), *Microsoft C++ Bui
 ```bash
 npm install
 npm run app:dev     # mở cửa sổ app, tự chạy Vite dev server
-npm run app:build   # đóng gói bộ cài .exe (NSIS) trong src-tauri/target/release/bundle/nsis/
+npm run app:build   # đóng gói bộ cài .exe (NSIS) trong apps/client/src-tauri/target/release/bundle/nsis/
 ```
 
 Lần build Rust đầu tiên mất vài phút. Trên Windows app yêu cầu WebView2 dùng GPU rời (`--force_high_performance_gpu`); đặt biến môi trường `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` để ghi đè.
@@ -32,7 +32,7 @@ Lần build Rust đầu tiên mất vài phút. Trên Windows app yêu cầu Web
 | `npm run dev` | Chạy Vite dev server |
 | `npm run build` | Kiểm tra TypeScript (`tsc --noEmit`) và đóng gói production (`vite build`) |
 | `npm run preview` | Xem trước bản build production |
-| `npm run build:terrain` | Bake dữ liệu địa hình **Option C** (`144` tile `8 m` + `macro` `32 m`) vào `public/data/terrain/` |
+| `npm run build:terrain` | Bake dữ liệu địa hình **Option C** (`144` tile `8 m` + `macro` `32 m`) vào `apps/client/public/data/terrain/` |
 | `npm run build:roads` | Tính lại mạng đường bộ nội khối bằng A* (`data/world_roads.json`) |
 | `npm run qa:world` | Kiểm tra sai lệch Hub (`0.0000 m`), **đi bộ nội khối (`≤ 46°`) trên từng khối đất liền**, **phủ teleport cho mọi khối đất**, tính hợp lệ của chunk và landmark |
 | `npm run qa:worldmap` | Xuất bản đồ địa hình hill-shade (đường dẫn tạm đa nền tảng), diện tích từng vùng, thống kê dốc và tỷ lệ biên giới song song trục (`±5°`) |
@@ -55,24 +55,35 @@ Lần build Rust đầu tiên mất vài phút. Trên Windows app yêu cầu Web
 ## Kiến trúc thư mục
 
 ```
-src/
-  shared/        # Logic THUẦN TypeScript (0 import three/DOM, sẵn sàng cho server):
-                 #   worldGrid (WORLD_SCALE=7.68, 46.08×46.08 km), worldShapeV2,
-                 #   worldTerrainData (8 m tiles + 32 m macro, cấm fallback macro cho gameplay),
-                 #   worldTerrain, terrainMath (Hub 0.0000 m + applySites),
-                 #   regions, worldSites, worldTowns, worldRoads, collision, combat, spells
-  client/
-    main.ts      # Khởi tạo Three.js, vòng lặp mô phỏng, HUD, tải tile địa hình quanh camera
-    scene/       # Bầu trời, ánh sáng, hậu kỳ, khí quyển (sẽ viết lại ở Pha 2)
-    world/       # Địa hình, nước, cây cối, công trình Hub, thị trấn & landmark
-    game/        # PlayerController, chiến đấu, NPC, quái vật, túi đồ
-    ui/          # WorldMapUI, MiniMap, HUD, DebugPanel
-    qa/          # shotBookmarks.ts & perfProbe.ts (độc lập nội bộ renderer)
-scripts/         # Công cụ bake địa hình, build đường, đo bản đồ, chụp shot & QA
-public/data/
-  terrain/       # Dữ liệu địa hình đã bake (manifest.json + macro 32 m + 144 tile 8 m .gz)
-docs/            # Tài liệu kiến trúc, kế hoạch, đo hiệu năng, scorecard & ảnh kiểm chứng
+apps/
+  client/            # Phần người chơi chạy: đồ họa, giao diện, app desktop
+    index.html, vite.config.ts
+    src/
+      main.ts        # Khởi tạo Three.js, vòng lặp mô phỏng, HUD, tải tile địa hình quanh camera
+      scene/ render/ # Bầu trời, ánh sáng, hậu kỳ, khí quyển
+      world/         # Địa hình, nước, cây cối, công trình Hub, thị trấn & landmark
+      game/ ui/      # PlayerController, chiến đấu, quái vật, túi đồ, bản đồ, HUD
+      net/           # Kết nối tới server
+      qa/            # shotBookmarks.ts & perfProbe.ts
+    public/          # Texture, mô hình, và dữ liệu địa hình đã bake (public/data, server cũng đọc)
+    src-tauri/       # Vỏ app desktop
+    scripts/         # Dựng texture/landmark, chụp hình, đo hiệu năng
+  server/            # Phần chạy trên máy chủ
+    src/             # Vòng lặp game, tài khoản, vật phẩm, PvP, shard; db/ là Postgres và migration
+    deploy/          # Docker Compose, Caddy, sao lưu, cập nhật, giám sát
+    Dockerfile
+    scripts/         # Đóng gói, chạy thử trên máy, kiểm tra và đo tải server
+packages/
+  shared/            # Luật game, bản đồ và giao thức mà cả hai bên cùng dùng
+    src/             # Logic THUẦN TypeScript: không three, không DOM, không node:
+    scripts/         # Bake địa hình, nhập dữ liệu game, kiểm tra luật và bản đồ
+data/                # Dữ liệu game (JSON)
+docs/                # Tài liệu kiến trúc, kế hoạch, đo hiệu năng & ảnh kiểm chứng
 ```
+
+- **Chạy mọi lệnh `npm run ...` ở thư mục gốc.** Mỗi phần có `package.json` riêng để khai báo thư viện của nó; `npm install` ở gốc cài cho tất cả.
+- **Ai được dùng ai:** client và server chỉ dùng `shared`, không dùng lẫn nhau; `shared` không dùng bên nào. `npm run check:server` và CI chặn mọi import sai chiều.
+- Trong code, `@shared/...` là `packages/shared/src`, `@client/...` là `apps/client/src`, `@data/...` là `data`.
 
 ## Tài liệu quan trọng
 

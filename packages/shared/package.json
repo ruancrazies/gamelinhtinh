@@ -1,0 +1,9 @@
+{
+  "name": "@hubcity/shared",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "devDependencies": {
+    "playwright-core": "1.65.2"
+  }
+}

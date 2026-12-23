@@ -115,7 +115,7 @@ Dữ liệu thô đầy đủ được lưu tại [`docs/baseline/baseline_metri
 
 ## 6. Giao thức Đo Hiệu năng GPU Chuẩn (áp dụng từ Phase 4A trở đi)
 
-Để loại bỏ sai lệch do giảm xung nhiệt (thermal throttling) giữa các chuỗi đo dài (marathon 20 vùng) và các lượt đo đơn lẻ trên GPU laptop NVIDIA T500, mọi phép đo so sánh từ Phase 4A phải tuân thủ **đúng 5 quy tắc cố định** sau (cài đặt tại `scripts/qaPerfProtocol.ts`):
+Để loại bỏ sai lệch do giảm xung nhiệt (thermal throttling) giữa các chuỗi đo dài (marathon 20 vùng) và các lượt đo đơn lẻ trên GPU laptop NVIDIA T500, mọi phép đo so sánh từ Phase 4A phải tuân thủ **đúng 5 quy tắc cố định** sau (cài đặt tại `apps/client/scripts/qaPerfProtocol.ts`):
 
 1. **Cấu hình cứng cố định:** `1920×1080`, `dpr = 1`, `?freeze=1&hud=0`, seed `20261201`, Chrome `--headless=new --use-gl=angle --use-angle=d3d11 --disable-gpu-vsync --disable-frame-rate-limit`, từ chối SwiftShader. Bộ đo: `EXT_disjoint_timer_query_webgl2` (`TIME_ELAPSED_EXT`).
 2. **Thứ tự cố định cho mọi lần chạy:** Luôn đo theo đúng thứ tự: **`[11]` (S1, twilight) → `[2]` (Rừng Thế Giới Thụ, noon) → `[9]` (Vách Gió Hú, noon)**; tại mỗi vùng đo **`Medium` trước, `High` sau**.

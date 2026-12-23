@@ -399,7 +399,7 @@ Chạy ở cấp chiến lược. Nó đọc trạng thái phe và vùng, sinh r
 - Mô hình server: một tiến trình mỗi khu, kèm một dịch vụ giữ trạng thái chung của thế giới, hay cách khác.
 - Cách chuyển người chơi và NPC giữa các khu mà trạng thái không bị trùng hoặc mất.
 - Dung lượng khi lịch sử giữ vĩnh viễn.
-- Dữ liệu dùng chung giữa client và server vẫn giữ phần thuần trong `src/shared` (không phụ thuộc đồ họa), như prototype hiện tại.
+- Dữ liệu dùng chung giữa client và server vẫn giữ phần thuần trong `packages/shared/src` (không phụ thuộc đồ họa), như prototype hiện tại.
 
 ### Câu hỏi còn ngỏ (Chương 2)
 

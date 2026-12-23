@@ -17,8 +17,8 @@ Phạm vi: nâng đồ họa web lên mức photorealistic, tạo địa hình �
 | 3 — Mặt đất PBR | Xong | [`REGION_MATERIALS.md`](REGION_MATERIALS.md), `docs/phase3a_shots/` → `phase3c_shots/` |
 | 4 — Thực vật, đá, clutter | Xong (4A Stage 1–4) | [`PHASE4A_STAGE2.md`](PHASE4A_STAGE2.md), [`PHASE4A_STAGE3.md`](PHASE4A_STAGE3.md), [`PHASE4A_STAGE4.md`](PHASE4A_STAGE4.md); tồn đọng chuyển sang [`PHASE4B_NOTES.md`](PHASE4B_NOTES.md) |
 | 5 — Nước mặt | Xong | [`PHASE5_WATER.md`](PHASE5_WATER.md), `docs/phase5_shots/` |
-| 6 — Hạ tầng "địa điểm mesh" | Xong | [`PHASE6_MESH_LANDMARKS.md`](PHASE6_MESH_LANDMARKS.md), `scripts/qaMultiLayer.ts` trong `qa:world` |
-| **7 — Nghịch Thiên thành** | **Xong (7A–7D đã duyệt)** | [`PHASE7_FLOATING_CITADEL.md`](PHASE7_FLOATING_CITADEL.md), [`SCORECARD.md`](SCORECARD.md) (mục 5, `S2 = 4.13 / 5`), `docs/phase7_shots/`, `scripts/qaMultiLayer.ts` |
+| 6 — Hạ tầng "địa điểm mesh" | Xong | [`PHASE6_MESH_LANDMARKS.md`](PHASE6_MESH_LANDMARKS.md), `packages/shared/scripts/qaMultiLayer.ts` trong `qa:world` |
+| **7 — Nghịch Thiên thành** | **Xong (7A–7D đã duyệt)** | [`PHASE7_FLOATING_CITADEL.md`](PHASE7_FLOATING_CITADEL.md), [`SCORECARD.md`](SCORECARD.md) (mục 5, `S2 = 4.13 / 5`), `docs/phase7_shots/`, `packages/shared/scripts/qaMultiLayer.ts` |
 | 8 — Cung điện đáy biển | Chưa làm | — |
 | 9 — Tối ưu, tier, QA tổng | Chưa làm | — |
 | 10 — Xuất sang UE5/Unity | Chưa làm | — |
@@ -121,7 +121,7 @@ Kích thước ước lượng: **S** nhỏ, **M** vừa, **L** lớn, **XL** r�
 
 Giải quyết vấn đề địa hình vuông vắn cũ và nâng cấp Aurelia lên **quần đảo `46.08 × 46.08 km` (`WORLD_SCALE = 7.68`, `~972 km²` đất liền trên 7 khối tách biệt bởi biển)** với định dạng dữ liệu **Option C (`144` tile `8 m` + `macro` `32 m`)**:
 
-- **Pha 1A (hoàn thành):** Pipeline dữ liệu Option C (`scripts/buildTerrain.ts`, `worldTerrainData.ts`), nạp buffer thuần TS vào `src/shared` (cấm fallback âm thầm sang macro cho gameplay), giữ Hub `0.0000 m` và `applySites` analytic, đo biên giới `±5°` và diện tích vùng trong `qa:worldmap`.
+- **Pha 1A (hoàn thành):** Pipeline dữ liệu Option C (`packages/shared/scripts/buildTerrain.ts`, `worldTerrainData.ts`), nạp buffer thuần TS vào `packages/shared/src` (cấm fallback âm thầm sang macro cho gameplay), giữ Hub `0.0000 m` và `applySites` analytic, đo biên giới `±5°` và diện tích vùng trong `qa:worldmap`.
 - **Pha 1B (hoàn thành — Phương án B đã chốt):** Chuyển sang `WORLD_SCALE = 7.68`, 7 khối lục địa/đảo (`L1`–`L7`, xem chi tiết từng vùng trên từng khối trong [`docs/WORLD_MAP.md`](WORLD_MAP.md)), biên giới Voronoi đa tầng trộn `500–800 m` world space mỗi bên (`11.7%` biên song song trục `±5°`), dãy núi spline liên tục, bờ biển fractal (giữ bán đảo `[21]` & vịnh `[15]`), giữ 2 lớp núi trong `2.7 km` tại `S1`, trời trống cố định `y = 1100 m` cho Nghịch Thiên thành tại `(2040, -6000)` (`S2`), và rãnh biển `~97 m` tại `(-16100, -180)` cho Cung điện đáy biển (`S3`).
   - *Lỗi hình ảnh phát hiện từ ảnh baseline `S1.png` cũ:* Các vệt thẳng đứng mảnh lơ lửng trên đỉnh núi bên trái là **`site_thunder_pillars`** (vùng `[5]`, cách camera `4,000 m`) vẫn được `RegionLandmarks` dựng lên không có culling khi `TerrainBuilder` đã cắt bỏ địa hình ngoài `VISIBLE = 2,700 m`. Lỗi này được xử lý bằng địa hình chân trời xa (Giai đoạn 2) và culling/impostor landmark (Giai đoạn 6).
 - **Pha 1C (hoàn thành — mốc `phase1c-complete`):**
@@ -190,7 +190,7 @@ Heightfield chỉ cho mặt đất 2.5D, nên hai địa điểm mới cần h�
 
 **Việc cần làm**
 - Định nghĩa `MeshLandmark`: mesh glTF + LOD + bounding volume + vùng streaming (tải khi camera lại gần, giống cách thị trấn dựng ở ~1.1 km).
-- **Va chạm đa tầng (multi-layer):** theo code, mặt đất được lấy từ hàm độ cao 2.5D. Một người chơi đứng trên đảo bay (ở độ cao 900–1500 m) và một người ở mặt đất bên dưới cần hai mặt đi bộ khác nhau. Cần: patch heightfield cục bộ cho từng địa điểm hoặc mesh collider, mở rộng `ColliderGrid`/`collision.ts` với khóa theo tầng Y. Giữ trong `src/shared` không phụ thuộc Three.js để server dùng chung.
+- **Va chạm đa tầng (multi-layer):** theo code, mặt đất được lấy từ hàm độ cao 2.5D. Một người chơi đứng trên đảo bay (ở độ cao 900–1500 m) và một người ở mặt đất bên dưới cần hai mặt đi bộ khác nhau. Cần: patch heightfield cục bộ cho từng địa điểm hoặc mesh collider, mở rộng `ColliderGrid`/`collision.ts` với khóa theo tầng Y. Giữ trong `packages/shared/src` không phụ thuộc Three.js để server dùng chung.
 - Hệ **impostor xa** cho công trình lớn nhìn từ hàng km.
 - Kiểm tra độ chính xác số thực ở độ cao lớn và `camera.far = 6500` (có thể cần logarithmic depth hoặc đổi near/far theo vùng).
 - Quy trình asset: Blender → glTF → nén → danh mục `assets/` kèm file giấy phép (cập nhật `CREDITS.md`).
@@ -274,7 +274,7 @@ Mã render không mang sang được. Dữ liệu và quyết định thẩm m�
 
 - Mỗi giai đoạn (hoặc mỗi mục lớn của Giai đoạn 1, 7, 8) là **một task riêng**, kèm: file được phép sửa, lệnh QA phải đạt, bookmark camera cần chụp, tiêu chí nghiệm thu ở trên.
 - Luôn yêu cầu agent chụp S1–S3 trước và sau mỗi thay đổi, đối chiếu với baseline và ảnh tham chiếu.
-- Thay đổi địa hình ảnh hưởng đường đi, collider, spawn và server (`src/shared`): không để agent sửa đồng thời Giai đoạn 1 và các giai đoạn render.
+- Thay đổi địa hình ảnh hưởng đường đi, collider, spawn và server (`packages/shared/src`): không để agent sửa đồng thời Giai đoạn 1 và các giai đoạn render.
 - Việc agent **không thay được:** tạo asset 3D hero, duyệt thẩm mỹ cuối cùng, chốt luật gameplay (cách lên đảo, cách xuống nước).
 
 ## 6. Rủi ro chính
@@ -284,7 +284,7 @@ Mã render không mang sang được. Dữ liệu và quyết định thẩm m�
 | Kỳ vọng "giống 100% ảnh" trên web | Thang chấm 8 tiêu chí, shot mẫu, nói rõ trần 70–85% |
 | Hiệu năng sụp ở tier High | Ngân sách và đo từ Giai đoạn 0, tier hóa ở Giai đoạn 9 |
 | Đổi địa hình làm hỏng đường/collider/spawn | Bake lại và chạy QA ngay trong Giai đoạn 1 |
-| Va chạm đa tầng ảnh hưởng server | Thiết kế trong `src/shared` ngay từ Giai đoạn 6 |
+| Va chạm đa tầng ảnh hưởng server | Thiết kế trong `packages/shared/src` ngay từ Giai đoạn 6 |
 | Giấy phép asset (Megascans, mô hình AI) | Ưu tiên CC0; ghi nguồn vào `CREDITS.md`; kiểm tra điều khoản trước khi dùng |
 | Cơ chế bơi và lên đảo chưa có trong GDD | Chốt luật trước khi bắt đầu Giai đoạn 7 và 8 |
 

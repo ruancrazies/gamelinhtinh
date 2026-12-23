@@ -201,7 +201,7 @@ After replacing the Cartesian crack noise in `[10]` Vùng Đất Cháy with doma
 
 ## 5. Phase 4A Stage 1 Round 3 (`[10]` near-neutral ash + thin emissive ember cracks)
 
-Re-run with `scripts/qaDistinctiveness.ts` (newest committed 2 m noon shot of every region; regions whose ground shader did not change keep their Phase 3C shot).
+Re-run with `apps/client/scripts/qaDistinctiveness.ts` (newest committed 2 m noon shot of every region; regions whose ground shader did not change keep their Phase 3C shot).
 
 - **`[10]`:** crop mean sRGB `(59.5, 46.3, 40.2)` | Luma `48.7` (PASS) | `R/G 1.285` (PASS) | `L* 20.4` (PASS) | ash `R/G 1.123` (PASS) | ember area `9.9 %` (PASS).
 - **`[8]` vs `[10]` = `6.65` -> below `>= 12`; ACCEPTED by the user on 2026-12-12 as a fifth similar pair.** Every other `[10]` pair is `>= 14.2`. Total pairs below 12: **5** (was 4; this one exception raises the allowed count to 5, the `>= 12` target itself is unchanged).

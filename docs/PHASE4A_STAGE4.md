@@ -1,6 +1,6 @@
 # Phase 4A Stage 4 — Đồng bằng, bờ biển, sa mạc, núi lửa, rạn san hô: `[1]`, `[7]`, `[10]`, `[14]`, `[15]`, `[18]`, `[19]`, `[6]`, `[6b]`
 
-Nhóm vùng cuối còn dùng hình khối low-poly của `WorldScatter`. Thay `broadleaf`, `bush`, `rock`, `spire`, `deadtree`, `palm`, `cactus`, `coral`. Gameplay, `src/shared` và vật liệu nền đất không đổi. Vị trí giữ đúng hàm băm ô `14 m` cũ. Công trình điểm mốc (tháp san hô, đá ngầm, kim tự tháp, tường thành) không thuộc đợt này.
+Nhóm vùng cuối còn dùng hình khối low-poly của `WorldScatter`. Thay `broadleaf`, `bush`, `rock`, `spire`, `deadtree`, `palm`, `cactus`, `coral`. Gameplay, `packages/shared/src` và vật liệu nền đất không đổi. Vị trí giữ đúng hàm băm ô `14 m` cũ. Công trình điểm mốc (tháp san hô, đá ngầm, kim tự tháp, tường thành) không thuộc đợt này.
 
 ## Tiêu chí (viết trước khi sửa và đo, 2026-12-13)
 
@@ -14,7 +14,7 @@ Nhóm vùng cuối còn dùng hình khối low-poly của `WorldScatter`. Thay `
 | Hồi quy | Các vùng đã duyệt không đổi hình; imposter bộ 1 giảm độ phân giải pháp tuyến thì ảnh `[2]` lệch trung bình `≤ 1.0 / 255` |
 | Dọn dẹp | Xóa mã low-poly cũ khi không còn vùng nào dùng |
 
-Góc chụp: bộ `LOWLANDS` trong `scripts/qaForestCanopy.ts` (`[10]` giữ góc cũ). Góc `R6` và `R6b` đứng trên đáy biển.
+Góc chụp: bộ `LOWLANDS` trong `apps/client/scripts/qaForestCanopy.ts` (`[10]` giữ góc cũ). Góc `R6` và `R6b` đứng trên đáy biển.
 
 ## Kết quả (2026-12-13)
 
@@ -48,7 +48,7 @@ Góc chụp: bộ `LOWLANDS` trong `scripts/qaForestCanopy.ts` (`[10]` giữ gó
 
 ### Công cụ mới
 - `npm run qa:tour`: VRAM qua 20 vùng và thời gian nạp cây khi đi bộ.
-- `scripts/qaLodPop.ts`: tìm cú nhảy hình khi máy quay tiến tới. Kết quả ở `[1]`, `[7]`, `[15]`, `[18]`, `[2]`: toàn khung không quá `1.14×` mức bình thường; lúc nạp lại danh sách cây có tối đa `8 / 576` ô ảnh đổi đột ngột. Xem bằng mắt các cặp khung lệch nhất của `[7]` và `[18]` không thấy cây đổi dáng.
+- `apps/client/scripts/qaLodPop.ts`: tìm cú nhảy hình khi máy quay tiến tới. Kết quả ở `[1]`, `[7]`, `[15]`, `[18]`, `[2]`: toàn khung không quá `1.14×` mức bình thường; lúc nạp lại danh sách cây có tối đa `8 / 576` ô ảnh đổi đột ngột. Xem bằng mắt các cặp khung lệch nhất của `[7]` và `[18]` không thấy cây đổi dáng.
 - `qaPerfProtocol.ts`: `--stage4`, `--regions=`, `--dist=` (đo A/B hai bản dựng), cảnh báo khi chương trình khác đang dùng GPU.
 
 ### Còn tồn

@@ -7,7 +7,7 @@ Heightfield của thế giới chỉ cho một mặt đất 2.5D: mỗi điểm 
 | Hạng mục | Mục tiêu |
 | :--- | :--- |
 | Nghiệm thu của kế hoạch | Có mesh thử trôi lơ lửng; đi lên được và đứng yên trên nó; server (headless) tính đúng chiều cao theo tầng; `qa:world` có ca kiểm thử đa tầng |
-| Dùng chung client/server | Toàn bộ truy vấn tầng và bước vật lý theo trục dọc nằm trong `src/shared`, không import Three.js. Client và QA headless gọi cùng một hàm |
+| Dùng chung client/server | Toàn bộ truy vấn tầng và bước vật lý theo trục dọc nằm trong `packages/shared/src`, không import Three.js. Client và QA headless gọi cùng một hàm |
 | Đứng yên | Đứng trên bệ `10 s` ở `60 Hz`: lệch độ cao `≤ 1 mm`, không rơi, không rung |
 | Hai tầng cùng `(x, z)` | Người dưới đất và người trên bệ ở cùng `(x, z)` nhận hai độ cao khác nhau, đúng từng mặt (`≤ 1 cm` so với mặt thiết kế) |
 | Vách và trần | Không đi xuyên thân bệ ở tầm ngang người; nhảy dưới phần thấp của bệ thì đụng trần; đi dưới phần cao của bệ thì lọt qua |
@@ -41,19 +41,19 @@ Heightfield của thế giới chỉ cho một mặt đất 2.5D: mỗi điểm 
 | Hồi quy | Không có `?ml=` thì streamer không tải gì, mọi truy vấn độ cao như cũ; `qa:world`, `qa:spells`, `qa:data`, `npm run build` đạt | ĐẠT |
 
 ### Cách hoạt động
-- **`src/shared/meshLandmarks.ts`:** mỗi địa điểm có các tầng lưới cục bộ, ba kênh `walkTop` / `solidBottom` / `solidTop` (`uint16`). `supportHeight` chọn mặt cao nhất không quá `STEP_UP = 0.75 m` trên chân, không thấp hơn mặt đất. `blocks` coi thân địa điểm là vách, `ceiling` coi đáy là trần. Không import Three.js.
-- **`src/shared/walkPhysics.ts`:** `stepVertical` (trọng lực, đáp đất, rơi khỏi mép, đụng trần) và `moveHorizontal` / `canStep` (dốc, vách). `PlayerController` và QA headless gọi cùng các hàm này.
-- **`src/shared/meshLandmarkCatalog.ts`:** vị trí, xoay, khoảng cách LOD, tầm impostor. Mục bật sẵn trong game thật đánh dấu `enabledByDefault`.
-- **`scripts/buildMeshLandmarks.ts`:** đọc GLB từ Blender ở `assets-src/landmarks/<mã>.glb` (quy ước tên node `LOD0_*`, `WALK_*`, `COL_BOX_*`, `COL_CYL_*`, `DECOR`) hoặc sinh mesh thử. Ghi các file LOD đã lượng tử hoá (`KHR_mesh_quantization`, không cần package mới) và lưới mặt đi bộ, rồi kiểm tra ngân sách tam giác, LOD thô dần, khe mặt nhỏ nhất và giấy phép.
-- **`src/client/world/MeshLandmarkStreamer.ts`:** tải LOD thô nhất lúc khởi động và bake impostor từ nó, tải LOD mịn khi lại gần, gỡ khi ra xa. Có trễ `5 %` để không nhảy qua lại ở ranh giới.
-- **`src/client/world/LandmarkImposter.ts`:** impostor bát diện phủ cả hình cầu, `12 × 12` hướng, albedo + pháp tuyến. Được chiếu sáng như `MeshStandardMaterial` và có sương khí quyển qua `SceneMaterialPatcher`.
-- QA: `scripts/qaMultiLayer.ts` (chạy trong `npm run qa:world`). Debug trong trình duyệt: `__HUB_CITY__.meshLandmarks.stats()`, `forceLevel(id, 0 | 1 | 2 | 'imposter' | null)`, `imposterAtlases(id)`.
+- **`packages/shared/src/meshLandmarks.ts`:** mỗi địa điểm có các tầng lưới cục bộ, ba kênh `walkTop` / `solidBottom` / `solidTop` (`uint16`). `supportHeight` chọn mặt cao nhất không quá `STEP_UP = 0.75 m` trên chân, không thấp hơn mặt đất. `blocks` coi thân địa điểm là vách, `ceiling` coi đáy là trần. Không import Three.js.
+- **`packages/shared/src/walkPhysics.ts`:** `stepVertical` (trọng lực, đáp đất, rơi khỏi mép, đụng trần) và `moveHorizontal` / `canStep` (dốc, vách). `PlayerController` và QA headless gọi cùng các hàm này.
+- **`packages/shared/src/meshLandmarkCatalog.ts`:** vị trí, xoay, khoảng cách LOD, tầm impostor. Mục bật sẵn trong game thật đánh dấu `enabledByDefault`.
+- **`apps/client/scripts/buildMeshLandmarks.ts`:** đọc GLB từ Blender ở `assets-src/landmarks/<mã>.glb` (quy ước tên node `LOD0_*`, `WALK_*`, `COL_BOX_*`, `COL_CYL_*`, `DECOR`) hoặc sinh mesh thử. Ghi các file LOD đã lượng tử hoá (`KHR_mesh_quantization`, không cần package mới) và lưới mặt đi bộ, rồi kiểm tra ngân sách tam giác, LOD thô dần, khe mặt nhỏ nhất và giấy phép.
+- **`apps/client/src/world/MeshLandmarkStreamer.ts`:** tải LOD thô nhất lúc khởi động và bake impostor từ nó, tải LOD mịn khi lại gần, gỡ khi ra xa. Có trễ `5 %` để không nhảy qua lại ở ranh giới.
+- **`apps/client/src/world/LandmarkImposter.ts`:** impostor bát diện phủ cả hình cầu, `12 × 12` hướng, albedo + pháp tuyến. Được chiếu sáng như `MeshStandardMaterial` và có sương khí quyển qua `SceneMaterialPatcher`.
+- QA: `packages/shared/scripts/qaMultiLayer.ts` (chạy trong `npm run qa:world`). Debug trong trình duyệt: `__HUB_CITY__.meshLandmarks.stats()`, `forceLevel(id, 0 | 1 | 2 | 'imposter' | null)`, `imposterAtlases(id)`.
 
 ## Combat đa tầng và định vị chiêu (2026-12-18)
 
 Trước đây mọi phép thử trúng đòn đều là 2D, nên quái dưới đất vẫn đánh trúng người đứng trên bệ cao `8 m`, còn đạn chỉ bay ngang ở độ cao cố định. Giờ:
 
-- **Định vị khi tung chiêu (`src/shared/aiming.ts`, `solveAim`):** đạn khóa vào mục tiêu nằm trong nón `±22°` theo hướng ngang và tới `65°` lên hoặc xuống so với hướng nhìn. Phải có đường nhìn thẳng, không bị địa hình, thân bệ hay collider che. Chọn mục tiêu theo độ lệch ngang trước, rồi độ lệch dọc, rồi khoảng cách. Đạn bay theo vector 3D tới ngực mục tiêu, nên đứng trên cao bắn xuống được. Không khóa được ai thì bắn theo hướng nhìn: hạ camera xuống là bắn chúc xuống (`lookPitchFromCamera`). Có vòng ngắm hiện trên mục tiêu đang khóa.
+- **Định vị khi tung chiêu (`packages/shared/src/aiming.ts`, `solveAim`):** đạn khóa vào mục tiêu nằm trong nón `±22°` theo hướng ngang và tới `65°` lên hoặc xuống so với hướng nhìn. Phải có đường nhìn thẳng, không bị địa hình, thân bệ hay collider che. Chọn mục tiêu theo độ lệch ngang trước, rồi độ lệch dọc, rồi khoảng cách. Đạn bay theo vector 3D tới ngực mục tiêu, nên đứng trên cao bắn xuống được. Không khóa được ai thì bắn theo hướng nhìn: hạ camera xuống là bắn chúc xuống (`lookPitchFromCamera`). Có vòng ngắm hiện trên mục tiêu đang khóa.
 - **Cận chiến và vùng (`isHit`, `verticalGap`):** chỉ trúng khi thân hai bên chồng nhau theo chiều dọc, cho phép lệch thêm `0.8 m` (`MELEE_VERTICAL_REACH`). Áp dụng cho kiếm của người chơi, đòn cận chiến, lao tới và phun của quái, đòn của lính NPC. Vùng đặt trên mặt đất không trúng người đứng trên bệ.
 - **Đạn và nổ lan 3D:** đạn của người chơi và của quái đều bay theo hướng 3D. Va chạm tính với thân hình trụ đứng (`distanceToBody`), nổ lan đo theo khoảng cách 3D. Địa hình và thân bệ chặn đạn (`isWorldSolid`). Nón Phun Lửa nghiêng theo hướng nhìn.
 - **Kiểm thử:** `qaMultiLayer` mục 12 (cận chiến theo tầng, khóa mục tiêu bên dưới `−34.8°`, bắn trúng sau `13.6 m`, bệ chặn tầm nhìn và đạn bắn thẳng lên, vùng dưới đất trượt người trên bệ) và 3 ca mới trong `qa:spells` (19/19). Trong trình duyệt: từ mép bệ khoá được con quái dưới đất (`−38.8°`), đạn hạ độ cao `13.4 → 6.2 m` và trúng (HP `2232 → 2208`). Quái đánh từ dưới gầm bệ không trúng người chơi (HP giữ `1000`).

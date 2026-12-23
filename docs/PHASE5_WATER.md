@@ -1,6 +1,6 @@
 # Giai đoạn 5 — Nước mặt
 
-Thay shader nước một màu bằng nước có quang học thật: Fresnel, khúc xạ, hấp thụ theo độ sâu thật (đọc depth của cảnh), phản chiếu trời và cảnh vật, gợn sóng theo tần số, bọt bờ, dòng chảy của sông. Biển xa dùng cùng vật liệu với biển gần. Gameplay, mực nước và `src/shared` không đổi. Trạng thái nhìn từ dưới nước thuộc Giai đoạn 8.
+Thay shader nước một màu bằng nước có quang học thật: Fresnel, khúc xạ, hấp thụ theo độ sâu thật (đọc depth của cảnh), phản chiếu trời và cảnh vật, gợn sóng theo tần số, bọt bờ, dòng chảy của sông. Biển xa dùng cùng vật liệu với biển gần. Gameplay, mực nước và `packages/shared/src` không đổi. Trạng thái nhìn từ dưới nước thuộc Giai đoạn 8.
 
 ## Tiêu chí (viết trước khi sửa và đo, 2026-12-13)
 
@@ -14,7 +14,7 @@ Thay shader nước một màu bằng nước có quang học thật: Fresnel, k
 | Chuyển động | Biên độ sóng hình học `≤ 0.12 m`, để mực nước gameplay vẫn khớp hình. Gợn mịn phải lọc theo khoảng cách, không nhấp nháy ở xa |
 | Low | Không có ảnh cảnh để đọc: dùng độ sâu của đỉnh lưới, vẫn phải thấy đáy nông |
 
-Góc chụp: bộ `WATER` trong `scripts/qaForestCanopy.ts` (`W_*_noon/_twilight/_medium/_low`).
+Góc chụp: bộ `WATER` trong `apps/client/scripts/qaForestCanopy.ts` (`W_*_noon/_twilight/_medium/_low`).
 
 ## Kết quả (2026-12-13)
 
@@ -31,7 +31,7 @@ Góc chụp: bộ `WATER` trong `scripts/qaForestCanopy.ts` (`W_*_noon/_twilight
 - **VRAM High qua 20 vùng + Hub:** cao nhất `587 MB` (trước: `562.7 MB`), còn `13 MB` dự phòng.
 - **Ranh biển gần / xa** (`R10_aerial`): bậc độ sáng `13.5 → 1.5 / 255`; không còn hình bậc thang.
 - **Hồi quy ảnh:** 20 góc; nơi không thấy biển lệch `≤ 0.15 / 255`. `[5]` và `[19]` lệch `2.14` và `0.45` vì có biển ở xa trong khung hình.
-- **Chuyển động** (`scripts/qaWaterMotion.ts`, 12 khung cách nhau `1/30 s`): nhiều nhất `0.75 %` số điểm ảnh đang chuyển động bị nhấp nháy.
+- **Chuyển động** (`apps/client/scripts/qaWaterMotion.ts`, 12 khung cách nhau `1/30 s`): nhiều nhất `0.75 %` số điểm ảnh đang chuyển động bị nhấp nháy.
 - **Biên độ sóng hình học:** tối đa khoảng `0.11 m` khi ba sóng cùng đỉnh; tắt dần ở bờ, ở sông và ngoài `420 m`.
 
 ### Cách hoạt động

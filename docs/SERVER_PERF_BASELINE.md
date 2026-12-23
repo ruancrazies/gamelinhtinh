@@ -1,6 +1,6 @@
 # Hiệu năng Server Baseline — Hoàn tất Giai đoạn 2 (`SERVER_PERF_BASELINE`)
 
-Tài liệu này ghi nhận kết quả đo tải nền (**chưa tối ưu, chưa đổi giao thức JSON `v2`**) của authoritative server Node.js/TypeScript (`src/server/gameServer.ts`) chạy ở `30 Hz` mô phỏng (`33,33 ms/tick`) và `15 Hz` snapshot, làm căn cứ đối chiếu với **Cổng quyết định ngôn ngữ** cuối Giai đoạn 2.
+Tài liệu này ghi nhận kết quả đo tải nền (**chưa tối ưu, chưa đổi giao thức JSON `v2`**) của authoritative server Node.js/TypeScript (`apps/server/src/gameServer.ts`) chạy ở `30 Hz` mô phỏng (`33,33 ms/tick`) và `15 Hz` snapshot, làm căn cứ đối chiếu với **Cổng quyết định ngôn ngữ** cuối Giai đoạn 2.
 
 Dữ liệu thô được lưu tại:
 - Ma trận 10–200 bot (lượt 1): [`docs/baseline/server_load_metrics.json`](baseline/server_load_metrics.json)
@@ -55,7 +55,7 @@ Khoảng dư về p99 chỉ còn 12 đến 27%. Ở 200 người thì p99 vượ
 | **CPU** | 11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40 GHz (4 nhân vật lý / 8 luồng logic, laptop TDP 15–28 W) |
 | **RAM hệ thống** | 15,73 GB |
 | **Runtime** | Node.js `v24.22.1` (V8), `ws@8.23.4`, chạy qua `tsx` |
-| **Kiến trúc đo** | **Hai tiến trình OS tách biệt** (`scripts/loadTestServer.ts` + `scripts/loadTestBots.ts`) qua `ws://127.0.0.1:<ephemeral>` |
+| **Kiến trúc đo** | **Hai tiến trình OS tách biệt** (`apps/server/scripts/loadTestServer.ts` + `apps/server/scripts/loadTestBots.ts`) qua `ws://127.0.0.1:<ephemeral>` |
 | **Cấu hình server** | `tickHz = 30`, `snapshotHz = 15`, `interestCellSize = 100 m`, `interestRadius = 180 m`, `maxAlivePerPlayer = 14`, `maxAliveGlobal = 14 × maxPlayers`, 144 tile địa hình + collider Hub City & landmarks |
 | **Hành vi bot** | Chạy vòng gửi 30 Hz bù trôi, cấp 35; di chuyển/chạy nhanh/nhảy/né, áp sát đánh cận chiến và dùng ma pháp (Hỏa Cầu, Ma Lực Đạn, Phun Lửa, niệm Lưu Tinh Hỏa) lên quái sinh tự nhiên |
 | **Hai kiểu phân bố** | **`clustered` (tụ một chỗ):** tất cả bot sinh cùng 1 điểm ngoài thành `(650, 650)` trong bán kính `180 m` chung ~14–15 quái.<br>**`spread` (tản khắp bản đồ):** bot sinh xoay vòng trên các điểm đất khô có bảng sinh quái, khoảng cách cặp đôi tối thiểu **`480 m`** (> 2× `interestRadius` và > 2× `despawnDist`), mỗi bot kích hoạt ~14 quái riêng |
@@ -65,7 +65,7 @@ Khoảng dư về p99 chỉ còn 12 đến 27%. Ở 200 người thì p99 vượ
 Lệnh tái lập:
 ```bash
 npm run qa:load
-npx tsx scripts/qaServerLoad.ts --suite profile
+npx tsx apps/server/scripts/qaServerLoad.ts --suite profile
 npm run qa:soak
 ```
 
@@ -153,8 +153,8 @@ Chọn kịch bản **`50bot_spread`** (`~701` quái sống liên tục sinh/chi
    - `RSS` kết thúc ở **`280,8 MB`**, thấp hơn lúc khởi đầu (`343,9 MB`, đỉnh `365,2 MB`), dao động ổn định `256–312 MB`.
    - `HeapUsed` dao động dạng răng cưa sạch `20–90 MB` theo chu kỳ major GC; mọi `Map`/`Set` thực thể (`MonsterSim.byId`, `MonsterSim.dots`, `SpellSim.burning`, `WorldSim.players`) đều được dọn đúng sau `8.010` lượt diệt quái.
 2. **Có một độ dốc tăng nhẹ trên `HeapTotal` (`+8,5 MB` trong 27 phút chạy liên tục, `158,4 → 166,9 MB`) và đáy `HeapUsed` (`~20 → 30 MB`), xuất phát từ 2 nguồn cụ thể:**
-   - **Nguồn thật trong `GameServer` (`src/server/gameServer.ts:101, 521`):** mảng `this.tickDurationsMs.push(durMs)` **không giới hạn kích thước** — tích lũy toàn bộ `53.818` số thực (`~0,43 MB` trong 30 phút, tức ~`20 MB/ngày` nếu chạy server dài ngày, và làm `getMetrics()` sort toàn mảng ngày càng chậm). Cần đổi sang ring buffer cố định (ví dụ `1.800` mẫu gần nhất = 60 giây).
-   - **Nguồn từ chính script đo (`scripts/loadTestServer.ts`):** lưu toàn bộ `5` mảng per-tick (`5 × 53.818` số ≈ `2,15 MB`) + `12.864` mẫu `gcSamples` (`~1,2 MB`) ≈ **`~3,4 MB`** cố tình giữ lại đến cuối phiên để tính phân vị chính xác, cộng với phần phình phân mảnh vùng nhớ old-space bình thường của V8.
+   - **Nguồn thật trong `GameServer` (`apps/server/src/gameServer.ts:101, 521`):** mảng `this.tickDurationsMs.push(durMs)` **không giới hạn kích thước** — tích lũy toàn bộ `53.818` số thực (`~0,43 MB` trong 30 phút, tức ~`20 MB/ngày` nếu chạy server dài ngày, và làm `getMetrics()` sort toàn mảng ngày càng chậm). Cần đổi sang ring buffer cố định (ví dụ `1.800` mẫu gần nhất = 60 giây).
+   - **Nguồn từ chính script đo (`apps/server/scripts/loadTestServer.ts`):** lưu toàn bộ `5` mảng per-tick (`5 × 53.818` số ≈ `2,15 MB`) + `12.864` mẫu `gcSamples` (`~1,2 MB`) ≈ **`~3,4 MB`** cố tình giữ lại đến cuối phiên để tính phân vị chính xác, cộng với phần phình phân mảnh vùng nhớ old-space bình thường của V8.
 
 ---
 
@@ -198,16 +198,16 @@ Dữ liệu trích trực tiếp từ phân rã pha `tickOnce()` và V8 CPU Prof
     - `MonsterSim.updateIdle` (`9,7%` self / `17,0%` total — mỗi quái duyệt toàn bộ mảng `alivePlayers` để dò aggro)
     - `MonsterSim.nearestDistanceToPlayers` (`6,8%` self — mỗi quái chưa aggro duyệt lại toàn bộ `orderedPlayers` mỗi tick để kiểm tra `despawnDist`)
     - `SpellSim.step` / `updateProjectiles` (`13,1%` total, trong đó `distanceToBody` `5,8%` self + `eligibleTargets` `1,8%` self — mỗi viên đạn duyệt toàn bộ `1.500+` thực thể trên cả bản đồ!)
-    - `WorldSim.step` gọi `buildTargets = () => [...this.monsters.monsters, ...orderedPlayers]` **bên trong vòng lặp từng người chơi** (`src/shared/worldSim.ts:204, 216`) — sao chép `1.500–2.600` phần tử × `100–200` người chơi = **`150.000–520.000` tham chiếu/tick**, và `PlayerSim` quét tuyến tính toàn mảng đó cho aim-assist & cận chiến (`playerSim.ts` anonymous `4,3%` self).
+    - `WorldSim.step` gọi `buildTargets = () => [...this.monsters.monsters, ...orderedPlayers]` **bên trong vòng lặp từng người chơi** (`packages/shared/src/worldSim.ts:204, 216`) — sao chép `1.500–2.600` phần tử × `100–200` người chơi = **`150.000–520.000` tham chiếu/tick**, và `PlayerSim` quét tuyến tính toàn mảng đó cho aim-assist & cận chiến (`playerSim.ts` anonymous `4,3%` self).
 - **Đề xuất cách sửa (chưa làm trong bước này):**
-  1. **Dùng lưới không gian (`SparseInterestGrid` chuyển sang `src/shared` hoặc lưới tái dùng không cấp phát)** ngay trong `WorldSim.step()`: xây 1 lần đầu tick cho `players` và `monsters`, thay mọi vòng lặp duyệt toàn bản đồ trong `MonsterSim` (aggro, despawn, kỹ năng), `PlayerSim` (aim-assist, cận chiến) và `SpellSim` (đạn, nổ lan) bằng `queryRadius` cục bộ.
+  1. **Dùng lưới không gian (`SparseInterestGrid` chuyển sang `packages/shared/src` hoặc lưới tái dùng không cấp phát)** ngay trong `WorldSim.step()`: xây 1 lần đầu tick cho `players` và `monsters`, thay mọi vòng lặp duyệt toàn bản đồ trong `MonsterSim` (aggro, despawn, kỹ năng), `PlayerSim` (aim-assist, cận chiến) và `SpellSim` (đạn, nổ lan) bằng `queryRadius` cục bộ.
   2. **Xóa `buildTargets()` trong vòng lặp `for (const player of orderedPlayers)`** — chỉ truyền danh sách mục tiêu lân cận (hoặc truy vấn lưới theo bán kính `35 m`).
   3. **Giảm tần số kiểm tra `despawnDist` và dò aggro của quái `idle`** (ví dụ mỗi 5–10 tick lệch pha theo `monsterId`, thay vì 30 lần/giây cho cả `2.400` con quái đang đứng yên).
 
 ### Điểm nghẽn #3: Truy vấn độ cao địa hình + lặp `WORLD_SITES` mỗi tick cho mọi quái và người chơi
 - **Số đo:**
   - Trong V8 CPU profile `prof_100bot_spread`, riêng chuỗi tính độ cao mặt đất chiếm tới **`24,5%` total-time** (`getWalkableSurfaceHeight` `3.279 ms`), trong đó:
-    - `applySitesAnalyticWorld` (`src/shared/worldTerrain.ts`) chiếm **`11,0%` self-time** (`1.468 ms` — đứng #1 self-time của toàn server khi tản!) vì mỗi lần gọi `getRegionalHeight(x, z)` lại duyệt toàn bộ mảng `WORLD_SITES` bằng `Math.hypot` dù địa điểm ở cách xa hàng chục km;
+    - `applySitesAnalyticWorld` (`packages/shared/src/worldTerrain.ts`) chiếm **`11,0%` self-time** (`1.468 ms` — đứng #1 self-time của toàn server khi tản!) vì mỗi lần gọi `getRegionalHeight(x, z)` lại duyệt toàn bộ mảng `WORLD_SITES` bằng `Math.hypot` dù địa điểm ở cách xa hàng chục km;
     - `getRegionalHeight` chiếm **`7,6%` self-time** (`1.019 ms`), `meshLandmarks.samplesAt` chiếm **`2,6%` self-time**, `worldRivers.sample` chiếm **`1,5%` self-time**;
     - `MonsterSim.syncY` một mình chiếm **`11,9%` total-time** và `PlayerSim.tryMove` / `walkPhysics.moveHorizontal` chiếm **`9,9%` total-time**.
   - Thậm chí ở `prof_100bot_clustered` (chỉ có 14 quái), `applySitesAnalyticWorld` + `getRegionalHeight` vẫn nằm trong top 5 (`8,5%` self-time).

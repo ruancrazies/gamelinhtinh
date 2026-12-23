@@ -32,9 +32,9 @@ jobs:
       - name: Image names
         run: echo "PREFIX=ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/" >> "$GITHUB_ENV"
       - uses: docker/build-push-action@v6
-        with: { context: ., target: server, push: true, tags: '${{ env.PREFIX }}hubcity-server:${{ github.sha }}', cache-from: type=gha, cache-to: 'type=gha,mode=max' }
+        with: { context: ., file: apps/server/Dockerfile, target: server, push: true, tags: '${{ env.PREFIX }}hubcity-server:${{ github.sha }}', cache-from: type=gha, cache-to: 'type=gha,mode=max' }
       - uses: docker/build-push-action@v6
-        with: { context: ., target: web, push: true, tags: '${{ env.PREFIX }}hubcity-web:${{ github.sha }}', cache-from: type=gha }
+        with: { context: ., file: apps/server/Dockerfile, target: web, push: true, tags: '${{ env.PREFIX }}hubcity-web:${{ github.sha }}', cache-from: type=gha }
       - name: Start on the machine
         env:
           HOST: ${{ secrets.DEPLOY_HOST }}
@@ -43,5 +43,5 @@ jobs:
           mkdir -p ~/.ssh
           echo '${{ secrets.DEPLOY_KEY }}' > ~/.ssh/key && chmod 600 ~/.ssh/key
           echo '${{ secrets.DEPLOY_KNOWN_HOSTS }}' > ~/.ssh/known_hosts
-          tar czf - --exclude=deploy/.env --exclude=deploy/backups deploy | ssh -i ~/.ssh/key "$USER_NAME@$HOST" 'tar xzf - -C /opt/hubcity'
+          tar czf - -C apps/server --exclude=deploy/.env --exclude=deploy/backups deploy | ssh -i ~/.ssh/key "$USER_NAME@$HOST" 'tar xzf - -C /opt/hubcity'
           ssh -i ~/.ssh/key "$USER_NAME@$HOST" "/opt/hubcity/deploy/update.sh '${{ github.sha }}'"
