@@ -12,6 +12,7 @@ import { migrate } from '../src/server/db/migrate.ts';
 import { WorldStore } from '../src/server/db/worldStore.ts';
 import type { PlayerEntry } from '../src/server/host.ts';
 import { GANGS, TRAVELLERS } from '../src/shared/livingWorld/cast.ts';
+import { isHit } from '../src/shared/combat.ts';
 import {
   advanceUnattended,
   CONVOY,
@@ -26,7 +27,7 @@ import { answerOffer } from '../src/shared/livingWorld/eventDirector.ts';
 import { decide } from '../src/shared/livingWorld/npcBrain.ts';
 import { EventSim } from '../src/shared/npcSim.ts';
 import { worldTime } from '../src/shared/worldClock.ts';
-import { api, connect, newCharacter, sleep, startServer, suite, testDatabase, until, type Login } from './lib/onlineHarness.ts';
+import { api, connect, newCharacter, sleep, startServer, suite, testDatabase, until, yawTo, type Login } from './lib/onlineHarness.ts';
 
 const { test, done } = suite('Living world QA');
 const elira = TRAVELLERS[0];
@@ -229,19 +230,50 @@ async function stageConvoy(app: App, secondsToAmbush: number, seed = 5): Promise
 
 const simOf = (app: App): EventSim | undefined => app.server.worldEvents!.sims()[0];
 
-/** Keeps a bot swinging at the nearest living NPC of one side, dodging nothing. */
+/** Reach of the widest player swing, a little generous: whoever stands inside may be hit. */
+const SWING = { range: 3.4, arc: Math.PI * 0.9 };
+
+/**
+ * Heading for a swing that strikes more of `side` than of everyone else, or null. A swing hits friend and foe
+ * alike, so in a brawl a bot that swings blindly earns as much with one side as with the other.
+ */
+function cleanSwing(sim: EventSim, from: PlayerEntry['sim'], side: 'convoy' | 'gang'): number | null {
+  let best: number | null = null;
+  let bestScore = 0;
+  for (let i = 0; i < 24; i++) {
+    const yaw = (i / 24) * Math.PI * 2;
+    const score = sim.fighters
+      .filter((f) => isHit(from, yaw, SWING, f))
+      .reduce((sum, f) => sum + (f.side === side && f.role !== 'vip' ? 1 : -1), 0);
+    if (score > bestScore) [best, bestScore] = [yaw, score];
+  }
+  return best;
+}
+
+/** Keeps a bot fighting the nearest living NPC of one side, dodging nothing and sparing the others where it can. */
 function fight(app: App, bot: BotClient, entry: PlayerEntry, side: 'convoy' | 'gang'): () => void {
+  let cleanAt = performance.now();
   const timer = setInterval(() => {
-    const foe = simOf(app)
-      ?.fighters.filter((f) => f.alive && f.side === side && f.role !== 'vip')
+    const sim = simOf(app);
+    const foe = sim?.fighters
+      .filter((f) => f.alive && f.side === side && f.role !== 'vip')
       .sort((a, b) => Math.hypot(a.x - entry.sim.x, a.z - entry.sim.z) - Math.hypot(b.x - entry.sim.x, b.z - entry.sim.z))[0];
-    if (!foe) return;
+    if (!sim || !foe) return;
     entry.sim.vitals.hp = entry.sim.vitals.maxHp; // this is about the event, not about surviving it
     const d = Math.hypot(foe.x - entry.sim.x, foe.z - entry.sim.z);
-    const camYaw = Math.atan2(-(foe.x - entry.sim.x), -(foe.z - entry.sim.z));
-    bot.sendInput({ moveX: 0, moveZ: d > 1.8 ? -1 : 0, sprint: d > 6, jump: false, camYaw, camPitch: 0.2, attackPressed: d < 3, attackReleased: d < 3 });
+    const yaw = d < 3 ? cleanSwing(sim, entry.sim, side) : null;
+    if (yaw !== null || d >= 3) cleanAt = performance.now();
+    // Without a clean swing, walk around the foe; in a dense crowd there may never be one, so strike all the same.
+    const swing = yaw !== null || performance.now() - cleanAt > 700;
+    const camYaw = yaw !== null ? yaw + Math.PI : yawTo(entry.sim, foe);
+    bot.sendInput({ moveX: !swing && d <= 1.8 ? 1 : 0, moveZ: d > 1.8 ? -1 : 0, sprint: d > 6, jump: false, camYaw, camPitch: 0.2, attackPressed: swing, attackReleased: swing });
   }, 33);
   return () => clearInterval(timer);
+}
+
+/** One player needs minutes to wear down a whole gang; where only the ending matters, this brings it close. */
+function exhaustGang(sim: EventSim): void {
+  for (const f of sim.fighters) if (f.side === 'gang') f.vitals.hp = Math.min(f.vitals.hp, 100);
 }
 
 async function enter(app: App, login: Login, at: { x: number; z: number }): Promise<{ bot: BotClient; entry: PlayerEntry }> {
@@ -295,7 +327,8 @@ await test('Two players on opposite sides decide a convoy; the ending is written
       return (c[friend.characterId]?.convoy ?? 0) > 50 && (c[foe.characterId]?.gang ?? 0) - (c[foe.characterId]?.convoy ?? 0) > 300;
     }, 40_000);
     stopB();
-    await until('an ending', () => sim.result !== null, 150_000);
+    exhaustGang(sim);
+    await until('an ending', () => sim.result !== null, 90_000);
     stopA();
     await until('the ending is announced', () => a.bot.events.some((e) => e.kind === 'worldNews' && e.eventId === id && e.over));
     await app.server.queue.drain();
@@ -351,7 +384,8 @@ await test('A crash in the middle of a fight resumes it from the last checkpoint
     const lostAfter = again.fighters.reduce((s, f) => s + (f.side === 'gang' ? f.vitals.maxHp - f.vitals.hp : 0), 0);
     assert.ok(again.underAttack && lostAfter > 0 && lostAfter >= lostGang * 0.4, `wounds persist (${Math.round(lostGang)} before, ${Math.round(lostAfter)} after)`);
     const stopTwo = fight(app, two.bot, two.entry, 'gang');
-    await until('an ending', () => again.result !== null, 120_000);
+    exhaustGang(again);
+    await until('an ending', () => again.result !== null, 90_000);
     stopTwo();
     await app.server.queue.drain();
     const n = await app.db!.query(`select 1 from event_log where kind = 'world_event_resolved' and subject_id = $1`, [id]);
