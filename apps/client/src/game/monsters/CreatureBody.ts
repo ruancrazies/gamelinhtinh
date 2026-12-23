@@ -12,6 +12,7 @@ export class CreatureBody {
   private readonly rig: Rig;
   private readonly skeleton: THREE.Skeleton;
   private readonly mats: Array<{ mat: THREE.MeshStandardMaterial; glow: THREE.Color }> = [];
+  private readonly glows: Array<{ value: THREE.Color; full: THREE.Color }> = [];
   private readonly mood: CreatureMood = { walk: 0, seed: Math.random() * 100, glow: 1 };
 
   constructor(private readonly model: CreatureModel, height: number) {
@@ -27,6 +28,8 @@ export class CreatureBody {
           mat = part.material.clone();
           mat.onBeforeCompile = part.material.onBeforeCompile;
           mat.customProgramCacheKey = part.material.customProgramCacheKey;
+          const full = part.material.userData.glow as THREE.Color | undefined;
+          if (full) this.glows.push(addGlow(mat, full));
           own.set(part.material, mat);
           this.mats.push({ mat, glow: mat.emissive.clone() });
         }
@@ -54,6 +57,7 @@ export class CreatureBody {
     mood.glow = 1;
     rig.reset();
     this.model.kind.pose(rig, p, mood);
+    for (const g of this.glows) g.value.copy(g.full).multiplyScalar(mood.glow);
   }
 
   setFlashColor(v: number, r: number, g: number, b: number): void {
@@ -67,4 +71,23 @@ export class CreatureBody {
     this.skeleton.dispose();
     for (const { mat } of this.mats) mat.dispose();
   }
+}
+
+/** Lights up the texels marked in the red channel of the roughness texture (inverted). Independent of the hit flash. */
+function addGlow(mat: THREE.MeshStandardMaterial, full: THREE.Color): { value: THREE.Color; full: THREE.Color } {
+  const uniform = { value: full.clone(), full };
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uGlow = uniform;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uGlow;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        #ifdef USE_ROUGHNESSMAP
+          totalEmissiveRadiance += uGlow * smoothstep( 0.18, 0.9, 1.0 - texture2D( roughnessMap, vRoughnessMapUv ).r );
+        #endif`,
+      );
+  };
+  mat.customProgramCacheKey = () => 'creature_glow';
+  return uniform;
 }

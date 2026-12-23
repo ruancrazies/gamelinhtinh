@@ -6,6 +6,9 @@ import { poseGiantSpider } from './giantSpider';
 import type { MonsterPose } from './pose';
 import type { Rig, RigBone } from './Rig';
 import { poseSlime } from './slime';
+import { poseGargoyle, poseKobold, poseSkeleton } from './dungeon';
+import { poseMimic } from './mimic';
+import { poseGhoul, poseZombie } from './undead';
 
 /** Smoothed values a species carries from frame to frame. */
 export interface CreatureMood {
@@ -25,6 +28,12 @@ export const CREATURES: Readonly<Record<string, CreatureKind>> = {
   giant_rat: { pose: poseGiantRat },
   giant_spider: { pose: poseGiantSpider },
   slime: { pose: poseSlime },
+  ghoul: { pose: poseGhoul },
+  zombie: { pose: poseZombie },
+  skeleton: { pose: poseSkeleton },
+  kobold: { pose: poseKobold },
+  gargoyle: { pose: poseGargoyle },
+  mimic: { pose: poseMimic },
 };
 
 export interface CreaturePart {
@@ -70,7 +79,7 @@ export function loadCreatureModel(id: string): Promise<CreatureModel | null> | u
   return p;
 }
 
-export function readCreatureModel(kind: CreatureKind, gltf: { scene: THREE.Object3D; asset: { extras?: { height?: number } } }): CreatureModel {
+export function readCreatureModel(kind: CreatureKind, gltf: { scene: THREE.Object3D; asset: { extras?: { height?: number; glow?: [number, number, number] } } }): CreatureModel {
   const near: CreaturePart[] = [];
   const far: CreaturePart[] = [];
   let skeleton: THREE.Skeleton | null = null;
@@ -83,6 +92,7 @@ export function readCreatureModel(kind: CreatureKind, gltf: { scene: THREE.Objec
       const i = mesh.skeleton.bones.findIndex((b) => b.name === 'core');
       makeGel(material, i, new THREE.Vector3().setFromMatrixPosition(mesh.skeleton.boneInverses[i]).negate());
     }
+    if (material.name === 'skin' && gltf.asset.extras?.glow) material.userData.glow = new THREE.Color(...gltf.asset.extras.glow);
     if (material.name === 'core') material.emissiveIntensity = 3.4;
     if (material.map) material.map.anisotropy = 4;
     (mesh.name.includes('_far') || mesh.parent?.name.includes('_far') ? far : near).push({ geometry: mesh.geometry, material });

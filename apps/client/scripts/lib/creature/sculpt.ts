@@ -482,3 +482,57 @@ export function rng(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** Rounded box, rotated like `ellipsoid`. `half` includes the rounding `r`. */
+export function box(bone: string, c: V3, half: V3, r: number, k: number, rot: V3 = [0, 0, 0], carve = false): Shape {
+  const [cx, sx, cy, sy, cz, sz] = [Math.cos(rot[0]), Math.sin(rot[0]), Math.cos(rot[1]), Math.sin(rot[1]), Math.cos(rot[2]), Math.sin(rot[2])];
+  const R = Math.hypot(...half);
+  return {
+    bone,
+    k,
+    carve,
+    d: (x, y, z) => {
+      let px = x - c[0];
+      let py = y - c[1];
+      let pz = z - c[2];
+      [px, py] = [px * cz + py * sz, -px * sz + py * cz];
+      [px, pz] = [px * cy - pz * sy, px * sy + pz * cy];
+      [py, pz] = [py * cx + pz * sx, -py * sx + pz * cx];
+      const qx = Math.abs(px) - half[0] + r;
+      const qy = Math.abs(py) - half[1] + r;
+      const qz = Math.abs(pz) - half[2] + r;
+      return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - r;
+    },
+    min: [c[0] - R, c[1] - R, c[2] - R],
+    max: [c[0] + R, c[1] + R, c[2] + R],
+  };
+}
+
+export interface SheetPoint {
+  readonly p: V3;
+  readonly skin: SkinWeight;
+}
+
+/** Thin two-sided cloth or skin through a grid of points (rows of equal length). `closed` joins the row ends. */
+export function sheet(rows: ReadonlyArray<readonly SheetPoint[]>, opts: PieceOptions & { closed?: boolean; thick?: number }): Chart[] {
+  const w = rows[0].length;
+  const cols = opts.closed ? w + 1 : w;
+  const at = (r: number, c: number): SheetPoint => rows[clamp(r, 0, rows.length - 1)][opts.closed ? (c + w * 2) % w : clamp(c, 0, w - 1)];
+  const widest = Math.max(...rows.map((row) => row.reduce((s, q, i) => s + (i ? len(sub(q.p, row[i - 1].p)) : 0), 0))) * (opts.closed ? w / (w - 1) : 1);
+  const side = (dir: 1 | -1): Chart => {
+    const chart: Chart = { verts: [], tris: [], piece: opts.piece, material: opts.material ?? 'skin', density: opts.density ?? 1 };
+    const down = Array.from({ length: cols }, () => 0);
+    for (let r = 0; r < rows.length; r++) for (let c = 0; c < cols; c++) {
+      const { p, skin } = at(r, c);
+      const n = mul(norm(cross(sub(at(r, c + 1).p, at(r, c - 1).p), sub(at(r + 1, c).p, at(r - 1, c).p))), dir);
+      if (r) down[c] += len(sub(p, at(r - 1, c).p));
+      chart.verts.push({ p: add(p, mul(n, (opts.thick ?? 0.004) / 2)), n, skin, uv: [(c / (cols - 1)) * widest, down[c]] });
+    }
+    for (let r = 0; r < rows.length - 1; r++) for (let c = 0; c < cols - 1; c++) {
+      const a = r * cols + c;
+      chart.tris.push(a, a + 1, a + cols + 1, a, a + cols + 1, a + cols);
+    }
+    return chart;
+  };
+  return [side(1), side(-1)];
+}

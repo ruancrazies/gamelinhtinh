@@ -76,7 +76,8 @@ function bounds(body: CreatureBody, every = 3): THREE.Box3 {
   return box;
 }
 
-for (const id of Object.keys(CREATURES)) {
+const asked = process.argv.filter((a) => Object.hasOwn(CREATURES, a));
+for (const id of asked.length ? asked : Object.keys(CREATURES)) {
   const def = MONSTERS.get(id);
   assert(def, `${id} is not in the game data`);
   const h = def.height;
@@ -108,6 +109,8 @@ for (const id of Object.keys(CREATURES)) {
     pose('idle', 0, 0);
     body.group.updateMatrixWorld(true);
     for (const e of ends) rest.set(e, e.getWorldPosition(new THREE.Vector3()).y);
+    // hands of two-legged species are no feet
+    ends.splice(0, ends.length, ...ends.filter((e) => rest.get(e)! < h * 0.2));
     for (let i = 0; i < 12; i++) pose('chase', 0, 0, 0, true); // settle into the walk
     let slip = 0;
     let steps = 0;
@@ -186,25 +189,29 @@ async function photograph(dir: string): Promise<void> {
     await page.waitForFunction('window.monsterViewer');
     await page.evaluate('document.body.classList.add("shot")');
     await page.evaluate('window.monsterViewer.ready');
-    const only = process.argv.filter((a) => Object.hasOwn(CREATURES, a));
-    for (const id of only.length ? only : Object.keys(CREATURES)) {
+    for (const id of asked.length ? asked : Object.keys(CREATURES)) {
       const def = MONSTERS.get(id)!;
-      const h = def.height;
       const web = def.skills.find((s) => s === 'to_nhen') ?? '';
-      const d = (id === 'giant_spider' ? 5.2 : 6.2) * h;
+      await page.evaluate(`window.monsterViewer.show(${JSON.stringify(id)})`);
+      const { box: b } = (await page.evaluate(`window.monsterViewer.shoot(0, [0, 0, 0], 10, 0, 0)`)) as { box: number[] };
+      const d = 3.1 * Math.max(b[4] - b[1], (b[3] - b[0]) * 0.8, (b[5] - b[2]) * 0.8);
       const poses: Array<[state: string, seconds: number, yaw: number, pitch: number, skill?: string]> = [
         ['idle', 0.2, 90, 8], ['idle', 0.2, 0, 8], ['idle', 0.2, 40, 14],
         ['walk', 1.1, 70, 10], ['walk', 1.15, 70, 10], ['walk', 1.2, 70, 10],
         ['windup', 0.42, 60, 8], ['recover', 0.06, 60, 8], [web ? 'windup' : 'flinch', web ? 0.42 : 0.15, 60, 8, web],
         ['knockdown', 0.6, 60, 14], ['dead', 1.5, 40, 22], ['hidden', 0.4, 40, 14],
+        ['idle', 0.2, 180, 10], ['idle', 0.2, 20, 5, 'face'],
       ];
       const images: Buffer[] = [];
-      for (const [state, seconds, yaw, pitch, skill] of poses) {
+      for (const [state, seconds, yaw, pitch, about] of poses) {
+        const face = about === 'face'; // close-up of the head
+        const skill = face ? '' : about;
         await page.evaluate(`window.monsterViewer.show(${JSON.stringify(id)}, ${JSON.stringify(state)}, ${JSON.stringify(skill ?? '')})`);
-        await page.evaluate(`window.monsterViewer.shoot(${seconds}, [0, ${h * 0.48}, 0], ${d}, ${yaw}, ${pitch})`);
+        const at = face ? ((await page.evaluate('window.monsterViewer.bone("head")')) as number[]) : [0, (b[1] + b[4]) * 0.48, 0];
+        await page.evaluate(`window.monsterViewer.shoot(${seconds}, ${JSON.stringify(at)}, ${face ? d * 0.38 : d}, ${yaw}, ${pitch})`);
         images.push(await page.screenshot());
       }
-      await sharp({ create: { width: 1920, height: 1920, channels: 3, background: '#fff' } })
+      await sharp({ create: { width: 1920, height: 2400, channels: 3, background: '#fff' } })
         .composite(images.map((input, i) => ({ input, left: (i % 3) * 640, top: Math.floor(i / 3) * 480 })))
         .jpeg({ quality: 88 })
         .toFile(`${dir}/${id}.jpg`);
