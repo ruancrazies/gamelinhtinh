@@ -1,17 +1,15 @@
 /**
- * Authoritative WebSocket game server CLI entrypoint (`npm run server`).
- * Loads baked terrain, landmarks, and hub city colliders, then binds to localhost (`127.0.0.1`)
- * by default until authentication is implemented.
+ * Server entrypoint (`npm run server`): reads the environment, loads the baked world and starts the app.
+ * Every variable is described in `docs/SERVER_RUNBOOK.md`.
  */
-import { generateCityLayout } from '@shared/cityGenerator';
-import { buildCollisionData, ColliderGrid } from '@shared/collision';
 import { DEFAULT_SEED } from '@shared/constants';
 import { getHubMask, getRegionAt } from '@shared/worldTerrain';
 import { isInTown } from '@shared/worldTowns';
 import { getWalkableWaterDepth } from '@shared/worldWater';
+import { startApp } from './app.ts';
 import { DEFAULT_SERVER_CONFIG } from './config.ts';
-import { GameServer } from './gameServer.ts';
-import { loadServerLandmarks, loadServerTerrain } from './worldLoader.ts';
+import { errorText, log } from './log.ts';
+import { loadServerWorld } from './worldLoader.ts';
 
 function envInt(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -44,11 +42,7 @@ function findOutdoorSpawn(seed: number, startX = 650, startZ = 650): { x: number
 
 async function main(): Promise<void> {
   const seed = envInt('WORLD_SEED', DEFAULT_SEED);
-  const terrain = loadServerTerrain();
-  const landmarkColliders = loadServerLandmarks();
-  const layout = generateCityLayout(seed);
-  const collision = buildCollisionData(layout, seed);
-  const grid = new ColliderGrid([...collision.colliders, ...landmarkColliders]);
+  const world = loadServerWorld(seed);
 
   const spawnX = envFloat('SPAWN_X');
   const spawnZ = envFloat('SPAWN_Z');
@@ -57,33 +51,72 @@ async function main(): Promise<void> {
       ? { x: spawnX, z: spawnZ, yaw: Math.PI }
       : process.env.SPAWN_OUTDOOR === '1'
         ? findOutdoorSpawn(seed)
-        : DEFAULT_SERVER_CONFIG.defaultSpawn;
+        : undefined;
 
-  const server = new GameServer(grid, {
-    seed,
-    host: process.env.HOST ?? DEFAULT_SERVER_CONFIG.host,
-    port: envInt('PORT', DEFAULT_SERVER_CONFIG.port),
-    tickHz: envInt('TICK_HZ', DEFAULT_SERVER_CONFIG.tickHz),
-    snapshotHz: envInt('SNAPSHOT_HZ', DEFAULT_SERVER_CONFIG.snapshotHz),
-    maxPlayers: envInt('MAX_PLAYERS', DEFAULT_SERVER_CONFIG.maxPlayers),
-    defaultSpawn,
-    defaultPlayerLevel: envInt('PLAYER_LEVEL', DEFAULT_SERVER_CONFIG.defaultPlayerLevel),
+  const production = process.env.NODE_ENV === 'production';
+  const databaseUrl = process.env.DATABASE_URL ?? (production ? undefined : 'pglite:.data/dev');
+  if (databaseUrl === undefined) throw new Error('DATABASE_URL is required in production');
+
+  const app = await startApp({
+    colliders: world.colliders,
+    // An empty DATABASE_URL runs a throwaway guest-only server.
+    databaseUrl: databaseUrl || null,
+    config: {
+      seed,
+      host: process.env.HOST ?? DEFAULT_SERVER_CONFIG.host,
+      port: envInt('PORT', DEFAULT_SERVER_CONFIG.port),
+      tickHz: envInt('TICK_HZ', DEFAULT_SERVER_CONFIG.tickHz),
+      snapshotHz: envInt('SNAPSHOT_HZ', DEFAULT_SERVER_CONFIG.snapshotHz),
+      maxPlayers: envInt('MAX_PLAYERS', DEFAULT_SERVER_CONFIG.maxPlayers),
+      defaultSpawn,
+      defaultPlayerLevel: envInt('PLAYER_LEVEL', DEFAULT_SERVER_CONFIG.defaultPlayerLevel),
+      shardId: process.env.SHARD_ID ?? DEFAULT_SERVER_CONFIG.shardId,
+      territory: process.env.TERRITORY ?? DEFAULT_SERVER_CONFIG.territory,
+      publicUrl: process.env.PUBLIC_URL || null,
+      softCap: envInt('SOFT_CAP', 0) || null,
+      worldEvents: process.env.WORLD_EVENTS !== '0',
+      worldEventGapSeconds: envInt('WORLD_EVENT_GAP_SECONDS', DEFAULT_SERVER_CONFIG.worldEventGapSeconds),
+      pvp: process.env.PVP !== '0',
+      allowGuests: process.env.ALLOW_GUESTS ? process.env.ALLOW_GUESTS === '1' : !production,
+      maxConnectionsPerIp: envInt('MAX_CONNECTIONS_PER_IP', 20),
+      allowedOrigins: (process.env.ALLOWED_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean),
+      trustProxy: process.env.TRUST_PROXY === '1',
+      metricsToken: process.env.METRICS_TOKEN || null,
+    },
+  });
+  const { config } = app.server;
+  log('info', 'server listening', {
+    url: `ws://${app.host}:${app.port}`,
+    shard: config.shardId,
+    territory: config.territory,
+    tickHz: config.tickHz,
+    snapshotHz: config.snapshotHz,
+    maxPlayers: config.maxPlayers,
+    pvp: config.pvp,
+    guests: config.allowGuests,
+    storage: databaseUrl.split(':')[0] || 'none',
+    terrainTiles: world.tilesLoaded,
   });
 
-  const addr = await server.start();
-  console.log(
-    `[GameServer] Listening on ws://${addr.host}:${addr.port} | ` +
-      `tick=${server.config.tickHz}Hz snapshot=${server.config.snapshotHz}Hz maxPlayers=${server.config.maxPlayers} | ` +
-      `terrain=${terrain.tilesLoaded} tiles (${terrain.loadMs.toFixed(0)} ms)`,
-  );
-
-  const shutdown = async (sig: string) => {
-    console.log(`\n[GameServer] Received ${sig}, shutting down...`);
-    await server.stop();
-    process.exit(0);
+  let stopping = false;
+  const shutdown = (sig: string) => {
+    if (stopping) return;
+    stopping = true;
+    log('info', 'shutting down', { signal: sig });
+    app.stop().then(
+      () => process.exit(0),
+      (err: unknown) => {
+        log('error', 'shutdown failed', { error: errorText(err) });
+        process.exit(1);
+      },
+    );
   };
-  process.on('SIGINT', () => void shutdown('SIGINT'));
-  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  void app.replaced.then(() => shutdown('replaced by a newer process'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
 }
 
-void main();
+main().catch((err: unknown) => {
+  log('error', 'startup failed', { error: errorText(err) });
+  process.exit(1);
+});

@@ -1,0 +1,31 @@
+# Shown on Prometheus' Alerts page. Sending them somewhere needs an Alertmanager and an account of yours (see the runbook).
+groups:
+  - name: game
+    rules:
+      - alert: ShardDown
+        expr: up{job="shards"} == 0
+        for: 1m
+        annotations: { summary: 'Shard {{ $labels.instance }} không trả lời' }
+      - alert: ShardRestarted
+        expr: process_uptime_seconds < 300
+        annotations: { summary: 'Shard {{ $labels.shard }} vừa khởi động lại' }
+      - alert: TickSlow
+        # Half the 33 ms budget of a 30 Hz tick.
+        expr: game_tick_p99_ms > 16.7
+        for: 5m
+        annotations: { summary: 'Shard {{ $labels.shard }}: tick p99 {{ $value }} ms' }
+      - alert: ShardNearlyFull
+        expr: game_players / game_players_max > 0.9
+        for: 5m
+        annotations: { summary: 'Shard {{ $labels.shard }} gần đầy' }
+      - alert: DatabaseBehind
+        expr: game_db_queue_depth > 100
+        for: 1m
+        annotations: { summary: 'Shard {{ $labels.shard }}: {{ $value }} lệnh ghi đang chờ' }
+      - alert: DatabaseWritesLost
+        expr: increase(game_db_failures_total[10m]) > 0
+        annotations: { summary: 'Shard {{ $labels.shard }} bỏ một lệnh ghi, xem log' }
+      - alert: MemoryHigh
+        expr: process_resident_memory_bytes > 1.2e9
+        for: 10m
+        annotations: { summary: 'Shard {{ $labels.shard }} dùng nhiều bộ nhớ' }

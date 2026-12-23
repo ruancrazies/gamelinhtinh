@@ -22,3 +22,8 @@ docs/qa_shots/
 # Tauri
 src-tauri/target/
 src-tauri/gen/
+.data/
+
+# Server bundle, database dumps
+dist-server/
+deploy/backups/

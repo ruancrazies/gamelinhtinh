@@ -16,6 +16,7 @@ import {
   type Damageable,
   type DamageResult,
   type HitReaction,
+  type PvpPolicy,
 } from './combat.ts';
 import {
   MonsterSim,
@@ -35,6 +36,7 @@ import {
   type SpellSimEnv,
   type SpellSimEvent,
 } from './spellSim.ts';
+import { SpatialGrid } from './spatialGrid.ts';
 import type { HorizontalResolver } from './walkPhysics.ts';
 
 export const WORLD_SIM_FIXED_DT = 1 / 30;
@@ -49,8 +51,8 @@ export interface WorldSimOptions {
   colliders?: HorizontalResolver | null;
   /** Fixed step size in seconds (defaults to `1 / 30`). */
   fixedDt?: number;
-  /** Global PvP toggle (defaults to `false`; zone rules arrive in Phase 4). */
-  pvpEnabled?: boolean;
+  /** Default PvP policy when a step does not pass one (defaults to `false`). */
+  pvpEnabled?: PvpPolicy;
   monsterOptions?: MonsterSimOptions;
 }
 
@@ -62,7 +64,15 @@ export interface WorldStepOptions {
   night?: boolean;
   /** Set `false` while paused or outside Play mode to skip monster spawning/AI. */
   simulateMonsters?: boolean;
-  pvpEnabled?: boolean;
+  pvpEnabled?: PvpPolicy;
+  /** False when `attackerId` may only defeat, not kill, `targetId` (friendly duel). Defaults to lethal. */
+  isLethal?: (attackerId: AttackerId, targetId: string) => boolean;
+  /**
+   * Dodge tolerance for laggy players: a hit on this player waits this many ticks before it lands, and a dodge
+   * arriving meanwhile evades it. The player pressed dodge that much earlier on their own screen.
+   * 0 / omitted = hits land at once (offline play and replays).
+   */
+  hitGraceTicks?: (playerId: string) => number;
   extraTargets?: readonly Damageable[];
   extraElementMult?: (targetId: string, element: string) => number;
   applyExternalHit?: (
@@ -82,6 +92,25 @@ export interface WorldStepOptions {
     now: number,
     attackerId: AttackerId,
   ) => DamageResult | null;
+}
+
+interface PlayerHit {
+  readonly damage: number;
+  readonly dirX: number;
+  readonly dirZ: number;
+  readonly knockback: number;
+  readonly reaction: HitReaction;
+  readonly element: string | undefined;
+  readonly blocked: boolean;
+  readonly attackerId: AttackerId;
+  readonly isCrit: boolean;
+}
+
+interface PendingPlayerHit {
+  readonly playerId: string;
+  readonly hitTick: number;
+  readonly dueTick: number;
+  readonly hit: PlayerHit;
 }
 
 export type WorldSimEvent =
@@ -111,7 +140,9 @@ export class WorldSim {
   readonly players = new Map<string, PlayerSim>();
   readonly spells: SpellSim;
   readonly monsters: MonsterSim;
-  pvpEnabled: boolean;
+  pvpEnabled: PvpPolicy;
+  /** Hits evaded thanks to `hitGraceTicks` since start (telemetry). */
+  graceEvasions = 0;
 
   /** Accumulated simulation time (s). */
   now = 0;
@@ -121,6 +152,11 @@ export class WorldSim {
   private accumulator = 0;
   private readonly colliders: HorizontalResolver | null;
   private readonly colliderAt: ((x: number, y: number, z: number) => boolean) | undefined;
+  private readonly targetGrid = new SpatialGrid<Damageable>(50);
+  private readonly playerTargetGrid = new SpatialGrid<Damageable>(50);
+  private nextTargetOrder = 0;
+  private pendingHits: PendingPlayerHit[] = [];
+  private readonly lastDodgeTick = new Map<string, number>();
 
   constructor(opts: WorldSimOptions) {
     this.seed = opts.seed;
@@ -148,6 +184,9 @@ export class WorldSim {
 
   removePlayer(playerId: string): WorldSimEvent[] {
     this.players.delete(playerId);
+    this.lastDodgeTick.delete(playerId);
+    this.pendingHits = this.pendingHits.filter((p) => p.playerId !== playerId);
+    this.spells.notifyTargetKilled(playerId);
     const sEvs = this.spells.clearCaster(playerId);
     return sEvs.map((event) => ({ kind: 'spell', event }));
   }
@@ -201,25 +240,98 @@ export class WorldSim {
       a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
     );
 
-    const buildTargets = (): Damageable[] => [...this.monsters.monsters, ...orderedPlayers, ...extraTargets];
+    // Build reusable spatial index ONCE per tick instead of allocating `[...monsters, ...players]` per player.
+    this.targetGrid.clear();
+    let order = 0;
+    const monstersList = this.monsters.monsters;
+    for (let i = 0; i < monstersList.length; i++) {
+      const m = monstersList[i];
+      this.targetGrid.insert(m, m.x, m.z, order++);
+    }
+    const playerBaseOrder = order;
+    order += orderedPlayers.length;
+    let extraById: Map<string, Damageable> | null = null;
+    if (extraTargets.length > 0) {
+      extraById = new Map<string, Damageable>();
+      for (let i = 0; i < extraTargets.length; i++) {
+        const et = extraTargets[i];
+        this.targetGrid.insert(et, et.x, et.z, order++);
+        extraById.set(et.id, et);
+      }
+    }
+    this.nextTargetOrder = order;
+
+    const rebuildPlayerTargetGrid = () => {
+      this.playerTargetGrid.clear();
+      for (let i = 0; i < orderedPlayers.length; i++) {
+        const p = orderedPlayers[i];
+        this.playerTargetGrid.insert(p, p.x, p.z, playerBaseOrder + i);
+      }
+    };
+    if (pvp) rebuildPlayerTargetGrid();
+
+    const emptyTargets: readonly Damageable[] = [];
+    const queryTargets = (qx: number, qz: number, radius: number): readonly Damageable[] => {
+      if (!pvp) {
+        return this.targetGrid.queryRadius(qx, qz, radius, true);
+      }
+      const nonPlayers = this.targetGrid.queryRadius(qx, qz, radius, true);
+      const nearPlayers = this.playerTargetGrid.queryRadius(qx, qz, radius, true);
+      if (nearPlayers.length === 0) return nonPlayers;
+      if (nonPlayers.length === 0) return nearPlayers;
+      // Canonical order is monsters (0..M-1), then players (M..M+P-1), then extraTargets (M+P..)
+      const merged: Damageable[] = [];
+      let ni = 0;
+      while (ni < nonPlayers.length && nonPlayers[ni].kind === 'monster') {
+        merged.push(nonPlayers[ni++]);
+      }
+      for (let pi = 0; pi < nearPlayers.length; pi++) merged.push(nearPlayers[pi]);
+      while (ni < nonPlayers.length) merged.push(nonPlayers[ni++]);
+      return merged;
+    };
+
+    const getTargetById = (id: string): Damageable | undefined => {
+      const m = this.monsters.getMonster(id);
+      if (m) return m;
+      const p = this.players.get(id);
+      if (p) return p;
+      return extraById?.get(id);
+    };
+
     const elementMult = (targetId: string, element: string): number => {
       const m = this.monsters.getMonster(targetId);
       if (m) return this.monsters.elementMult(m, element);
       return opts.extraElementMult ? opts.extraElementMult(targetId, element) : 1;
     };
 
+    const sharedPlayerEnv: PlayerSimEnv = {
+      colliders: this.colliders,
+      targets: emptyTargets,
+      queryTargets,
+      elementMult,
+      colliderAt: this.colliderAt,
+      pvpEnabled: pvp,
+    };
+    const sharedSpellEnv: SpellSimEnv = {
+      targets: emptyTargets,
+      queryTargets,
+      getTargetById,
+      elementMult,
+      colliderAt: this.colliderAt,
+      pvpEnabled: pvp,
+    };
+
     // ------------------------------------------------------------------------- 1. PlayerSim phase
     for (const player of orderedPlayers) {
       const input = lookupInput(inputs, player.id) ?? neutralInput(player);
-      const pEnv: PlayerSimEnv = {
-        colliders: this.colliders,
-        targets: buildTargets(),
-        elementMult,
-        colliderAt: this.colliderAt,
-        pvpEnabled: pvp,
-      };
-      const pEvents = player.step(input, dt, pEnv);
+      const prevX = player.x;
+      const prevZ = player.z;
+      const pEvents = player.step(input, dt, sharedPlayerEnv);
+      if (pvp && (player.x !== prevX || player.z !== prevZ)) {
+        rebuildPlayerTargetGrid();
+      }
       for (const ev of pEvents) {
+        if (ev.type === 'playerDodged') this.lastDodgeTick.set(player.id, this.tick);
         if (ev.type === 'attackHit') {
           const h = ev.hit;
           const damageResult = this.applyDamageToTarget(
@@ -231,6 +343,7 @@ export class WorldSim {
             h.knockback,
             h.attackerId,
             h.blocked,
+            h.isCrit,
             false,
             undefined,
             opts,
@@ -239,12 +352,6 @@ export class WorldSim {
           out.push({ kind: 'player', playerId: player.id, event: ev, damageResult: damageResult ?? undefined });
         } else if (ev.type === 'spellEvent') {
           out.push({ kind: 'player', playerId: player.id, event: ev });
-          const sEnv: SpellSimEnv = {
-            targets: buildTargets(),
-            elementMult,
-            colliderAt: this.colliderAt,
-            pvpEnabled: pvp,
-          };
           const castEvs = this.spells.handleCastEvent(
             ev.event,
             {
@@ -257,7 +364,7 @@ export class WorldSim {
               aim: ev.aim,
               attackerStats: player.levelStats,
             },
-            sEnv,
+            sharedSpellEnv,
           );
           this.routeSpellEvents(castEvs, opts, out);
         } else {
@@ -266,14 +373,11 @@ export class WorldSim {
       }
     }
 
+    // Dodges of this tick are known now: settle delayed hits before anything new lands.
+    this.settlePendingHits(opts, out);
+
     // ------------------------------------------------------------------------- 2. SpellSim phase
-    const spellEnv: SpellSimEnv = {
-      targets: buildTargets(),
-      elementMult,
-      colliderAt: this.colliderAt,
-      pvpEnabled: pvp,
-    };
-    const spellEvents = this.spells.step(dt, spellEnv);
+    const spellEvents = this.spells.step(dt, sharedSpellEnv);
     this.routeSpellEvents(spellEvents, opts, out);
 
     // ------------------------------------------------------------------------- 3. MonsterSim phase
@@ -283,18 +387,7 @@ export class WorldSim {
       if (ev.type === 'monsterHitPlayer') {
         const target = this.players.get(ev.playerId);
         if (target) {
-          const res = target.receiveHit(
-            ev.damage,
-            ev.dirX,
-            ev.dirZ,
-            ev.knockback,
-            ev.reaction,
-            ev.element,
-            ev.blocked,
-          );
-          for (const pe of res.events) {
-            out.push({ kind: 'player', playerId: target.id, event: pe });
-          }
+          this.hitPlayer(target, { ...ev, attackerId: ev.monsterId }, opts, out);
         }
       } else if (ev.type === 'monsterDotPlayer') {
         const target = this.players.get(ev.playerId);
@@ -308,6 +401,51 @@ export class WorldSim {
     }
 
     return out;
+  }
+
+  // --------------------------------------------------------------------------- hits on players
+
+  /**
+   * Lands a hit on a player now, or after the player's dodge tolerance. Returns whether it landed now.
+   * Also the entry point for hosts that simulate extra attackers (e.g. NPC fighters).
+   */
+  hitPlayer(target: PlayerSim, hit: PlayerHit, opts: WorldStepOptions, out: WorldSimEvent[]): boolean {
+    const grace = opts.hitGraceTicks?.(target.id) ?? 0;
+    if (grace <= 0) return this.landHit(target, hit, opts, out);
+    if (target.alive && target.spawned && !target.invulnerable) {
+      this.pendingHits.push({ playerId: target.id, hitTick: this.tick, dueTick: this.tick + grace, hit });
+    }
+    return false;
+  }
+
+  private landHit(target: PlayerSim, hit: PlayerHit, opts: WorldStepOptions, out: WorldSimEvent[]): boolean {
+    const res = target.receiveHit(hit.damage, hit.dirX, hit.dirZ, hit.knockback, hit.reaction, hit.element, hit.blocked, {
+      attackerId: hit.attackerId,
+      isCrit: hit.isCrit,
+      lethal: opts.isLethal?.(hit.attackerId, target.id) ?? true,
+    });
+    for (const pe of res.events) out.push({ kind: 'player', playerId: target.id, event: pe });
+    return res.landed;
+  }
+
+  private settlePendingHits(opts: WorldStepOptions, out: WorldSimEvent[]): void {
+    if (this.pendingHits.length === 0) return;
+    const waiting: PendingPlayerHit[] = [];
+    for (const p of this.pendingHits) {
+      const target = this.players.get(p.playerId);
+      if (!target || !target.alive) continue;
+      if ((this.lastDodgeTick.get(p.playerId) ?? -1) > p.hitTick) {
+        this.graceEvasions++;
+        // The burn was lit when the hit connected; an evaded hit must not leave it behind.
+        if (this.spells.burning.get(p.playerId)?.attackerId === p.hit.attackerId) this.spells.burning.delete(p.playerId);
+      } else if (this.tick >= p.dueTick) {
+        this.landHit(target, p.hit, opts, out);
+        if (!target.alive) this.spells.notifyTargetKilled(target.id);
+      } else {
+        waiting.push(p);
+      }
+    }
+    this.pendingHits = waiting;
   }
 
   // --------------------------------------------------------------------------- internal hit routing
@@ -329,6 +467,7 @@ export class WorldSim {
           ev.knockback,
           ev.attackerId,
           ev.blocked,
+          ev.isCrit,
           isDotMode,
           ev.mode === 'burn' ? 'Bỏng' : ev.element,
           opts,
@@ -350,6 +489,7 @@ export class WorldSim {
     knockback: number,
     attackerId: AttackerId,
     blocked: boolean,
+    isCrit: boolean,
     isDot: boolean,
     labelOrElement: string | undefined,
     opts: WorldStepOptions,
@@ -362,28 +502,43 @@ export class WorldSim {
         ? this.monsters.applyDot(monster, damage, this.now, attackerId)
         : this.monsters.applyHit(monster, damage, reaction, dirX, dirZ, knockback, this.now, attackerId, blocked);
       if (res.result.killed) this.spells.notifyTargetKilled(targetId);
-      for (const me of res.events) out.push({ kind: 'monster', event: me });
+      for (const me of res.events) {
+        if (me.type === 'monsterSpawned') {
+          this.targetGrid.insert(me.monster, me.monster.x, me.monster.z, this.nextTargetOrder++);
+        }
+        out.push({ kind: 'monster', event: me });
+      }
       return res.result;
     }
 
     // 2) Player owned by WorldSim (PvP)
     const targetPlayer = this.players.get(targetId);
     if (targetPlayer) {
+      const policy = opts.pvpEnabled ?? this.pvpEnabled;
+      if (this.players.has(attackerId) && !(typeof policy === 'function' ? policy(attackerId, targetId) : policy)) {
+        // A burn or projectile outlived the fight (duel over, reached safe ground).
+        this.spells.burning.delete(targetId);
+        return null;
+      }
       const hpBefore = targetPlayer.vitals.hp;
       if (isDot) {
-        const pevs = targetPlayer.receiveDot(damage, labelOrElement || 'Bỏng');
+        const pevs = targetPlayer.receiveDot(damage, labelOrElement || 'Bỏng', {
+          attackerId,
+          lethal: opts.isLethal?.(attackerId, targetId) ?? true,
+        });
         for (const pe of pevs) out.push({ kind: 'player', playerId: targetPlayer.id, event: pe });
-        const dealt = Math.max(0, hpBefore - targetPlayer.vitals.hp);
-        const killed = !targetPlayer.alive;
-        if (killed) this.spells.notifyTargetKilled(targetId);
-        return { damage: dealt, hp: targetPlayer.vitals.hp, killed };
+      } else {
+        const landed = this.hitPlayer(
+          targetPlayer,
+          { damage, dirX, dirZ, knockback, reaction, element: labelOrElement, blocked, attackerId, isCrit },
+          opts,
+          out,
+        );
+        if (!landed) return null;
       }
-      const res = targetPlayer.receiveHit(damage, dirX, dirZ, knockback, reaction, labelOrElement, blocked);
-      for (const pe of res.events) out.push({ kind: 'player', playerId: targetPlayer.id, event: pe });
-      const dealt = Math.max(0, hpBefore - targetPlayer.vitals.hp);
       const killed = !targetPlayer.alive;
       if (killed) this.spells.notifyTargetKilled(targetId);
-      return { damage: dealt, hp: targetPlayer.vitals.hp, killed };
+      return { damage: Math.max(0, hpBefore - targetPlayer.vitals.hp), hp: targetPlayer.vitals.hp, killed };
     }
 
     // 3) External target (e.g. client-side NPCs until NpcManager is extracted)

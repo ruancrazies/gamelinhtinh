@@ -1,6 +1,6 @@
 /**
  * Headless WebSocket bot client (`src/server/botClient.ts`).
- * Speaks only the public `@shared/protocol` JSON messages (`join`, `input`, `leave`).
+ * Speaks only the public `@shared/protocol` messages.
  */
 import { WebSocket, type RawData } from 'ws';
 import type { InputFrame } from '@shared/playerSim';
@@ -8,16 +8,20 @@ import {
   parseServerMessage,
   PROTOCOL_VERSION,
   serializeMessage,
+  type ClientAction,
   type ClientMessage,
   type MonsterSnapshot,
   type PlayerSnapshot,
   type ServerGameEvent,
   type SnapshotMessage,
 } from '@shared/protocol';
+import { SnapshotDecoder, type FrameSummary } from '@shared/snapshotCodec';
 
 export interface BotClientOptions {
   readonly url: string;
   readonly name?: string;
+  /** Join as a stored character instead of a guest. */
+  readonly login?: { readonly token: string; readonly characterId: string };
   /** Dev/test-only artificial round-trip latency (ms) and ±jitter (ms per direction). */
   readonly emulation?: { readonly rttMs: number; readonly jitterMs: number; readonly seed?: number };
 }
@@ -32,12 +36,18 @@ export class BotClient {
   snapshotHz = 15;
   latestSnapshot: SnapshotMessage | null = null;
   onSnapshot: ((snap: SnapshotMessage) => void) | null = null;
+  onFrame: ((frame: FrameSummary) => void) | null = null;
   readonly events: ServerGameEvent[] = [];
   snapshotCount = 0;
   bytesReceived = 0;
   seq = 0;
 
+  /** Close code and reason once the server hung up. */
+  closed: { readonly code: number; readonly reason: string } | null = null;
+
+  private readonly login: BotClientOptions['login'];
   private ws: WebSocket | null = null;
+  private snapshots = new SnapshotDecoder();
   private connectedAtMs = 0;
   private readonly emulation: { readonly rttMs: number; readonly jitterMs: number };
   private jitterRngState: number;
@@ -48,6 +58,7 @@ export class BotClient {
   constructor(opts: BotClientOptions) {
     this.url = opts.url;
     this.name = opts.name ?? 'bot';
+    this.login = opts.login;
     this.emulation = {
       rttMs: Math.max(0, opts.emulation?.rttMs ?? 0),
       jitterMs: Math.max(0, opts.emulation?.jitterMs ?? 0),
@@ -110,24 +121,29 @@ export class BotClient {
         clearTimeout(timer);
         reject(err);
       });
-      ws.on('message', (data: RawData) => {
+      ws.once('close', (code, reason) => {
+        this.closed = { code, reason: reason.toString() };
+      });
+      ws.on('message', (data: RawData, isBinary: boolean) => {
         const delay = this.sampleDelayMs('recv');
         if (delay > 0) {
           const t = setTimeout(() => {
             this.pendingTimers.delete(t);
-            if (this.ws === ws) this.handleMessage(data);
+            if (this.ws === ws) this.handleMessage(data as Buffer, isBinary);
           }, delay);
           this.pendingTimers.add(t);
         } else {
-          this.handleMessage(data);
+          this.handleMessage(data as Buffer, isBinary);
         }
       });
     });
   }
 
   async join(timeoutMs = 5000): Promise<string> {
-    this.send({ v: PROTOCOL_VERSION, type: 'join', name: this.name });
-    await this.waitUntil(() => this.playerId !== null, timeoutMs, `Bot ${this.name} join ack`);
+    const earlierErrors = this.eventsOf('error').length;
+    this.send({ v: PROTOCOL_VERSION, type: 'join', name: this.name, ...this.login });
+    await this.waitUntil(() => this.playerId !== null || this.eventsOf('error').length > earlierErrors, timeoutMs, `Bot ${this.name} join ack`);
+    if (this.playerId === null) throw new Error(`Join refused: ${this.eventsOf('error')[earlierErrors].code}`);
     return this.playerId!;
   }
 
@@ -148,6 +164,14 @@ export class BotClient {
     } else {
       ws.send(payload);
     }
+  }
+
+  act(action: ClientAction): void {
+    this.send({ v: PROTOCOL_VERSION, type: 'action', action });
+  }
+
+  eventsOf<K extends ServerGameEvent['kind']>(kind: K): Array<Extract<ServerGameEvent, { kind: K }>> {
+    return this.events.filter((e): e is Extract<ServerGameEvent, { kind: K }> => e.kind === kind);
   }
 
   sendInput(input: InputFrame): number {
@@ -198,25 +222,24 @@ export class BotClient {
     }
   }
 
-  private handleMessage(data: RawData): void {
-    const raw = typeof data === 'string' ? data : data.toString('utf8');
-    this.bytesReceived += Buffer.byteLength(raw, 'utf8');
-    const parsed = parseServerMessage(raw);
-    if (!parsed.ok) return;
-    const msg = parsed.message;
-    if (msg.type === 'snapshot') {
-      this.latestSnapshot = msg;
+  private handleMessage(data: Buffer, isBinary: boolean): void {
+    this.bytesReceived += data.length;
+    if (isBinary) {
+      this.latestSnapshot = this.snapshots.apply(data);
       this.snapshotCount++;
-      this.onSnapshot?.(msg);
-    } else if (msg.type === 'event') {
-      for (const ev of msg.events) {
-        this.events.push(ev);
-        if (ev.kind === 'joined') {
-          this.playerId = ev.playerId;
-          this.seed = ev.seed;
-          this.tickHz = ev.tickHz;
-          this.snapshotHz = ev.snapshotHz;
-        }
+      this.onFrame?.(this.snapshots.lastFrame!);
+      this.onSnapshot?.(this.latestSnapshot);
+      return;
+    }
+    const parsed = parseServerMessage(data.toString('utf8'));
+    if (!parsed.ok) return;
+    for (const ev of parsed.message.events) {
+      this.events.push(ev);
+      if (ev.kind === 'joined') {
+        this.playerId = ev.playerId;
+        this.seed = ev.seed;
+        this.tickHz = ev.tickHz;
+        this.snapshotHz = ev.snapshotHz;
       }
     }
   }

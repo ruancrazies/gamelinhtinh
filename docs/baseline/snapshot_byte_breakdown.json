@@ -1,0 +1,881 @@
+{
+  "measuredAtIso": "2026-12-21T10:52:53.301Z",
+  "results": [
+    {
+      "scenario": "50bot_clustered",
+      "samples": 45,
+      "avgTotalBytesPerSnap": 22527,
+      "estBytesPerSecAt15Hz": 337908,
+      "avgCounts": {
+        "players": 50,
+        "monsters": 15.6,
+        "projectiles": 54.4
+      },
+      "sections": {
+        "players": {
+          "bytesPerSnap": 11873,
+          "pct": 52.7
+        },
+        "monsters": {
+          "bytesPerSnap": 2980,
+          "pct": 13.2
+        },
+        "selfState": {
+          "bytesPerSnap": 1001,
+          "pct": 4.4
+        },
+        "projectiles": {
+          "bytesPerSnap": 6482,
+          "pct": 28.8
+        },
+        "headerAndEnvelope": {
+          "bytesPerSnap": 191,
+          "pct": 0.8
+        }
+      },
+      "movementRate": {
+        "playersMovingPct": 100,
+        "monstersMovingPct": 71.3
+      },
+      "distTiers": {
+        "pNear": 2205,
+        "pMid": 0,
+        "pFar": 0,
+        "mNear": 101,
+        "mMid": 181,
+        "mFar": 420
+      },
+      "playerFields": [
+        {
+          "field": "name",
+          "bytesPerSnap": 1041,
+          "bytesPerEntity": 20.8,
+          "pctOfSnap": 4.6,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "castingSlot",
+          "bytesPerSnap": 850,
+          "bytesPerEntity": 17,
+          "pctOfSnap": 3.8,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "castProgress",
+          "bytesPerSnap": 850,
+          "bytesPerEntity": 17,
+          "pctOfSnap": 3.8,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "action",
+          "bytesPerSnap": 763.3,
+          "bytesPerEntity": 15.3,
+          "pctOfSnap": 3.4,
+          "changeRatePct": 8.9
+        },
+        {
+          "field": "attackIdx",
+          "bytesPerSnap": 750,
+          "bytesPerEntity": 15,
+          "pctOfSnap": 3.3,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "stamina",
+          "bytesPerSnap": 721.1,
+          "bytesPerEntity": 14.4,
+          "pctOfSnap": 3.2,
+          "changeRatePct": 100
+        },
+        {
+          "field": "maxHp",
+          "bytesPerSnap": 700,
+          "bytesPerEntity": 14,
+          "pctOfSnap": 3.1,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "alive",
+          "bytesPerSnap": 650,
+          "bytesPerEntity": 13,
+          "pctOfSnap": 2.9,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "yaw",
+          "bytesPerSnap": 616.7,
+          "bytesPerEntity": 12.3,
+          "pctOfSnap": 2.7,
+          "changeRatePct": 75.6
+        },
+        {
+          "field": "maxMp",
+          "bytesPerSnap": 600,
+          "bytesPerEntity": 12,
+          "pctOfSnap": 2.7,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "x",
+          "bytesPerSnap": 594.4,
+          "bytesPerEntity": 11.9,
+          "pctOfSnap": 2.6,
+          "changeRatePct": 100
+        },
+        {
+          "field": "z",
+          "bytesPerSnap": 594.4,
+          "bytesPerEntity": 11.9,
+          "pctOfSnap": 2.6,
+          "changeRatePct": 100
+        },
+        {
+          "field": "id",
+          "bytesPerSnap": 591,
+          "bytesPerEntity": 11.8,
+          "pctOfSnap": 2.6,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "hp",
+          "bytesPerSnap": 550,
+          "bytesPerEntity": 11,
+          "pctOfSnap": 2.4,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "level",
+          "bytesPerSnap": 550,
+          "bytesPerEntity": 11,
+          "pctOfSnap": 2.4,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "y",
+          "bytesPerSnap": 496.7,
+          "bytesPerEntity": 9.9,
+          "pctOfSnap": 2.2,
+          "changeRatePct": 100
+        },
+        {
+          "field": "mp",
+          "bytesPerSnap": 450,
+          "bytesPerEntity": 9,
+          "pctOfSnap": 2,
+          "changeRatePct": 6.7
+        },
+        {
+          "field": "exp",
+          "bytesPerSnap": 403.3,
+          "bytesPerEntity": 8.1,
+          "pctOfSnap": 1.8,
+          "changeRatePct": 2.3
+        }
+      ],
+      "monsterFields": [
+        {
+          "field": "defId",
+          "bytesPerSnap": 327.6,
+          "bytesPerEntity": 21,
+          "pctOfSnap": 1.5,
+          "changeRatePct": 2.3
+        },
+        {
+          "field": "aiState",
+          "bytesPerSnap": 265.6,
+          "bytesPerEntity": 17,
+          "pctOfSnap": 1.2,
+          "changeRatePct": 2.6
+        },
+        {
+          "field": "summoned",
+          "bytesPerSnap": 265.2,
+          "bytesPerEntity": 17,
+          "pctOfSnap": 1.2,
+          "changeRatePct": 2.3
+        },
+        {
+          "field": "split",
+          "bytesPerSnap": 218.4,
+          "bytesPerEntity": 14,
+          "pctOfSnap": 1,
+          "changeRatePct": 2.3
+        },
+        {
+          "field": "aggro",
+          "bytesPerSnap": 218.1,
+          "bytesPerEntity": 14,
+          "pctOfSnap": 1,
+          "changeRatePct": 2.4
+        },
+        {
+          "field": "id",
+          "bytesPerSnap": 208.4,
+          "bytesPerEntity": 13.4,
+          "pctOfSnap": 0.9,
+          "changeRatePct": 2.3
+        },
+        {
+          "field": "alive",
+          "bytesPerSnap": 204.5,
+          "bytesPerEntity": 13.1,
+          "pctOfSnap": 0.9,
+          "changeRatePct": 2.4
+        },
+        {
+          "field": "maxHp",
+          "bytesPerSnap": 202.8,
+          "bytesPerEntity": 13,
+          "pctOfSnap": 0.9,
+          "changeRatePct": 2.3
+        },
+        {
+          "field": "yaw",
+          "bytesPerSnap": 188.8,
+          "bytesPerEntity": 12.1,
+          "pctOfSnap": 0.8,
+          "changeRatePct": 26.9
+        },
+        {
+          "field": "z",
+          "bytesPerSnap": 186.1,
+          "bytesPerEntity": 11.9,
+          "pctOfSnap": 0.8,
+          "changeRatePct": 71.9
+        },
+        {
+          "field": "x",
+          "bytesPerSnap": 185.8,
+          "bytesPerEntity": 11.9,
+          "pctOfSnap": 0.8,
+          "changeRatePct": 71.2
+        },
+        {
+          "field": "level",
+          "bytesPerSnap": 171.6,
+          "bytesPerEntity": 11,
+          "pctOfSnap": 0.8,
+          "changeRatePct": 2.3
+        },
+        {
+          "field": "y",
+          "bytesPerSnap": 154.2,
+          "bytesPerEntity": 9.9,
+          "pctOfSnap": 0.7,
+          "changeRatePct": 47.9
+        },
+        {
+          "field": "hp",
+          "bytesPerSnap": 151,
+          "bytesPerEntity": 9.7,
+          "pctOfSnap": 0.7,
+          "changeRatePct": 2.4
+        }
+      ],
+      "selfStateFields": [
+        {
+          "field": "caster",
+          "bytesPerSnap": 221.3,
+          "bytesPerEntity": 221.3,
+          "pctOfSnap": 1,
+          "changeRatePct": 100
+        },
+        {
+          "field": "walkAmount",
+          "bytesPerSnap": 32,
+          "bytesPerEntity": 32,
+          "pctOfSnap": 0.1,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "sinceHit",
+          "bytesPerSnap": 29.9,
+          "bytesPerEntity": 29.9,
+          "pctOfSnap": 0.1,
+          "changeRatePct": 100
+        },
+        {
+          "field": "walkPhase",
+          "bytesPerSnap": 29.6,
+          "bytesPerEntity": 29.6,
+          "pctOfSnap": 0.1,
+          "changeRatePct": 100
+        },
+        {
+          "field": "stamina",
+          "bytesPerSnap": 28.4,
+          "bytesPerEntity": 28.4,
+          "pctOfSnap": 0.1,
+          "changeRatePct": 100
+        },
+        {
+          "field": "camYaw",
+          "bytesPerSnap": 28.2,
+          "bytesPerEntity": 28.2,
+          "pctOfSnap": 0.1,
+          "changeRatePct": 80
+        },
+        {
+          "field": "yaw",
+          "bytesPerSnap": 26.3,
+          "bytesPerEntity": 26.3,
+          "pctOfSnap": 0.1,
+          "changeRatePct": 100
+        },
+        {
+          "field": "ridingLandmarkId",
+          "bytesPerSnap": 24,
+          "bytesPerEntity": 24,
+          "pctOfSnap": 0.1,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "y",
+          "bytesPerSnap": 22.6,
+          "bytesPerEntity": 22.6,
+          "pctOfSnap": 0.1,
+          "changeRatePct": 100
+        },
+        {
+          "field": "attackPressed",
+          "bytesPerSnap": 22,
+          "bytesPerEntity": 22,
+          "pctOfSnap": 0.1,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "x",
+          "bytesPerSnap": 21.8,
+          "bytesPerEntity": 21.8,
+          "pctOfSnap": 0.1,
+          "changeRatePct": 100
+        },
+        {
+          "field": "z",
+          "bytesPerSnap": 21.7,
+          "bytesPerEntity": 21.7,
+          "pctOfSnap": 0.1,
+          "changeRatePct": 100
+        },
+        {
+          "field": "lastSprinting",
+          "bytesPerSnap": 21,
+          "bytesPerEntity": 21,
+          "pctOfSnap": 0.1,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "staggerDuration",
+          "bytesPerSnap": 20,
+          "bytesPerEntity": 20,
+          "pctOfSnap": 0.1,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "hitResolved",
+          "bytesPerSnap": 20,
+          "bytesPerEntity": 20,
+          "pctOfSnap": 0.1,
+          "changeRatePct": 2.2
+        }
+      ],
+      "projectileFields": [
+        {
+          "field": "kind",
+          "bytesPerSnap": 965.6,
+          "bytesPerEntity": 17.7,
+          "pctOfSnap": 4.3,
+          "changeRatePct": 100
+        },
+        {
+          "field": "ownerId",
+          "bytesPerSnap": 915.8,
+          "bytesPerEntity": 16.8,
+          "pctOfSnap": 4.1,
+          "changeRatePct": 100
+        },
+        {
+          "field": "id",
+          "bytesPerSnap": 902.2,
+          "bytesPerEntity": 16.6,
+          "pctOfSnap": 4,
+          "changeRatePct": 100
+        },
+        {
+          "field": "element",
+          "bytesPerSnap": 884.4,
+          "bytesPerEntity": 16.2,
+          "pctOfSnap": 3.9,
+          "changeRatePct": 100
+        },
+        {
+          "field": "owner",
+          "bytesPerSnap": 871.1,
+          "bytesPerEntity": 16,
+          "pctOfSnap": 3.9,
+          "changeRatePct": 100
+        },
+        {
+          "field": "x",
+          "bytesPerSnap": 650,
+          "bytesPerEntity": 11.9,
+          "pctOfSnap": 2.9,
+          "changeRatePct": 100
+        },
+        {
+          "field": "z",
+          "bytesPerSnap": 644.4,
+          "bytesPerEntity": 11.8,
+          "pctOfSnap": 2.9,
+          "changeRatePct": 100
+        },
+        {
+          "field": "y",
+          "bytesPerSnap": 537.8,
+          "bytesPerEntity": 9.9,
+          "pctOfSnap": 2.4,
+          "changeRatePct": 100
+        }
+      ]
+    },
+    {
+      "scenario": "50bot_spread",
+      "samples": 45,
+      "avgTotalBytesPerSnap": 4243,
+      "estBytesPerSecAt15Hz": 63642,
+      "avgCounts": {
+        "players": 1,
+        "monsters": 14.1,
+        "projectiles": 0.1
+      },
+      "sections": {
+        "players": {
+          "bytesPerSnap": 244,
+          "pct": 5.8
+        },
+        "monsters": {
+          "bytesPerSnap": 2755,
+          "pct": 64.9
+        },
+        "selfState": {
+          "bytesPerSnap": 1034,
+          "pct": 24.4
+        },
+        "projectiles": {
+          "bytesPerSnap": 18,
+          "pct": 0.4
+        },
+        "headerAndEnvelope": {
+          "bytesPerSnap": 191,
+          "pct": 4.5
+        }
+      },
+      "movementRate": {
+        "playersMovingPct": 86.4,
+        "monstersMovingPct": 42.7
+      },
+      "distTiers": {
+        "pNear": 0,
+        "pMid": 0,
+        "pFar": 0,
+        "mNear": 198,
+        "mMid": 405,
+        "mFar": 30
+      },
+      "playerFields": [
+        {
+          "field": "name",
+          "bytesPerSnap": 20,
+          "bytesPerEntity": 20,
+          "pctOfSnap": 0.5,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "action",
+          "bytesPerSnap": 17.7,
+          "bytesPerEntity": 17.7,
+          "pctOfSnap": 0.4,
+          "changeRatePct": 22.2
+        },
+        {
+          "field": "castingSlot",
+          "bytesPerSnap": 17,
+          "bytesPerEntity": 17,
+          "pctOfSnap": 0.4,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "castProgress",
+          "bytesPerSnap": 17,
+          "bytesPerEntity": 17,
+          "pctOfSnap": 0.4,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "stamina",
+          "bytesPerSnap": 15.3,
+          "bytesPerEntity": 15.3,
+          "pctOfSnap": 0.4,
+          "changeRatePct": 71.1
+        },
+        {
+          "field": "attackIdx",
+          "bytesPerSnap": 14.9,
+          "bytesPerEntity": 14.9,
+          "pctOfSnap": 0.4,
+          "changeRatePct": 6.7
+        },
+        {
+          "field": "maxHp",
+          "bytesPerSnap": 14,
+          "bytesPerEntity": 14,
+          "pctOfSnap": 0.3,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "alive",
+          "bytesPerSnap": 13,
+          "bytesPerEntity": 13,
+          "pctOfSnap": 0.3,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "x",
+          "bytesPerSnap": 12.9,
+          "bytesPerEntity": 12.9,
+          "pctOfSnap": 0.3,
+          "changeRatePct": 84.4
+        },
+        {
+          "field": "z",
+          "bytesPerSnap": 12.9,
+          "bytesPerEntity": 12.9,
+          "pctOfSnap": 0.3,
+          "changeRatePct": 84.4
+        },
+        {
+          "field": "yaw",
+          "bytesPerSnap": 12.7,
+          "bytesPerEntity": 12.7,
+          "pctOfSnap": 0.3,
+          "changeRatePct": 4.4
+        },
+        {
+          "field": "hp",
+          "bytesPerSnap": 12.6,
+          "bytesPerEntity": 12.6,
+          "pctOfSnap": 0.3,
+          "changeRatePct": 8.9
+        },
+        {
+          "field": "maxMp",
+          "bytesPerSnap": 12,
+          "bytesPerEntity": 12,
+          "pctOfSnap": 0.3,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "id",
+          "bytesPerSnap": 11,
+          "bytesPerEntity": 11,
+          "pctOfSnap": 0.3,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "level",
+          "bytesPerSnap": 11,
+          "bytesPerEntity": 11,
+          "pctOfSnap": 0.3,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "y",
+          "bytesPerSnap": 10,
+          "bytesPerEntity": 10,
+          "pctOfSnap": 0.2,
+          "changeRatePct": 40
+        },
+        {
+          "field": "mp",
+          "bytesPerSnap": 9,
+          "bytesPerEntity": 9,
+          "pctOfSnap": 0.2,
+          "changeRatePct": 4.4
+        },
+        {
+          "field": "exp",
+          "bytesPerSnap": 8,
+          "bytesPerEntity": 8,
+          "pctOfSnap": 0.2,
+          "changeRatePct": 2.2
+        }
+      ],
+      "monsterFields": [
+        {
+          "field": "defId",
+          "bytesPerSnap": 295.4,
+          "bytesPerEntity": 21,
+          "pctOfSnap": 7,
+          "changeRatePct": 2.4
+        },
+        {
+          "field": "aiState",
+          "bytesPerSnap": 245.2,
+          "bytesPerEntity": 17.4,
+          "pctOfSnap": 5.8,
+          "changeRatePct": 4.7
+        },
+        {
+          "field": "summoned",
+          "bytesPerSnap": 239.1,
+          "bytesPerEntity": 17,
+          "pctOfSnap": 5.6,
+          "changeRatePct": 2.4
+        },
+        {
+          "field": "id",
+          "bytesPerSnap": 207,
+          "bytesPerEntity": 14.7,
+          "pctOfSnap": 4.9,
+          "changeRatePct": 2.4
+        },
+        {
+          "field": "split",
+          "bytesPerSnap": 196.9,
+          "bytesPerEntity": 14,
+          "pctOfSnap": 4.6,
+          "changeRatePct": 2.4
+        },
+        {
+          "field": "aggro",
+          "bytesPerSnap": 193.9,
+          "bytesPerEntity": 13.8,
+          "pctOfSnap": 4.6,
+          "changeRatePct": 2.4
+        },
+        {
+          "field": "z",
+          "bytesPerSnap": 187.7,
+          "bytesPerEntity": 13.3,
+          "pctOfSnap": 4.4,
+          "changeRatePct": 43.8
+        },
+        {
+          "field": "x",
+          "bytesPerSnap": 184.7,
+          "bytesPerEntity": 13.1,
+          "pctOfSnap": 4.4,
+          "changeRatePct": 44.1
+        },
+        {
+          "field": "maxHp",
+          "bytesPerSnap": 182.9,
+          "bytesPerEntity": 13,
+          "pctOfSnap": 4.3,
+          "changeRatePct": 2.4
+        },
+        {
+          "field": "alive",
+          "bytesPerSnap": 182.9,
+          "bytesPerEntity": 13,
+          "pctOfSnap": 4.3,
+          "changeRatePct": 2.4
+        },
+        {
+          "field": "yaw",
+          "bytesPerSnap": 171,
+          "bytesPerEntity": 12.2,
+          "pctOfSnap": 4,
+          "changeRatePct": 27.3
+        },
+        {
+          "field": "level",
+          "bytesPerSnap": 154.7,
+          "bytesPerEntity": 11,
+          "pctOfSnap": 3.6,
+          "changeRatePct": 2.4
+        },
+        {
+          "field": "hp",
+          "bytesPerSnap": 145.1,
+          "bytesPerEntity": 10.3,
+          "pctOfSnap": 3.4,
+          "changeRatePct": 4.7
+        },
+        {
+          "field": "y",
+          "bytesPerSnap": 139.4,
+          "bytesPerEntity": 9.9,
+          "pctOfSnap": 3.3,
+          "changeRatePct": 38.4
+        }
+      ],
+      "selfStateFields": [
+        {
+          "field": "caster",
+          "bytesPerSnap": 216.9,
+          "bytesPerEntity": 216.9,
+          "pctOfSnap": 5.1,
+          "changeRatePct": 100
+        },
+        {
+          "field": "walkAmount",
+          "bytesPerSnap": 32.8,
+          "bytesPerEntity": 32.8,
+          "pctOfSnap": 0.8,
+          "changeRatePct": 28.9
+        },
+        {
+          "field": "walkPhase",
+          "bytesPerSnap": 30,
+          "bytesPerEntity": 30,
+          "pctOfSnap": 0.7,
+          "changeRatePct": 31.1
+        },
+        {
+          "field": "stamina",
+          "bytesPerSnap": 28.4,
+          "bytesPerEntity": 28.4,
+          "pctOfSnap": 0.7,
+          "changeRatePct": 71.1
+        },
+        {
+          "field": "camYaw",
+          "bytesPerSnap": 28.1,
+          "bytesPerEntity": 28.1,
+          "pctOfSnap": 0.7,
+          "changeRatePct": 95.6
+        },
+        {
+          "field": "sinceHit",
+          "bytesPerSnap": 27.5,
+          "bytesPerEntity": 27.5,
+          "pctOfSnap": 0.6,
+          "changeRatePct": 100
+        },
+        {
+          "field": "yaw",
+          "bytesPerSnap": 25.6,
+          "bytesPerEntity": 25.6,
+          "pctOfSnap": 0.6,
+          "changeRatePct": 35.6
+        },
+        {
+          "field": "ridingLandmarkId",
+          "bytesPerSnap": 24,
+          "bytesPerEntity": 24,
+          "pctOfSnap": 0.6,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "x",
+          "bytesPerSnap": 23,
+          "bytesPerEntity": 23,
+          "pctOfSnap": 0.5,
+          "changeRatePct": 84.4
+        },
+        {
+          "field": "z",
+          "bytesPerSnap": 22.8,
+          "bytesPerEntity": 22.8,
+          "pctOfSnap": 0.5,
+          "changeRatePct": 84.4
+        },
+        {
+          "field": "staminaDelay",
+          "bytesPerSnap": 22.4,
+          "bytesPerEntity": 22.4,
+          "pctOfSnap": 0.5,
+          "changeRatePct": 40
+        },
+        {
+          "field": "y",
+          "bytesPerSnap": 22,
+          "bytesPerEntity": 22,
+          "pctOfSnap": 0.5,
+          "changeRatePct": 42.2
+        },
+        {
+          "field": "attackPressed",
+          "bytesPerSnap": 22,
+          "bytesPerEntity": 22,
+          "pctOfSnap": 0.5,
+          "changeRatePct": 2.2
+        },
+        {
+          "field": "staggerDuration",
+          "bytesPerSnap": 21.8,
+          "bytesPerEntity": 21.8,
+          "pctOfSnap": 0.5,
+          "changeRatePct": 6.7
+        },
+        {
+          "field": "lastSprinting",
+          "bytesPerSnap": 21.7,
+          "bytesPerEntity": 21.7,
+          "pctOfSnap": 0.5,
+          "changeRatePct": 8.9
+        }
+      ],
+      "projectileFields": [
+        {
+          "field": "kind",
+          "bytesPerSnap": 2.5,
+          "bytesPerEntity": 18.5,
+          "pctOfSnap": 0.1,
+          "changeRatePct": 100
+        },
+        {
+          "field": "id",
+          "bytesPerSnap": 2.2,
+          "bytesPerEntity": 16.2,
+          "pctOfSnap": 0.1,
+          "changeRatePct": 100
+        },
+        {
+          "field": "element",
+          "bytesPerSnap": 2.2,
+          "bytesPerEntity": 16.5,
+          "pctOfSnap": 0.1,
+          "changeRatePct": 100
+        },
+        {
+          "field": "owner",
+          "bytesPerSnap": 2.1,
+          "bytesPerEntity": 16,
+          "pctOfSnap": 0.1,
+          "changeRatePct": 100
+        },
+        {
+          "field": "ownerId",
+          "bytesPerSnap": 2.1,
+          "bytesPerEntity": 16,
+          "pctOfSnap": 0.1,
+          "changeRatePct": 100
+        },
+        {
+          "field": "x",
+          "bytesPerSnap": 1.7,
+          "bytesPerEntity": 13,
+          "pctOfSnap": 0,
+          "changeRatePct": 100
+        },
+        {
+          "field": "z",
+          "bytesPerSnap": 1.7,
+          "bytesPerEntity": 12.8,
+          "pctOfSnap": 0,
+          "changeRatePct": 100
+        },
+        {
+          "field": "y",
+          "bytesPerSnap": 1.3,
+          "bytesPerEntity": 9.5,
+          "pctOfSnap": 0,
+          "changeRatePct": 100
+        }
+      ]
+    }
+  ]
+}

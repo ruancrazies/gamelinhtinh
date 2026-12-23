@@ -19,7 +19,7 @@
  *     generator (`WorldShapeV2`) and NEVER read previously baked tiles.
  */
 import type { RegionId } from './regions.ts';
-import { WORLD_SITES } from './worldSites.ts';
+import { WORLD_SITES, type WorldSite } from './worldSites.ts';
 import { terrainData } from './worldTerrainData.ts';
 import { getWorldShapeV2, type RegionBlendV2 } from './worldShapeV2.ts';
 import { getLandformSiteMask } from './worldLandformsV2.ts';
@@ -81,6 +81,42 @@ export function weightOf(b: RegionBlend, id: RegionId): number {
 
 const siteBaseCache = new Map<string, number>();
 
+// Spatial hash grid for `WORLD_SITES` flat pads so `applySitesAnalyticWorld` is O(1) everywhere
+// outside site pad footprints while preserving exact `WORLD_SITES` traversal order on overlaps.
+const SITE_GRID_CELL = 500;
+const INV_SITE_GRID_CELL = 1 / SITE_GRID_CELL;
+const SITE_GRID_OFFSET = 65536;
+const SITE_GRID_STRIDE = 131072;
+let sitePadGrid: Map<number, WorldSite[]> | null = null;
+
+function getSitePadGrid(): Map<number, WorldSite[]> {
+  if (sitePadGrid) return sitePadGrid;
+  const grid = new Map<number, WorldSite[]>();
+  for (let i = 0; i < WORLD_SITES.length; i++) {
+    const s = WORLD_SITES[i];
+    if (!s.flatRadius) continue;
+    const maxR = s.flatRadius * 1.7;
+    const minCx = Math.floor((s.x - maxR) * INV_SITE_GRID_CELL);
+    const maxCx = Math.floor((s.x + maxR) * INV_SITE_GRID_CELL);
+    const minCz = Math.floor((s.z - maxR) * INV_SITE_GRID_CELL);
+    const maxCz = Math.floor((s.z + maxR) * INV_SITE_GRID_CELL);
+    for (let cx = minCx; cx <= maxCx; cx++) {
+      const rowBase = (cx + SITE_GRID_OFFSET) * SITE_GRID_STRIDE + SITE_GRID_OFFSET;
+      for (let cz = minCz; cz <= maxCz; cz++) {
+        const key = rowBase + cz;
+        let bucket = grid.get(key);
+        if (!bucket) {
+          bucket = [];
+          grid.set(key, bucket);
+        }
+        bucket.push(s);
+      }
+    }
+  }
+  sitePadGrid = grid;
+  return grid;
+}
+
 function analyticSiteTargetHeight(siteId: string, x: number, z: number, flatOffset: number, seed: number): number {
   const key = `${seed}:${siteId}`;
   let v = siteBaseCache.get(key);
@@ -108,11 +144,17 @@ export function computeAnalyticSitePadHeights(seed: number): Record<string, numb
  * continues to reach over deep harbor bay water, while island pads (`[14]`) flatten directly.
  */
 function applySitesAnalyticWorld(h: number, x: number, z: number, seed: number): number {
+  const cx = Math.floor(x * INV_SITE_GRID_CELL);
+  const cz = Math.floor(z * INV_SITE_GRID_CELL);
+  const bucket = getSitePadGrid().get((cx + SITE_GRID_OFFSET) * SITE_GRID_STRIDE + (cz + SITE_GRID_OFFSET));
+  if (!bucket) return h;
+
   let coastWorld: number | null = null;
-  for (const s of WORLD_SITES) {
-    if (!s.flatRadius) continue;
+  for (let i = 0; i < bucket.length; i++) {
+    const s = bucket[i];
+    const flatR = s.flatRadius!;
     const dist = Math.hypot(x - s.x, z - s.z);
-    if (dist >= s.flatRadius * 1.7) continue;
+    if (dist >= flatR * 1.7) continue;
 
     let coastMask = 1;
     if (s.region !== '14') {
@@ -123,7 +165,7 @@ function applySitesAnalyticWorld(h: number, x: number, z: number, seed: number):
       if (coastMask <= 0) continue;
     }
 
-    const padMask = (1 - ss(s.flatRadius, s.flatRadius * 1.7, dist)) * coastMask;
+    const padMask = (1 - ss(flatR, flatR * 1.7, dist)) * coastMask;
     const target =
       terrainData.getSitePadHeight(s.id) ??
       analyticSiteTargetHeight(s.id, s.x, s.z, s.flatOffset ?? 0, seed);

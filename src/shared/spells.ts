@@ -474,6 +474,8 @@ export interface SpellCasterStateSnapshot {
   readonly castElapsed: number;
   readonly castDuration: number;
   readonly castReadyEmitted: boolean;
+  /** Mana-regeneration context, so client prediction stops regenerating during PvP too. */
+  readonly context?: ManaContext;
 }
 
 export class SpellCaster {
@@ -720,6 +722,7 @@ export class SpellCaster {
       castElapsed: this.castElapsed,
       castDuration: this.castDurationVal,
       castReadyEmitted: this.castReadyEmitted,
+      context: this.manaContext,
     };
   }
 
@@ -740,6 +743,7 @@ export class SpellCaster {
     this.castElapsed = Number.isFinite(s.castElapsed) ? Math.max(0, s.castElapsed) : 0;
     this.castDurationVal = Number.isFinite(s.castDuration) ? Math.max(0, s.castDuration) : 0;
     this.castReadyEmitted = Boolean(s.castReadyEmitted);
+    if (s.context) this.manaContext = s.context;
     this.events = [];
   }
 

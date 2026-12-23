@@ -9,8 +9,14 @@
     "check:server": "tsc -p tsconfig.server.json --noEmit && tsx src/server/checkBoundary.ts",
     "headless-smoke": "tsx src/server/headlessSmoke.ts",
     "server": "tsx src/server/index.ts",
+    "dev:shards": "tsx scripts/devShards.ts",
+    "build:server": "tsx scripts/buildServer.ts",
     "bot": "tsx src/server/botCli.ts",
     "qa:server": "tsx scripts/qaServerIntegration.ts",
+    "qa:db": "tsx scripts/qaPersistence.ts",
+    "qa:online": "tsx scripts/qaOnlinePersistence.ts && tsx scripts/qaOnlineCombat.ts",
+    "qa:world-events": "tsx scripts/qaLivingWorld.ts",
+    "qa:shards": "tsx scripts/qaShards.ts",
     "qa:load": "tsx scripts/qaServerLoad.ts --suite matrix",
     "qa:soak": "tsx scripts/qaServerLoad.ts --suite soak --bots 50 --duration 1800",
     "preview": "vite preview",
@@ -43,14 +49,18 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "pg": "8.23.1",
     "three": "0.172.0",
     "ws": "8.23.4"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^26.6.11",
+    "@types/pg": "8.23.1",
     "@types/three": "0.172.0",
     "@types/ws": "8.18.2",
+    "esbuild": "0.28.2",
     "ktx2-encoder": "^0.6.0",
     "playwright-core": "1.65.2",
     "sharp": "^0.35.6",

@@ -230,7 +230,7 @@ async function main(): Promise<void> {
 
   // 1b. Snapshot restore & reconciliation parity (including delayed input & burst queue compaction)
   await test('Snapshot selfState restore + inputTickLog replay matches server bit-exact (delayed + burst inputs)', async () => {
-    assert.equal(PROTOCOL_VERSION, 2);
+    assert.equal(PROTOCOL_VERSION, 5);
     const server = new GameServer(grid, {
       host: '127.0.0.1',
       port: 0,
@@ -255,7 +255,7 @@ async function main(): Promise<void> {
       await other.join();
 
       // Wait for initial snapshot containing selfState
-      await bot.waitUntil(() => bot.latestSnapshot?.selfState !== undefined, 3000, 'initial selfState snapshot');
+      await bot.waitUntil(() => bot.latestSnapshot?.selfState !== undefined && bot.latestSnapshot.players.length === 2, 3000, 'initial selfState snapshot');
       const snap0 = bot.latestSnapshot!;
       assert.ok(snap0.selfState, 'recipient snapshot must carry selfState');
       // Compact players[] entries must NOT embed heavy selfState fields
@@ -454,6 +454,19 @@ async function main(): Promise<void> {
 
       assert.deepEqual(b1.latestSnapshot!.players.map((p) => p.id), [b1.playerId]);
       assert.deepEqual(b2.latestSnapshot!.players.map((p) => p.id), [b2.playerId]);
+
+      // Bring b2 back within near radius: it is sent whole once, then nothing while it stands still.
+      const frames: import('@shared/snapshotCodec').FrameSummary[] = [];
+      b1.onFrame = (f) => frames.push(f);
+      p2.spawnAt(OUTDOOR_SPAWN.x + 15, OUTDOOR_SPAWN.z, 0);
+      await b1.waitUntil(() => b1.latestSnapshot!.players.length === 2, 3000, 'b1 sees b2 re-enter');
+      assert.equal(frames.filter((f) => f.entered.includes(b2Id)).length, 1, 'an entity is sent whole exactly once');
+      const enteredAt = frames.length;
+      await b1.waitUntil(() => frames.length >= enteredAt + 4, 3000, '4 idle follow-up snapshots');
+      const followUps = frames.slice(enteredAt);
+      assert.ok(followUps.every((f) => !f.entered.includes(b2Id) && !f.selfWhole), 'follow-up frames carry differences only');
+      assert.ok(followUps.every((f) => f.bytes < 200), `idle frames stay small: ${followUps.map((f) => f.bytes).join(', ')} bytes`);
+      b1.onFrame = null;
     } finally {
       b1.disconnect();
       b2.disconnect();

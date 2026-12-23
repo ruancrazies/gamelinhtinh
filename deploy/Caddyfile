@@ -1,0 +1,30 @@
+# TLS, the client files and the way to each shard. A new shard needs a route here and a service in docker-compose.yml.
+# /metrics and /healthz of the shards are not reachable from outside.
+{$DOMAIN} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy hub-1:8080
+	}
+	# Guests, who have no character to look up.
+	handle /ws {
+		reverse_proxy hub-1:8080
+	}
+	handle /shard/hub-1 {
+		reverse_proxy hub-1:8080
+	}
+	handle /shard/east-1 {
+		reverse_proxy east-1:8080
+	}
+
+	handle {
+		root * /srv
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@page path / /index.html
+		header @page Cache-Control "no-cache"
+		header X-Content-Type-Options nosniff
+		header Referrer-Policy no-referrer
+		file_server
+	}
+}

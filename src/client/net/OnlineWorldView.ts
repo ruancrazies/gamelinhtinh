@@ -6,18 +6,22 @@
  * and displays damage, HP plates, EXP, and loot strictly from server events.
  */
 import * as THREE from 'three';
-import { BOSS_TIER, MONSTERS, type LootRoll } from '@shared/gameData';
-import type { MonsterSnapshot, PlayerSnapshot, ProjectileSnapshot, ServerGameEvent } from '@shared/protocol';
+import { BASIC_COMBO } from '@shared/combat';
+import { BOSS_TIER, MONSTERS } from '@shared/gameData';
+import type { LootView, MonsterSnapshot, NpcAnim, NpcRole, NpcSnapshot, PlayerSnapshot, ProjectileSnapshot, ServerGameEvent } from '@shared/protocol';
 import { getSpellPresentation } from '@shared/spells';
 import type { CombatFeel } from '../game/CombatFeel';
 import type { CombatFx } from '../game/CombatFx';
 import { Humanoid, type HumanoidColors } from '../game/Humanoid';
-import { HumanoidAnimator } from '../game/HumanoidAnimator';
-import { lootLabel } from '../game/Inventory';
+import { HumanoidAnimator, type HumanoidAction } from '../game/HumanoidAnimator';
+import { createSackMesh, lootLabel } from '../game/Inventory';
 import { MonsterBody } from '../game/MonsterBody';
+import type { MiniMapMarker } from '../ui/MiniMap';
 import type { OnlineSession, TimedSnapshot } from './OnlineSession';
+import type { OnlineState } from './OnlineState';
 
 export const ONLINE_INTERP_DELAY_MS = 100;
+const PICKUP_RADIUS = 2.2;
 
 const REMOTE_PALETTES: readonly HumanoidColors[] = [
   { skin: 0xe6bd98, shirt: 0x3b8ce9, pants: 0x24304a, hair: 0x261a14 },
@@ -38,18 +42,42 @@ const ELEMENT_COLOR: Record<string, number> = {
   pure: 0xb48cff,
 };
 
-interface RemotePlayerView {
-  readonly id: string;
+/** Looks of the people in world events. */
+const NPC_LOOKS: Record<NpcRole, { readonly height: number; readonly bulk?: number; readonly colors: HumanoidColors }> = {
+  vip: { height: 1.68, colors: { skin: 0xf2d2b6, shirt: 0xd8b45a, pants: 0x8a4a86, hair: 0x7a4a24 } },
+  guard: { height: 1.8, bulk: 1.12, colors: { skin: 0xd9ab84, shirt: 0x8f9bb0, pants: 0x34405c, hair: 0x2a2018 } },
+  bandit: { height: 1.74, colors: { skin: 0xc0906a, shirt: 0x5a3b2c, pants: 0x2c2622, hair: 0x17120f } },
+  boss: { height: 1.94, bulk: 1.25, colors: { skin: 0xb98560, shirt: 0x7a1f24, pants: 0x231c1c, hair: 0x100c0c } },
+};
+
+const NPC_ACTION: Record<NpcAnim, { readonly action: HumanoidAction; readonly seconds: number }> = {
+  idle: { action: 'idle', seconds: 1 },
+  walk: { action: 'walk', seconds: 1 },
+  run: { action: 'run', seconds: 1 },
+  windup: { action: 'cast', seconds: 0.5 },
+  attack: { action: 'attack', seconds: BASIC_COMBO[0].duration },
+  hit: { action: 'flinch', seconds: 0.4 },
+  captive: { action: 'stagger', seconds: 1 },
+  dead: { action: 'death', seconds: 0.8 },
+};
+
+/** A remote player or an event NPC. */
+interface PersonView {
   readonly humanoid: Humanoid;
+  readonly height: number;
   readonly animator: HumanoidAnimator;
   readonly plate: HTMLDivElement;
   readonly labelEl: HTMLDivElement;
   readonly barFill: HTMLDivElement;
-  walkPhase: number;
+  action: HumanoidAction;
+  actionTime: number;
   flash: number;
   lastX: number;
   lastZ: number;
+  alive: boolean;
 }
+
+type PersonSnapshot = PlayerSnapshot | NpcSnapshot;
 
 interface RemoteMonsterView {
   readonly id: string;
@@ -73,7 +101,7 @@ interface RemoteProjectileView {
 
 export interface OnlineViewCallbacks {
   readonly onSelfExpGained?: (ev: Extract<ServerGameEvent, { kind: 'expGained' }>) => void;
-  readonly onSelfLoot?: (loot: readonly LootRoll[], at: THREE.Vector3) => void;
+  readonly onSelfLoot?: (loot: readonly LootView[]) => void;
   readonly onSelfDamageStat?: (dealt: number, killed: boolean, isDot: boolean) => void;
   readonly onSelfDamaged?: (ev: Extract<ServerGameEvent, { kind: 'damage' }>) => void;
 }
@@ -117,7 +145,9 @@ export class OnlineWorldView {
   readonly group = new THREE.Group();
 
   private readonly layer: HTMLDivElement;
-  private readonly remotePlayers = new Map<string, RemotePlayerView>();
+  private readonly remotePlayers = new Map<string, PersonView>();
+  private readonly npcs = new Map<string, PersonView>();
+  private readonly sacks = new Map<string, { readonly mesh: THREE.Group; askedAt: number }>();
   private readonly remoteMonsters = new Map<string, RemoteMonsterView>();
   private readonly remoteProjectiles = new Map<string, RemoteProjectileView>();
   private readonly projGeo = new THREE.SphereGeometry(0.28, 10, 8);
@@ -127,6 +157,7 @@ export class OnlineWorldView {
     overlayParent: HTMLElement,
     private readonly fx: CombatFx,
     private readonly feel: CombatFeel,
+    private readonly state: OnlineState,
     private readonly callbacks: OnlineViewCallbacks = {},
   ) {
     this.layer = document.createElement('div');
@@ -144,42 +175,41 @@ export class OnlineWorldView {
     return this.remotePlayers.size;
   }
 
-  getMiniMapMarkers(): Array<{ x: number; z: number; kind: 'monster' | 'boss' | 'npc' }> {
-    const out: Array<{ x: number; z: number; kind: 'monster' | 'boss' | 'npc' }> = [];
+  getMiniMapMarkers(): MiniMapMarker[] {
+    const out: MiniMapMarker[] = [];
     for (const m of this.remoteMonsters.values()) {
       if (m.alive) out.push({ x: m.lastX, z: m.lastZ, kind: m.isBoss ? 'boss' : 'monster' });
     }
-    for (const p of this.remotePlayers.values()) {
-      out.push({ x: p.lastX, z: p.lastZ, kind: 'npc' });
-    }
+    for (const [id, p] of this.remotePlayers) out.push({ x: p.lastX, z: p.lastZ, kind: this.state.inParty(id) ? 'ally' : 'player' });
+    for (const n of this.npcs.values()) if (n.alive) out.push({ x: n.lastX, z: n.lastZ, kind: 'npc' });
+    for (const s of this.sacks.values()) out.push({ x: s.mesh.position.x, z: s.mesh.position.z, kind: 'bag' });
+    for (const n of this.state.news.values()) if (n.x !== undefined && n.z !== undefined) out.push({ x: n.x, z: n.z, kind: 'event' });
     return out;
   }
 
-  update(dt: number, now: number, camera: THREE.PerspectiveCamera, session: OnlineSession): void {
-    // 1. Consume authoritative server events (damage, slashes, kills, EXP, loot)
-    const events = session.drainEvents();
-    if (events.length > 0) {
-      this.handleServerEvents(events, session);
-    }
+  update(dt: number, now: number, camera: THREE.PerspectiveCamera, session: OnlineSession, events: readonly ServerGameEvent[]): void {
+    // 1. Authoritative server events (damage, slashes, kills, EXP, loot)
+    if (events.length > 0) this.handleServerEvents(events, session);
 
     // 2. Interpolate remote players, monsters & projectiles ~100 ms behind live stream
     const pair = this.pickInterpolationPair(session.snapshots, performance.now() - ONLINE_INTERP_DELAY_MS);
     if (pair) {
-      this.syncRemotePlayers(pair.a.snapshot.players, pair.b.snapshot.players, pair.alpha, session.playerId, dt, now);
+      const lists = (kind: 'players' | 'npcs') => [pair.a.snapshot[kind], pair.b.snapshot[kind]] as const;
+      this.syncPeople(this.remotePlayers, ...lists('players'), pair.alpha, session.playerId, dt, now);
+      this.syncPeople(this.npcs, ...lists('npcs'), pair.alpha, null, dt, now);
       this.syncRemoteMonsters(pair.a.snapshot.monsters, pair.b.snapshot.monsters, pair.alpha, dt, now);
       this.syncRemoteProjectiles(pair.a.snapshot.projectiles, pair.b.snapshot.projectiles, pair.alpha);
     }
+
+    this.collectSacks(session, now);
 
     // 3. Project nameplates / HP bars to screen space
     this.updatePlates(camera);
   }
 
   dispose(): void {
-    for (const p of this.remotePlayers.values()) {
-      this.group.remove(p.humanoid.group);
-      p.plate.remove();
-    }
-    this.remotePlayers.clear();
+    for (const people of [this.remotePlayers, this.npcs]) for (const id of [...people.keys()]) this.removePerson(people, id);
+    this.clearSacks();
     for (const m of this.remoteMonsters.values()) {
       this.group.remove(m.body.group);
       m.body.dispose();
@@ -223,81 +253,87 @@ export class OnlineWorldView {
 
   // --------------------------------------------------------------------------- remote players
 
-  private syncRemotePlayers(
-    listA: readonly PlayerSnapshot[],
-    listB: readonly PlayerSnapshot[],
+  private syncPeople(
+    views: Map<string, PersonView>,
+    listA: readonly PersonSnapshot[],
+    listB: readonly PersonSnapshot[],
     alpha: number,
     selfId: string | null,
     dt: number,
     now: number,
   ): void {
-    const mapA = new Map<string, PlayerSnapshot>();
-    for (const p of listA) mapA.set(p.id, p);
+    const mapA = new Map(listA.map((p) => [p.id, p]));
     const seen = new Set<string>();
 
     for (const b of listB) {
       if (b.id === selfId) continue;
       seen.add(b.id);
       const a = mapA.get(b.id) ?? b;
-      let view = this.remotePlayers.get(b.id);
-      if (!view) {
-        const palette = REMOTE_PALETTES[hashId(b.id) % REMOTE_PALETTES.length];
-        const humanoid = new Humanoid(1.75, palette);
-        const animator = new HumanoidAnimator(humanoid);
-        const { plate, labelEl, barFill } = makePlate(58, `${b.name} · Lv.${b.level}`, '#52d67a');
-        this.group.add(humanoid.group);
-        this.layer.appendChild(plate);
-        view = {
-          id: b.id,
-          humanoid,
-          animator,
-          plate,
-          labelEl,
-          barFill,
-          walkPhase: 0,
-          flash: 0,
-          lastX: b.x,
-          lastZ: b.z,
-        };
-        this.remotePlayers.set(b.id, view);
-      }
+      const view = views.get(b.id) ?? this.addPerson(views, b);
 
       const x = a.x + (b.x - a.x) * alpha;
       const y = a.y + (b.y - a.y) * alpha;
       const z = a.z + (b.z - a.z) * alpha;
-      const yaw = lerpAngle(a.yaw, b.yaw, alpha);
       const speed = dt > 0.0001 ? Math.hypot(x - view.lastX, z - view.lastZ) / dt : 0;
       view.lastX = x;
       view.lastZ = z;
-
+      view.alive = b.alive;
       view.humanoid.group.position.set(x, y, z);
-      view.humanoid.group.rotation.y = yaw;
+      view.humanoid.group.rotation.y = lerpAngle(a.yaw, b.yaw, alpha);
       view.flash = Math.max(0, view.flash - dt * 4);
       view.humanoid.setFlash(view.flash);
 
-      const moving = speed > 0.35;
+      const isNpc = 'anim' in b;
+      const attack = !isNpc && b.attackIdx >= 0 ? BASIC_COMBO[b.attackIdx] : BASIC_COMBO[0];
+      const npcAction = isNpc ? NPC_ACTION[b.anim] : null;
+      const action: HumanoidAction = !b.alive ? 'death' : npcAction ? npcAction.action : (b as PlayerSnapshot).action;
+      if (action !== view.action) {
+        view.action = action;
+        view.actionTime = 0;
+      }
+      view.actionTime += dt;
+      const moving = b.alive && speed > 0.35;
       view.animator.update({
         dt,
         time: now,
         speed: moving ? speed : 0,
         moving,
-        grounded: b.action !== 'air',
-        action: b.action === 'cast' ? 'idle' : b.action,
-        actionTime: 0,
-        actionDuration: 0.5,
+        grounded: action !== 'air',
+        action,
+        actionTime: view.actionTime,
+        actionDuration: !b.alive ? 0.8 : action === 'attack' ? attack.duration : (npcAction?.seconds ?? 0.5),
+        attack,
+        attackIndex: isNpc ? 0 : Math.max(0, b.attackIdx),
+        castProgress: isNpc ? Math.min(1, view.actionTime / 0.5) : b.castProgress,
       });
 
-      const labelText = `${b.name} · Lv.${b.level}`;
+      const labelText = isNpc ? b.name : `${b.name} · Lv.${b.level}`;
       if (view.labelEl.textContent !== labelText) view.labelEl.textContent = labelText;
+      view.labelEl.style.color = isNpc ? (b.side === 'gang' ? '#ff9d8f' : '#ffe6b0') : this.state.duel?.opponents.has(b.id) ? '#ff9d8f' : this.state.inParty(b.id) ? '#8ff0ae' : '#fff';
       view.barFill.style.width = `${Math.max(0, Math.min(100, (b.hp / Math.max(1, b.maxHp)) * 100))}%`;
     }
 
-    for (const [id, view] of this.remotePlayers) {
-      if (seen.has(id)) continue;
-      this.group.remove(view.humanoid.group);
-      view.plate.remove();
-      this.remotePlayers.delete(id);
-    }
+    for (const id of [...views.keys()]) if (!seen.has(id)) this.removePerson(views, id);
+  }
+
+  private addPerson(views: Map<string, PersonView>, b: PersonSnapshot): PersonView {
+    const look = 'role' in b ? NPC_LOOKS[b.role] : { height: 1.75, bulk: undefined, colors: REMOTE_PALETTES[hashId(b.id) % REMOTE_PALETTES.length] };
+    const humanoid = new Humanoid(look.height, look.colors, { bulk: look.bulk });
+    const { plate, labelEl, barFill } = makePlate(58, '', 'side' in b && b.side === 'gang' ? '#e0463d' : '#52d67a');
+    this.group.add(humanoid.group);
+    this.layer.appendChild(plate);
+    const view: PersonView = { humanoid, height: look.height, animator: new HumanoidAnimator(humanoid), plate, labelEl, barFill, action: 'idle', actionTime: 0, flash: 0, lastX: b.x, lastZ: b.z, alive: b.alive };
+    views.set(b.id, view);
+    return view;
+  }
+
+  private removePerson(views: Map<string, PersonView>, id: string): void {
+    const view = views.get(id);
+    if (!view) return;
+    this.group.remove(view.humanoid.group);
+    view.humanoid.dispose();
+    view.plate.remove();
+    views.delete(id);
   }
 
   // --------------------------------------------------------------------------- remote monsters
@@ -431,6 +467,27 @@ export class OnlineWorldView {
     const selfId = session.playerId;
     for (const ev of events) {
       switch (ev.kind) {
+        case 'joined':
+          // The server repeats every sack in view after each (re)connection.
+          this.clearSacks();
+          break;
+        case 'sackAppeared': {
+          this.removeSack(ev.sackId);
+          const mesh = createSackMesh();
+          mesh.position.set(ev.x, ev.y, ev.z);
+          this.group.add(mesh);
+          this.sacks.set(ev.sackId, { mesh, askedAt: -Infinity });
+          break;
+        }
+        case 'sackGone':
+          this.removeSack(ev.sackId);
+          break;
+        case 'lootGained':
+          this.showLoot(ev.loot, session);
+          break;
+        case 'npcSlash':
+          this.fx.spawnSlash(new THREE.Vector3(ev.x, ev.y, ev.z), ev.yaw, ev.range, ev.arc, 0xffe0c0);
+          break;
         case 'attackSlash':
           this.fx.spawnSlash(
             new THREE.Vector3(ev.x, ev.y, ev.z),
@@ -457,7 +514,7 @@ export class OnlineWorldView {
         }
         case 'damage': {
           const mon = this.remoteMonsters.get(ev.targetId);
-          const remPlayer = this.remotePlayers.get(ev.targetId);
+          const remPlayer = this.remotePlayers.get(ev.targetId) ?? this.npcs.get(ev.targetId);
           const topY = ev.y + (mon ? mon.body.height : 1.75) + 0.2;
           const pos = new THREE.Vector3(ev.x, topY, ev.z);
           if (ev.targetId === selfId) {
@@ -506,12 +563,10 @@ export class OnlineWorldView {
           break;
         }
         case 'monsterKilled': {
-          if (ev.killerId === selfId && ev.loot.length > 0) {
-            const at = new THREE.Vector3(ev.x, ev.y + 2.2, ev.z);
-            this.callbacks.onSelfLoot?.(ev.loot, at);
-            ev.loot.forEach((l, i) =>
-              this.fx.spawnText(lootLabel(l), at.clone().add(new THREE.Vector3(0, 0.45 * (i + 1), 0)), 'heavy'),
-            );
+          // Stored characters are told by `lootGained` once the items are really theirs.
+          if (ev.killerId === selfId && ev.loot.length > 0 && !this.state.persistent) {
+            this.callbacks.onSelfLoot?.(ev.loot);
+            this.showLoot(ev.loot, session);
           }
           break;
         }
@@ -535,20 +590,42 @@ export class OnlineWorldView {
             this.fx.spawnText(`${ev.name} đã vào`, new THREE.Vector3(ev.x, ev.y + 2.4, ev.z), 'normal');
           }
           break;
-        case 'playerLeft': {
-          const view = this.remotePlayers.get(ev.playerId);
-          if (view) {
-            this.group.remove(view.humanoid.group);
-            view.plate.remove();
-            this.remotePlayers.delete(ev.playerId);
-          }
+        case 'playerLeft':
+          this.removePerson(this.remotePlayers, ev.playerId);
           break;
-        }
         case 'error':
           console.warn(`[Online] Server error (${ev.code}): ${ev.message}`);
           break;
       }
     }
+  }
+
+  private showLoot(loot: readonly LootView[], session: OnlineSession): void {
+    const { x, y, z } = session.playerSim;
+    loot.forEach((l, i) => this.fx.spawnText(lootLabel(l), new THREE.Vector3(x, y + 2.6 + 0.45 * i, z), 'heavy'));
+  }
+
+  // --------------------------------------------------------------------------- sacks
+
+  /** Walking over a sack picks it up, as in single player. */
+  private collectSacks(session: OnlineSession, now: number): void {
+    const { x, z, alive } = session.playerSim;
+    for (const [sackId, sack] of this.sacks) {
+      sack.mesh.rotation.y = now * 0.8;
+      if (!alive || !this.state.persistent || now - sack.askedAt < 2 || Math.hypot(sack.mesh.position.x - x, sack.mesh.position.z - z) > PICKUP_RADIUS) continue;
+      sack.askedAt = now;
+      session.act({ kind: 'pickup', sackId });
+    }
+  }
+
+  private removeSack(sackId: string): void {
+    const sack = this.sacks.get(sackId);
+    if (sack) this.group.remove(sack.mesh);
+    this.sacks.delete(sackId);
+  }
+
+  private clearSacks(): void {
+    for (const id of [...this.sacks.keys()]) this.removeSack(id);
   }
 
   // --------------------------------------------------------------------------- floating plates
@@ -571,9 +648,11 @@ export class OnlineWorldView {
       plate.style.transform = `translate(${(this.tmp.x * 0.5 + 0.5) * w}px,${(-this.tmp.y * 0.5 + 0.5) * h}px) translate(-50%,-100%)`;
     };
 
-    for (const p of this.remotePlayers.values()) {
-      const pos = p.humanoid.group.position;
-      projectPlate(p.plate, pos.x, pos.y + 2.15, pos.z, 80);
+    for (const people of [this.remotePlayers, this.npcs]) {
+      for (const p of people.values()) {
+        const pos = p.humanoid.group.position;
+        projectPlate(p.plate, pos.x, pos.y + p.height + 0.4, pos.z, 80);
+      }
     }
     for (const m of this.remoteMonsters.values()) {
       if (!m.alive) {

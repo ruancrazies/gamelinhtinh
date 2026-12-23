@@ -16,6 +16,7 @@ import {
   type AttackerId,
   type Damageable,
   type HitReaction,
+  type PvpPolicy,
 } from './combat.ts';
 import { BASE_COMBAT_STATS, type PlayerLevelStats } from './leveling.ts';
 import {
@@ -61,12 +62,16 @@ export interface SpellCastContext {
 /** Read-only world & target queries injected into `SpellSim` operations. */
 export interface SpellSimEnv {
   readonly targets: readonly Damageable[];
+  /** Optional spatial query returning targets within `radius` in canonical order (falls back to `targets`). */
+  readonly queryTargets?: (x: number, z: number, radius: number) => readonly Damageable[];
+  /** Optional O(1) target lookup by ID for burn DoTs (avoids building a full target Map per tick). */
+  readonly getTargetById?: (id: string) => Damageable | undefined;
   /** Element multiplier for a target (defaults to 1). */
   readonly elementMult?: (targetId: string, element: string) => number;
   /** Optional building/wall collider probe at `(x, y, z)`. */
   readonly colliderAt?: (x: number, y: number, z: number) => boolean;
-  /** Whether player-vs-player spell hits are allowed (default `false`). */
-  readonly pvpEnabled?: boolean;
+  /** Which player-vs-player spell hits are allowed (default none). */
+  readonly pvpEnabled?: PvpPolicy;
 }
 
 export interface SpellProjectileSimState {
@@ -344,9 +349,13 @@ export class SpellSim {
     );
   }
 
-  private eligibleTargets(casterId: AttackerId, env: SpellSimEnv): Damageable[] {
+  private eligibleTargets(casterId: AttackerId, env: SpellSimEnv, x?: number, z?: number, radius?: number): Damageable[] {
     const pvp = env.pvpEnabled ?? DEFAULT_PVP_ENABLED;
-    return env.targets.filter((t) => canAttackTarget(casterId, 'player', t, pvp));
+    const pool =
+      env.queryTargets && x !== undefined && z !== undefined && radius !== undefined
+        ? env.queryTargets(x, z, radius)
+        : env.targets;
+    return pool.filter((t) => canAttackTarget(casterId, 'player', t, pvp));
   }
 
   private spawnProjectile(
@@ -390,7 +399,10 @@ export class SpellSim {
   private updateProjectiles(dt: number, env: SpellSimEnv, events: SpellSimEvent[]): void {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
-      const targets = this.eligibleTargets(p.casterId, env);
+      const maxTravel = Math.min(p.state.speed * dt, p.state.range - p.state.traveled);
+      const splashR = p.spell.projectile?.splashRadius ?? 0;
+      const queryR = maxTravel + p.state.radius + splashR + 8;
+      const targets = this.eligibleTargets(p.casterId, env, p.state.x, p.state.z, queryR);
       const step = stepProjectile(p.state, dt, targets, (x, z, y) => this.blockedAt(x, z, y ?? 0, env));
       if (step.hit || step.blocked) {
         this.impact(p, step.hit as Damageable | null, targets, env, events);
@@ -528,7 +540,7 @@ export class SpellSim {
     const pulse = rt.pulseTimer >= st.pulseInterval;
     if (pulse) rt.pulseTimer -= st.pulseInterval;
 
-    const eligible = this.eligibleTargets(ctx.casterId, env);
+    const eligible = this.eligibleTargets(ctx.casterId, env, ctx.x, ctx.z, st.range + 8);
     const hits = findHits(
       { x: ctx.x, y: ctx.y, z: ctx.z, height: SPELL_SIM_CONSTANTS.casterHeight },
       ctx.yaw,
@@ -635,14 +647,17 @@ export class SpellSim {
 
   private updateBurning(dt: number, env: SpellSimEnv, events: SpellSimEvent[]): void {
     if (this.burning.size === 0) return;
-    const byId = new Map<string, Damageable>();
-    for (const t of env.targets) byId.set(t.id, t);
+    let byId: Map<string, Damageable> | null = null;
+    if (!env.getTargetById) {
+      byId = new Map<string, Damageable>();
+      for (const t of env.targets) byId.set(t.id, t);
+    }
 
     const targetIds = [...this.burning.keys()].sort();
     for (const targetId of targetIds) {
       const b = this.burning.get(targetId);
       if (!b) continue;
-      const target = byId.get(targetId);
+      const target = env.getTargetById ? env.getTargetById(targetId) : byId!.get(targetId);
       if (!target || !target.alive) {
         this.burning.delete(targetId);
         continue;

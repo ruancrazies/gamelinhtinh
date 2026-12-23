@@ -4,17 +4,20 @@
  * small corrections (`src/client/net/OnlineSession.ts`).
  */
 import type { ColliderGrid } from '@shared/collision';
-import type { Damageable } from '@shared/combat';
+import type { Damageable, PvpPolicy } from '@shared/combat';
 import type { InputFrame, PlayerSim } from '@shared/playerSim';
 import {
   parseServerMessage,
   PROTOCOL_VERSION,
   serializeMessage,
+  type ClientAction,
   type ClientMessage,
   type ServerGameEvent,
   type SnapshotMessage,
 } from '@shared/protocol';
+import { SnapshotDecoder } from '@shared/snapshotCodec';
 import { makeSpellColliderProbe } from '@shared/spellSim';
+import { terrainData } from '@shared/worldTerrainData';
 
 export type OnlineStatus = 'connecting' | 'connected' | 'disconnected' | 'error';
 
@@ -46,11 +49,15 @@ export interface NetEmulationOptions {
 
 export interface OnlineSessionOptions {
   readonly serverUrl: string;
+  /** Guest name; unused with `credentials`. */
   readonly name?: string;
+  /** Plays a stored character; also lets a dropped connection resume by itself. */
+  readonly credentials?: { readonly token: string; readonly characterId: string } | null;
   readonly playerSim: PlayerSim;
   readonly colliders: ColliderGrid;
   /** Optional dev-only latency/jitter simulation (defaults to disabled: 0 ms). */
   readonly emulation?: NetEmulationOptions;
+  /** After every connection, shard changes included. */
   readonly onJoined?: (ev: Extract<ServerGameEvent, { kind: 'joined' }>) => void;
   readonly onFirstSelfSnapshot?: (snap: SnapshotMessage) => void;
   readonly onStatusChange?: (status: OnlineStatus, detail: string) => void;
@@ -63,6 +70,12 @@ const MAX_SUBSTEPS = 4;
 const SMOOTH_MIN_ERROR_M = 0.005;
 const SMOOTH_SNAP_THRESHOLD_M = 2.5;
 const SMOOTH_DECAY_RATE = 14;
+/** Keep trying this long after a dropped connection (s); the server holds the character for a few seconds. */
+const RECONNECT_FOR_MS = 60_000;
+/** Close codes after which reconnecting is pointless: left on purpose, refused, or taken over elsewhere. */
+const FINAL_CLOSE_CODES = new Set([1000, 1008, 4001]);
+/** Refusals that may clear up while retrying. */
+const RETRYABLE_ERRORS = new Set(['character_busy', 'server_error', 'server_full']);
 
 export function normalizeServerUrl(raw: string): string {
   const trimmed = raw.trim();
@@ -78,9 +91,12 @@ function percentile(sorted: readonly number[], p: number): number {
 }
 
 export class OnlineSession {
-  readonly serverUrl: string;
+  /** Changes when the character moves to another shard. */
+  serverUrl: string;
   readonly name?: string;
   readonly playerSim: PlayerSim;
+  /** Who may hurt whom, for predicting the player's own attacks. */
+  pvp: PvpPolicy = false;
 
   status: OnlineStatus = 'connecting';
   statusDetail = 'Đang kết nối...';
@@ -101,6 +117,7 @@ export class OnlineSession {
   private readonly colliderAt: ((x: number, y: number, z: number) => boolean) | undefined;
   private readonly pendingInputs: PendingInput[] = [];
   private readonly snapshotBuffer: TimedSnapshot[] = [];
+  private snapshotDecoder = new SnapshotDecoder();
   private readonly eventQueue: ServerGameEvent[] = [];
   private readonly errorSamples: number[] = [];
   private readonly pendingTimers = new Set<ReturnType<typeof setTimeout>>();
@@ -108,7 +125,11 @@ export class OnlineSession {
   private seq = 0;
   private accumulator = 0;
   private firstSelfSnapshotFired = false;
-  private joinedFired = false;
+  private readonly credentials: OnlineSessionOptions['credentials'];
+  /** While set, a lost connection is retried until this time (ms). */
+  private retryUntil = 0;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private refusal: { readonly code: string; readonly message: string } | null = null;
   private emulation: NetEmulationOptions;
   private lastSendDeliverMs = 0;
   private lastRecvDeliverMs = 0;
@@ -119,6 +140,7 @@ export class OnlineSession {
   constructor(opts: OnlineSessionOptions) {
     this.serverUrl = normalizeServerUrl(opts.serverUrl);
     this.name = opts.name;
+    this.credentials = opts.credentials;
     this.playerSim = opts.playerSim;
     this.colliders = opts.colliders;
     this.colliderAt = makeSpellColliderProbe(opts.colliders);
@@ -152,7 +174,7 @@ export class OnlineSession {
   }
 
   connect(): void {
-    this.setStatus('connecting', `Đang kết nối ${this.serverUrl}...`);
+    this.setStatus('connecting', this.retryUntil > 0 ? 'Mất kết nối, đang vào lại...' : `Đang kết nối ${this.serverUrl}...`);
     let ws: WebSocket;
     try {
       ws = new WebSocket(this.serverUrl);
@@ -161,42 +183,61 @@ export class OnlineSession {
       this.setStatus('error', `Không thể mở kết nối tới ${this.serverUrl}: ${msg}`);
       return;
     }
+    ws.binaryType = 'arraybuffer';
     this.ws = ws;
+    this.refusal = null;
 
     ws.addEventListener('open', () => {
-      this.setStatus('connecting', 'Đã kết nối, đang tham gia thế giới...');
-      this.sendMessage({ v: PROTOCOL_VERSION, type: 'join', name: this.name });
+      this.setStatus('connecting', 'Đã kết nối, đang vào thế giới...');
+      // A new connection starts from whole states.
+      this.snapshotDecoder = new SnapshotDecoder();
+      this.snapshotBuffer.length = 0;
+      this.pendingInputs.length = 0;
+      this.lastServerTick = 0;
+      this.lastAckedSeq = -1;
+      this.firstSelfSnapshotFired = false;
+      this.sendMessage({ v: PROTOCOL_VERSION, type: 'join', ...(this.credentials ?? { name: this.name }) });
     });
 
-    ws.addEventListener('message', (ev) => {
-      const raw = typeof ev.data === 'string' ? ev.data : '';
-      if (!raw) return;
+    ws.addEventListener('message', (ev: MessageEvent<string | ArrayBuffer>) => {
+      const { data } = ev;
       const delay = this.sampleTcpOrderedDelayMs('recv');
       if (delay > 0) {
         const t = setTimeout(() => {
           this.pendingTimers.delete(t);
-          if (this.ws === ws) this.handleIncomingRaw(raw);
+          if (this.ws === ws) this.handleIncoming(data);
         }, delay);
         this.pendingTimers.add(t);
       } else {
-        this.handleIncomingRaw(raw);
+        this.handleIncoming(data);
       }
     });
 
     ws.addEventListener('close', (ev) => {
       if (this.ws !== ws) return;
       this.ws = null;
-      const reason = ev.reason ? ` (${ev.reason})` : ` (mã ${ev.code})`;
-      this.setStatus('disconnected', `Mất kết nối máy chủ${reason}`);
-    });
-
-    ws.addEventListener('error', () => {
-      if (this.ws !== ws) return;
-      this.setStatus('error', `Lỗi kết nối tới máy chủ ${this.serverUrl}`);
+      this.connectionLost(ev.code, ev.reason);
     });
   }
 
+  /** Decides between trying again and giving up. */
+  private connectionLost(code: number, reason: string): void {
+    const wasPlaying = this.status === 'connected';
+    if (wasPlaying && this.credentials && !FINAL_CLOSE_CODES.has(code)) this.retryUntil = performance.now() + RECONNECT_FOR_MS;
+    if (this.retryUntil > performance.now() && !FINAL_CLOSE_CODES.has(code)) {
+      this.setStatus('connecting', 'Mất kết nối, đang vào lại...');
+      this.retryTimer = setTimeout(() => this.connect(), wasPlaying ? 300 : 2000);
+      return;
+    }
+    this.retryUntil = 0;
+    if (this.refusal) this.setStatus('error', this.refusal.message);
+    else if (this.playerId === null) this.setStatus('error', `Không kết nối được máy chủ ${this.serverUrl}`);
+    else this.setStatus('disconnected', `Mất kết nối máy chủ (${reason || `mã ${code}`})`);
+  }
+
   disconnect(): void {
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryUntil = 0;
     for (const t of this.pendingTimers) clearTimeout(t);
     this.pendingTimers.clear();
     const ws = this.ws;
@@ -210,6 +251,11 @@ export class OnlineSession {
       }
     }
     this.setStatus('disconnected', 'Đã ngắt kết nối');
+  }
+
+  /** Asks the server for something besides moving and fighting. */
+  act(action: ClientAction): void {
+    if (this.status === 'connected') this.sendMessage({ v: PROTOCOL_VERSION, type: 'action', action });
   }
 
   /** Drains all server events received since the previous frame. */
@@ -236,7 +282,7 @@ export class OnlineSession {
       }
     }
 
-    if (this.status !== 'connected' || !this.playerId || !this.playerSim.spawned) return;
+    if (this.status !== 'connected' || !this.playerId || !this.playerSim.spawned || !this.groundLoaded) return;
 
     const fixedDt = 1 / this.tickHz;
     this.accumulator = Math.min(this.accumulator + safeDt, fixedDt * MAX_SUBSTEPS);
@@ -261,7 +307,7 @@ export class OnlineSession {
         colliders: this.colliders,
         targets: predictTargets,
         colliderAt: this.colliderAt,
-        pvpEnabled: false,
+        pvpEnabled: this.pvp,
       });
       steps++;
     }
@@ -331,39 +377,55 @@ export class OnlineSession {
     }
   }
 
-  private handleIncomingRaw(raw: string): void {
-    const parsed = parseServerMessage(raw);
-    if (!parsed.ok) return;
-    const msg = parsed.message;
-
-    if (msg.type === 'event') {
-      for (const ev of msg.events) {
-        if (ev.kind === 'joined') {
-          this.playerId = ev.playerId;
-          this.serverSeed = ev.seed;
-          this.tickHz = ev.tickHz;
-          this.snapshotHz = ev.snapshotHz;
-          this.setStatus('connected', `Online (${ev.playerId})`);
-          if (!this.joinedFired) {
-            this.joinedFired = true;
-            this.onJoined?.(ev);
-          }
-        }
-        this.eventQueue.push(ev);
-      }
+  private handleIncoming(data: string | ArrayBuffer): void {
+    if (typeof data !== 'string') {
+      const snapshot = this.snapshotDecoder.apply(new Uint8Array(data));
+      this.lastServerTick = snapshot.tick;
+      this.lastAckedSeq = snapshot.lastInputSeq;
+      this.snapshotBuffer.push({ receivedAtMs: performance.now(), snapshot });
+      while (this.snapshotBuffer.length > MAX_SNAPSHOT_BUFFER) this.snapshotBuffer.shift();
+      this.reconcileFromSnapshot(snapshot);
       return;
     }
-
-    if (msg.type === 'snapshot') {
-      if (msg.tick < this.lastServerTick) return; // ignore out-of-order stale snapshot under heavy jitter
-      this.lastServerTick = msg.tick;
-      this.lastAckedSeq = msg.lastInputSeq;
-      this.snapshotBuffer.push({ receivedAtMs: performance.now(), snapshot: msg });
-      while (this.snapshotBuffer.length > MAX_SNAPSHOT_BUFFER) {
-        this.snapshotBuffer.shift();
+    const parsed = parseServerMessage(data);
+    if (!parsed.ok) return;
+    for (const ev of parsed.message.events) {
+      if (ev.kind === 'joined') {
+        this.playerId = ev.playerId;
+        this.serverSeed = ev.seed;
+        this.tickHz = ev.tickHz;
+        this.snapshotHz = ev.snapshotHz;
+        this.retryUntil = 0;
+        this.setStatus('connected', `Online (${ev.name})`);
+        this.onJoined?.(ev);
+      } else if (ev.kind === 'transfer') {
+        this.moveTo(ev.url);
+      } else if (ev.kind === 'error' && this.status !== 'connected') {
+        // Refused at the door. The server leaves the socket open; try again later or give up.
+        this.refusal = ev;
+        if (!RETRYABLE_ERRORS.has(ev.code)) this.retryUntil = 0;
+        const { ws } = this;
+        this.ws = null;
+        ws?.close(1000);
+        this.connectionLost(1006, ev.message);
       }
-      this.reconcileFromSnapshot(msg);
+      this.eventQueue.push(ev);
     }
+  }
+
+  /** Follows the character to the shard that owns it now. */
+  private moveTo(url: string): void {
+    const { ws } = this;
+    this.ws = null;
+    ws?.close(1000);
+    this.serverUrl = url;
+    this.retryUntil = performance.now() + RECONNECT_FOR_MS;
+    this.connect();
+  }
+
+  /** Prediction needs the detailed terrain tile under the player. */
+  private get groundLoaded(): boolean {
+    return terrainData.hasTileAtWorld(this.playerSim.x, this.playerSim.z);
   }
 
   private reconcileFromSnapshot(snap: SnapshotMessage): void {
@@ -395,6 +457,13 @@ export class OnlineSession {
       this.pendingInputs.shift();
     }
 
+    // Thrown far away (ferry, respawn): wait for the ground there before predicting again.
+    if (!this.groundLoaded) {
+      this.pendingInputs.length = 0;
+      this.visualOffsetX = this.visualOffsetY = this.visualOffsetZ = 0;
+      return;
+    }
+
     // 3. Replay remaining unacknowledged local inputs at exact server fixedDt
     const fixedDt = 1 / this.tickHz;
     const targets = this.buildPredictionTargets();
@@ -403,7 +472,7 @@ export class OnlineSession {
         colliders: this.colliders,
         targets,
         colliderAt: this.colliderAt,
-        pvpEnabled: false,
+        pvpEnabled: this.pvp,
       });
     }
 
@@ -435,27 +504,18 @@ export class OnlineSession {
     }
   }
 
-  /** Lightweight read-only target list from latest server snapshot for client soft aim-assist. */
+  /** Everything the player's attacks may lock on to, from the latest snapshot. */
   private buildPredictionTargets(): Damageable[] {
     const snap = this.latestSnapshot;
     if (!snap) return [];
     const out: Damageable[] = [];
-    for (const m of snap.monsters) {
-      if (!m.alive) continue;
-      out.push({
-        id: m.id,
-        kind: 'monster',
-        x: m.x,
-        y: m.y,
-        z: m.z,
-        radius: 0.7,
-        height: 1.8,
-        alive: m.alive,
-        defense: 0,
-        reduction: 0,
-        vitals: { hp: m.hp, maxHp: m.maxHp },
-      });
-    }
+    const add = (kind: 'monster' | 'player' | 'npc', e: SnapshotMessage['monsters'][number] | SnapshotMessage['players'][number] | SnapshotMessage['npcs'][number], radius: number, height: number) => {
+      if (!e.alive) return;
+      out.push({ id: e.id, kind, x: e.x, y: e.y, z: e.z, radius, height, alive: true, defense: 0, reduction: 0, vitals: { hp: e.hp, maxHp: e.maxHp } });
+    };
+    for (const m of snap.monsters) add('monster', m, 0.7, 1.8);
+    for (const p of snap.players) if (p.id !== snap.selfId) add('player', p, this.playerSim.radius, this.playerSim.height);
+    for (const n of snap.npcs) add('npc', n, 0.4, 1.75);
     return out;
   }
 }

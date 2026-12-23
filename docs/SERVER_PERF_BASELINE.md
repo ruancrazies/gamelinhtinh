@@ -10,6 +10,43 @@ Dữ liệu thô được lưu tại:
 
 ---
 
+## 0. Kết luận sau tối ưu (23/12/2026, giao thức v5)
+
+**Quyết định: giữ TypeScript, mục tiêu 100 người mỗi shard.** Các mục từ 1 trở xuống là số đo cũ, trước khi tối ưu, giữ lại để so sánh.
+
+| Kịch bản | Tick p50 / p99 / max (ms) | Dừng GC lâu nhất | RSS | Gửi mỗi người |
+| --- | --- | --- | --- | --- |
+| 10 bot, tụ | 1,1 / 2,7 / 3,8 | 1,4 ms | 248 MB | 4,9 KB/s |
+| 10 bot, tản | 2,2 / 4,1 / 7,5 | 1,7 ms | 275 MB | 3,0 KB/s |
+| 50 bot, tụ | 2,8 / 6,5 / 14,5 | 1,8 ms | 284 MB | 11,0 KB/s |
+| 50 bot, tản | 5,6 / 9,1 / 14,5 | 3,0 ms | 345 MB | 3,0 KB/s |
+| **100 bot, tụ** | 4,4 / **12,2** / 26,4 | 8,7 ms | 406 MB | 22,4 KB/s |
+| **100 bot, tản** | 8,6 / **13,7** / 17,7 | 4,4 ms | 372 MB | 3,0 KB/s |
+| 200 bot, tụ (tiến trình bot quá tải, chỉ để tham khảo) | 10,1 / 31,7 / 64,6 | 6,5 ms | 498 MB | 49,4 KB/s |
+| 200 bot, tản | 15,2 / 23,2 / 37,4 | 4,8 ms | 470 MB | 3,0 KB/s |
+| **Ngâm 30 phút, 100 bot, tản** | 9,1 / **14,7** / 81,6 | 18,9 ms | đỉnh 385 MB | 3,2 KB/s |
+
+Dữ liệu: [`server_load_v5.json`](baseline/server_load_v5.json), [`server_soak_100bot_30m.json`](baseline/server_soak_100bot_30m.json). Server và bot chạy chung một laptop (mục 1), không qua mạng thật.
+
+| Tiêu chí của cổng | Ngưỡng | Ở 100 người | Kết quả |
+| --- | --- | --- | --- |
+| Tick p99 | dưới 16,7 ms | 12,2 đến 14,7 ms | Đạt |
+| Dừng do GC | dưới 100 ms, không thường xuyên | lâu nhất 18,9 ms, chiếm 0,58% thời gian | Đạt |
+| Số người mỗi shard | 100 | 100 người trong 30 phút, không ai rớt | Đạt |
+| Bộ nhớ | vừa máy 8 GB | dưới 0,5 GB mỗi shard | Đạt |
+
+Khoảng dư về p99 chỉ còn 12 đến 27%. Ở 200 người thì p99 vượt ngưỡng, nên muốn đông hơn hãy thêm shard hoặc lớp trước khi nghĩ tới Rust. Cần đo lại trên VPS thật, vì CPU của VPS có thể yếu hơn.
+
+**Những thay đổi tạo ra kết quả này** (100 bot tụ một chỗ: p99 từ 60,6 xuống 12,2 ms, băng thông từ 514 xuống 22 KB/s mỗi người):
+
+1. Lưới không gian cho mọi phép tìm mục tiêu, và chỉ mục cho địa điểm khi tính độ cao.
+2. Snapshot nhị phân chỉ gửi phần thay đổi, mã hóa một lần rồi dùng chung cho mọi người xem.
+3. Người xem chia nhau các tick để nhận snapshot. Mỗi người vẫn nhận 15 Hz nhưng chi phí không dồn vào một tick (p99 18,1 xuống 12,2 ms khi tụ, 16,7 xuống 13,7 ms khi tản).
+
+**Bộ nhớ khi chạy lâu.** Bài ngâm cho thấy heap tăng khoảng 22 MB/giờ. So hai ảnh chụp heap thì phần lớn là mảng số đo của script và mã JIT. Phần thuộc về game là `SpatialGrid` giữ lại mọi ô từng có người đi qua; đã sửa **sau** bài ngâm. Chưa có bài ngâm nhiều ngày, nên hãy theo dõi cảnh báo `MemoryHigh` trong beta.
+
+---
+
 ## 1. Cấu hình máy đo & phương pháp
 
 | Hạng mục | Giá trị thực tế |
