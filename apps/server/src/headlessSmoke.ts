@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import { generateCityLayout } from '@shared/cityGenerator';
 import { buildCollisionData, ColliderGrid } from '@shared/collision';
+import { buildWorldColliders } from '@shared/worldQueries';
 import { DEFAULT_SEED } from '@shared/constants';
 import { GAME_DATA } from '@shared/gameData';
 import { statsAtLevel } from '@shared/leveling';
@@ -48,7 +49,7 @@ assert.ok(terrain.tilesLoaded > 0, 'expected baked terrain tiles to load');
 const landmarkColliders = loadServerLandmarks();
 const layout = generateCityLayout(DEFAULT_SEED);
 const collision = buildCollisionData(layout, DEFAULT_SEED);
-const grid = new ColliderGrid([...collision.colliders, ...landmarkColliders]);
+const grid = new ColliderGrid([...collision.colliders, ...landmarkColliders, ...buildWorldColliders(DEFAULT_SEED)]);
 
 // 3. Run 1,000 deterministic walkPhysics steps (walking, turning, jumping, landing)
 const startX = 0;

@@ -11,6 +11,7 @@ import { buildCollisionData, ColliderGrid } from '@shared/collision';
 import { catalogEntry, MESH_LANDMARK_CATALOG } from '@shared/meshLandmarkCatalog';
 import { meshLandmarks, type MeshLandmarkManifest } from '@shared/meshLandmarks';
 import type { ColliderPrimitive } from '@shared/types';
+import { buildWorldColliders } from '@shared/worldQueries';
 import { setActiveRivers, type ResolvedRiver } from '@shared/worldRivers';
 import { terrainData, type TerrainManifest } from '@shared/worldTerrainData';
 
@@ -83,5 +84,5 @@ export function loadServerWorld(seed: number): { colliders: ColliderGrid; tilesL
   const { tilesLoaded } = loadServerTerrain();
   const landmarks = loadServerLandmarks();
   const { colliders } = buildCollisionData(generateCityLayout(seed), seed);
-  return { colliders: new ColliderGrid([...colliders, ...landmarks]), tilesLoaded };
+  return { colliders: new ColliderGrid([...colliders, ...landmarks, ...buildWorldColliders(seed)]), tilesLoaded };
 }

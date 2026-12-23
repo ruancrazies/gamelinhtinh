@@ -239,11 +239,13 @@ qualityManager.onChange((p) => {
 });
 
 // Signature landmark of every region
-const regionLandmarks = new RegionLandmarks(seed);
+const regionLandmarks = new RegionLandmarks(seed, textures);
+materialPatcher.patchObject(regionLandmarks.materialHolder);
 scene.add(regionLandmarks.group);
 
 // Towns, capitals and the roads between them (worldTowns.ts / worldRoads.ts)
 const townsAndRoads = new TownsAndRoads(seed, textures);
+townsAndRoads.extraLights = regionLandmarks.lights;
 scene.add(townsAndRoads.group);
 
 // Hub City root group — distance-culled when viewer is far from (0,0) so S1/S2/S3 render zero Hub geometry or shadows
@@ -271,9 +273,8 @@ const colliderGrid = new ColliderGrid([...buildCollisionData(layout, seed).colli
 tileLoader.onTileLoaded((tx, tz) => {
   terrain.invalidateTile(tx, tz);
   colliderGrid.addColliders(buildWorldColliders(seed, true));
-  regionLandmarks.syncLoadedTiles();
+  regionLandmarks.queueLoadedTiles();
   townsAndRoads.syncLoadedTiles();
-  materialPatcher.patchObject(regionLandmarks.group);
   materialPatcher.patchObject(townsAndRoads.group);
 });
 // --- Phase 6/7D: mesh landmarks with multi-layer walking. Nghịch Thiên thành & 15 ambient clouds are ON by default;
@@ -1096,6 +1097,7 @@ async function jumpToShot(
   foliageAssets.windUniforms.uWindTime.value = shotTime;
   foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
   townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), shotTime);
+  regionLandmarks.update(sky.nightFactor, shotTime);
   updateHubVisibility();
   npcs.updateVisibility(camera.position);
   vegAndProps.updateShadowCulling(camera.position);
@@ -1149,6 +1151,7 @@ async function jumpToShot(
     post.setEffectOverrides(opts);
     syncExtraEffectToggles();
     townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFreeze ? qaFixedTime : clock.elapsedTime);
+    regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime);
     if (hubGroup.visible) {
       vegAndProps.update(qaFreeze ? qaFixedTime : clock.elapsedTime, sky.nightFactor, camera.position, activeSpillLightLimit());
     }
@@ -1325,6 +1328,7 @@ async function jumpToShot(
     foliageAssets.windUniforms.uWindTime.value = qaFreeze ? qaFixedTime : clock.elapsedTime;
     foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
     townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFreeze ? qaFixedTime : clock.elapsedTime);
+    regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime);
     updateHubVisibility();
     npcs.updateVisibility(camera.position);
     regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
@@ -1344,6 +1348,7 @@ async function jumpToShot(
   ) => {
     await tileLoader.ensureTilesInRadius(x, z, 2900);
     await tileLoader.ensureTilesInRadius(tx, tz, 800);
+    regionLandmarks.syncLoadedTiles();
     townsAndRoads.syncLoadedTiles();
     const gy = getWalkableSurfaceHeight(x, z, seed);
     const tgy = getWalkableSurfaceHeight(tx, tz, seed);
@@ -1359,6 +1364,7 @@ async function jumpToShot(
     foliageAssets.windUniforms.uWindTime.value = qaFreeze ? qaFixedTime : clock.elapsedTime;
     foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
     townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFreeze ? qaFixedTime : clock.elapsedTime);
+    regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime);
     updateHubVisibility();
     npcs.updateVisibility(camera.position);
     regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
@@ -1377,6 +1383,7 @@ async function jumpToShot(
   ) => {
     await tileLoader.ensureTilesInRadius(x, z, 2900);
     await tileLoader.ensureTilesInRadius(tx, tz, 800);
+    regionLandmarks.syncLoadedTiles();
     townsAndRoads.syncLoadedTiles();
     const gy = getTerrainHeight(x, z, seed);
     const tgy = getTerrainHeight(tx, tz, seed);
@@ -1392,6 +1399,7 @@ async function jumpToShot(
     foliageAssets.windUniforms.uWindTime.value = qaFreeze ? qaFixedTime : clock.elapsedTime;
     foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
     townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFreeze ? qaFixedTime : clock.elapsedTime);
+    regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime);
     updateHubVisibility();
     npcs.updateVisibility(camera.position);
     regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
@@ -1999,6 +2007,7 @@ function animate(): void {
     }
     meshLandmarkStreamer.update(camera.position, qaFixedTime, sky.keyLightDir, sky.nightFactor);
     townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFixedTime);
+    regionLandmarks.update(sky.nightFactor, qaFixedTime);
     updateRegionAtmosphere(10, qaFixedTime);
     sky.update(qaFixedTime, focusTarget, camera.position);
     aerialPerspective.update(camera.position);
@@ -2087,6 +2096,7 @@ function animate(): void {
   foliageAssets.windUniforms.uWindTime.value = elapsed;
   foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
   const builtTown = townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), elapsed);
+ regionLandmarks.update(sky.nightFactor, elapsed);
   if (builtTown) {
     materialPatcher.patchObject(townsAndRoads.group);
   }
@@ -2200,6 +2210,7 @@ if (urlShotId) {
       terrain.warm(camera.position, 2700);
       farHorizon.update(camera.position);
       townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), urlFreezeParam ? 0 : clock.elapsedTime);
+      regionLandmarks.update(sky.nightFactor, urlFreezeParam ? 0 : clock.elapsedTime);
       updateHubVisibility();
       npcs.updateVisibility(camera.position);
       vegAndProps.updateShadowCulling(camera.position);

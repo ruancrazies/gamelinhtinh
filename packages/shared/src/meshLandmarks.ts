@@ -16,6 +16,7 @@
  * Landmark rotation `rotationY` follows the Three.js convention (`group.rotation.y`):
  *   world = (lx cos r + lz sin r, ly, -lx sin r + lz cos r) + anchor.
  */
+import { sampleSurface, type Surface, type SurfaceSample } from './structures.ts';
 import type { ColliderPrimitive } from './types.ts';
 
 /** Highest rise you can walk up without jumping: a 0.6 m slope probe at the 46° walk limit rises 0.62 m. */
@@ -131,7 +132,8 @@ interface ActiveLandmark {
 
 /** One surface found at a world (x, z): absolute world Y values. `walkTop` is NaN where nothing can be stood on. */
 export interface LayerSample {
-  readonly landmarkId: string;
+  /** `null` for region structures (stairs, decks, cave roofs): they never move, so they count as ground. */
+  readonly landmarkId: string | null;
   readonly walkTop: number;
   readonly solidBottom: number;
   readonly solidTop: number;
@@ -210,10 +212,35 @@ function writeWorldCollider(out: ColliderPrimitive, p: LandmarkPose, c: LocalCol
 class MeshLandmarkRegistry {
   private active: ActiveLandmark[] = [];
   private readonly scratch: LayerSample[] = [];
+  /** Region structures (structures.ts): analytic surfaces hashed by 32 m cell. */
+  private readonly surfaceCells = new Map<number, Surface[]>();
+  private readonly surfaceIds = new Set<string>();
+  private readonly surfaceScratch: SurfaceSample[] = [];
 
-  /** Number of landmarks with live walking layers. Zero means every query is exactly the old 2.5D ground. */
+  /** Number of landmarks with live walking layers. Zero (and no structure surfaces) means every query is exactly the 2.5D ground. */
   get count(): number {
     return this.active.length;
+  }
+
+  /** Is there anything here besides the 2.5D ground? */
+  private get empty(): boolean {
+    return this.active.length === 0 && this.surfaceIds.size === 0;
+  }
+
+  /** Adds static walking surfaces of region structures (deduplicated by id). */
+  addSurfaces(surfaces: readonly Surface[]): void {
+    for (const s of surfaces) {
+      if (this.surfaceIds.has(s.id)) continue;
+      this.surfaceIds.add(s.id);
+      for (let cx = Math.floor((s.cx - s.r) / 32); cx <= Math.floor((s.cx + s.r) / 32); cx++) {
+        for (let cz = Math.floor((s.cz - s.r) / 32); cz <= Math.floor((s.cz + s.r) / 32); cz++) {
+          const key = cx * 65536 + cz;
+          const list = this.surfaceCells.get(key);
+          if (list) list.push(s);
+          else this.surfaceCells.set(key, [s]);
+        }
+      }
+    }
   }
 
   /** Number of active landmarks that have a dynamic `poseAt` function. */
@@ -298,6 +325,8 @@ class MeshLandmarkRegistry {
 
   clear(): void {
     this.active = [];
+    this.surfaceCells.clear();
+    this.surfaceIds.clear();
   }
 
   private find(id: string): ActiveLandmark | undefined {
@@ -449,6 +478,13 @@ class MeshLandmarkRegistry {
         });
       }
     }
+    const near = this.surfaceCells.size ? this.surfaceCells.get(Math.floor(x / 32) * 65536 + Math.floor(z / 32)) : undefined;
+    if (near) {
+      const hits = this.surfaceScratch;
+      hits.length = 0;
+      for (const s of near) sampleSurface(s, x, z, hits);
+      for (const h of hits) out.push({ landmarkId: null, walkTop: h.stand ? h.top : NaN, solidBottom: h.bottom, solidTop: h.top });
+    }
     return out;
   }
 
@@ -457,7 +493,7 @@ class MeshLandmarkRegistry {
    * `STEP_UP` above the feet, or the ground when that is higher (`landmarkId: null`).
    */
   supportSurface(groundY: number, x: number, z: number, footY: number, poses?: LandmarkPoseMap): SupportSurface {
-    if (this.active.length === 0) return { y: groundY, landmarkId: null };
+    if (this.empty) return { y: groundY, landmarkId: null };
     let best = groundY;
     let landmarkId: string | null = null;
     for (const s of this.samplesAt(x, z, poses)) {
@@ -474,7 +510,7 @@ class MeshLandmarkRegistry {
    * `STEP_UP` above the feet, or the ground when that is higher.
    */
   supportHeight(groundY: number, x: number, z: number, footY: number, poses?: LandmarkPoseMap): number {
-    if (this.active.length === 0) return groundY;
+    if (this.empty) return groundY;
     return this.supportSurface(groundY, x, z, footY, poses).y;
   }
 
@@ -485,6 +521,7 @@ class MeshLandmarkRegistry {
   blocks(x: number, z: number, footY: number, height: number, poses?: LandmarkPoseMap): boolean {
     if (this.active.length === 0) return false;
     for (const s of this.samplesAt(x, z, poses)) {
+      if (s.landmarkId === null) continue; // the sides of region structures are colliders
       if (s.solidTop > footY + STEP_UP && s.solidBottom < footY + height) return true;
     }
     return false;
@@ -492,7 +529,7 @@ class MeshLandmarkRegistry {
 
   /** Lowest landmark underside above the actor's feet at (x, z) (Infinity when open sky). */
   ceiling(x: number, z: number, footY: number, poses?: LandmarkPoseMap): number {
-    if (this.active.length === 0) return Infinity;
+    if (this.empty) return Infinity;
     let c = Infinity;
     for (const s of this.samplesAt(x, z, poses)) {
       if (s.solidBottom > footY + 0.05 && s.solidBottom < c) c = s.solidBottom;

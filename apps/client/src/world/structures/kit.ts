@@ -1,0 +1,557 @@
+/**
+ * Mesh writer for the region structures. Parts are written straight into one vertex buffer per material slot, so a whole
+ * city is a handful of draw calls. Every vertex carries its own colour (tint, small variation, dirt near the ground), and
+ * texture coordinates are in metres, so stone blocks and planks keep one size on every building.
+ */
+import * as THREE from 'three';
+import type { TextureSet } from '../../textures/PainterlyTextures';
+
+export type Slot = 'stone' | 'rock' | 'plaster' | 'wood' | 'roof' | 'cloth' | 'metal' | 'ice' | 'leaf' | 'water' | 'glow' | 'fire' | 'earth';
+
+const SLOTS: readonly Slot[] = ['stone', 'rock', 'plaster', 'wood', 'roof', 'cloth', 'metal', 'ice', 'leaf', 'water', 'glow', 'fire', 'earth'];
+
+/** Metres covered by one repeat of a slot's texture. */
+const TEXTURE_SIZE: Record<Slot, number> = {
+  stone: 3.2, rock: 5, plaster: 3, wood: 2.2, roof: 2.6, cloth: 2, metal: 2, ice: 6, leaf: 1, water: 6, glow: 1, fire: 1, earth: 6,
+};
+
+export type StructureMaterials = Record<Slot, THREE.Material>;
+
+function averageColor(tex: THREE.Texture): [number, number, number] {
+  const src = tex.image as HTMLCanvasElement;
+  const c = document.createElement('canvas');
+  c.width = c.height = 8;
+  const ctx = c.getContext('2d')!;
+  ctx.drawImage(src, 0, 0, 8, 8);
+  const d = ctx.getImageData(0, 0, 8, 8).data;
+  const lin = new THREE.Color();
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    lin.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255, THREE.SRGBColorSpace);
+    r += lin.r / 64;
+    g += lin.g / 64;
+    b += lin.b / 64;
+  }
+  return [r, g, b];
+}
+
+/** A leaf spray with a soft alpha edge, for tree crowns. */
+function leafTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d')!;
+  let s = 7;
+  const rnd = (): number => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 150; i++) {
+    const a = rnd() * Math.PI * 2;
+    const r = Math.sqrt(rnd()) * 104;
+    const v = 170 + rnd() * 85;
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.save();
+    ctx.translate(128 + Math.cos(a) * r, 128 + Math.sin(a) * r);
+    ctx.rotate(a + rnd() * 2);
+    ctx.beginPath();
+    ctx.moveTo(-15, 0);
+    ctx.quadraticCurveTo(0, -11, 17, 0);
+    ctx.quadraticCurveTo(0, 11, -15, 0);
+    ctx.fill();
+    ctx.restore();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Without textures (headless checks) the materials are plain. */
+export function createStructureMaterials(textures?: TextureSet): StructureMaterials {
+  const std = (o: THREE.MeshStandardMaterialParameters, map?: THREE.Texture, bump?: THREE.Texture, bumpScale = 1): THREE.MeshStandardMaterial => {
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, ...o });
+    if (map) {
+      m.map = map.clone();
+      m.map.repeat.set(1, 1);
+      m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping;
+      m.map.needsUpdate = true;
+      // the vertex colour is the final colour: take the texture's own tint out, keep most of its contrast
+      const [r, g, b] = averageColor(map);
+      m.color.setRGB(1 / Math.max(0.1, r), 1 / Math.max(0.1, g), 1 / Math.max(0.1, b), THREE.LinearSRGBColorSpace);
+    }
+    if (bump) {
+      m.bumpMap = bump.clone();
+      m.bumpMap.repeat.set(1, 1);
+      m.bumpMap.needsUpdate = true;
+      m.bumpScale = bumpScale;
+    }
+    return m;
+  };
+  const t = textures;
+  const leaf = std({ roughness: 0.85, side: THREE.DoubleSide });
+  if (t) {
+    leaf.map = leafTexture();
+    leaf.alphaTest = 0.45;
+  }
+  return {
+    stone: std({ roughness: 0.92 }, t?.stoneWall, t?.stoneBump, 1.6),
+    rock: std({ roughness: 0.96 }, t?.plaster, t?.plasterBump, 2.4),
+    plaster: std({ roughness: 0.94 }, t?.plaster, t?.plasterBump, 0.8),
+    wood: std({ roughness: 0.86 }, t?.wood, t?.woodBump, 1),
+    roof: std({ roughness: 0.8 }, t?.roofTiles, t?.roofBump, 1.6),
+    cloth: std({ roughness: 0.95, side: THREE.DoubleSide }),
+    metal: std({ roughness: 0.36, metalness: 0.72 }),
+    ice: std({ roughness: 0.16, metalness: 0.05, emissive: 0x2a6a9a, emissiveIntensity: 0.16 }),
+    leaf,
+    water: std({ roughness: 0.06, metalness: 0.1 }),
+    glow: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+    fire: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+    earth: std({ roughness: 1 }, t?.dirt),
+  };
+}
+
+export const hash = (n: number): number => {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+/** Smooth value noise, about -1..1. */
+export function noise3(x: number, y: number, z: number): number {
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const zi = Math.floor(z);
+  const f = (t: number): number => t * t * (3 - 2 * t);
+  const u = f(x - xi);
+  const v = f(y - yi);
+  const w = f(z - zi);
+  const h = (i: number, j: number, k: number): number => hash((xi + i) * 1.0 + (yi + j) * 57.3 + (zi + k) * 113.9);
+  const l = THREE.MathUtils.lerp;
+  return l(l(l(h(0, 0, 0), h(1, 0, 0), u), l(h(0, 1, 0), h(1, 1, 0), u), v), l(l(h(0, 0, 1), h(1, 0, 1), u), l(h(0, 1, 1), h(1, 1, 1), u), v), w) * 2 - 1;
+}
+
+class Buffer {
+  pos = new Float32Array(3 * 1024);
+  nor = new Float32Array(3 * 1024);
+  col = new Float32Array(3 * 1024);
+  uv = new Float32Array(2 * 1024);
+  n = 0;
+
+  ensure(extra: number): void {
+    const need = this.n + extra;
+    let cap = this.pos.length / 3;
+    if (need <= cap) return;
+    while (cap < need) cap *= 2;
+    const grow = (a: Float32Array<ArrayBuffer>, k: number): Float32Array<ArrayBuffer> => {
+      const b = new Float32Array(cap * k);
+      b.set(a.subarray(0, this.n * k));
+      return b;
+    };
+    this.pos = grow(this.pos, 3);
+    this.nor = grow(this.nor, 3);
+    this.col = grow(this.col, 3);
+    this.uv = grow(this.uv, 2);
+  }
+}
+
+export interface PartOptions {
+  rx?: number;
+  ry?: number;
+  rz?: number;
+  sx?: number;
+  sy?: number;
+  sz?: number;
+  /** Use the geometry's own texture coordinates, scaled to these sizes in metres. */
+  uv?: [number, number];
+  /** Dirt gradient near the bottom of the part (0 = none). */
+  dirt?: number;
+  /** Faceted instead of smooth normals. */
+  flat?: boolean;
+}
+
+/** `core` is seen from afar, `detail` only when near, `inside` only at the site itself (cave rooms). */
+export type Layer = 'core' | 'detail' | 'inside';
+
+const unit = {
+  box: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0).toNonIndexed(),
+};
+const cache = new Map<string, THREE.BufferGeometry>();
+function cached(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
+  let g = cache.get(key);
+  if (!g) {
+    const made = make();
+    g = made.index ? made.toNonIndexed() : made;
+    cache.set(key, g);
+  }
+  return g;
+}
+
+export class Writer {
+  private readonly layers = new Map<Layer, Map<Slot, Buffer>>();
+  private layer: Layer = 'core';
+  private m = new THREE.Matrix4();
+  private readonly stack: THREE.Matrix4[] = [];
+  private counter = 1;
+  /** Lamps and fires: positions (site-local) for the pool of night lights. */
+  readonly lights: Array<{ x: number; y: number; z: number; inside: boolean; color: number }> = [];
+
+  /** Runs `fn` with another layer active. What is inside a cave stays there. */
+  on(layer: Layer, fn: () => void): this {
+    const prev = this.layer;
+    if (prev === 'inside') layer = prev;
+    this.layer = layer;
+    fn();
+    this.layer = prev;
+    return this;
+  }
+
+  /** Runs `fn` in a moved and turned coordinate system. */
+  at(x: number, y: number, z: number, ry: number, fn: () => void, s = 1, rx = 0, rz = 0): this {
+    this.stack.push(this.m);
+    const t = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(s, s, s));
+    this.m = this.m.clone().multiply(t);
+    fn();
+    this.m = this.stack.pop()!;
+    return this;
+  }
+
+  light(x: number, y: number, z: number, color = 0xffa444): this {
+    const p = new THREE.Vector3(x, y, z).applyMatrix4(this.m);
+    this.lights.push({ x: p.x, y: p.y, z: p.z, inside: this.layer === 'inside', color });
+    return this;
+  }
+
+  /** Adds a geometry. It must be closed or meant to be seen from its front only. */
+  add(geo: THREE.BufferGeometry, slot: Slot, color: number, x = 0, y = 0, z = 0, o: PartOptions = {}): this {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    let byslot = this.layers.get(this.layer);
+    if (!byslot) this.layers.set(this.layer, (byslot = new Map()));
+    let buf = byslot.get(slot);
+    if (!buf) byslot.set(slot, (buf = new Buffer()));
+    const P = g.attributes.position;
+    const N = g.attributes.normal;
+    const U = g.attributes.uv;
+    const C = g.attributes.color;
+    const n = P.count;
+    buf.ensure(n);
+    const sx = o.sx ?? 1;
+    const sy = o.sy ?? 1;
+    const sz = o.sz ?? 1;
+    const local = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0, 'YXZ')), new THREE.Vector3(sx, sy, sz));
+    const full = this.m.clone().multiply(local);
+    const nm = new THREE.Matrix3().getNormalMatrix(full);
+    const base = new THREE.Color(color);
+    const id = this.counter++;
+    const lum = slot === 'glow' || slot === 'fire' ? 1 : 0.94 + hash(id) * 0.12;
+    const T = TEXTURE_SIZE[slot];
+    const ou = hash(id * 3.3) * (slot === 'stone' || slot === 'wood' || slot === 'roof' ? 0 : 1);
+    const dirt = slot === 'glow' || slot === 'fire' ? 0 : (o.dirt ?? 0.2);
+    let minY = Infinity;
+    let maxY = -Infinity;
+    if (dirt) {
+      for (let i = 0; i < n; i++) {
+        const py = P.getY(i) * sy;
+        if (py < minY) minY = py;
+        if (py > maxY) maxY = py;
+      }
+    }
+    const band = Math.min(2.4, Math.max(0.01, (maxY - minY) * 0.6));
+    const v = new THREE.Vector3();
+    const w = new THREE.Vector3();
+    const tri = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < n; i++) {
+      const j = buf.n + i;
+      v.fromBufferAttribute(P, i);
+      if (o.flat) {
+        if (i % 3 === 0) {
+          for (let k = 0; k < 3; k++) tri[k].fromBufferAttribute(P, i + k).applyMatrix4(full);
+          w.subVectors(tri[1], tri[0]).cross(tri[2].clone().sub(tri[0])).normalize();
+        }
+      } else {
+        w.fromBufferAttribute(N, i);
+      }
+      if (slot === 'leaf' && U) {
+        buf.uv[j * 2] = U.getX(i);
+        buf.uv[j * 2 + 1] = U.getY(i);
+      } else if (o.uv && U) {
+        buf.uv[j * 2] = (U.getX(i) * o.uv[0]) / T;
+        buf.uv[j * 2 + 1] = (U.getY(i) * o.uv[1]) / T;
+      } else {
+        const nx = o.flat ? Math.abs(w.x) : Math.abs(N.getX(i) / sx);
+        const ny = o.flat ? Math.abs(w.y) : Math.abs(N.getY(i) / sy);
+        const nz = o.flat ? Math.abs(w.z) : Math.abs(N.getZ(i) / sz);
+        const px = v.x * sx;
+        const py = v.y * sy + y;
+        const pz = v.z * sz;
+        const top = ny > nx && ny > nz;
+        const side = !top && nx > nz;
+        buf.uv[j * 2] = (side ? pz : px) / T + ou;
+        buf.uv[j * 2 + 1] = (top ? pz : py) / T;
+      }
+      if (!o.flat) w.applyMatrix3(nm).normalize();
+      const h = dirt ? Math.min(1, (v.y * sy - minY) / band) : 1;
+      const k = lum * (1 - dirt * (1 - h) * (1 - h)) * (w.y < -0.5 && dirt ? 0.8 : 1);
+      buf.col[j * 3] = base.r * k * (C ? C.getX(i) : 1);
+      buf.col[j * 3 + 1] = base.g * k * (C ? C.getY(i) : 1);
+      buf.col[j * 3 + 2] = base.b * k * (C ? C.getZ(i) : 1);
+      buf.nor[j * 3] = w.x;
+      buf.nor[j * 3 + 1] = w.y;
+      buf.nor[j * 3 + 2] = w.z;
+      v.applyMatrix4(full);
+      buf.pos[j * 3] = v.x;
+      buf.pos[j * 3 + 1] = v.y;
+      buf.pos[j * 3 + 2] = v.z;
+    }
+    buf.n += n;
+    return this;
+  }
+
+  /** Box centred on x/z with its base at y. */
+  box(w: number, h: number, d: number, slot: Slot, color: number, x = 0, y = 0, z = 0, ry = 0, o: PartOptions = {}): this {
+    return this.add(unit.box, slot, color, x, y, z, { ry, ...o, sx: w, sy: h, sz: d });
+  }
+
+  /** Tapered prism / cylinder with its base at y; `seg` <= 8 is faceted. */
+  cyl(rTop: number, rBot: number, h: number, slot: Slot, color: number, x = 0, y = 0, z = 0, seg = 12, o: PartOptions = {}): this {
+    const q = rTop / Math.max(rBot, 1e-4);
+    const g = cached(`c${q.toFixed(3)}:${seg}`, () => new THREE.CylinderGeometry(q, 1, 1, seg).translate(0, 0.5, 0));
+    return this.add(g, slot, color, x, y, z, { flat: seg <= 8, uv: [Math.max(1, Math.round((TAU * rBot) / TEXTURE_SIZE[slot])) * TEXTURE_SIZE[slot], h], ...o, sx: rBot, sy: h, sz: rBot });
+  }
+
+  cone(r: number, h: number, slot: Slot, color: number, x = 0, y = 0, z = 0, seg = 8, o: PartOptions = {}): this {
+    const g = cached(`k${seg}`, () => new THREE.ConeGeometry(1, 1, seg).translate(0, 0.5, 0));
+    return this.add(g, slot, color, x, y, z, { flat: seg <= 8, uv: [TAU * r * 0.6, h], ...o, sx: r, sy: h, sz: r });
+  }
+
+  ball(r: number, slot: Slot, color: number, x = 0, y = 0, z = 0, o: PartOptions = {}, detail = 2): this {
+    const g = cached(`b${detail}`, () => new THREE.IcosahedronGeometry(1, detail));
+    return this.add(g, slot, color, x, y, z, { ...o, sx: r * (o.sx ?? 1), sy: r * (o.sy ?? 1), sz: r * (o.sz ?? 1) });
+  }
+
+  /** Surface of revolution from [radius, height] pairs (bottom to top). */
+  lathe(profile: ReadonlyArray<readonly [number, number]>, slot: Slot, color: number, x = 0, y = 0, z = 0, seg = 20, o: PartOptions = {}): this {
+    const g = new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(Math.max(0.001, r), h)), seg);
+    const len = profile.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - profile[i - 1][0], p[1] - profile[i - 1][1]) : 0), 0);
+    const r = Math.max(...profile.map((p) => p[0]));
+    return this.add(g, slot, color, x, y, z, { uv: [TAU * r, len], ...o });
+  }
+
+  torus(r: number, tube: number, slot: Slot, color: number, x = 0, y = 0, z = 0, o: PartOptions & { arc?: number; seg?: number } = {}): this {
+    const g = new THREE.TorusGeometry(r, tube, 6, o.seg ?? 24, o.arc ?? TAU);
+    return this.add(g, slot, color, x, y, z, { uv: [TAU * r, TAU * tube], dirt: 0, ...o });
+  }
+
+  /** Rope, root, chain or rib through a list of points. `r` may shrink along the way. */
+  tube(points: ReadonlyArray<readonly [number, number, number]>, r: number | [number, number], slot: Slot, color: number, seg = 12, radial = 6, o: PartOptions = {}): this {
+    const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+    const [r0, r1] = typeof r === 'number' ? [r, r] : r;
+    const g = new THREE.TubeGeometry(curve, seg, 1, radial);
+    const p = g.attributes.position;
+    const c = new THREE.Vector3();
+    const v = new THREE.Vector3();
+    for (let i = 0; i <= seg; i++) {
+      curve.getPointAt(i / seg, c);
+      const rr = r0 + ((r1 - r0) * i) / seg;
+      for (let j = 0; j <= radial; j++) {
+        const k = i * (radial + 1) + j;
+        v.fromBufferAttribute(p, k).sub(c).multiplyScalar(rr).add(c);
+        p.setXYZ(k, v.x, v.y, v.z);
+      }
+    }
+    return this.add(g, slot, color, 0, 0, 0, { uv: [curve.getLength(), TAU * Math.max(r0, r1)], dirt: 0, ...o });
+  }
+
+  /** Flat outline (x right, y up) pulled out along z by `depth`, centred on z. Holes go right through. */
+  slab(outline: ReadonlyArray<readonly [number, number]>, depth: number, slot: Slot, color: number, x = 0, y = 0, z = 0, o: PartOptions & { holes?: THREE.Path[]; curve?: number } = {}): this {
+    const s = new THREE.Shape(outline.map((p) => new THREE.Vector2(p[0], p[1])));
+    if (o.holes) s.holes.push(...o.holes);
+    return this.shape(s, depth, slot, color, x, y, z, o);
+  }
+
+  shape(s: THREE.Shape, depth: number, slot: Slot, color: number, x = 0, y = 0, z = 0, o: PartOptions & { curve?: number } = {}): this {
+    const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: o.curve ?? 10 }).translate(0, 0, -depth / 2);
+    return this.add(g, slot, color, x, y, z, o);
+  }
+
+  /** Displaced boulder or stack: base at y, footprint radius r, height h. Vertical when `h` is much larger than `r`. */
+  rock(r: number, h: number, slot: Slot, color: number, x: number, y: number, z: number, seed: number, o: { rough?: number; taper?: number; detail?: number; top?: number } = {}): this {
+    const tall = h > r * 2.2;
+    const rough = o.rough ?? 0.28;
+    let g: THREE.BufferGeometry;
+    if (tall) {
+      const rows = Math.min(26, Math.max(6, Math.round(h / 2.2)));
+      g = new THREE.CylinderGeometry(1, 1, 1, 14, rows, false).translate(0, 0.5, 0);
+    } else {
+      g = new THREE.IcosahedronGeometry(1, o.detail ?? 3).translate(0, 0.35, 0);
+    }
+    const p = g.attributes.position;
+    const col = new Float32Array(p.count * 3);
+    const topColor = new THREE.Color(o.top ?? 0xffffff);
+    const baseColor = new THREE.Color(color);
+    for (let i = 0; i < p.count; i++) {
+      let px = p.getX(i);
+      let py = p.getY(i);
+      let pz = p.getZ(i);
+      if (tall) {
+        const t = py;
+        const a = Math.atan2(pz, px);
+        const rad = Math.hypot(px, pz);
+        const ledge = Math.floor(t * 9 + noise3(a * 1.2, seed, 0) * 0.8) / 9;
+        const k = (1 - (o.taper ?? 0.42) * t ** 1.3) * (1 + rough * noise3(Math.cos(a) * 1.7 + seed, ledge * 5, Math.sin(a) * 1.7) + rough * 0.6 * noise3(Math.cos(a) * 4 + seed, t * h * 0.35, Math.sin(a) * 4));
+        px = Math.cos(a) * rad * k;
+        pz = Math.sin(a) * rad * k;
+        if (t > 0.999) py += noise3(px * 2 + seed, 1, pz * 2) * 0.03;
+      } else {
+        const k = 1 + rough * noise3(px * 1.6 + seed * 3.1, py * 1.6, pz * 1.6) + rough * 0.5 * noise3(px * 4 + seed, py * 4, pz * 4);
+        px *= k;
+        py = Math.max(-0.25, py * k);
+        pz *= k;
+      }
+      p.setXYZ(i, px * r, py * (tall ? h : h / 1.35), pz * r);
+      const up = o.top === undefined ? 0 : THREE.MathUtils.smoothstep(py, 0.72, 0.95);
+      const v = 0.86 + 0.22 * noise3(px * 3 + seed, py * (tall ? h * 0.4 : 3), pz * 3);
+      col[i * 3] = v * THREE.MathUtils.lerp(1, topColor.r / Math.max(0.02, baseColor.r), up);
+      col[i * 3 + 1] = v * THREE.MathUtils.lerp(1, topColor.g / Math.max(0.02, baseColor.g), up);
+      col[i * 3 + 2] = v * THREE.MathUtils.lerp(1, topColor.b / Math.max(0.02, baseColor.b), up);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return this.add(g, slot, color, x, y, z, { flat: true, dirt: 0.3 });
+  }
+
+  /** Free triangles: [x, y, z] corners in order, counter-clockwise from the front. Both sides when the slot is double-sided. */
+  tris(points: ReadonlyArray<readonly [number, number, number]>, slot: Slot, color: number, o: PartOptions = {}): this {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(points.flat(), 3));
+    g.computeVertexNormals();
+    return this.add(g, slot, color, 0, 0, 0, { dirt: 0, ...o });
+  }
+
+  /** Grid surface: `fn(u, v)` for u, v in 0..1. Front side: du x dv points at the viewer. */
+  surface(nu: number, nv: number, fn: (u: number, v: number) => readonly [number, number, number], slot: Slot, color: number, o: PartOptions & { tint?: (u: number, v: number) => number } = {}): this {
+    const pos: number[] = [];
+    const col: number[] = [];
+    const idx: number[] = [];
+    for (let j = 0; j <= nv; j++) {
+      for (let i = 0; i <= nu; i++) {
+        pos.push(...fn(i / nu, j / nv));
+        const t = o.tint?.(i / nu, j / nv) ?? 1;
+        col.push(t, t, t);
+      }
+    }
+    for (let j = 0; j < nv; j++) {
+      for (let i = 0; i < nu; i++) {
+        const a = j * (nu + 1) + i;
+        idx.push(a, a + 1, a + nu + 2, a, a + nu + 2, a + nu + 1);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return this.add(g, slot, color, 0, 0, 0, { dirt: 0, ...o });
+  }
+
+  /** Crown of leaf cards around a point. */
+  crown(r: number, color: number, x: number, y: number, z: number, cards: number, seed: number, o: { flat?: number; size?: number } = {}): this {
+    const pos: number[] = [];
+    const nor: number[] = [];
+    const uv: number[] = [];
+    const col: number[] = [];
+    const size = o.size ?? r * 0.62;
+    const n = new THREE.Vector3();
+    const t = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    for (let i = 0; i < cards; i++) {
+      // even spread over the ball, denser near its skin
+      const k = (i + 0.5) / cards;
+      const cy = 1 - 2 * k;
+      const a = i * 2.39996 + seed;
+      const s = Math.sqrt(1 - cy * cy);
+      n.set(Math.cos(a) * s, cy, Math.sin(a) * s);
+      const rad = r * (0.62 + 0.38 * hash(i * 1.7 + seed));
+      const c = n.clone().multiplyScalar(rad);
+      c.y *= o.flat ?? 0.7;
+      t.set(hash(i + seed) - 0.5, hash(i * 2 + seed) - 0.5, hash(i * 3 + seed) - 0.5).cross(n).normalize();
+      b.crossVectors(n, t).normalize();
+      const up = n.clone().add(new THREE.Vector3(0, 0.55, 0)).normalize();
+      const shade = 0.52 + 0.48 * (cy * 0.5 + 0.5) + (hash(i * 5 + seed) - 0.5) * 0.22;
+      const h = size * (0.8 + hash(i * 7 + seed) * 0.5) * 0.5;
+      for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) {
+        const p = c.clone().addScaledVector(t, (u * 2 - 1) * h).addScaledVector(b, (v * 2 - 1) * h);
+        pos.push(p.x, p.y, p.z);
+        nor.push(up.x, up.y, up.z);
+        uv.push(u, v);
+        col.push(shade, shade, shade);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    return this.add(g, 'leaf', color, x, y, z, { dirt: 0 });
+  }
+
+  /** One group per layer, one mesh per material slot. */
+  finish(materials: StructureMaterials): Record<Layer, THREE.Group> {
+    const out = { core: new THREE.Group(), detail: new THREE.Group(), inside: new THREE.Group() };
+    for (const [layer, slots] of this.layers) {
+      out[layer].name = layer;
+      for (const slot of SLOTS) {
+        const b = slots.get(slot);
+        if (!b?.n) continue;
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(b.pos.slice(0, b.n * 3), 3));
+        g.setAttribute('normal', new THREE.BufferAttribute(b.nor.slice(0, b.n * 3), 3));
+        g.setAttribute('color', new THREE.BufferAttribute(b.col.slice(0, b.n * 3), 3));
+        g.setAttribute('uv', new THREE.BufferAttribute(b.uv.slice(0, b.n * 2), 2));
+        const mesh = new THREE.Mesh(g, materials[slot]);
+        mesh.name = `${layer}_${slot}`;
+        const lit = slot !== 'glow' && slot !== 'fire';
+        mesh.castShadow = lit && slot !== 'water' && layer !== 'inside';
+        mesh.receiveShadow = lit;
+        out[layer].add(mesh);
+      }
+    }
+    return out;
+  }
+}
+
+export const TAU = Math.PI * 2;
+export const HALF = Math.PI / 2;
+
+/** Evenly spaced points on a circle; `ry` turns local +z outwards. */
+export function ring(n: number, r: number, fn: (x: number, z: number, i: number, ry: number) => void, phase = 0): void {
+  for (let i = 0; i < n; i++) {
+    const a = phase + (i / n) * TAU;
+    fn(Math.cos(a) * r, Math.sin(a) * r, i, HALF - a);
+  }
+}
+
+/** Frame (voussoirs) around a round or pointed opening of width w and height h. */
+export function archFrame(w: number, h: number, band: number, pointed = false): THREE.Shape {
+  const s = new THREE.Shape();
+  const R = w / 2 + band;
+  const H = h + band;
+  const cut = pointed ? R * 1.5 : R;
+  s.moveTo(-R, 0);
+  s.lineTo(-R, H - cut);
+  if (pointed) {
+    s.quadraticCurveTo(-R, H - cut + R * 0.9, 0, H);
+    s.quadraticCurveTo(R, H - cut + R * 0.9, R, H - cut);
+  } else {
+    s.absarc(0, H - R, R, Math.PI, 0, true);
+  }
+  s.lineTo(R, 0);
+  s.lineTo(w / 2, 0);
+  const r = w / 2;
+  const c = h - (pointed ? r * 1.5 : r);
+  s.lineTo(r, c);
+  if (pointed) {
+    s.quadraticCurveTo(r, c + r * 0.9, 0, h);
+    s.quadraticCurveTo(-r, c + r * 0.9, -r, c);
+  } else {
+    s.absarc(0, c, r, 0, Math.PI, false);
+  }
+  s.lineTo(-r, 0);
+  s.closePath();
+  return s;
+}

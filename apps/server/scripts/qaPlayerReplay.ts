@@ -14,6 +14,7 @@
 import assert from 'node:assert/strict';
 import { generateCityLayout } from '@shared/cityGenerator';
 import { buildCollisionData, ColliderGrid } from '@shared/collision';
+import { buildWorldColliders } from '@shared/worldQueries';
 import { DEFAULT_SEED } from '@shared/constants';
 import { GAME_DATA } from '@shared/gameData';
 import type { Damageable } from '@shared/combat';
@@ -31,7 +32,7 @@ loadServerTerrain();
 const landmarkColliders = loadServerLandmarks();
 const layout = generateCityLayout(DEFAULT_SEED);
 const collision = buildCollisionData(layout, DEFAULT_SEED);
-const grid = new ColliderGrid([...collision.colliders, ...landmarkColliders]);
+const grid = new ColliderGrid([...collision.colliders, ...landmarkColliders, ...buildWorldColliders(DEFAULT_SEED)]);
 
 function findOutdoorPoint(startX: number, startZ: number): { x: number; z: number } {
   for (let r = 0; r <= 600; r += 30) {

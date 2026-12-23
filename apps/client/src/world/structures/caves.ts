@@ -1,0 +1,197 @@
+/** Draws caves: rooms (floor, walls, ceiling, torches) and the hill that covers them. */
+import * as THREE from 'three';
+import { CaveGrid, moundRadius, type CaveModule } from '@shared/structures';
+import { TAU, hash, noise3, type Slot, type Writer } from './kit';
+import { lookOf } from './looks';
+
+export type Ground = (lx: number, lz: number) => number;
+
+/** Hill colours: [rock, top, top slot]. */
+const HILL: Record<string, [number, number, Slot]> = {
+  maze: [0x8e7656, 0x6f9040, 'earth'],
+  drow: [0x5e566c, 0x4f6e52, 'earth'],
+  dwarf: [0x86827c, 0x9a9a98, 'rock'],
+  ogre: [0x8a7c68, 0x86904e, 'earth'],
+};
+
+export function drawCave(w: Writer, m: CaveModule, ground: Ground): void {
+  const grid = new CaveGrid(m);
+  const look = lookOf(m.look);
+  const rough = m.look === 'maze' || m.look === 'ogre';
+  const amp = rough ? 0.55 : 0;
+  const slot: Slot = rough ? 'rock' : 'stone';
+  // One displacement field for floor, walls and ceiling: shared edges move together, so no cracks open.
+  const bend = (x: number, y: number, z: number): [number, number, number] => {
+    if (!amp) return [x, y, z];
+    const k = 0.42;
+    return [
+      x + amp * noise3(x * k + 7, y * k, z * k),
+      y + amp * 0.9 * noise3(x * k, y * k + 31, z * k),
+      z + amp * noise3(x * k, y * k, z * k + 53),
+    ];
+  };
+  const shade = (x: number, y: number, z: number, h: number): number => (0.86 + 0.2 * noise3(x * 0.7, y * 0.7, z * 0.7)) * (0.66 + 0.34 * Math.min(1, y / 1.6)) * (1 - 0.32 * Math.max(0, y / h - 0.5));
+
+  w.on('inside', () => {
+    for (const r of m.rooms) {
+      const W = r.x1 - r.x0;
+      const D = r.z1 - r.z0;
+      const nx = Math.max(2, Math.ceil(W / 1.5));
+      const nz = Math.max(2, Math.ceil(D / 1.5));
+      const cx = (r.x0 + r.x1) / 2;
+      const cz = (r.z0 + r.z1) / 2;
+      // the floor runs under the walls a little
+      w.surface(nx, nz, (u, v) => {
+        const x = cx + (u - 0.5) * (W + 1);
+        const z = cz + (0.5 - v) * (D + 1);
+        return [x, ground(x, z) + 0.05 + (rough ? 0.03 * noise3(x, 0, z) : 0), z];
+      }, rough ? 'earth' : 'stone', look.floor, { tint: (u, v) => 0.78 + 0.26 * noise3(u * W * 0.4 + r.x0, 3, v * D * 0.4 + r.z0) });
+      w.surface(nx, nz, (u, v) => bend(r.x0 + u * W, r.h, r.z0 + v * D), slot, look.wall, { flat: rough, tint: (u, v) => 0.6 + 0.16 * noise3(u * W * 0.6, 9, v * D * 0.6) });
+      if (!rough) {
+        // ceiling beams
+        const along = W > D;
+        const n = Math.max(1, Math.floor((along ? W : D) / 5));
+        for (let i = 0; i < n; i++) {
+          const t = ((i + 0.5) / n - 0.5) * (along ? W : D);
+          w.box(along ? 0.8 : W, 0.6, along ? D : 0.8, 'stone', look.trim, cx + (along ? t : 0), r.h - 0.55, cz + (along ? 0 : t), 0, { dirt: 0 });
+        }
+      } else if (W > 12) {
+        for (let i = 0; i < W / 3; i++) {
+          const x = r.x0 + 1.5 + hash(i * 3.7 + r.x0) * (W - 3);
+          const z = r.z0 + 1.5 + hash(i * 5.1 + r.z0) * (D - 3);
+          const h = 0.8 + hash(i + r.h) * r.h * 0.24;
+          w.cone(0.24 + h * 0.13, h, 'rock', look.wall, x, r.h + 0.3, z, 6, { rx: Math.PI });
+        }
+      }
+    }
+    for (const q of grid.walls) {
+      const len = Math.hypot(q.x1 - q.x0, q.z1 - q.z0);
+      // walk along the wall so that the room is on the left of the surface normal
+      const flip = q.nx > 0 || q.nz < 0;
+      const [ax, az, bx, bz] = flip ? [q.x1, q.z1, q.x0, q.z0] : [q.x0, q.z0, q.x1, q.z1];
+      const nu = Math.max(1, Math.ceil(len / 1.5));
+      const nv = Math.max(2, Math.ceil(q.h / 1.5));
+      const at = (u: number, v: number): [number, number, number] => [ax + (bx - ax) * u, v * q.h, az + (bz - az) * u];
+      w.surface(nu, nv, (u, v) => bend(...at(u, v)), slot, look.wall, { flat: rough, tint: (u, v) => { const p = at(u, v); return shade(p[0], p[1], p[2], q.h); } });
+      const ry = Math.atan2(q.nx, q.nz);
+      const mx = (q.x0 + q.x1) / 2;
+      const mz = (q.z0 + q.z1) / 2;
+      if (!rough) {
+        w.at(mx, 0, mz, ry, () => {
+          w.box(len, 0.8, 0.5, 'stone', look.trim, 0, 0, 0, 0, { dirt: 0 }).box(len, 0.5, 0.6, 'stone', look.trim, 0, q.h - 0.9, 0, 0, { dirt: 0 });
+          const n = Math.floor(len / 4.5);
+          for (let i = 0; i <= n && len > 4; i++) w.box(0.7, q.h, 0.45, 'stone', look.trim, -len / 2 + (i * len) / Math.max(1, n), 0, 0);
+        });
+      }
+      const torches = len >= 4 ? Math.max(1, Math.round(len / 9)) : 0;
+      for (let i = 0; i < torches; i++) {
+        const u = (i + 0.5) / torches - 0.5;
+        w.at(mx, 0, mz, ry, () => torch(w, u * len, Math.min(3, q.h * 0.5), 0.55, look.glow));
+      }
+    }
+    // faces above a low passage where it meets a higher room
+    for (const r of m.rooms) {
+      const step = (x: number, z: number, nx: number, nz: number): void => {
+        const out = grid.heightAt(x - nx * 0.5, z - nz * 0.5);
+        if (!out || out >= r.h) return;
+        const tx = nz;
+        const tz = -nx;
+        w.surface(1, Math.max(1, Math.ceil((r.h - out) / 1.5)), (u, v) => bend(x + tx * (u - 0.5), out + (r.h - out) * v, z + tz * (u - 0.5)), slot, look.wall, { flat: rough, tint: () => 0.8 });
+      };
+      for (let x = r.x0; x < r.x1; x++) { step(x + 0.5, r.z0, 0, 1); step(x + 0.5, r.z1, 0, -1); }
+      for (let z = r.z0; z < r.z1; z++) { step(r.x0, z + 0.5, 1, 0); step(r.x1, z + 0.5, -1, 0); }
+    }
+  });
+  if (m.hill) hill(w, m, ground);
+}
+
+/** Wall torch at height y, standing out along +z. */
+export function torch(w: Writer, x: number, y: number, z: number, color: number): void {
+  w.box(0.12, 0.7, 0.12, 'metal', 0x3a3232, x, y - 0.4, z - 0.12, 0, { rx: 0.35 }).cyl(0.2, 0.1, 0.3, 'metal', 0x4a4038, x, y + 0.2, z + 0.06, 6);
+  w.cone(0.17, 0.55, 'fire', color, x, y + 0.45, z + 0.06, 5).cone(0.09, 0.32, 'fire', 0xfff0c0, x, y + 0.46, z + 0.1, 5);
+  w.light(x, y + 0.7, z + 0.9, color);
+}
+
+function hill(w: Writer, m: CaveModule, ground: Ground): void {
+  const { mound } = m;
+  const [rock, top, topSlot] = HILL[m.look ?? ''] ?? HILL.maze;
+  const mountain = m.look === 'dwarf';
+  const N = 120;
+  const cliff = mountain ? 0.42 : 0.4;
+  const lip = (a: number): number => mound.h * cliff * (0.86 + 0.3 * noise3(Math.cos(a) * 3, 5, Math.sin(a) * 3));
+  const edge = (a: number, t: number): [number, number] => {
+    // the cliff leans in and has ledges
+    const r = moundRadius(mound, a) + 0.4 - t * 1.6 + 0.9 * noise3(Math.cos(a) * 9, t * 3, Math.sin(a) * 9) * Math.min(1, 0.4 + t);
+    return [mound.x + Math.cos(a) * r, mound.z + Math.sin(a) * r];
+  };
+  // a runs clockwise seen from above so that the outside is the front face
+  const angle = (i: number): number => -(i / N) * TAU;
+  const rows = 5;
+  for (let i = 0; i < N; i++) {
+    const a0 = angle(i);
+    const a1 = angle(i + 1);
+    const mid = edge((a0 + a1) / 2, 0);
+    const door = m.mouths.find((q) => Math.abs(mid[1] - q.z) < 8 && mid[0] > q.x0 - 1.5 && mid[0] < q.x1 + 1.5);
+    const from = door ? Math.max(...m.rooms.filter((r) => r.z1 === door.z).map((r) => r.h)) + 1 : -99;
+    w.surface(1, rows, (u, v) => {
+      const a = u ? a1 : a0;
+      const h = lip(a);
+      const [x, z] = edge(a, v);
+      const low = Math.min(h, from > -99 ? from : ground(x, z) - 2.5);
+      return [x, low + (h - low) * v, z];
+    }, 'rock', rock, { flat: true, tint: (_u, v) => (0.72 + 0.3 * v) * (0.88 + 0.24 * hash(i * 1.3)) });
+  }
+  const R = 12;
+  w.surface(N, R, (u, v) => {
+    const a = -u * TAU;
+    const s = 1 - v;
+    const [ex, ez] = edge(a, 1);
+    const x = mound.x + (ex - mound.x) * s;
+    const z = mound.z + (ez - mound.z) * s;
+    const h0 = lip(a);
+    let y = h0 + (mound.h - h0) * (1 - s ** 3);
+    if (mountain) y += (1 - s ** 6) * (6 * Math.abs(noise3(x * 0.07, 2, z * 0.07)) + 3 * noise3(x * 0.2, 2, z * 0.2));
+    else y += (1 - s ** 8) * 0.9 * noise3(x * 0.16, 2, z * 0.16);
+    return [x, y, z];
+  }, topSlot, top, { flat: mountain, tint: (u, v) => 0.84 + 0.26 * noise3(u * 40, 1, v * 9) });
+  // boulders at the foot, tufts on top
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 22) * TAU + hash(i) * 0.2;
+    const r = moundRadius(mound, a) + 0.6;
+    const x = mound.x + Math.cos(a) * r;
+    const z = mound.z + Math.sin(a) * r;
+    if (m.mouths.some((q) => Math.abs(z - q.z) < 9 && x > q.x0 - 7 && x < q.x1 + 7)) continue;
+    const k = 1.1 + hash(i * 7) * (mountain ? 3.4 : 1.6);
+    w.rock(k, k * 1.3, 'rock', rock, x, ground(x, z) - 0.4, z, i + 3, { detail: 2 });
+  }
+  if (!mountain) {
+    w.on('detail', () => {
+      for (let i = 0; i < 26; i++) {
+        const a = i * 2.4;
+        const s = Math.sqrt((i + 0.5) / 26) * 0.86;
+        const r = moundRadius(mound, a) * s;
+        const h0 = lip(a);
+        w.crown(1 + hash(i) * 1.3, m.look === 'drow' ? 0x4a6a58 : 0x6f9a3e, mound.x + Math.cos(a) * r, h0 + (mound.h - h0) * (1 - s ** 3) + 0.7, mound.z + Math.sin(a) * r, 34, i, { flat: 0.8 });
+      }
+    });
+  }
+}
+
+export function doorway(o: { w: number; h: number; W: number; H: number; pointed?: boolean }): THREE.Shape {
+  const s = new THREE.Shape();
+  const r = o.w / 2;
+  const c = o.h - (o.pointed ? r * 1.5 : r);
+  s.moveTo(-o.W / 2, -1);
+  s.lineTo(-r, -1);
+  s.lineTo(-r, c);
+  if (o.pointed) {
+    s.quadraticCurveTo(-r, c + r * 0.9, 0, o.h);
+    s.quadraticCurveTo(r, c + r * 0.9, r, c);
+  } else s.absarc(0, c, r, Math.PI, 0, true);
+  s.lineTo(r, -1);
+  s.lineTo(o.W / 2, -1);
+  s.lineTo(o.W / 2, o.H);
+  s.lineTo(-o.W / 2, o.H);
+  s.closePath();
+  return s;
+}

@@ -3,7 +3,8 @@
  * recognisable identity (GDD Part 2 sections 4, 6, 7). Pure data; the client builds the meshes by `kind`.
  *
  * `flatRadius` flattens the terrain around the site so buildings sit on a pad.
- * `colliderRadius` / `colliderHeight` add a cylinder collider for large solid structures.
+ * `rotationY` turns the front (+z) of the structure towards its road (see structurePlans.ts).
+ * `colliderRadius` / `colliderHeight` add a cylinder collider for a site without a structure plan.
  */
 import type { RegionId } from './regions.ts';
 import type { BuildingStyle } from './types.ts';
@@ -73,7 +74,7 @@ type RawSite = Omit<WorldSite, 'dx' | 'dz'>;
 const RAW_SITES: readonly RawSite[] = [
   { id: 'site_hub', region: '1', kind: 'hub_city', label: 'Hub City', icon: 'city', x: 0, z: 0 },
 
-  { id: 'site_world_tree', region: '2', kind: 'world_tree', label: 'Thế Giới Thụ', icon: 'landmark', x: -1000, z: -55, colliderRadius: 15, colliderHeight: 140 },
+  { id: 'site_world_tree', region: '2', kind: 'world_tree', label: 'Thế Giới Thụ', icon: 'landmark', x: -1000, z: -55, rotationY: -2.72, colliderRadius: 15, colliderHeight: 140 },
   { id: 'site_dark_elf_entrance', region: '3', kind: 'cave_entrance', label: 'Lối xuống Vực Hoàng Hôn', icon: 'dungeon', x: -720, z: 260, rotationY: 0.5, flatRadius: 34 },
 
   { id: 'site_dwarf_gate', region: '4', kind: 'dwarf_gate', label: 'Cổng Thiết Sơn', icon: 'city', x: 1000, z: -720, rotationY: Math.PI, flatRadius: 70, colliderRadius: 0 },
@@ -82,17 +83,17 @@ const RAW_SITES: readonly RawSite[] = [
   { id: 'site_coral_towers', region: '6', kind: 'coral_towers', label: 'Thành San Hô Lam Ngọc', icon: 'city', x: -1950, z: -55 },
   { id: 'site_siren_rocks', region: '6b', kind: 'siren_rocks', label: 'Đá Ngầm Ca', icon: 'landmark', x: -1640, z: 2020 },
 
-  { id: 'site_fang_city', region: '7', kind: 'fang_city', label: 'Thủ phủ Nanh Vàng', icon: 'city', x: -1000, z: 1945, flatRadius: 190, colliderRadius: 16, colliderHeight: 40 },
+  { id: 'site_fang_city', region: '7', kind: 'fang_city', label: 'Thủ phủ Nanh Vàng', icon: 'city', x: -1000, z: 1945, rotationY: 0.13, flatRadius: 190, colliderRadius: 16, colliderHeight: 40 },
   { id: 'site_goblin_entrance', region: '16', kind: 'cave_entrance', label: 'Lối xuống Mê Cung Đồng Hoang', icon: 'dungeon', x: -640, z: 1690, rotationY: -0.6, flatRadius: 34 },
 
-  { id: 'site_lizard_temple', region: '8', kind: 'lizard_temple', label: 'Đền Vảy Xanh', icon: 'landmark', x: 0, z: 1945, flatRadius: 55, flatOffset: 2.4, colliderRadius: 21, colliderHeight: 26 },
+  { id: 'site_lizard_temple', region: '8', kind: 'lizard_temple', label: 'Đền Vảy Xanh', icon: 'landmark', x: 0, z: 1945, rotationY: -2.405, flatRadius: 55, flatOffset: 2.4, colliderRadius: 21, colliderHeight: 26 },
 
   { id: 'site_harpy_nests', region: '9', kind: 'harpy_nests', label: 'Tổ Người Chim', icon: 'landmark', x: -1000, z: -1055 },
 
   { id: 'site_ashkar', region: '10', kind: 'ashkar_citadel', label: 'Thành Ashkar', icon: 'city', x: 1700, z: 1945, flatRadius: 130, colliderRadius: 26, colliderHeight: 60 },
 
   { id: 'site_orc_camp', region: '11', kind: 'orc_camp', label: 'Doanh trại Huyết Nguyệt', icon: 'camp', x: 1000, z: -55, flatRadius: 100 },
-  { id: 'site_ogre_den', region: '12', kind: 'ogre_den', label: 'Hang Ogre', icon: 'dungeon', x: 2000, z: -1055, rotationY: 0.4, flatRadius: 60, colliderRadius: 0 },
+  { id: 'site_ogre_den', region: '12', kind: 'ogre_den', label: 'Hang Ogre', icon: 'dungeon', x: 2000, z: -1055, rotationY: -1.986, flatRadius: 60, colliderRadius: 0 },
 
   { id: 'site_troll_bridge', region: '13', kind: 'troll_bridge', label: 'Cầu Troll', icon: 'landmark', x: 800, z: 0, rotationY: 0 },
 
@@ -102,9 +103,9 @@ const RAW_SITES: readonly RawSite[] = [
 
   { id: 'site_ice_spires', region: '17', kind: 'ice_spires', label: 'Trại Băng Hà', icon: 'camp', x: 500, z: -2055, flatRadius: 60 },
 
-  { id: 'site_lake_shrine', region: '18', kind: 'lake_shrine', label: 'Tháp Hồ Gương Bạc', icon: 'landmark', x: -1000, z: 945, colliderRadius: 8, colliderHeight: 34 },
+  { id: 'site_lake_shrine', region: '18', kind: 'lake_shrine', label: 'Tháp Hồ Gương Bạc', icon: 'landmark', x: -1000, z: 945, rotationY: 2.068, colliderRadius: 8, colliderHeight: 34 },
 
-  { id: 'site_desert_pyramid', region: '19', kind: 'desert_pyramid', label: 'Kim Tự Tháp Cát Đỏ', icon: 'landmark', x: 150, z: 1020, flatRadius: 110, colliderRadius: 26, colliderHeight: 34 },
+  { id: 'site_desert_pyramid', region: '19', kind: 'desert_pyramid', label: 'Kim Tự Tháp Cát Đỏ', icon: 'landmark', x: 150, z: 1020, rotationY: -2.365, flatRadius: 110, colliderRadius: 26, colliderHeight: 34 },
 
   { id: 'site_treehouse', region: '20', kind: 'treehouse_village', label: 'Làng Cây Lục Bảo', icon: 'camp', x: 1000, z: 945, colliderRadius: 6, colliderHeight: 60 },
 

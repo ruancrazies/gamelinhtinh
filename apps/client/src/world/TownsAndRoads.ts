@@ -12,6 +12,7 @@ import { roadWidth, WORLD_ROAD_CROSSINGS, WORLD_ROADS } from '@shared/worldRoads
 import { BRIDGE_RAMP_EXTRA, evalRiverBridgeDeckProfile } from '@shared/worldRivers';
 import { getWaterSurfaceHeight } from '@shared/worldWater';
 import { getRegionBlend, weightOf } from '@shared/worldTerrain';
+import { caveAt } from '@shared/structurePlans';
 import { terrainData } from '@shared/worldTerrainData';
 import { townLife } from '@shared/worldTownLife';
 import { buildProp, propMaterials, type PropMaterials } from './TownProps';
@@ -657,6 +658,9 @@ export class TownsAndRoads {
     });
   }
 
+  /** Lamps of the region structures share the light pool; those inside caves burn by day as well. */
+  public extraLights: ReadonlyArray<{ x: number; y: number; z: number; inside: boolean; color: number }> = [];
+
   update(cameraPos: THREE.Vector3, nightFactor: number, maxSpillLights = 5, elapsed?: number): boolean {
     let builtAny = false;
     const tSec = elapsed !== undefined ? elapsed : performance.now() * 0.001;
@@ -665,7 +669,7 @@ export class TownsAndRoads {
     // forge embers flicker
     this.propMats.ember.emissiveIntensity = 1.3 + Math.sin(spin * 23) * 0.25 + Math.sin(spin * 57) * 0.15;
 
-    const candidates: Array<{ x: number; y: number; z: number; distSq: number }> = [];
+    const candidates: Array<{ x: number; y: number; z: number; distSq: number; color: number; inside: boolean }> = [];
 
     // Unload distant roadside inns & watchtowers (> 5 km) so VRAM stays bounded across continent teleports
     for (let i = this.roadsideEntries.length - 1; i >= 0; i--) {
@@ -700,8 +704,19 @@ export class TownsAndRoads {
         for (const a of v.spillAnchors) {
           const dx = a.x - cameraPos.x;
           const dz = a.z - cameraPos.z;
-          candidates.push({ x: a.x, y: a.y, z: a.z, distSq: dx * dx + dz * dz });
+          candidates.push({ x: a.x, y: a.y, z: a.z, distSq: dx * dx + dz * dz, color: 0xffa444, inside: false });
         }
+      }
+    }
+
+    if (maxSpillLights > 0) {
+      const underground = caveAt(cameraPos.x, cameraPos.z) !== null;
+      for (const a of this.extraLights) {
+        const dx = a.x - cameraPos.x;
+        const dz = a.z - cameraPos.z;
+        const distSq = dx * dx + dz * dz;
+        if (distSq > (a.inside ? 60 * 60 : 300 * 300) || (a.inside ? !underground && distSq > 40 * 40 : underground || nightFactor <= 0.22)) continue;
+        candidates.push({ x: a.x, y: a.y, z: a.z, distSq, color: a.color, inside: a.inside });
       }
     }
 
@@ -723,7 +738,8 @@ export class TownsAndRoads {
         const c = candidates[i];
         pl.visible = true;
         pl.position.set(c.x, c.y, c.z);
-        pl.intensity = spillIntensity;
+        pl.color.setHex(c.color);
+        pl.intensity = c.inside ? 60 : spillIntensity;
       } else {
         pl.visible = false;
         pl.intensity = 0;
