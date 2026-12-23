@@ -36,7 +36,7 @@
     "qa:forest": "tsx apps/client/scripts/qaTreeAttachment.ts && tsx apps/client/scripts/qaForestCanopy.ts --metrics",
     "qa:perf": "tsx apps/client/scripts/qaPerfProtocol.ts",
     "qa:tour": "tsx apps/client/scripts/qaWorldTour.ts",
-    "import:data": "tsx packages/shared/scripts/importGameData.ts",
+    "export:excel": "tsx packages/shared/scripts/exportExcel.ts",
     "qa:data": "tsx packages/shared/scripts/qaGameData.ts",
     "qa:damage": "tsx packages/shared/scripts/qaDamage.ts",
     "qa:immunity": "tsx packages/shared/scripts/qaImmunity.ts",

@@ -94,7 +94,7 @@ const REGION_CENTERS_V2: Record<RegionId, { x: number; z: number }> = {
   '3': fromDesign(-720, 260),
   '4': { x: 7800, z: -6100 },
   '5': { x: 200, z: -7700 },
-  '6': { x: -10200, z: -400 }, // western shore overlook of Biển Lam Ngọc [6]
+  '6': { x: -12450, z: -650 }, // western beach overlook of Biển Lam Ngọc [6]
   '6b': { x: -9400, z: 13600 }, // SW shore overlook of Vịnh Đá Ngầm Ca [6b]
   '7': { x: -7700, z: 14700 },
   '8': { x: -300, z: 14800 },

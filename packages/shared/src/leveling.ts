@@ -1,5 +1,5 @@
 /** Level progression and level-scaled monster values. Pure TypeScript for client/server reuse. */
-import { GAME_DATA, MONSTERS, TIERS, type LevelingConfig } from './gameData.ts';
+import { GAME_DATA, MAX_SPAWN_TIER, MONSTERS, TIERS, type LevelingConfig } from './gameData.ts';
 
 export interface PlayerProgress {
   level: number;
@@ -114,24 +114,6 @@ export const MAX_LEVEL = LEVELING.maxLevel;
 export const applyDefToMonsters = true;
 /** Refill HP and MP after a level-up. */
 export const levelUpRestore = true;
-/**
- * Temporary playtest boost for monster ATK (tạm) while monster stats in Excel / game_data.json
- * are not yet rebalanced for the GDD Ch.4 flat-DEF formula.
- * Per-tier multipliers (tiers 1–8) target ~40→6 monster hits to down a same-level baseline player
- * (matching docs/balance/qa-balance-curve.md) and eliminate 0-damage Tier 1–2 hits on player DEF.
- * Flip to `false` (or remove) once workbook numbers are finalized.
- */
-export const useTempMonsterTuning = true;
-export const TEMP_MONSTER_ATK_MULT: Readonly<Record<number, number>> = {
-  1: 4.25,
-  2: 4.0,
-  3: 4.5,
-  4: 5.25,
-  5: 7.0,
-  6: 6.5,
-  7: 6.0,
-  8: 6.25,
-};
 
 const boundedLevel = (level: number): number => Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number.isFinite(level) ? level : 1)));
 const curve = (c: { base: number; linear: number; quadratic: number }, level: number): number => {
@@ -247,21 +229,26 @@ export function addExp(state: PlayerProgress, amount: number): LevelUpResult {
   return { gainedLevels: levels.length, levels, acceptedExp };
 }
 
+/**
+ * Tier baselines (HP, ATK, DEF, EXP) are the values at the tier's lowest level. From there monsters grow
+ * with the player curves, so a tier stays equally hard across its whole level range: HP and DEF follow the
+ * player's ATK, ATK follows the player's HP, EXP follows the EXP needed per level.
+ */
 function getMonsterAtLevel(speciesId: string, level: number): MonsterLevelStats | null {
   const species = MONSTERS.get(speciesId);
-  if (!species || species.tier < 1 || species.tier > 8) return null;
+  if (!species || species.tier < 1 || species.tier > MAX_SPAWN_TIER) return null;
   if (species.levelMin < 1 || species.levelMax < species.levelMin || species.levelMax > MAX_LEVEL) return null;
   const tier = TIERS.get(species.tier);
-  if (!tier || tier.hp <= 0 || tier.damage <= 0 || tier.def <= 0 || tier.exp <= 0) return null;
+  if (!tier || tier.levelMin < 1 || tier.hp <= 0 || tier.damage <= 0 || tier.def <= 0 || tier.exp <= 0) return null;
   const safeLevel = Math.max(species.levelMin, Math.min(species.levelMax, Math.floor(Number.isFinite(level) ? level : species.levelMin)));
-  const delta = safeLevel - species.levelMin;
-  const tempAtkMult = useTempMonsterTuning ? (TEMP_MONSTER_ATK_MULT[species.tier] ?? 1) : 1;
+  const byPlayerAtk = curve(LEVELING.atk, safeLevel) / curve(LEVELING.atk, tier.levelMin);
+  const byPlayerHp = curve(LEVELING.hp, safeLevel) / curve(LEVELING.hp, tier.levelMin);
   return {
     level: safeLevel,
-    maxHp: Math.max(1, Math.round(tier.hp * species.hpMult * (1 + LEVELING.monsterGrowth.hp * delta))),
-    atk: Math.max(1, Math.round(tier.damage * species.damageMult * (1 + LEVELING.monsterGrowth.atk * delta) * tempAtkMult)),
-    def: Math.max(1, Math.round(tier.def * (1 + LEVELING.monsterGrowth.def * delta))),
-    exp: Math.max(1, Math.round(tier.exp * (1 + LEVELING.monsterGrowth.exp * delta))),
+    maxHp: Math.max(1, Math.round(tier.hp * species.hpMult * byPlayerAtk)),
+    atk: Math.max(1, Math.round(tier.damage * species.damageMult * byPlayerHp)),
+    def: Math.max(1, Math.round(tier.def * byPlayerAtk)),
+    exp: Math.max(1, Math.round(tier.exp * (safeLevel / tier.levelMin) ** LEVELING.exp.exponent)),
     title: tier.title,
   };
 }

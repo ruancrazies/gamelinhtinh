@@ -27,6 +27,7 @@ import {
   BOSS_TIER,
   dotOf,
   elementMultiplier,
+  MAX_SPAWN_TIER,
   MONSTERS,
   MONSTER_SKILLS,
   parseBuff,
@@ -49,6 +50,7 @@ import {
 } from './leveling.ts';
 import { monsterBodyMetrics, type MonsterBodyPlan } from './monsterMetrics.ts';
 import { SpatialGrid } from './spatialGrid.ts';
+import { starterZoneAt, starterZoneLevelCap } from './starterZones.ts';
 import { getWalkableSurfaceHeight } from './terrainMath.ts';
 import { isWorldSolid, type HorizontalResolver } from './walkPhysics.ts';
 import { getHubMask, getRegionAt } from './worldTerrain.ts';
@@ -636,6 +638,12 @@ export class MonsterSim {
     if (this.onWarn) this.onWarn(msg);
   }
 
+  /** Random level inside the species' range, not above `cap`. */
+  private rollLevel(def: MonsterDef, cap = Infinity): number {
+    const max = Math.max(def.levelMin, Math.min(def.levelMax, Math.floor(cap)));
+    return def.levelMin + Math.floor(this.rand() * (max - def.levelMin + 1));
+  }
+
   private spawnOne(
     def: MonsterDef,
     x: number,
@@ -646,11 +654,7 @@ export class MonsterSim {
     level?: number,
     events?: MonsterSimEvent[],
   ): MonsterState | null {
-    const spawnLevel =
-      level ??
-      (def.levelMax >= def.levelMin
-        ? def.levelMin + Math.floor(this.rand() * (def.levelMax - def.levelMin + 1))
-        : def.levelMin);
+    const spawnLevel = level ?? this.rollLevel(def);
     const stats = monsterStatsAtLevel(def.id, spawnLevel);
     if (!stats) {
       this.warnInvalidLevelData(def);
@@ -682,7 +686,8 @@ export class MonsterSim {
 
   private groundOk(def: MonsterDef, x: number, z: number, forSpawn = false): boolean {
     const depth = getWalkableWaterDepth(x, z, this.seed);
-    if (def.category === 'Thủy quái') return depth > 1.5;
+    // Sea monsters need enough water to swim; small ones come close to the shore, where players can wade.
+    if (def.category === 'Thủy quái') return depth > Math.min(1.5, def.height * 0.5);
     // Land monsters spawn on dry ground (or very shallow edge), and can wade up to MAX_WADE_DEPTH (0.8 m)
     return forSpawn ? depth <= 0.05 : depth <= MAX_WADE_DEPTH;
   }
@@ -711,9 +716,13 @@ export class MonsterSim {
     }
     if (nearCount >= maxAlivePerPlayer) return globalAlive;
 
-    const table = spawnTable(region, night).filter((s) => {
+    // A starter zone has its own monster table, and its monsters get stronger away from the settlement.
+    const zone = starterZoneAt(anchor.x, anchor.z);
+    const levelCap = zone ? starterZoneLevelCap(zone, anchor.x, anchor.z) : Infinity;
+    const table = spawnTable(zone?.region ?? region, night, zone !== null).filter((s) => {
       const def = MONSTERS.get(s.monster)!;
-      if (def.tier > 8 || !monsterStatsAtLevel(def.id, def.levelMin)) {
+      if (def.levelMin > levelCap) return false;
+      if (def.tier > MAX_SPAWN_TIER || !monsterStatsAtLevel(def.id, def.levelMin)) {
         this.warnInvalidLevelData(def);
         return false;
       }
@@ -731,7 +740,8 @@ export class MonsterSim {
       const x = anchor.x + Math.sin(a) * d;
       const z = anchor.z + Math.cos(a) * d;
       if (getHubMask(x, z) > 0.05 || isInTown(x, z, 1.6)) continue; // never inside Hub City or a town
-      if (getRegionAt(x, z, this.seed) !== region) continue;
+      if (starterZoneAt(x, z) !== zone) continue;
+      if (!zone && getRegionAt(x, z, this.seed) !== region) continue;
       if (!this.groundOk(def, x, z, true)) continue;
       // In multiplayer, avoid spawning right on top of another player.
       if (alivePlayers.length > 1) {
@@ -747,7 +757,7 @@ export class MonsterSim {
         const ox = i === 0 ? 0 : (this.rand() - 0.5) * 8;
         const oz = i === 0 ? 0 : (this.rand() - 0.5) * 8;
         if (this.groundOk(def, x + ox, z + oz)) {
-          const spawned = this.spawnOne(def, x + ox, z + oz, pack, false, false, undefined, events);
+          const spawned = this.spawnOne(def, x + ox, z + oz, pack, false, false, this.rollLevel(def, levelCap), events);
           if (spawned) {
             this.monsterGrid.insert(spawned, spawned.x, spawned.z);
             globalAlive++;

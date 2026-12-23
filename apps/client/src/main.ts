@@ -328,7 +328,7 @@ qualityManager.onChange((p) => combatFeel.setQualityTier(p.tier));
 const npcs = new NpcManager(layout.waypoints, seed, colliderGrid, appEl);
 npcs.setFeel(combatFeel);
 hubGroup.add(npcs.group);
-// Monsters from the designer workbook (npm run import:data), loot bag and death sacks.
+// Monsters from the designer data (data/game_data.json), loot bag and death sacks.
 const progressStorage = new PlayerProgressStorage();
 const savedProgress = isOnlineMode ? { progress: { level: 1, exp: 0 }, lifetimeExp: 0 } : progressStorage.load();
 const inventory = new Inventory();
