@@ -28,4 +28,4 @@ Tài liệu ghi nhận các lỗi hình ảnh/kiến trúc đã phát hiện tro
 
 - **Hiện trạng:** sau khi `[10]` chuyển sang tro than gần trung tính, `ΔE*ab` giữa `[8]` và `[10]` là `6.65` (ngưỡng `≥ 12`). Người dùng đã chấp nhận tạm thời ngày 2026-12-12.
 - **Nguyên nhân:** hai khung 13 % đáy ảnh đều tối và gần trung tính; riêng khung của `[8]` còn bị nhà kho đỏ, bóng cây và lau sậy chiếm khoảng một nửa. So nền đất trống với nền đất trống thì `ΔE*ab = 15.55`.
-- **Hướng xử lý khi tới giai đoạn của `[8]`:** chỉnh màu bùn/rêu của `[8]` (xanh rêu hơn) và chọn góc chụp `[8]` không bị nhà kho che, rồi chạy lại `scripts/qaDistinctiveness.ts`.
+- **Hướng xử lý khi tới giai đoạn của `[8]`:** chỉnh màu bùn/rêu của `[8]` (xanh rêu hơn) và chọn góc chụp `[8]` không bị nhà kho che, rồi chạy lại `apps/client/scripts/qaDistinctiveness.ts`.

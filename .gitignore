@@ -20,10 +20,9 @@ npm-debug.log*
 docs/qa_shots/
 
 # Tauri
-src-tauri/target/
-src-tauri/gen/
+apps/client/src-tauri/target/
+apps/client/src-tauri/gen/
 .data/
 
-# Server bundle, database dumps
-dist-server/
-deploy/backups/
+# Database dumps
+apps/server/deploy/backups/

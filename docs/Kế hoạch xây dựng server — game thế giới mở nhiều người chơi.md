@@ -34,7 +34,7 @@ Mục tiêu: một server có thẩm quyền (authoritative) chạy mô phỏng 
 
 Năm nguyên tắc dẫn đường:
 
-1. **Một bộ luật duy nhất.** Client và server chạy cùng code trong `src/shared`. Không viết lại luật hai lần.
+1. **Một bộ luật duy nhất.** Client và server chạy cùng code trong `packages/shared/src`. Không viết lại luật hai lần.
 2. **Tách mô phỏng khỏi hiển thị trước, dựng mạng sau.** Sau mỗi bước tách, game offline phải chạy y như cũ. Đó là bằng chứng không làm hỏng gì.
 3. **Làm nhỏ, đo, rồi mới mở rộng.** Một shard, một vùng (Hub), vài chục bot, đo tick, rồi mới thêm shard.
 4. **Tham số chưa chốt là cấu hình, không viết cứng.** Mật độ bản đồ, số người mỗi vùng, tick rate đều để trong config.
@@ -81,7 +81,7 @@ Kích cỡ: S dưới 2 tuần, M 3–5 tuần, L 4–8 tuần. Ước lượng 
 
 Đây là giai đoạn lớn nhất và cũng là giai đoạn có giá trị nhất, vì nó quyết định mọi thứ phía sau.
 
-1. Dựng `src/server/`, chọn runner TypeScript cho Node, xử lý alias `@shared` và cách nạp `game_data.json`. Viết script `headless-smoke` chạy `walkPhysics` 1.000 bước để xác nhận `shared` chạy được ngoài trình duyệt.
+1. Dựng `apps/server/src/`, chọn runner TypeScript cho Node, xử lý alias `@shared` và cách nạp `game_data.json`. Viết script `headless-smoke` chạy `walkPhysics` 1.000 bước để xác nhận `shared` chạy được ngoài trình duyệt.
 2. Chuyển `TownBrain` (trong `NpcLife.ts`) sang `shared`. Thay kiểu `Npc` bằng một giao diện nhỏ. Đây là việc rẻ nhất.
 3. Viết `InputFrame` và `PlayerSim`. `PlayerSim` giữ toàn bộ trạng thái chơi của `PlayerController` (máu, thể lực, né, choáng, combo, knockback, chết và hồi sinh, `SpellCaster`), chạy bước thời gian cố định, trả về `SimEvent`. Cờ `spawned` thay cho `visible`.
 4. Tạo giao diện `Damageable` dùng chung cho người chơi, NPC và quái. Thay `DamageSource` bằng `attackerId`. Thêm đường người chơi đánh người chơi.
@@ -175,7 +175,7 @@ Tổng cộng khoảng 6–9 tháng nếu làm một mình. Giai đoạn 1 và 5
 
 ## 6. Nơi đặt server
 
-**Không dùng serverless cho shard.** Shard là tiến trình có trạng thái, chạy vòng lặp liên tục và giữ kết nối WebSocket lâu, nên cần máy chủ ảo (VPS) hoặc máy chủ riêng. Ngược lại, tài nguyên tĩnh nên nằm trên CDN hoặc object storage: bản build client và dữ liệu địa hình `public/data/terrain` (144 tile `.gz`) không nên đi qua server game.
+**Không dùng serverless cho shard.** Shard là tiến trình có trạng thái, chạy vòng lặp liên tục và giữ kết nối WebSocket lâu, nên cần máy chủ ảo (VPS) hoặc máy chủ riêng. Ngược lại, tài nguyên tĩnh nên nằm trên CDN hoặc object storage: bản build client và dữ liệu địa hình `apps/client/public/data/terrain` (144 tile `.gz`) không nên đi qua server game.
 
 **Chọn vị trí.** Bạn ở Hà Nội, nên tiêu chí chính là người chơi ở đâu.
 
@@ -233,7 +233,7 @@ Mình không nêu giá vì giá thay đổi theo thời điểm. Hãy đối chi
 ## 9. Việc nên làm trong hai tuần tới
 
 1. Sửa GDD và code theo Cổng 0 (việc của bạn).
-2. Dựng `src/server` và chạy `headless-smoke` để xác nhận `shared` chạy được ở Node.
+2. Dựng `apps/server/src` và chạy `headless-smoke` để xác nhận `shared` chạy được ở Node.
 3. Chuyển `TownBrain` sang `shared`.
 4. Viết `InputFrame` và khung `PlayerSim`, chưa nối mạng.
 5. Song song: nhờ vài tester đo ping tới hai VPS thử để chọn nơi đặt server.

@@ -1,6 +1,6 @@
 # Phase 4A Stage 2 — Vùng rừng & đầm ẩm: `[13]`, `[20]`, `[8]`
 
-Thay các hình khối low-poly (`darkleaf`, `conifer`, `jungle`, `swamptree`, `deadtree`, `reed`, `bush`, `mushroom`, `rock`) của ba vùng này bằng hệ cây phân cành, lá gắn cành, imposter bán bát diện và tầng thấp đã dùng cho `[2]`. Gameplay và `src/shared` không đổi. Vị trí cây giữ đúng hàm băm ô `14 m` cũ.
+Thay các hình khối low-poly (`darkleaf`, `conifer`, `jungle`, `swamptree`, `deadtree`, `reed`, `bush`, `mushroom`, `rock`) của ba vùng này bằng hệ cây phân cành, lá gắn cành, imposter bán bát diện và tầng thấp đã dùng cho `[2]`. Gameplay và `packages/shared/src` không đổi. Vị trí cây giữ đúng hàm băm ô `14 m` cũ.
 
 ## Tiêu chí (viết trước khi sửa và đo)
 
@@ -8,11 +8,11 @@ Thay các hình khối low-poly (`darkleaf`, `conifer`, `jungle`, `swamptree`, `
 | :--- | :--- | :--- |
 | GPU, `1920×1080`, NVIDIA T500 | Medium `≤ 14.5 ms`, High `≤ 33.3 ms` ở cả ba vùng | Giao thức Mục 6 của `PERF_BASELINE.md`, trung vị 3 lượt |
 | VRAM | `≤ 600 MB`, tính cả atlas imposter | `perfProbe` + `TreeImposterSystem.vramMB` |
-| Lá gắn cành | 0 cụm lá lơ lửng, 0 cụm mọc thẳng từ thân trơ, 0 cành rời | `scripts/qaTreeAttachment.ts` |
-| Tán mid/xa so với cây gần | Lệch luma trong `±25 %` (noon và twilight) | `scripts/qaForestCanopy.ts --metrics` |
+| Lá gắn cành | 0 cụm lá lơ lửng, 0 cụm mọc thẳng từ thân trơ, 0 cành rời | `apps/client/scripts/qaTreeAttachment.ts` |
+| Tán mid/xa so với cây gần | Lệch luma trong `±25 %` (noon và twilight) | `apps/client/scripts/qaForestCanopy.ts --metrics` |
 | Điểm ảnh đen trong vùng cây | `≤ 5 %` có luma `< 8` | Như trên |
 | Nền đất 13 % đáy ảnh | Giữ nguyên mục tiêu luma và `R/G` trong `REGION_MATERIALS.md` | Ảnh 2 m, noon và twilight |
-| Độ phân biệt vùng | Không phát sinh cặp mới `ΔE*ab < 12`; mục tiêu thêm: kéo `[8]`–`[10]` lên `≥ 12` | `scripts/qaDistinctiveness.ts` |
+| Độ phân biệt vùng | Không phát sinh cặp mới `ΔE*ab < 12`; mục tiêu thêm: kéo `[8]`–`[10]` lên `≥ 12` | `apps/client/scripts/qaDistinctiveness.ts` |
 | Hồi quy | `[11]`, `[2]`, `[10]` không đổi hình | So điểm ảnh với ảnh đã commit |
 
 ## Kết quả (2026-12-13)

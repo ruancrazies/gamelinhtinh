@@ -1,6 +1,6 @@
 # Vận hành server
 
-Mọi thứ chạy trên một máy bằng Docker Compose (`deploy/docker-compose.yml`): Postgres, hai shard (`hub-1`, `east-1`), Caddy (chứng chỉ TLS, tệp client, định tuyến), sao lưu tự động, và Prometheus khi bật profile `monitoring`.
+Mọi thứ chạy trên một máy bằng Docker Compose (`apps/server/deploy/docker-compose.yml`): Postgres, hai shard (`hub-1`, `east-1`), Caddy (chứng chỉ TLS, tệp client, định tuyến), sao lưu tự động, và Prometheus khi bật profile `monitoring`.
 
 ```
 Trình duyệt ──https/wss──► Caddy ──► hub-1  (địa bàn hub)  ──┐
@@ -22,11 +22,11 @@ Tham số địa chỉ của client: `?server=<địa chỉ>` chọn máy chủ,
 
 Cần một VPS Linux 4 vCPU, 8 GB RAM có Docker, và một tên miền trỏ về máy đó. Mở cổng 80 và 443.
 
-1. Chép thư mục `deploy/` vào `/opt/hubcity/deploy`.
+1. Chép thư mục `apps/server/deploy/` của repo vào `/opt/hubcity/deploy`.
 2. `cp .env.example .env`, điền `DOMAIN`, `POSTGRES_PASSWORD`, `METRICS_TOKEN` (`openssl rand -hex 32`), rồi `chmod 600 .env`.
 3. Lấy image, theo một trong hai cách:
    - GitHub Actions, workflow **Deploy**, chọn `staging`. Workflow cần các secret ghi ở đầu `.github/workflows/deploy.yml`. Máy chủ phải đăng nhập được `ghcr.io` nếu gói để riêng tư, và `IMAGE_PREFIX` trong `.env` phải là `ghcr.io/<chủ repo>/`.
-   - Hoặc chép cả repo lên máy rồi `docker compose build`.
+   - Hoặc chép cả repo lên máy, vào `apps/server/deploy` của repo đó rồi chạy `docker compose --env-file /opt/hubcity/deploy/.env build`.
 4. `docker compose up -d`, sau đó `docker compose ps`: mọi dịch vụ phải `healthy` hoặc `running`.
 5. Mở `https://<DOMAIN>`, tạo tài khoản, đi phà sang Cảng Bờ Đông rồi quay lại.
 

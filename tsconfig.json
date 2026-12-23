@@ -3,7 +3,11 @@
     "target": "ES2022",
     "useDefineForClassFields": true,
     "module": "ESNext",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "skipLibCheck": true,
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
@@ -16,10 +20,23 @@
     "noFallthroughCasesInSwitch": true,
     "baseUrl": ".",
     "paths": {
-      "@shared/*": ["src/shared/*"],
-      "@client/*": ["src/client/*"],
-      "@data/*": ["data/*"]
+      "@shared/*": [
+        "packages/shared/src/*"
+      ],
+      "@client/*": [
+        "apps/client/src/*"
+      ],
+      "@data/*": [
+        "data/*"
+      ]
     }
   },
-  "include": ["src", "scripts"]
+  "include": [
+    "apps/client/src",
+    "apps/client/scripts",
+    "apps/server/src",
+    "apps/server/scripts",
+    "packages/shared/src",
+    "packages/shared/scripts"
+  ]
 }

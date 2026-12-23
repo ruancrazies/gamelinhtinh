@@ -1,0 +1,14 @@
+# Only what the build needs; secrets and local data must never reach an image.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!apps
+!packages
+!data
+apps/client/src-tauri
+apps/server/deploy
+!apps/server/deploy/Caddyfile
+**/node_modules
+**/dist
+**/.env*

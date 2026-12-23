@@ -1,12 +1,12 @@
 # Combat Feel (Cảm giác trúng đòn)
 
-Lớp trình chiếu phía client tạo cảm giác va chạm khi chiến đấu: **hit-stop**, **rung camera**, **chớp sáng mục tiêu**, **tia lửa va chạm**, và **chớp đỏ viền màn hình** khi người chơi bị đánh. Toàn bộ nằm trong một cửa vào duy nhất `CombatFeel` (`src/client/game/CombatFeel.ts`), không can thiệp `src/shared`, không đổi luật hay cân bằng gameplay.
+Lớp trình chiếu phía client tạo cảm giác va chạm khi chiến đấu: **hit-stop**, **rung camera**, **chớp sáng mục tiêu**, **tia lửa va chạm**, và **chớp đỏ viền màn hình** khi người chơi bị đánh. Toàn bộ nằm trong một cửa vào duy nhất `CombatFeel` (`apps/client/src/game/CombatFeel.ts`), không can thiệp `packages/shared/src`, không đổi luật hay cân bằng gameplay.
 
 ---
 
 ## 1. Bảng cấu hình `COMBAT_FEEL`
 
-Nguồn sự thật: [`src/client/game/combatFeelConfig.ts`](../src/client/game/combatFeelConfig.ts). Toàn bộ giá trị dưới đây là **(tạm)** để chỉnh khi chơi thử.
+Nguồn sự thật: [`apps/client/src/game/combatFeelConfig.ts`](../apps/client/src/game/combatFeelConfig.ts). Toàn bộ giá trị dưới đây là **(tạm)** để chỉnh khi chơi thử.
 
 | `kind` | Ngữ cảnh | Hit-stop (ms) | Rung camera (0..1) | Chớp mục tiêu (ms) | Tia lửa (số hạt) | Tuổi hạt (s) | Ghi chú |
 | --- | --- | ---: | ---: | ---: | :---: | :---: | --- |

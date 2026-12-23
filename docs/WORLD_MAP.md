@@ -58,7 +58,7 @@ Quy tắc thông hành mới: **mọi vùng phải đi bộ được (`≤ 46°`
 ## Cách dựng lại và kiểm tra bản đồ
 
 ```bash
-npm run build:terrain          # Bake 144 tile (8 m) + macro (32 m) vào public/data/terrain/
+npm run build:terrain          # Bake 144 tile (8 m) + macro (32 m) vào apps/client/public/data/terrain/
 npm run build:roads            # Nối lại mạng đường bộ nội khối bằng A*
 npm run qa:world               # Kiểm tra Hub 0.0000 m, 7 khối đất liền, đi bộ nội khối, teleport, chunk & landmark
 npm run qa:worldmap            # Xuất bản đồ hill-shade + đo diện tích từng vùng + tỷ lệ biên song song trục (±5°)
