@@ -29,6 +29,7 @@
     "build:creatures": "tsx apps/client/scripts/buildCreatures.ts",
     "build:suisui-anims": "tsx apps/client/scripts/buildSuisuiAnims.ts",
     "qa:spells": "tsx packages/shared/scripts/qaSpellTest.ts",
+    "qa:dungeon": "tsx packages/shared/scripts/qaDungeon.ts",
     "qa:monsters": "tsx apps/client/scripts/qaMonsters.ts",
     "qa:replay": "tsx apps/server/scripts/qaPlayerReplay.ts",
     "qa:feel": "tsx apps/client/scripts/qaCombatFeel.ts",

@@ -72,6 +72,14 @@ export interface CaveRoom {
   h: number;
   /** Monsters stay out (doorway, trading post). */
   safe?: boolean;
+  /** Who lives here (dungeons only): always the same species, back `respawnSeconds` after they were killed. */
+  dens?: CaveDenPlan[];
+}
+export interface CaveDenPlan {
+  monster: string;
+  count: number;
+  /** Local position; anywhere in the room when absent. */
+  at?: { x: number; z: number };
 }
 export interface CaveModule {
   k: 'cave';
@@ -165,6 +173,9 @@ export interface CaveWallRun {
   h: number;
 }
 
+/** Distance (m) the walkers of a cave keep from furniture. */
+const CAVE_ELBOW_ROOM = 0.6;
+
 const cellKey = (x: number, z: number): number => (x + 512) * 1024 + (z + 512);
 
 /** Floor cells of a cave (1 m), its wall runs, and distance fields for path finding. Local coordinates. */
@@ -173,6 +184,8 @@ export class CaveGrid {
   private readonly cells = new Map<number, number>();
   /** Cells with a full ring of floor around them: a monster fits there without scraping the wall. */
   private readonly roomy = new Set<number>();
+  /** Cells taken by a column, a coffin, a heap of ore... */
+  private readonly blocked = new Set<number>();
   readonly walls: CaveWallRun[] = [];
   private readonly fields = new Map<number, Map<number, number>>();
   private roomyList: Array<{ x: number; z: number }> | null = null;
@@ -187,6 +200,18 @@ export class CaveGrid {
       if (ok) this.roomy.add(k);
     }
     this.buildWalls();
+  }
+
+  /** Something solid stands here: `inside` tells whether a local point is too close to it to walk there. */
+  block(lx: number, lz: number, reach: number, inside: (x: number, z: number) => boolean): void {
+    for (let x = Math.floor(lx - reach); x <= lx + reach; x++) {
+      for (let z = Math.floor(lz - reach); z <= lz + reach; z++) {
+        const k = cellKey(x, z);
+        if (!this.cells.has(k) || !inside(x + 0.5, z + 0.5)) continue;
+        this.blocked.add(k);
+        this.roomy.delete(k);
+      }
+    }
   }
 
   private isMouth(x: number, z: number): boolean {
@@ -262,6 +287,20 @@ export class CaveGrid {
     return true;
   }
 
+  /** Can somebody walk straight from (x0, z0) to (x1, z1), with neither rock nor furniture in the way? */
+  isOpen(x0: number, z0: number, x1: number, z1: number): boolean {
+    if (!this.sees(x0, z0, x1, z1)) return false;
+    const from = cellKey(Math.floor(x0), Math.floor(z0));
+    const to = cellKey(Math.floor(x1), Math.floor(z1));
+    const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.3);
+    for (let i = 1; i < n; i++) {
+      const k = cellKey(Math.floor(x0 + ((x1 - x0) * i) / n), Math.floor(z0 + ((z1 - z0) * i) / n));
+      // whoever leans against a coffin may leave it, or be reached there
+      if (k !== from && k !== to && this.blocked.has(k)) return false;
+    }
+    return true;
+  }
+
   /** Next point on the way to (tx, tz) for a walker at (x, z) in the cave; null when there is no way or no need. */
   next(x: number, z: number, tx: number, tz: number): { x: number; z: number } | null {
     let gx = Math.floor(tx);
@@ -285,7 +324,7 @@ export class CaveGrid {
         if (v === undefined || v >= best) continue;
         const px = cx + i + 0.5;
         const pz = cz + j + 0.5;
-        if (!this.sees(x, z, px, pz)) continue;
+        if (!this.isOpen(x, z, px, pz)) continue;
         best = v;
         out = { x: px, z: pz };
       }
@@ -298,7 +337,8 @@ export class CaveGrid {
     const hit = this.fields.get(key);
     if (hit) return hit;
     if (this.fields.size >= 24) this.fields.delete(this.fields.keys().next().value!);
-    // Dial's algorithm with small integer costs: hugging a wall costs three times as much
+    // Dial's algorithm with small integer costs: hugging a wall costs three times as much, and squeezing past
+    // furniture so much that it only happens to somebody who starts or ends there
     const dist = new Map<number, number>([[key, 0]]);
     const buckets: number[][] = [[key]];
     for (let d = 0; d < buckets.length; d++) {
@@ -309,7 +349,7 @@ export class CaveGrid {
         for (const step of [1024, -1024, 1, -1]) {
           const n = k + step;
           if (!this.cells.has(n)) continue;
-          const nd = d + (this.roomy.has(n) ? 1 : 3);
+          const nd = d + (this.roomy.has(n) ? 1 : this.blocked.has(n) ? 25 : 3);
           if (nd >= (dist.get(n) ?? Infinity)) continue;
           dist.set(n, nd);
           (buckets[nd] ??= []).push(n);
@@ -416,13 +456,26 @@ export function compileStructure(plan: StructurePlan, pose: StructurePose, terra
   const id = (): string => `col_st_${plan.siteId}_${n++}`;
   const sid = (): string => `sf_${plan.siteId}_${surfaces.length}`;
 
+  /** Furniture as the walkers of a cave see it: local centre, reach and shape. */
+  const solids: Array<{ x: number; z: number; reach: number; inside: (x: number, z: number) => boolean }> = [];
+  /** Too low to stop anybody, or overhead. */
+  const underfoot = (y: number, h: number): boolean => y + h < pose.y + 0.3 || y > pose.y + 2.5;
+
   /** Solid box: local centre, sizes, world base height `y`. */
   const box = (lx: number, lz: number, w: number, d: number, y: number, h: number, ry: number, tag = 'structure'): void => {
+    if (tag !== 'cave' && !underfoot(y, h)) {
+      const inside = (x: number, z: number): boolean => {
+        const q = toLocal({ x: lx, y: 0, z: lz, ry }, x, z);
+        return Math.abs(q.x) < w / 2 + CAVE_ELBOW_ROOM && Math.abs(q.z) < d / 2 + CAVE_ELBOW_ROOM;
+      };
+      solids.push({ x: lx, z: lz, reach: Math.hypot(w, d) / 2 + CAVE_ELBOW_ROOM, inside });
+    }
     const p = toWorld(pose, lx, lz);
     // ColliderGrid turns boxes the opposite way to Three.js
     colliders.push({ id: id(), kind: 'box', x: p.x, y: y + h / 2, z: p.z, halfW: w / 2, halfH: h / 2, halfD: d / 2, rotationY: -(pose.ry + ry), tag });
   };
   const cyl = (lx: number, lz: number, r: number, y: number, h: number, tag = 'structure'): void => {
+    if (!underfoot(y, h)) solids.push({ x: lx, z: lz, reach: r + CAVE_ELBOW_ROOM, inside: (x, z) => Math.hypot(x - lx, z - lz) < r + CAVE_ELBOW_ROOM });
     const p = toWorld(pose, lx, lz);
     colliders.push({ id: id(), kind: 'cylinder', x: p.x, y: y + h / 2, z: p.z, radius: r, halfH: h / 2, tag });
   };
@@ -573,5 +626,6 @@ export function compileStructure(plan: StructurePlan, pose: StructurePose, terra
       }
     }
   }
+  for (const c of caves) for (const s of solids) c.block(s.x, s.z, s.reach, s.inside);
   return { plan, pose, colliders, surfaces, caves };
 }

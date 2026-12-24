@@ -51,7 +51,7 @@ import {
 import { monsterBodyMetrics, type MonsterBodyPlan } from './monsterMetrics.ts';
 import { SpatialGrid } from './spatialGrid.ts';
 import { starterZoneAt, starterZoneLevelCap } from './starterZones.ts';
-import { caveAt, caveFloorOk, cavePath, caveSight, caveSpawnPoint, isInSafeStructure, isStructureGround } from './structurePlans.ts';
+import { CAVE_DENS, caveAt, caveFloorOk, cavePath, caveSight, caveSpawnPoint, denCentre, denSpot, isInSafeStructure, isStructureGround } from './structurePlans.ts';
 import { getWalkableSurfaceHeight } from './terrainMath.ts';
 import { isWorldSolid, type HorizontalResolver } from './walkPhysics.ts';
 import { getHubMask, getRegionAt } from './worldTerrain.ts';
@@ -175,6 +175,8 @@ export class MonsterState implements Damageable {
   invulnLeft = 0;
   revived = false;
   expAwarded = false;
+  /** Index in `CAVE_DENS` of the place in a dungeon it lives in, -1 = roams the surface. */
+  den = -1;
   usedRage = false;
   /** HP actually removed by each attacker, for splitting rewards by real contribution. */
   readonly damageBy = new Map<AttackerId, number>();
@@ -310,6 +312,16 @@ export interface MonsterSimOptions {
 /** Tallest monster (m) that fits through the caves, and how close to a player it may appear there. */
 const CAVE_MAX_HEIGHT = 4.5;
 const CAVE_SPAWN_MIN = 16;
+/** Dungeon dwellers appear once a player is this much (m) nearer than the distance at which they are dropped again. */
+const DEN_WAKE_MARGIN = 30;
+
+/** A place in a dungeon that belongs to one monster. */
+interface DenState {
+  /** Who lives here now. */
+  monsterId: string | null;
+  /** Simulation time from which a new one may move in. */
+  readyAt: number;
+}
 
 export class MonsterSim {
   readonly monsters: MonsterState[] = [];
@@ -324,6 +336,10 @@ export class MonsterSim {
   private readonly alivePlayerGrid = new SpatialGrid<MonsterPlayerTarget>(50);
   private readonly monsterGrid = new SpatialGrid<MonsterState>(100);
   private spawnTimer = 0;
+  /** Seconds simulated so far. */
+  private clock = 0;
+  /** One per entry of `CAVE_DENS`. */
+  private readonly dens: DenState[] = CAVE_DENS.map(() => ({ monsterId: null, readyAt: 0 }));
   private spawnStartCursor = 0;
   private packCounter = 0;
   private nextId = 0;
@@ -505,6 +521,7 @@ export class MonsterSim {
       }
     }
 
+    this.clock += dt;
     // Fair round-robin spawn rotation across alive players so smaller player IDs never starve larger IDs
     // under a tight global cap (1 player = 100% identical to legacy).
     this.spawnTimer -= dt;
@@ -515,9 +532,10 @@ export class MonsterSim {
       for (let i = 0; i < this.monsters.length; i++) {
         const m = this.monsters[i];
         if (!m.alive) continue;
-        if (!m.summoned) globalAlive++;
+        if (!m.summoned && m.den < 0) globalAlive++;
         this.monsterGrid.insert(m, m.x, m.z, i);
       }
+      this.fillDens(alivePlayers, events);
       const count = alivePlayers.length;
       const start = this.spawnStartCursor % count;
       for (let k = 0; k < count; k++) {
@@ -593,6 +611,7 @@ export class MonsterSim {
       return;
     }
     this.setState(m, 'dead', 0);
+    if (m.den >= 0) this.dens[m.den] = { monsterId: null, readyAt: this.clock + m.def.respawnSeconds };
     m.aggro = false;
     m.targetPlayerId = null;
     m.deadTime = 0;
@@ -684,6 +703,8 @@ export class MonsterSim {
     const i = this.monsters.indexOf(m);
     if (i >= 0) this.monsters.splice(i, 1);
     this.byId.delete(m.id);
+    // gone because nobody was around, not killed: its place is free at once
+    if (m.den >= 0 && this.dens[m.den].monsterId === m.id) this.dens[m.den].monsterId = null;
     events.push({ type: 'monsterRemoved', monsterId: m.id });
   }
 
@@ -697,6 +718,38 @@ export class MonsterSim {
     return forSpawn ? depth <= 0.05 : depth <= MAX_WADE_DEPTH;
   }
 
+  /** Puts the dwellers of a dungeon in their rooms while players are near it, never in a room with a player in it. */
+  private fillDens(alivePlayers: readonly MonsterPlayerTarget[], events: MonsterSimEvent[]): void {
+    const wake = this.spawnConfig.despawnDist - DEN_WAKE_MARGIN;
+    CAVE_DENS.forEach((den, i) => {
+      const state = this.dens[i];
+      if (state.monsterId || state.readyAt > this.clock) return;
+      const c = denCentre(den);
+      if (!this.alivePlayerGrid.hasWithinRadius(c.x, c.z, wake, true)) return;
+      const near = alivePlayers.filter((p) => Math.hypot(p.x - c.x, p.z - c.z) <= wake);
+      if (near.some((p) => caveAt(p.x, p.z)?.room === den.room)) return;
+      const def = MONSTERS.get(den.monster);
+      if (!def) return;
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const spot = denSpot(den, this.rand);
+        if (!spot) continue;
+        if (near.some((p) => Math.hypot(p.x - spot.x, p.z - spot.z) < CAVE_SPAWN_MIN * 1.6 && caveSight(p.x, p.z, spot.x, spot.z))) continue;
+        // not inside a coffin, nor on top of a room mate
+        const free = { x: spot.x, y: getWalkableSurfaceHeight(spot.x, spot.z, this.seed), z: spot.z };
+        this.colliders?.resolveHorizontal(free, Math.min(2, def.height * 0.35), Math.min(4, def.height));
+        if (Math.hypot(free.x - spot.x, free.z - spot.z) > 0.01) continue;
+        if (this.monsters.some((m) => m.alive && Math.hypot(m.x - spot.x, m.z - spot.z) < 1.5)) continue;
+        // everybody is their own pack: waking one does not wake the whole room
+        const m = this.spawnOne(def, spot.x, spot.z, ++this.packCounter, false, false, undefined, events);
+        if (!m) return;
+        m.den = i;
+        state.monsterId = m.id;
+        this.monsterGrid.insert(m, m.x, m.z);
+        return;
+      }
+    });
+  }
+
   private trySpawn(
     anchor: MonsterPlayerTarget,
     alivePlayers: readonly MonsterPlayerTarget[],
@@ -705,9 +758,9 @@ export class MonsterSim {
     events: MonsterSimEvent[],
   ): number {
     const cave = caveAt(anchor.x, anchor.z);
-    if (cave && cave.site.plan.safe > 0) return globalAlive;
-    const dungeon = cave?.grid.cave.dungeon ?? false;
-    const region = dungeon ? cave!.site.site.region : getRegionAt(anchor.x, anchor.z, this.seed);
+    // inhabited caves have no monsters, dungeons have their own (see fillDens)
+    if (cave && (cave.site.plan.safe > 0 || cave.grid.cave.dungeon)) return globalAlive;
+    const region = getRegionAt(anchor.x, anchor.z, this.seed);
     if (!region) return globalAlive;
     const { maxAlivePerPlayer, maxAliveGlobal, despawnDist, spawnMinDist, spawnMaxDist } = this.spawnConfig;
     if (globalAlive >= maxAliveGlobal) return globalAlive;
@@ -727,7 +780,7 @@ export class MonsterSim {
     if (nearCount >= maxAlivePerPlayer) return globalAlive;
 
     // A starter zone has its own monster table, and its monsters get stronger away from the settlement.
-    const zone = dungeon ? null : starterZoneAt(anchor.x, anchor.z);
+    const zone = starterZoneAt(anchor.x, anchor.z);
     const levelCap = zone ? starterZoneLevelCap(zone, anchor.x, anchor.z) : Infinity;
     // it is always dark in a cave: the monsters of the day and of the night both live there
     const hours = cave ? new Set([...spawnTable(zone?.region ?? region, true, zone !== null), ...spawnTable(zone?.region ?? region, false, zone !== null)]) : null;
@@ -1032,7 +1085,13 @@ export class MonsterSim {
       return;
     }
     const stop = m.radius + 0.9;
-    if (dist > stop) this.walkToward(m, dx / dist, dz / dist, this.speedOf(m), dt, false);
+    if (dist <= stop) return;
+    // in view, but there may be a column or a coffin to walk round
+    const via = cavePath(m.x, m.z, target.x, target.z);
+    const wx = (via?.x ?? target.x) - m.x;
+    const wz = (via?.z ?? target.z) - m.z;
+    const wd = Math.hypot(wx, wz) || 1;
+    this.walkToward(m, wx / wd, wz / wd, this.speedOf(m), dt, false);
   }
 
   /** Effective reach of a skill measured from the monster's centre to the player's centre. */
@@ -1630,6 +1689,10 @@ export class MonsterSim {
     mixNum(this.nextId);
     mixNum(this.nextProjectileId);
     mixNum(this.monsters.length);
+    for (const d of this.dens) {
+      mixStr(d.monsterId ?? '');
+      mixNum(Math.max(0, d.readyAt - this.clock));
+    }
 
     for (const m of this.monsters) {
       mixStr(m.id);

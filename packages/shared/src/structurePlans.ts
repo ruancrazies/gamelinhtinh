@@ -513,14 +513,18 @@ const wildMaze: Build = (p) => {
     k: 'cave', look: L, hill: true, dungeon: true, mound: { x: 0, z: -54, rx: 47, rz: 56, h: 17 }, mouths: [{ x0: -3, x1: 3, z: 0 }],
     rooms: [
       { ...room('cua', -3, 3, -7, 0, 5), safe: true }, { ...room('tram_buon', -9, 9, -21, -7, 6), safe: true },
-      room('loi_1', -3, 3, -28, -21, 5), room('nga_ba', -9, 9, -42, -28, 7),
-      room('loi_nhen', -16, -9, -38, -32, 5), room('to_nhen', -36, -16, -44, -26, 7),
-      room('loi_mo', 9, 16, -38, -32, 5), room('mo_kobold', 16, 36, -44, -26, 7),
-      room('loi_mo_2', 23, 29, -50, -44, 5), room('ham_mo', 16, 38, -68, -50, 7),
-      room('loi_2', -3, 3, -49, -42, 5), room('sanh_tuong', -11, 11, -69, -49, 9),
+      room('loi_1', -3, 3, -28, -21, 5), { ...room('nga_ba', -9, 9, -42, -28, 7), dens: [{ monster: 'giant_rat', count: 4 }] },
+      room('loi_nhen', -16, -9, -38, -32, 5), { ...room('to_nhen', -36, -16, -44, -26, 7), dens: [{ monster: 'giant_spider', count: 2 }, { monster: 'slime', count: 2 }] },
+      room('loi_mo', 9, 16, -38, -32, 5), { ...room('mo_kobold', 16, 36, -44, -26, 7), dens: [{ monster: 'kobold', count: 5 }] },
+      room('loi_mo_2', 23, 29, -50, -44, 5), {
+        ...room('ham_mo', 16, 38, -68, -50, 7),
+        // the ghoul keeps to the far corner: strong enough to be a choice, not an ambush
+        dens: [{ monster: 'skeleton', count: 3 }, { monster: 'zombie', count: 2 }, { monster: 'ghoul', count: 1, at: { x: 36.3, z: -66.3 } }],
+      },
+      room('loi_2', -3, 3, -49, -42, 5), { ...room('sanh_tuong', -11, 11, -69, -49, 9), dens: [{ monster: 'gargoyle', count: 2 }] },
       room('loi_mo_3', 11, 16, -62, -56, 5), room('loi_kho', -17, -11, -62, -56, 5),
-      room('kho_bau', -36, -17, -68, -50, 6),
-      room('loi_trum', -4, 4, -76, -69, 6), room('dai_dong', -17, 17, -100, -76, 11),
+      { ...room('kho_bau', -36, -17, -68, -50, 6), dens: [{ monster: 'mimic', count: 2 }] },
+      room('loi_trum', -4, 4, -76, -69, 6), { ...room('dai_dong', -17, 17, -100, -76, 11), dens: [{ monster: 'giant_spider', count: 3 }] }, // the queen's brood
     ],
   });
   p.decor('front', 0, 0, { look: L, r: 3, h: 5 });
@@ -779,7 +783,7 @@ export function cavePath(ax: number, az: number, bx: number, bz: number): { x: n
   const pose = c ? poseOf(c.site) : null;
   if (c && pose) {
     const b = toLocal(pose, bx, bz);
-    if (c.grid.sees(c.x, c.z, b.x, b.z)) return null;
+    if (c.grid.isOpen(c.x, c.z, b.x, b.z)) return null;
     const n = c.grid.next(c.x, c.z, b.x, b.z);
     return n ? toWorld(pose, n.x, n.z) : null;
   }
@@ -805,6 +809,36 @@ export function caveSpawnPoint(c: CaveSpot, rand: () => number): { x: number; z:
 export function caveFloorOk(x: number, z: number): boolean {
   const c = caveAt(x, z);
   return !!c && !c.room.safe && c.grid.isRoomy(c.x, c.z);
+}
+
+export interface CaveDen {
+  site: StructureSite;
+  room: CaveRoom;
+  monster: string;
+  at: { x: number; z: number } | null;
+}
+
+/** One entry for every monster that lives in a dungeon room. */
+export const CAVE_DENS: readonly CaveDen[] = CAVE_SITES.flatMap((site) =>
+  site.plan.modules.flatMap((m) =>
+    m.k === 'cave' && m.dungeon
+      ? m.rooms.flatMap((room) => (room.dens ?? []).flatMap((d) => Array.from({ length: d.count }, () => ({ site, room, monster: d.monster, at: d.at ?? null }))))
+      : [],
+  ),
+);
+
+/** World position of the middle of a den's room. */
+export function denCentre(d: CaveDen): { x: number; z: number } {
+  return toWorld(poseOf(d.site), (d.room.x0 + d.room.x1) / 2, (d.room.z0 + d.room.z1) / 2);
+}
+
+/** A world point in a den's room with room to stand; null when the random pick was no good or the terrain is not loaded yet. */
+export function denSpot(d: CaveDen, rand: () => number): { x: number; z: number } | null {
+  const grid = gridOf(d.site);
+  if (!grid) return null;
+  const { room } = d;
+  const p = d.at ?? { x: room.x0 + rand() * (room.x1 - room.x0), z: room.z0 + rand() * (room.z1 - room.z0) };
+  return grid.isRoomy(p.x, p.z) ? toWorld(poseOf(d.site), p.x, p.z) : null;
 }
 
 /** World point in front of a site where travellers arrive, looking at it. */
