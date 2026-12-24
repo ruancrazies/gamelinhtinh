@@ -24,6 +24,7 @@ import {
   type MonsterSimEvent,
   type MonsterState,
 } from '@shared/monsterSim';
+import { caveSight } from '@shared/structurePlans';
 import { getWalkableSurfaceHeight } from '@shared/terrainMath';
 import { MonsterBody } from './MonsterBody';
 import type { Combatant, CombatantSource } from './CombatWorld';
@@ -513,7 +514,7 @@ export class MonsterManager implements CombatantSource {
         continue;
       }
       this.tmp.set(m.x, m.y + m.height + 0.5, m.z).project(camera);
-      if (this.tmp.z > 1 || Math.abs(this.tmp.x) > 1.1 || Math.abs(this.tmp.y) > 1.1) {
+      if (this.tmp.z > 1 || Math.abs(this.tmp.x) > 1.1 || Math.abs(this.tmp.y) > 1.1 || !caveSight(camera.position.x, camera.position.z, m.x, m.z)) {
         m.plate.style.display = 'none';
         continue;
       }

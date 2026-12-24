@@ -161,7 +161,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
   '16': region({
     id: '16', name: 'Mê Cung Đồng Hoang', races: ['Goblin'], elements: ['Tho'], mana: 'thap',
     layer: 'underground', nations: [], accent: 0x7a6a3a,
-    blurb: 'Mê cung hầm ngầm của Goblin (tầng ngầm, chưa có).',
+    blurb: 'Mê cung hầm ngầm của Goblin: trạm buôn ở cửa, quái vật ở sâu bên trong.',
     atmosphere: { color: 0x7a6a3a, strength: 0.4, densityMul: 1.5 },
   }),
   '17': region({

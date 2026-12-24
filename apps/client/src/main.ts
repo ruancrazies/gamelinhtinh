@@ -43,6 +43,7 @@ import type { MonsterSimEvent } from '@shared/monsterSim';
 import type { SimEvent } from '@shared/playerSim';
 import type { SpellSimEvent } from '@shared/spellSim';
 import type { DamageResult } from '@shared/combat';
+import { dungeonRegionAt } from '@shared/structurePlans';
 import { TownPopulation } from './game/TownPopulation';
 import { DroppedBags, Inventory, InventoryPanel, lootLabel } from './game/Inventory';
 import { PlayerController } from './game/PlayerController';
@@ -1732,7 +1733,9 @@ function updateRegionAtmosphere(dt: number, elapsed: number): void {
   const vx = camMode === 'play' ? player.position.x : camMode === 'orbit' ? controls.target.x : camera.position.x;
   const vz = camMode === 'play' ? player.position.z : camMode === 'orbit' ? controls.target.z : camera.position.z;
   const hasTile = terrainData.hasTileAtWorld(vx, vz);
-  currentRegion = hasTile ? getRegionAt(vx, vz, seed) : getMacroRegionAt(vx, vz, seed);
+  // a dungeon is its own region under the one on the map
+  const below = camMode === 'play' ? dungeonRegionAt(vx, vz) : null;
+  currentRegion = below ?? (hasTile ? getRegionAt(vx, vz, seed) : getMacroRegionAt(vx, vz, seed));
   const a = onIsland
     ? { color: 0xe6eef8, strength: 0.06, densityMul: 0.85 }
     : currentRegion

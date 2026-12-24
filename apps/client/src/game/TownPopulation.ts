@@ -17,8 +17,11 @@ import type { CombatFeel } from './CombatFeel';
 import { TownBrain } from '@shared/townBrain';
 import { HUB_ROLES, NpcManager, type Npc, type NpcRole, type NpcTarget } from './NpcManager';
 import { JOB_TITLE } from './NpcLife';
+import { TRADING_POSTS, type Settlement } from './tradingPost';
 
 const ACTIVATE_DIST = 260;
+
+const SETTLEMENTS: ReadonlyArray<{ site: WorldSite; post?: Settlement }> = [...TOWNS.map((site) => ({ site })), ...TRADING_POSTS.map((post) => ({ site: post.site, post }))];
 
 /** Base look of the town's people (race): skin, hair, height, build, and the guard role. */
 function raceOf(t: WorldSite): { base: NpcRole; guard: NpcRole } {
@@ -242,10 +245,10 @@ export class TownPopulation implements CombatantSource {
     return this.managerOf(t).applyDot(t, damage, now, attackerId);
   }
 
-  private createTown(t: WorldSite): NpcManager {
-    const life = townLife(t, this.seed);
-    const waypoints = townWaypoints(t, this.seed);
-    const brain = new TownBrain<Npc>(t, life, waypoints, () => this.night, this.seed ^ t.id.length);
+  private createTown(t: WorldSite, post?: Settlement): NpcManager {
+    const life = post?.life ?? townLife(t, this.seed);
+    const waypoints = post?.waypoints ?? townWaypoints(t, this.seed);
+    const brain = new TownBrain<Npc>(t, life, waypoints, () => this.night && !post?.sleepless, this.seed ^ t.id.length);
     const race = raceOf(t);
     const jobs: Array<{ job: JobKind; slot: number; role: NpcRole; title: string }> = [];
     for (const { job, count } of life.population) {
@@ -277,11 +280,11 @@ export class TownPopulation implements CombatantSource {
 
   update(dt: number, now: number, camera: THREE.PerspectiveCamera, player: NpcTarget, simulate: boolean, night = false): void {
     this.night = night;
-    for (const t of TOWNS) {
+    for (const { site: t, post } of SETTLEMENTS) {
       const near = Math.hypot(t.x - player.x, t.z - player.z) < ACTIVATE_DIST + (t.flatRadius ?? 60);
       let m = this.managers.get(t.id);
       if (near && !m) {
-        m = this.createTown(t);
+        m = this.createTown(t, post);
         this.managers.set(t.id, m);
       }
       if (!m) continue;

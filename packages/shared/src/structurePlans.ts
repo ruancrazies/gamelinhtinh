@@ -767,6 +767,12 @@ export function caveAt(x: number, z: number): CaveSpot | null {
   return null;
 }
 
+/** The region of the dungeon at a world point, null outside dungeons. */
+export function dungeonRegionAt(x: number, z: number): WorldSite['region'] | null {
+  const c = caveAt(x, z);
+  return c?.grid.cave.dungeon ? c.site.site.region : null;
+}
+
 /** Can something at A see B, as far as cave walls go? */
 export function caveSight(ax: number, az: number, bx: number, bz: number): boolean {
   const c = caveAt(ax, az) ?? caveAt(bx, bz);
