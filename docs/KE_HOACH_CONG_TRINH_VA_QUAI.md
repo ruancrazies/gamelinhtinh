@@ -93,7 +93,7 @@ Gò đất khoảng 100 × 80 m, cao 14 m. Hành lang rộng 5 m, phòng cao 6�
                            Cửa hang
 ```
 
-- **Độ khó tăng dần:** phòng 1–3 cho cấp 1–3, phòng 4–6 cho cấp 3–5. Quỷ ăn xác cấp 8–13 chỉ có một con, ở góc sâu nhất của hầm mộ.
+- **Độ khó theo dữ liệu quái mới:** Ngã ba cấp 1–15, Mỏ Kobold 15–45, Tổ nhện 55–95 (riêng Chất nhờn 1–15), Hầm mộ 35–105, Sảnh tượng 100–145, Kho báu 115–160. Quỷ ăn xác cấp 160–200 chỉ có một con, ở góc sâu nhất của hầm mộ.
 - **Có đường vòng** qua mỏ Kobold và hầm mộ, nên người chơi không phải quay lại đúng đường cũ.
 - **Hồi quái** theo cột `respawnSeconds` có sẵn (60–120 giây), và không hồi khi còn người chơi trong phòng đó.
 - **Hầm dùng chung** cho mọi người trong shard, hợp với định hướng thế giới chung của GDD.
@@ -139,6 +139,16 @@ Cỡ việc là so tương đối giữa các giai đoạn: S nhỏ, M vừa, L 
 - Lệnh kiểm tra mới `qa:dungeon`: đi được tới mọi phòng, không lọt tường, quái đuổi tới nơi từ mọi phòng kề, hai lượt chạy cho cùng kết quả.
 
 **Đạt khi:** `qa:dungeon`, `qa:server`, `qa:online` và `qa:world` đạt; hai người chơi online cùng vào hầm và thấy cùng một đàn quái. **Bạn đi thử và chốt sơ đồ** trước khi làm đẹp.
+
+**Tình trạng (24/12/2026): đã code xong, chờ bạn đi thử và chốt sơ đồ.**
+
+- Gò đất, tường, va chạm, tìm đường, camera và phần lớn trang trí đến từ nhánh công trình (PR 6). Giai đoạn này chỉ thêm phần còn thiếu.
+- Mỗi phòng khai báo quái của mình trong `dens` của `wildMaze` (`packages/shared/src/structurePlans.ts`): tổng 26 con trong 7 phòng. Muốn đổi loài hay số lượng thì sửa ở đó rồi chạy `npm run qa:dungeon`.
+- Quái hồi theo `respawnSeconds`, không hồi khi còn người trong phòng, và rời hầm rồi quay lại cũng không làm chúng hồi sớm.
+- Quái trong mọi hang động đi vòng qua cột, quan tài và đống quặng thay vì đứng kẹt.
+- Trạm buôn có 6 Goblin (2 người bán, 2 lính gác, 2 dân). Họ chỉ đứng bán cho có cảnh, chưa mua bán được.
+- Bảng tên quái không còn hiện xuyên tường hang; bản đồ nhỏ và banner ghi đúng tên hầm.
+- `qa:server` có thêm ca hai người cùng vào hầm.
 
 ### Giai đoạn 4 — Làm đẹp hầm (L)
 
