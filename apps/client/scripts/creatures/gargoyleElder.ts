@@ -1,4 +1,4 @@
-/** Gargoyle trưởng thành: broad living statue, curled horns, tall ragged wings, embers glowing through its cracks. */
+/** Gargoyle trưởng thành: broad living statue, curled horns, tall ragged wings, cold blue light glowing through its cracks. */
 import type { CreatureSource } from '../lib/creature/bake.ts';
 import { armShapes, batWing, bipedBones, both, chain, eyeSwatch, foot, hand, hornSwatch, legShapes, pairBones, SIDES, thorns, type Biped, tilt } from '../lib/creature/kit.ts';
 import { add, ball, capsule, ellipsoid, fbm, fieldOf, mix3, mul, sculpt, smooth, spike, tube, type Chart, type Shape, type V3 } from '../lib/creature/sculpt.ts';
@@ -94,31 +94,31 @@ export const gargoyleElder: CreatureSource = {
   charts,
   occluders: [field, headField],
   aoReach: 0.14,
-  glow: [2.2, 0.62, 0.08],
+  glow: [0.14, 1.3, 1.7],
   paint: ({ piece, p, n }) => {
-    const [light, dark]: [V3, V3] = [[0.5, 0.48, 0.45], [0.25, 0.24, 0.23]];
+    const [light, dark]: [V3, V3] = [[0.36, 0.43, 0.52], [0.16, 0.2, 0.26]];
     if (piece === 'wing') {
-      const t = gargoyleStone(p, n, 0.2, [0.4, 0.36, 0.33], [0.22, 0.19, 0.18], 1, 0);
+      const t = gargoyleStone(p, n, 0.2, [0.27, 0.32, 0.4], [0.14, 0.165, 0.21], 1, 0);
       return { ...t, c: mul(t.c, 0.9) };
     }
     if (piece === 'horn') {
       const ring = 0.5 + 0.5 * Math.sin((p[1] * 0.8 + Math.abs(p[0]) * 0.6) * 260);
-      return { c: mul([0.4, 0.37, 0.32], 0.55 + ring * 0.5), rough: 0.75, h: ring * 0.004 };
+      return { c: mul([0.3, 0.34, 0.4], 0.55 + ring * 0.5), rough: 0.75, h: ring * 0.004 };
     }
     const cold = piece === 'wingbone' ? 0.3 : 1 - smooth(0.2, 0.12, Math.abs(p[0])) * smooth(0.95, 0.88, p[1]) * smooth(0.55, 0.65, p[1]);
-    const t = gargoyleStone(p, n, piece === 'wingbone' ? 0.1 : 0.14, light, dark, cold, 1);
+    const t = gargoyleStone(p, n, piece === 'wingbone' ? 0.1 : 0.14, light, dark, cold, 0.4);
     // one long crack down the middle of the chest
     const seam = Math.abs(p[0] + (fbm(p[1] * 14, 3, 1, 2) - 0.5) * 0.05);
     const front = piece === 'stone' && p[2] > 0.08 && p[1] < 1.4 ? smooth(0.85, 0.95, p[1]) * smooth(1.38, 1.3, p[1]) : 0;
     const hot = smooth(0.012, 0.004, seam) * front;
     const eye = Math.hypot(Math.abs(p[0]) - 0.062, p[1] - 1.662, p[2] - 0.215);
     const c = mul(t.c, 0.35 + 0.65 * smooth(0.016, 0.038, eye));
-    return { ...t, c: mix3(c, [1, 0.45, 0.1], hot), glow: Math.max(t.glow ?? 0, hot) };
+    return { ...t, c: mix3(c, [0.35, 0.92, 1], hot), glow: Math.max(t.glow ?? 0, hot) };
   },
   swatches: {
-    claw: hornSwatch([0.36, 0.34, 0.31], [0.17, 0.16, 0.15]),
+    claw: hornSwatch([0.27, 0.32, 0.38], [0.12, 0.14, 0.18]),
     tooth: hornSwatch([0.55, 0.52, 0.45], [0.82, 0.78, 0.68]),
-    chip: hornSwatch([0.34, 0.33, 0.31], [0.52, 0.5, 0.46]),
-    eye: (u, v) => ({ ...eyeSwatch([0.25, 0.08, 0.01], [1, 0.55, 0.1], [0.3, 0.12, 0.04], 0.11, 0.4)(u, v), glow: v < 0.11 ? 0.1 : v < 0.4 ? 0.75 : 0 }),
+    chip: hornSwatch([0.25, 0.3, 0.37], [0.48, 0.56, 0.66]),
+    eye: (u, v) => ({ ...eyeSwatch([0.02, 0.2, 0.25], [0.4, 0.95, 1], [0.05, 0.2, 0.26], 0.11, 0.4)(u, v), glow: v < 0.11 ? 0.1 : v < 0.4 ? 0.75 : 0 }),
   },
 };

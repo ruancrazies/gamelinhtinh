@@ -173,6 +173,14 @@ Làm lần lượt, mỗi vùng một PR. Sau giai đoạn này có 36 trong 85 
 - Sói quỷ bầy đêm chưa có ảnh mẫu: dùng dáng của Sói quỷ, đổi màu lông và vết nứt.
 - Loài thân dài như Xà vương có khung cắt riêng (`bounds` trong `creatures.ts`) để không biến mất khi thân đã ra khỏi màn hình mà đuôi vẫn còn.
 
+### Chỉnh lại quái và thêm hai con rồng (24/12/2026)
+
+Người dùng gửi một bộ mẫu để tham khảo hướng thiết kế: loại sinh vật, bảng màu, giáp và ánh sáng. Bộ mẫu không nằm trong repo; mọi mô hình vẫn dựng bằng code của dự án.
+
+- **Hai con rồng mới có mô hình riêng:** Tiamat và Mạnh Chương (`mengzhang`). Mạnh Chương là loài mới trong dữ liệu; **chỉ số và đồ rơi là bản nháp, chờ duyệt**.
+- **Đã chỉnh 20 loài:** Manticore, Chimera, Chó ba đầu, Nhện khổng lồ, Xà vương, Sói quỷ, Sói quỷ bầy đêm, Gấu đá, Mực khổng lồ, Centaur, Thần dê, Tiểu ác ma hoang, Tiểu quỷ, Đại tiểu quỷ, hai loài Gargoyle, Thây ma, Quỷ ăn xác, Bộ xương, Thủ lĩnh Orc.
+- **Giữ nguyên vì bộ mẫu không có con tương ứng rõ ràng:** các loài còn lại đã có mô hình.
+
 ## 7. Rủi ro
 
 | Rủi ro | Cách xử lý |

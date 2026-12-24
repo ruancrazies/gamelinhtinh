@@ -1,8 +1,8 @@
-/** Mực khổng lồ: six metres of crimson squid, eight arms and two clubbed tentacles. Bound upright, arms hanging straight down. */
+/** Mực khổng lồ: six metres of black-teal squid with a thorny crest and ember-red undersides, eight arms and two clubbed tentacles. Bound upright, arms hanging straight down. */
 import type { CreatureSource, Texel } from '../lib/creature/bake.ts';
 import { both, SIDES, tilt } from '../lib/creature/kit.ts';
 import { flames } from '../lib/creature/quad.ts';
-import { add, ball, capsule, clamp, dot, ellipsoid, fbm, fieldOf, mix3, mul, noise, sculpt, sheet, smooth, tube, type BoneDef, type Chart, type Ring, type Shape, type SkinWeight, type V3 } from '../lib/creature/sculpt.ts';
+import { add, ball, capsule, clamp, dot, ellipsoid, fbm, fieldOf, mix3, mul, noise, sculpt, sheet, smooth, spike, tube, type BoneDef, type Chart, type Ring, type Shape, type SkinWeight, type V3 } from '../lib/creature/sculpt.ts';
 
 const ARMS = 8;
 const ARM_BONES = 5;
@@ -84,13 +84,28 @@ for (const [s, m] of SIDES) {
   const HOLD: SkinWeight = [['mantle', 1]];
   charts.push(...sheet([0, 0.35, 0.7, 1].map((t) => root.map((p, i) => ({ p: m(add(mix3(p, rim[i], t), [0, 0, 0.05 * Math.sin(t * 3 + i * 1.7) * t])), skin: t === 0 ? HOLD : F }))), { piece: 'fin', density: 1, thick: 0.035 }));
 }
+// thorny crest over the mantle, a collar of spines behind the eyes
+for (let i = 0; i < 11; i++) {
+  const y = 4.0 + i * 0.19;
+  const r = y < 4.7 ? 0.53 : 0.5 - ((y - 4.7) / 1.05) * 0.36;
+  for (const x of i % 2 ? [-0.35, 0.35] : [0]) {
+    const o: V3 = [Math.sin(x), 0, -Math.cos(x)];
+    const at = add([0, y, 0], mul(o, r));
+    charts.push(spike(at, add(at, add(mul(o, 0.3 - i * 0.012), [0, 0.2, 0])), 0.06, [['mantle', 1]], 'thorn', { sides: 5, steps: 2, bend: [0, -0.03, 0] }));
+  }
+}
+for (let i = 0; i < 12; i++) {
+  const a = ((i + 0.5) / 12) * Math.PI * 2;
+  const o: V3 = [Math.sin(a), 0, Math.cos(a)];
+  charts.push(spike(add([0, 3.78, 0], mul(o, 0.53)), add([0, 3.62, 0], mul(o, 0.84)), 0.065, [['mantle', 1]], 'thorn', { sides: 5, flat: 0.5, tint: (i * 0.37) % 1 }));
+}
 // cloud of ink, folded away until it is squirted
 charts.push(...flames('fire0', [0, 3.0, 0], [0, -1, 0.05], 1.3, 14, 5, 0.32).map((c) => ({ ...c, piece: 'ink', swatch: 'ink' })));
 
 const skin = (p: V3): Texel => {
   const f = fbm(p[0] * 4.5, p[1] * 4.5, p[2] * 4.5, 4);
   const fine = fbm(p[0] * 28, p[1] * 14, p[2] * 28, 3);
-  return { c: mul(mix3([0.2, 0.07, 0.07], [0.43, 0.185, 0.165], smooth(0.32, 0.66, f)), 0.72 + fine * 0.55), rough: 0.48 + 0.2 * fine, h: fine * 0.006 };
+  return { c: mul(mix3([0.035, 0.07, 0.09], [0.11, 0.255, 0.28], smooth(0.32, 0.66, f)), 0.72 + fine * 0.55), rough: 0.36 + 0.2 * fine, h: fine * 0.006 };
 };
 /** Small lights scattered over the back. */
 const lights = (t: Texel, p: V3, much: number): Texel => {
@@ -99,9 +114,9 @@ const lights = (t: Texel, p: V3, much: number): Texel => {
   const cell = q.map(Math.floor) as unknown as V3;
   let k = 0;
   if (noise(cell[0] + 0.5, cell[1] * 1.7 + 0.5, cell[2] + 0.5) > 0.56) k = smooth(0.3, 0.16, Math.hypot(q[0] - cell[0] - 0.5, q[1] - cell[1] - 0.5, q[2] - cell[2] - 0.5));
-  return k * much > 0.02 ? { ...t, c: mix3(t.c, [0.3, 0.55, 1], k * much), glow: k * much * 0.7 } : t;
+  return k * much > 0.02 ? { ...t, c: mix3(t.c, [0.3, 0.95, 1], k * much), glow: k * much * 0.7 } : t;
 };
-const PALE: V3 = [0.72, 0.43, 0.38];
+const PALE: V3 = [0.74, 0.21, 0.09];
 
 export const giantSquid: CreatureSource = {
   id: 'giant_squid',
@@ -111,7 +126,7 @@ export const giantSquid: CreatureSource = {
   charts,
   occluders: [mantleField, headField],
   aoReach: 0.35,
-  glow: [0.35, 0.8, 2],
+  glow: [0.25, 1.4, 1.7],
   paint: ({ piece, p, n, uv }) => {
     if (piece === 'beak') { const f = fbm(p[0] * 18, p[1] * 18, p[2] * 18, 3); return { c: mul([0.1, 0.095, 0.1], 0.6 + f), rough: 0.25 }; }
     const t = skin(p);
@@ -131,20 +146,21 @@ export const giantSquid: CreatureSource = {
       const v = (((whip ? s : -ARM * Math.log(1.06 - clamp(s / ARM)) * 0.9) / (whip ? 0.1 : 0.115)) % 1) - 0.5;
       const d = Math.hypot((Math.abs(across) - r * 0.42) / (r * 0.4), v * 2.1);
       const [ring, pit] = [smooth(0.28, 0.12, Math.abs(d - 0.68)), smooth(0.55, 0.35, d)];
-      return { ...out, c: mix3(mix3(out.c, [0.86, 0.62, 0.55], ring * 0.85), [0.33, 0.12, 0.11], pit * 0.8), h: (t.h ?? 0) + ring * 0.02 - pit * 0.015 };
+      return { ...out, c: mix3(mix3(out.c, [0.95, 0.66, 0.42], ring * 0.85), [0.3, 0.07, 0.04], pit * 0.8), h: (t.h ?? 0) + ring * 0.02 - pit * 0.015 };
     }
     if (piece === 'head') {
       const inside = smooth(3.2, 3.0, p[1]) * smooth(0.34, 0.2, Math.hypot(p[0], p[2]));
       const socket = smooth(0.24, 0.15, Math.hypot(Math.abs(p[0]) - 0.5, p[1] - 3.48, p[2] - 0.12));
       const o = pale(smooth(0.1, -0.7, n[2]) * 0.45 * smooth(3.2, 3.5, p[1]));
-      return lights({ ...o, c: mul(mix3(o.c, [0.3, 0.09, 0.09], inside), 1 - 0.55 * socket) }, p, 0.6 * (1 - inside) * (1 - socket));
+      return lights({ ...o, c: mul(mix3(o.c, [0.34, 0.07, 0.04], inside), 1 - 0.55 * socket) }, p, 0.6 * (1 - inside) * (1 - socket));
     }
     const veins = smooth(0.03, 0.01, Math.abs(fbm(p[0] * 3 + 7, p[1] * 2, p[2] * 3, 3) - 0.5)) * 0.35;
-    const o = pale(piece === 'mantle' ? smooth(-0.1, -0.85, n[2]) * 0.75 : 0.12 * smooth(0.2, 0.5, uv[1]));
+    const o = pale(piece === 'mantle' ? smooth(-0.1, -0.85, n[2]) * 0.15 : 0.9 * smooth(0.08, 0.4, uv[1]));
     return lights({ ...o, c: mul(o.c, 1 - veins) }, p, piece === 'mantle' ? smooth(-0.3, 0.2, n[2]) : 0);
   },
   swatches: {
     ink: (u, v) => ({ c: mul([0.03, 0.025, 0.045], 0.7 + u + v * 0.6), rough: 0.35 }),
+    thorn: (u, v) => ({ c: mul(mix3([0.1, 0.13, 0.14], [0.85, 0.3, 0.1], smooth(0.2, 0.9, v)), 0.8 + u * 0.3), rough: 0.4 }),
     eye: (_, v) => ({ c: v < 0.13 ? [0.01, 0.01, 0.015] : v < 0.36 ? mix3([0.9, 0.66, 0.16], [0.55, 0.36, 0.06], smooth(0.2, 0.36, v)) : [0.16, 0.07, 0.05], rough: 0.05 }),
   },
 };

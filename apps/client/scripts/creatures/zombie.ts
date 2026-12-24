@@ -96,9 +96,9 @@ charts.push(
 );
 
 const dead = (p: V3): Texel => {
-  const t = skinTexel(p, [0.5, 0.52, 0.43], [0.4, 0.37, 0.33], 1);
+  const t = skinTexel(p, [0.37, 0.48, 0.52], [0.21, 0.28, 0.34], 1);
   const sore = smooth(0.62, 0.72, fbm(p[0] * 16 + 4, p[1] * 16, p[2] * 16, 3));
-  return blend(t, { c: [0.32, 0.17, 0.15], rough: 0.5, h: -0.001 }, sore * 0.75);
+  return blend(t, { c: [0.2, 0.12, 0.17], rough: 0.5, h: -0.001 }, sore * 0.75);
 };
 
 export const zombie: CreatureSource = {
@@ -109,13 +109,14 @@ export const zombie: CreatureSource = {
   charts,
   occluders: all,
   aoReach: 0.12,
+  glow: [0.25, 1.1, 1.0],
   paint: ({ piece, p, uv }) => {
     if (piece === 'tunic') {
-      const t = clothTexel(p, [0.5, 0.41, 0.28], [0.3, 0.22, 0.15], uv[1] > 0.6 || p[1] > 1.05 ? null : uv);
+      const t = clothTexel(p, [0.25, 0.29, 0.29], [0.12, 0.14, 0.15], uv[1] > 0.6 || p[1] > 1.05 ? null : uv);
       const blood = smooth(0.66, 0.74, fbm(p[0] * 10 + 7, p[1] * 7, p[2] * 10, 4));
       return blend(t, { c: [0.24, 0.11, 0.08], rough: 0.8 }, blood * 0.7);
     }
-    if (piece === 'trousers') return clothTexel(p, [0.29, 0.23, 0.18], [0.17, 0.14, 0.11]);
+    if (piece === 'trousers') return clothTexel(p, [0.17, 0.19, 0.21], [0.09, 0.1, 0.115]);
     if (piece === 'rope') return { c: mul([0.42, 0.33, 0.2], 0.65 + 0.4 * Math.abs(Math.sin(uv[1] * 160 + uv[0] * 90))), rough: 0.95, h: Math.abs(Math.sin(uv[1] * 160 + uv[0] * 90)) * 0.002 };
     if (piece === 'shoe') return leatherTexel(p, [0.3, 0.21, 0.14]);
     let t = dead(p);
@@ -127,13 +128,13 @@ export const zombie: CreatureSource = {
       const scalp = smooth(0.0, -0.1, p[2] - H.at[2] + (p[1] - H.at[1]) * 0.2) * smooth(1.6, 1.64, p[1]);
       t = { ...t, c: mul(t.c, 1 - scalp * 0.25) };
     }
-    if (piece === 'hand') t = blend(t, { ...t, c: [0.36, 0.25, 0.24] }, smooth(0.8, 0.68, p[1]) * 0.7);
+    if (piece === 'hand') t = blend(t, { ...t, c: [0.19, 0.25, 0.31] }, smooth(0.8, 0.68, p[1]) * 0.7);
     return t;
   },
   swatches: {
     tooth: hornSwatch([0.4, 0.3, 0.16], [0.72, 0.62, 0.42]),
     gum: () => ({ c: [0.1, 0.04, 0.04], rough: 0.5 }),
-    tuft: (u, v) => ({ c: mul(mix3([0.2, 0.17, 0.13], [0.34, 0.3, 0.23], v), 0.75 + u * 0.4), rough: 0.9 }),
-    eye: eyeSwatch([0.62, 0.62, 0.55], [0.72, 0.72, 0.64], [0.8, 0.77, 0.68], 0.12, 0.3),
+    tuft: (u, v) => ({ c: mul(mix3([0.12, 0.14, 0.15], [0.3, 0.35, 0.36], v), 0.75 + u * 0.4), rough: 0.9 }),
+    eye: (u, v) => ({ ...eyeSwatch([0.85, 1, 0.95], [0.4, 0.9, 0.82], [0.16, 0.24, 0.25], 0.12, 0.36)(u, v), glow: v < 0.36 ? 0.7 : 0 }),
   },
 };

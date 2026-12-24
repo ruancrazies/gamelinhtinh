@@ -1,4 +1,4 @@
-/** Thủ lĩnh Orc phản loạn: mismatched plate and leather, wolf fur on the shoulders, clan mark struck out in red, two-handed axe. */
+/** Thủ lĩnh Orc phản loạn: dark plate rimmed with bronze, red war kilt, wolf fur on the shoulders, clan mark struck out in red, two-handed axe. */
 import type { CreatureSource, Texel } from '../lib/creature/bake.ts';
 import { faceEyes, faceShapes, faceTint, sweep } from '../lib/creature/face.ts';
 import { armShapes, bipedBones, both, clothTexel, eyeSwatch, hand, headPoint, hornSwatch, ironTexel, leatherTexel, legShapes, loft, SIDES, skinTexel, skirt, skullShapes, tilt, tufts, woodTexel, type Biped, type HeadFrame } from '../lib/creature/kit.ts';
@@ -138,6 +138,12 @@ const steel = (p: V3, dark: number, rust: number): Texel => {
   return { ...t, c: mul(t.c, (0.65 + 0.7 * f) * dark) };
 };
 
+/** Bronze worked over dark steel where `k` is 1. */
+const bronzed = (p: V3, t: Texel, k: number): Texel => {
+  const f = fbm(p[0] * 28, p[1] * 28, p[2] * 28, 3);
+  return { ...t, c: mix3(t.c, mul([0.72, 0.5, 0.22], 0.55 + f * 0.8), k), rough: (t.rough ?? 0.5) * (1 - k * 0.3), metal: 0.6 };
+};
+
 export const orcChieftain: CreatureSource = {
   id: 'orc_chieftain',
   height: 2.1,
@@ -148,7 +154,8 @@ export const orcChieftain: CreatureSource = {
   aoReach: 0.16,
   paint: ({ piece, p, uv }) => {
     if (piece === 'plate') {
-      const t = steel(p, 0.95, 0.3);
+      // bronze rim along the lower edge and the collar
+      const t = bronzed(p, steel(p, 0.7, 0.2), Math.max(smooth(1.275, 1.262, p[1]), smooth(1.545, 1.56, p[1])));
       if (p[2] < 0.05) return t;
       // old clan mark: ring with three teeth, crossed out in red
       const [x, y] = [p[0], p[1] - 1.42];
@@ -156,7 +163,11 @@ export const orcChieftain: CreatureSource = {
       const cross_ = Math.max(slash(p, [-0.13, 1.53], [0.13, 1.31], 0.022), slash(p, [0.13, 1.53], [-0.12, 1.3], 0.022));
       return { ...t, c: mix3(mix3(t.c, [0.07, 0.065, 0.06], mark * 0.7), RED, cross_ * 0.9), rough: t.rough + cross_ * 0.2 };
     }
-    if (piece === 'iron') return steel(p, 0.8, 0.45);
+    if (piece === 'iron') {
+      // each shoulder lame has a bronze lip on its lower edge
+      const lip = p[0] > 0.3 && p[1] > 1.3 ? smooth(0.62, 0.8, fbm(p[0] * 14, p[1] * 14, p[2] * 14, 2) + 0.35 * smooth(0.02, 0.055, Math.abs(p[2]) - 0.06)) : 0.75;
+      return bronzed(p, steel(p, 0.7, 0.25), lip);
+    }
     if (piece === 'plate2' || piece === 'boot') {
       const t = steel(p, 0.62, 0.55);
       const strap = piece === 'plate2' && Math.sin(p[1] * 62) > 0.8 ? 1 : 0;
@@ -169,12 +180,13 @@ export const orcChieftain: CreatureSource = {
     }
     if (piece === 'wood') return woodTexel(p, dir, [0.38, 0.26, 0.16], [0.19, 0.12, 0.07]);
     if (piece === 'leather') return leatherTexel(p, [0.27, 0.165, 0.1]);
-    if (piece === 'cloth') return clothTexel(p, [0.27, 0.19, 0.13], [0.14, 0.1, 0.07], uv);
+    if (piece === 'cloth') return clothTexel(p, [0.52, 0.1, 0.07], [0.25, 0.06, 0.05], uv);
     if (piece === 'hide') { const g = fbm(p[0] * 30, p[1] * 6, p[2] * 30, 3); return { c: mix3([0.17, 0.115, 0.075], [0.42, 0.3, 0.2], g), rough: 0.95, h: g * 0.01 }; }
     if (piece === 'skull') return { c: mul([0.77, 0.69, 0.52], 0.55 + 0.65 * fbm(p[0] * 45, p[1] * 45, p[2] * 45, 3)), rough: 0.75 };
     if (piece === 'fur') { const g = fbm(p[0] * 45, p[1] * 14, p[2] * 45, 3); return { c: mix3([0.2, 0.17, 0.14], [0.5, 0.44, 0.37], g), rough: 0.96, h: g * 0.01 }; }
     if (piece === 'tusk') return { c: mul([0.82, 0.74, 0.56], 0.7 + 0.45 * fbm(p[0] * 90, p[1] * 40, p[2] * 90, 2)), rough: 0.4 };
-    const t = skinTexel(p, [0.34, 0.35, 0.215], [0.25, 0.265, 0.155], 0.8);
+    const belly = p[1] < 1.3 && p[1] > 1.02 ? smooth(0.17, 0.09, Math.abs(p[0])) * smooth(0.08, 0.13, p[2]) : 0;
+    const t = skinTexel(p, mix3([0.3, 0.42, 0.17], [0.62, 0.6, 0.42], belly), mix3([0.2, 0.29, 0.12], [0.5, 0.48, 0.32], belly), 0.8);
     if (piece !== 'face') {
       // paint on the bare right arm
       const s = p[0] < 0 && p[1] > 1.2 ? Math.max(slash([p[2], p[1], 0], [-0.08, 1.43], [0.12, 1.5], 0.017), slash([p[2], p[1], 0], [-0.08, 1.375], [0.12, 1.44], 0.017)) : 0;

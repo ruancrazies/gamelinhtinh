@@ -2,7 +2,7 @@
 import type { CreatureSource } from '../lib/creature/bake.ts';
 import { faceShapes, faceTint, sweep } from '../lib/creature/face.ts';
 import { armShapes, batWing, bipedBones, both, chain, clothTexel, foot, hand, headPoint, hornSwatch, leatherTexel, legShapes, pairBones, SIDES, skinTexel, skirt, type Biped, type HeadFrame, tilt } from '../lib/creature/kit.ts';
-import { scaled } from '../lib/creature/quad.ts';
+import { cracksAt, scaled } from '../lib/creature/quad.ts';
 import { add, ball, capsule, ellipsoid, fbm, fieldOf, mix3, mul, norm, sculpt, smooth, spike, tube, type Chart, type Shape, type V3 } from '../lib/creature/sculpt.ts';
 
 function imp(big: boolean): CreatureSource {
@@ -133,7 +133,7 @@ function imp(big: boolean): CreatureSource {
     charts,
     occluders: [field, headField, jawField],
     aoReach: 0.075,
-    glow: [1.7, 0.72, 0.1],
+    glow: [1.9, 0.62, 0.08],
     paint: ({ piece, p, uv }) => {
       if (piece === 'cloth') return clothTexel(p, [0.33, 0.27, 0.19], [0.17, 0.13, 0.09], uv);
       if (piece === 'leather') return leatherTexel(p, [0.25, 0.17, 0.11]);
@@ -142,7 +142,7 @@ function imp(big: boolean): CreatureSource {
         const ring = 0.5 + 0.5 * Math.sin(p[1] * (big ? 300 : 260));
         return { c: mul([0.27, 0.2, 0.17], 0.55 + ring * 0.6), rough: 0.6, h: ring * 0.0012 };
       }
-      const red: V3 = big ? [0.47, 0.15, 0.115] : [0.52, 0.2, 0.155];
+      const red: V3 = big ? [0.3, 0.095, 0.08] : [0.42, 0.14, 0.11];
       const t = skinTexel(p, red, big ? [0.27, 0.085, 0.07] : [0.37, 0.125, 0.1], 2.2);
       if (piece === 'wing') return { ...t, c: mul(t.c, 0.72) };
       if (piece === 'wingbone') return { ...t, c: mul(t.c, 0.6) };
@@ -151,7 +151,8 @@ function imp(big: boolean): CreatureSource {
       // dark hands, feet and tail end
       const limb = Math.max(smooth(0.45, 0.3, p[1]) * smooth(0.14, 0.18, Math.abs(p[0])), smooth(0.12, 0.02, p[1]), smooth(-0.15, -0.33, p[2]));
       c = mix3(c, mul(c, 0.42), limb);
-      if (piece !== 'face') return { ...t, c };
+      const hot = cracksAt(p, 0.075, 0.075) * smooth(0.5, 0.62, fbm(p[0] * 7, p[1] * 7, p[2] * 7, 2)) * (big ? 1 : 0.6);
+      if (piece !== 'face') return { ...t, c: mix3(c, [1, 0.45, 0.1], hot), glow: hot };
       const s = faceTint(H, p, { ...t, c }, [0.2, 0.04, 0.035]);
       const wart = smooth(0.62, 0.72, fbm(p[0] * 60 / H.size * 0.27, p[1] * 60 / H.size * 0.27, p[2] * 60 / H.size * 0.27, 2));
       return { ...s, c: mul(s.c, 1 - wart * 0.35), h: (s.h ?? 0) + wart * 0.0015 };

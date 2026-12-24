@@ -1,8 +1,8 @@
-/** Tiểu ác ma hoang: stooped grey demon gone wild, blood-red limbs, scraps of black and gold court armour, a torn slave collar. */
+/** Tiểu ác ma hoang: stooped demon gone wild, skin charred black over live embers, scraps of black and gold court armour, a torn slave collar. */
 import type { CreatureSource, Texel } from '../lib/creature/bake.ts';
 import { faceShapes, faceTint, links, sweep } from '../lib/creature/face.ts';
 import { armShapes, batWing, bipedBones, blend, both, chain, clothTexel, hand, headPoint, hornSwatch, ironTexel, leatherTexel, legShapes, loft, onSurface, pairBones, SIDES, skinTexel, skirt, tilt, tufts, type Biped, type HeadFrame } from '../lib/creature/kit.ts';
-import { fireSwatch } from '../lib/creature/quad.ts';
+import { cracksAt, fireSwatch } from '../lib/creature/quad.ts';
 import { add, ball, capsule, ellipsoid, fbm, fieldOf, mix3, mul, norm, sculpt, smooth, spike, type Chart, type Shape, type V3 } from '../lib/creature/sculpt.ts';
 
 const b: Biped = {
@@ -134,7 +134,7 @@ export const lesserDevil: CreatureSource = {
   charts,
   occluders: [field, headField, jawField],
   aoReach: 0.13,
-  glow: [1.8, 0.75, 0.12],
+  glow: [2.1, 0.6, 0.08],
   paint: ({ piece, p, uv }) => {
     if (piece === 'cloth') return clothTexel(p, [0.3, 0.24, 0.17], [0.14, 0.11, 0.08], uv);
     if (piece === 'leather') return leatherTexel(p, [0.26, 0.17, 0.11]);
@@ -148,19 +148,22 @@ export const lesserDevil: CreatureSource = {
     }
     if (piece === 'horn') { const r = 0.5 + 0.5 * Math.sin(p[1] * 230 + p[2] * 90); return { c: mul(mix3([0.42, 0.34, 0.25], [0.2, 0.16, 0.13], smooth(1.68, 1.95, p[1])), 0.55 + r * 0.55), rough: 0.6, h: r * 0.002 }; }
     if (piece === 'hoof') return { c: mul([0.16, 0.135, 0.12], 0.6 + 0.7 * fbm(p[0] * 40, p[1] * 90, p[2] * 40, 3)), rough: 0.6 };
-    const t = skinTexel(p, [0.43, 0.395, 0.385], [0.29, 0.255, 0.255], 1.3);
-    const RED: V3 = [0.4, 0.105, 0.085];
-    if (piece === 'wing') return { ...t, c: mul(mix3(RED, [0.16, 0.06, 0.06], fbm(p[0] * 9, p[1] * 9, p[2] * 9, 3)), 0.75 + 0.4 * fbm(p[0] * 60, p[1] * 60, p[2] * 60, 2)), rough: 0.6 };
+    const t = skinTexel(p, [0.2, 0.165, 0.17], [0.1, 0.08, 0.085], 1.3);
+    const RED: V3 = [0.27, 0.07, 0.055];
+    if (piece === 'wing') return { ...t, c: mul(mix3(RED, [0.085, 0.045, 0.05], fbm(p[0] * 9, p[1] * 9, p[2] * 9, 3)), 0.75 + 0.4 * fbm(p[0] * 60, p[1] * 60, p[2] * 60, 2)), rough: 0.6 };
     if (piece === 'wingbone') return { ...t, c: mul(t.c, 0.55) };
     const ragged = 0.09 * (fbm(p[0] * 22, p[1] * 22, p[2] * 22, 3) - 0.5);
     const arm = Math.abs(p[0]) > 0.24 && p[1] > 0.4 ? smooth(1.06, 0.93, p[1] + ragged * 1.6) : 0;
     const leg = p[2] > -0.2 || p[1] > 0.6 ? smooth(0.62, 0.44, p[1] + ragged * 1.6) * (Math.abs(p[0]) > 0.09 ? 1 : 0) : 0;
     const tail = p[2] < -0.14 && Math.abs(p[0]) < 0.12 ? smooth(0.75, 0.5, p[1]) : 0;
     const red = Math.max(arm, leg, tail, piece === 'hand' ? 1 : 0);
-    // leopard spots over shoulders and upper arms
-    const spot = smooth(0.61, 0.67, fbm(p[0] * 42, p[1] * 42, p[2] * 42, 2)) * smooth(1.16, 1.28, p[1]) * (piece === 'face' ? 0 : 1);
-    const c = mix3(mix3(t.c, mul(RED, 0.65 + 0.7 * fbm(p[0] * 30, p[1] * 30, p[2] * 30, 3)), red), [0.12, 0.09, 0.09], spot * 0.6);
-    return piece === 'face' ? faceTint(H, p, { ...t, c }, [0.22, 0.07, 0.07]) : { ...t, c };
+    const c = mix3(t.c, mul(RED, 0.65 + 0.7 * fbm(p[0] * 30, p[1] * 30, p[2] * 30, 3)), red * 0.7);
+    // embers between burnt plates, hottest on the breast and down the limbs
+    const zone = piece === 'face' ? 0.25 : Math.max(0.75 * red, smooth(0.2, 0.02, Math.abs(p[0])) * smooth(1.0, 1.1, p[1]) * smooth(1.42, 1.3, p[1]), smooth(0.46, 0.6, fbm(p[0] * 6, p[1] * 6, p[2] * 6, 2)));
+    const hot = cracksAt(p, 0.085, 0.07) * zone;
+    const skin: Texel = { ...t, c: mix3(c, [1, 0.42, 0.08], hot), h: (t.h ?? 0) - cracksAt(p, 0.085, 0.09) * 0.003 };
+    if (piece === 'face') return { ...faceTint(H, p, skin, [0.16, 0.05, 0.05]), glow: hot * 0.8 };
+    return { ...skin, glow: hot };
   },
   swatches: {
     claw: hornSwatch([0.22, 0.11, 0.09], [0.06, 0.045, 0.045]),

@@ -632,3 +632,16 @@ export function rock(bone: string, at: V3, out: V3, size: V3, seed: number, piec
   face(top);
   return chart;
 }
+
+/** Band of armour lying over a body: follows the surface from one flank to the other at `z`, `from`..`to` in radians off the top. */
+export function plateOver(field: Field, shapes: readonly Shape[], o: { z: number; y: number; from: number; to: number; w: number; lift?: number; thick?: number; piece?: string; steps?: number; slant?: number }): Chart {
+  const n = o.steps ?? 8;
+  return loft(o.piece ?? 'steel', Array.from({ length: n + 1 }, (_, i) => {
+    const a = o.from + ((o.to - o.from) * i) / n;
+    const z = o.z + (o.slant ?? 0) * Math.abs(a);
+    const c: V3 = [0, o.y, z];
+    const p = onSurface(field, add(c, [Math.sin(a) * 0.8, Math.cos(a) * 0.8, 0]), c);
+    const edge = i === 0 || i === n ? 0.45 : 1;
+    return { at: add(p, mul(norm([Math.sin(a), Math.cos(a), 0]), o.lift ?? 0.01)), w: o.w * edge, h: o.thick ?? 0.009, skin: skinFrom(shapes, p, 0.03) };
+  }), [0, 0, 1], { density: 0.9 });
+}

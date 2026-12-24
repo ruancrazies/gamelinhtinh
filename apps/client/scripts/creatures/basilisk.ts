@@ -1,6 +1,6 @@
-/** Xà vương: a five metre serpent, front reared up, crown of bone and a spined frill. Bound with the body stretched out straight. */
+/** Xà vương: a five metre ember-red serpent, front reared up, crown of bone, spined frill and a pair of wings. Bound with the body stretched out straight. */
 import type { CreatureSource, Texel } from '../lib/creature/bake.ts';
-import { chain, hornSwatch, scaleTexel } from '../lib/creature/kit.ts';
+import { batWing, chain, hornSwatch, pairBones, scaleTexel, SIDES } from '../lib/creature/kit.ts';
 import { fin } from '../lib/creature/fins.ts';
 import { beastHead, headTint } from '../lib/creature/quad.ts';
 import { add, fbm, fieldOf, mix3, mul, noise, norm, sculpt, smooth, spike, tube, type Chart, type Ring, type SkinWeight, type V3 } from '../lib/creature/sculpt.ts';
@@ -91,11 +91,14 @@ for (const d of [1, -1]) {
   charts.push(...fin(at.map(root), at.map((c) => edge(c, 1)), F, { piece: 'frill', swatch: 'spine', r: 0.011 }));
 }
 
-const glare: V3 = [0.75, 1, 0.12];
+const WING = { root: [0.09, 0.52, 0.26], elbow: [0.27, 0.78, 0.1], wrist: [0.44, 1.06, 0.12], tips: [[1.12, 0.78, -0.12], [0.94, 0.52, -0.28], [0.62, 0.36, -0.3]], trail: [0.1, 0.32, 0.16], r: 0.024, thumb: 0.07, claws: 0.05, scallop: 0.3, tris: 110 } as const;
+for (const [s, m] of SIDES) charts.push(...batWing(m, { arm: `wing${s}`, tip: `wingtip${s}`, ...WING }));
+
+const glare: V3 = [0.6, 1, 0.15];
 const scales = (p: V3, size: number, belly: number): Texel => {
-  const t = scaleTexel(p, [0.36, 0.41, 0.25], [0.11, 0.15, 0.1], size);
+  const t = scaleTexel(p, [0.56, 0.15, 0.09], [0.2, 0.045, 0.04], size);
   const blotch = smooth(0.47, 0.56, fbm(p[0] * 5 + 2, p[1] * 5, p[2] * 4, 3));
-  return { ...t, rough: 0.45, c: mix3(mul(t.c, 1 - blotch * 0.62), [0.68, 0.63, 0.45], belly) };
+  return { ...t, rough: 0.45, c: mix3(mul(t.c, 1 - blotch * 0.55), [0.82, 0.66, 0.46], belly) };
 };
 
 export const basilisk: CreatureSource = {
@@ -108,16 +111,24 @@ export const basilisk: CreatureSource = {
     ...chain('neck', 'base', neck.slice(0, 4)), { name: 'head', parent: 'neck3', at: neck[4] }, { name: 'jaw', parent: 'head', at: head.jawAt },
     { name: 'tongue', parent: 'jaw', at: head.P(0, -0.15, 0.36) },
     ...[1, -1].map((d) => ({ name: d > 0 ? 'frillL' : 'frillR', parent: 'neck3', at: [d * 0.09, 0.84, 0.19] as V3 })),
+    ...pairBones('wing', 'neck1', WING.root), ...pairBones('wingtip', 'wing*', WING.wrist),
   ],
   charts,
   occluders: [fieldOf(head.head)],
   aoReach: 0.12,
   glow: [0.8, 1.5, 0.12],
   paint: ({ piece, p, n, uv }) => {
+    if (piece === 'wingbone') { const f = fbm(p[0] * 40, p[1] * 40, p[2] * 40, 3); return { c: mul([0.26, 0.075, 0.055], 0.6 + f * 0.8), rough: 0.5, h: f * 0.002 }; }
+    if (piece === 'wing') {
+      const f = fbm(p[0] * 9, p[1] * 9, p[2] * 9, 4);
+      const vein = smooth(0.035, 0.01, Math.abs(fbm(p[0] * 7 + 3, p[1] * 7, p[2] * 7, 3) - 0.5));
+      const heat = smooth(0.95, 0.35, p[1]);
+      return { c: mul(mix3(mix3([0.5, 0.09, 0.04], [0.86, 0.36, 0.08], heat), [0.95, 0.62, 0.2], vein * heat * 0.6), 0.6 + f * 0.7), rough: 0.6 };
+    }
     if (piece === 'frill') {
       const f = fbm(p[0] * 30, p[1] * 30, p[2] * 30, 3);
       const rim = smooth(0.1, 0.34, uv[1]);
-      return { c: mul(mix3([0.42, 0.42, 0.27], [0.27, 0.23, 0.14], rim), 0.65 + f * 0.7), rough: 0.7, h: f * 0.002 };
+      return { c: mul(mix3([0.42, 0.09, 0.05], [0.82, 0.4, 0.1], rim), 0.65 + f * 0.7), rough: 0.7, h: f * 0.002 };
     }
     if (piece === 'snake') {
       const a = smooth(0.12, 0.42, p[1]) * smooth(-0.1, 0.12, p[2]) * 1.65;
@@ -129,13 +140,14 @@ export const basilisk: CreatureSource = {
       return { ...t, c: mul(t.c, 1 - groove * 0.5), h: (t.h ?? 0) * (1 - belly) - groove * 0.006 };
     }
     const t = scales(p, 0.02, piece === 'jaw' ? 0.55 : 0.1 * smooth(0, 0.4, head.local(p)[2]));
-    return headTint(head, t, p, n, piece === 'jaw', [0.1, 0.13, 0.07], [0.5, 0.16, 0.17]).t;
+    return headTint(head, t, p, n, piece === 'jaw', [0.16, 0.05, 0.04], [0.28, 0.42, 0.1]).t;
   },
   swatches: {
+    claw: hornSwatch([0.2, 0.09, 0.06], [0.75, 0.6, 0.42]),
     tooth: hornSwatch([0.66, 0.54, 0.33], [0.95, 0.91, 0.78]),
-    horn: hornSwatch([0.27, 0.24, 0.16], [0.66, 0.6, 0.45], 5),
-    spine: hornSwatch([0.2, 0.22, 0.13], [0.55, 0.5, 0.36]),
+    horn: hornSwatch([0.2, 0.1, 0.07], [0.72, 0.58, 0.4], 5),
+    spine: hornSwatch([0.34, 0.07, 0.04], [0.9, 0.5, 0.14]),
     tongue: () => ({ c: [0.45, 0.07, 0.1], rough: 0.35 }),
-    eye: (_, v) => ({ c: v < 0.1 ? [0.02, 0.03, 0] : v < 0.45 ? glare : [0.13, 0.17, 0.06], rough: 0.15, glow: v < 0.1 ? 0 : v < 0.45 ? 0.65 : 0.08 }),
+    eye: (_, v) => ({ c: v < 0.1 ? [0.02, 0.03, 0] : v < 0.45 ? glare : [0.18, 0.06, 0.04], rough: 0.15, glow: v < 0.1 ? 0 : v < 0.45 ? 0.65 : 0.08 }),
   },
 };

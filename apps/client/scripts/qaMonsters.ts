@@ -161,7 +161,8 @@ for (const id of asked.length ? asked : Object.keys(CREATURES)) {
       const { y } = bounds(body, 5).min;
       assert(y > -h * 0.09 && y < highest, `điểm thấp nhất ${y.toFixed(3)} m khi đi`);
     }
-    if (ends.length) assert(slip / steps < 0.35, `chân trượt ${((slip / steps) * 100).toFixed(0)}% quãng đường`);
+    // flyers push off nothing; everyone else has to touch the ground
+    if (ends.length && hover === undefined) assert(steps > 0 && slip / steps < 0.35, `chân trượt ${((slip / steps) * 100).toFixed(0)}% quãng đường`);
   });
 
   test(`${def.nameVi}: mọi trạng thái hợp lệ và nằm trong khung cắt`, () => {
