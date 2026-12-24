@@ -16,6 +16,8 @@ import { SkyAtmosphere, type TimeOfDay } from './render/SkyAtmosphere';
 import { QualityManager, type QualityTier } from './core/QualityManager';
 import { RenderPipeline, type EffectOverrides, type ToneMappingMode } from './render/RenderPipeline';
 import { PointLightBudget } from './render/PointLightBudget';
+import { CaveDust } from './world/CaveDust';
+import { emptyMood, type Mood } from './world/structures/caveMoods';
 import { SceneMaterialPatcher } from './render/SceneMaterialPatcher';
 import { SunCascadeLight } from './render/SunCascadeLight';
 import { AerialPerspective } from './render/AerialPerspective';
@@ -247,6 +249,8 @@ scene.add(regionLandmarks.group);
 // Towns, capitals and the roads between them (worldTowns.ts / worldRoads.ts)
 const townsAndRoads = new TownsAndRoads(seed, textures);
 townsAndRoads.extraLights = regionLandmarks.lights;
+const caveDust = new CaveDust();
+scene.add(caveDust.points);
 scene.add(townsAndRoads.group);
 
 // Hub City root group — distance-culled when viewer is far from (0,0) so S1/S2/S3 render zero Hub geometry or shadows
@@ -1336,7 +1340,7 @@ async function jumpToShot(
     updateHubVisibility();
     npcs.updateVisibility(camera.position);
     regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
-    sky.setIndoor((caveDark = regionLandmarks.depthInCave(camera.position)));
+    updateCaveAir(1e3);
     materialPatcher.patchObject(scene);
     sunCascade.updateFrustums();
     sunCascade.update();
@@ -1373,7 +1377,7 @@ async function jumpToShot(
     updateHubVisibility();
     npcs.updateVisibility(camera.position);
     regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
-    sky.setIndoor((caveDark = regionLandmarks.depthInCave(camera.position)));
+    updateCaveAir(1e3);
     materialPatcher.patchObject(scene);
     sunCascade.updateFrustums();
     sunCascade.update();
@@ -1409,7 +1413,7 @@ async function jumpToShot(
     updateHubVisibility();
     npcs.updateVisibility(camera.position);
     regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
-    sky.setIndoor((caveDark = regionLandmarks.depthInCave(camera.position)));
+    updateCaveAir(1e3);
     materialPatcher.patchObject(scene);
     sunCascade.updateFrustums();
     sunCascade.update();
@@ -1593,6 +1597,25 @@ let currentFps = 60;
 
 /** Eased darkness of the place the camera is in: 0 outdoors, 1 deep in a cave. */
 let caveDark = 0;
+/** Air of the natural cave the camera is or was last in; null while the camera is in any other place. */
+let caveMood: Mood | null = null;
+/** Light, haze and dust around a camera in a cave; a large `dt` skips the smoothing. */
+function updateCaveAir(dt: number): void {
+  const target = regionLandmarks.depthInCave(camera.position);
+  caveDark += (target - caveDark) * Math.min(1, dt * 3.5);
+  if (Math.abs(target - caveDark) < 0.004) caveDark = target;
+  const now = regionLandmarks.moodInCave(camera.position);
+  if (now) {
+    const k = caveMood ? Math.min(1, dt * 1.8) : 1;
+    caveMood ??= emptyMood();
+    for (const c of ['ambient', 'fog'] as const) caveMood[c].lerp(now[c], k);
+    caveMood.density += (now.density - caveMood.density) * k;
+  } else if (caveDark === 0 || target > 0) caveMood = null;
+  sky.setIndoor(caveDark, caveMood?.ambient ?? null);
+  aerialPerspective.setCave(caveMood ? caveDark : 0, caveMood?.fog ?? NO_AIR, caveMood?.density ?? 0);
+  caveDust.update(camera.position, caveMood ? caveDark : 0, caveMood?.ambient ?? NO_AIR, qaFreeze ? qaFixedTime : clock.elapsedTime);
+}
+const NO_AIR = new THREE.Color(0);
 
 function updateCamera(dt: number): void {
   const safeDt = Math.min(dt, 0.1);
@@ -2108,11 +2131,8 @@ function animate(): void {
   foliageAssets.windUniforms.uWindTime.value = elapsed;
   foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
   const builtTown = townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), elapsed);
-  regionLandmarks.update(sky.nightFactor, elapsed);
-  const indoorTarget = regionLandmarks.depthInCave(camera.position);
-  caveDark += (indoorTarget - caveDark) * Math.min(1, safeDt * 3.5);
-  if (Math.abs(indoorTarget - caveDark) < 0.004) caveDark = indoorTarget;
-  sky.setIndoor(caveDark);
+  regionLandmarks.update(sky.nightFactor, elapsed, caveDark);
+  updateCaveAir(safeDt);
   if (builtTown) {
     materialPatcher.patchObject(townsAndRoads.group);
   }
@@ -2231,7 +2251,7 @@ if (urlShotId) {
       npcs.updateVisibility(camera.position);
       vegAndProps.updateShadowCulling(camera.position);
       regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
-      sky.setIndoor((caveDark = regionLandmarks.depthInCave(camera.position)));
+      updateCaveAir(1e3);
       materialPatcher.patchObject(scene);
       sunCascade.updateFrustums();
       sunCascade.update();

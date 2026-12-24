@@ -6,13 +6,15 @@
 import * as THREE from 'three';
 import type { TextureSet } from '../../textures/PainterlyTextures';
 
-export type Slot = 'stone' | 'rock' | 'plaster' | 'wood' | 'roof' | 'cloth' | 'metal' | 'ice' | 'leaf' | 'water' | 'glow' | 'fire' | 'earth';
+export type Slot = 'stone' | 'rock' | 'plaster' | 'wood' | 'roof' | 'cloth' | 'metal' | 'ice' | 'leaf' | 'water' | 'glow' | 'fire' | 'earth' | 'cave' | 'mist';
 
-const SLOTS: readonly Slot[] = ['stone', 'rock', 'plaster', 'wood', 'roof', 'cloth', 'metal', 'ice', 'leaf', 'water', 'glow', 'fire', 'earth'];
+const SLOTS: readonly Slot[] = ['stone', 'rock', 'plaster', 'wood', 'roof', 'cloth', 'metal', 'ice', 'leaf', 'water', 'glow', 'fire', 'earth', 'cave', 'mist'];
+
+const isLit = (s: Slot): boolean => s !== 'glow' && s !== 'fire' && s !== 'mist';
 
 /** Metres covered by one repeat of a slot's texture. */
 const TEXTURE_SIZE: Record<Slot, number> = {
-  stone: 3.2, rock: 5, plaster: 3, wood: 2.2, roof: 2.6, cloth: 2, metal: 2, ice: 6, leaf: 1, water: 6, glow: 1, fire: 1, earth: 6,
+  stone: 3.2, rock: 5, plaster: 3, wood: 2.2, roof: 2.6, cloth: 2, metal: 2, ice: 6, leaf: 1, water: 6, glow: 1, fire: 1, earth: 6, cave: 5, mist: 1,
 };
 
 export type StructureMaterials = Record<Slot, THREE.Material>;
@@ -64,6 +66,68 @@ function leafTexture(): THREE.Texture {
   return t;
 }
 
+/** Grey rock face: broken slabs with cracks between them; serves as its own height map. Repeats without seams. */
+function rockTexture(): THREE.Texture {
+  const N = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#8c8c8c';
+  ctx.fillRect(0, 0, N, N);
+  /** Draws a shape at every place where it crosses the border as well. */
+  const wrapped = (x: number, y: number, r: number, draw: () => void): void => {
+    for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) {
+      if (x + ox + r < 0 || x + ox - r > N || y + oy + r < 0 || y + oy - r > N) continue;
+      ctx.save();
+      ctx.translate(x + ox, y + oy);
+      draw();
+      ctx.restore();
+    }
+  };
+  const slab = (i: number, r: number, light: number, alpha: number): void => {
+    const [x, y] = [hash(i * 1.7) * N, hash(i * 2.9 + 5) * N];
+    const pts = Array.from({ length: 7 }, (_, k) => { const a = (k / 7) * Math.PI * 2 + hash(i + k) * 0.7; const q = r * (0.6 + 0.4 * hash(i * 3 + k)); return [Math.cos(a) * q * 1.35, Math.sin(a) * q * 0.75]; });
+    wrapped(x, y, r * 1.4, () => {
+      ctx.beginPath();
+      for (const [px, py] of pts) ctx.lineTo(px, py);
+      ctx.closePath();
+      const g = ctx.createLinearGradient(0, -r * 0.7, 0, r * 0.7);
+      g.addColorStop(0, `rgba(${light + 34},${light + 34},${light + 34},${alpha})`);
+      g.addColorStop(1, `rgba(${light - 30},${light - 30},${light - 30},${alpha})`);
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(56,56,56,${alpha * 0.5})`;
+      ctx.lineWidth = 1 + r * 0.025;
+      ctx.stroke();
+    });
+  };
+  for (let i = 0; i < 34; i++) slab(i, 60 + 60 * hash(i * 7), 120 + 40 * hash(i * 11), 0.55);
+  for (let i = 100; i < 230; i++) slab(i, 14 + 30 * hash(i * 7), 115 + 55 * hash(i * 11), 0.42);
+  for (let i = 0; i < 1500; i++) {
+    const v = hash(i * 13) < 0.5 ? 60 : 200;
+    ctx.fillStyle = `rgba(${v},${v},${v},0.16)`;
+    const r = 0.8 + 2.4 * hash(i * 17);
+    ctx.fillRect(hash(i * 19) * N, hash(i * 23) * N, r, r);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** Parts right in front of the camera dissolve, so that a torch or a post never covers the screen. */
+function fadeNear<T extends THREE.Material>(m: T): T {
+  m.customProgramCacheKey = () => 'near';
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vNearDist;').replace('#include <project_vertex>', '#include <project_vertex>\nvNearDist = length(mvPosition.xyz);');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vNearDist;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vNearDist < 2.0 && smoothstep(1.0, 2.0, vNearDist) <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;');
+  };
+  return m;
+}
+
 /** Without textures (headless checks) the materials are plain. */
 export function createStructureMaterials(textures?: TextureSet): StructureMaterials {
   const std = (o: THREE.MeshStandardMaterialParameters, map?: THREE.Texture, bump?: THREE.Texture, bumpScale = 1): THREE.MeshStandardMaterial => {
@@ -88,6 +152,7 @@ export function createStructureMaterials(textures?: TextureSet): StructureMateri
   const t = textures;
   // hills and roofs of caves are open shells: both sides must stop the sun
   const shell = (m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial => { m.shadowSide = THREE.DoubleSide; return m; };
+  const caveTex = t && rockTexture();
   const leaf = std({ roughness: 0.85, side: THREE.DoubleSide });
   if (t) {
     leaf.map = leafTexture();
@@ -100,12 +165,15 @@ export function createStructureMaterials(textures?: TextureSet): StructureMateri
     wood: std({ roughness: 0.86 }, t?.wood, t?.woodBump, 1),
     roof: std({ roughness: 0.8 }, t?.roofTiles, t?.roofBump, 1.6),
     cloth: std({ roughness: 0.95, side: THREE.DoubleSide }),
-    metal: std({ roughness: 0.36, metalness: 0.72 }),
+    metal: fadeNear(std({ roughness: 0.36, metalness: 0.72 })),
     ice: std({ roughness: 0.16, metalness: 0.05, emissive: 0x2a6a9a, emissiveIntensity: 0.16 }),
     leaf,
     water: std({ roughness: 0.06, metalness: 0.1 }),
-    glow: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
-    fire: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+    glow: fadeNear(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })),
+    fire: fadeNear(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })),
+    cave: shell(std({ roughness: 0.93 }, caveTex, caveTex, 7)),
+    // only adds light: black is clear air
+    mist: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }),
     earth: shell(std({ roughness: 1 }, t?.dirt)),
   };
 }
@@ -180,6 +248,8 @@ export interface PartOptions {
   dirt?: number;
   /** Faceted instead of smooth normals. */
   flat?: boolean;
+  /** Piece of a larger sheet: no brightness or texture offset of its own. */
+  even?: boolean;
 }
 
 /** `core` is seen from afar, `detail` only when near, `inside` only at the site itself (cave rooms). */
@@ -199,6 +269,16 @@ function cached(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeom
   return g;
 }
 
+export interface WriterLight {
+  x: number;
+  y: number;
+  z: number;
+  inside: boolean;
+  color: number;
+  /** Set where the light is already painted on the walls: only a little of it is left for whoever stands there. */
+  baked?: boolean;
+}
+
 export class Writer {
   private readonly layers = new Map<Layer, Map<Slot, Buffer>>();
   private layer: Layer = 'core';
@@ -206,7 +286,7 @@ export class Writer {
   private readonly stack: THREE.Matrix4[] = [];
   private counter = 1;
   /** Lamps and fires: positions (site-local) for the pool of night lights. */
-  readonly lights: Array<{ x: number; y: number; z: number; inside: boolean; color: number }> = [];
+  readonly lights: WriterLight[] = [];
 
   /** Runs `fn` with another layer active. What is inside a cave stays there. */
   on(layer: Layer, fn: () => void): this {
@@ -234,6 +314,25 @@ export class Writer {
     return this;
   }
 
+  /**
+   * Multiplies the colours of everything lit in the `inside` layer; `fn` writes the factor of a point with its normal
+   * to `out`. Pauses now and then so that the work can be spread over frames.
+   */
+  *paintInside(fn: (slot: Slot, x: number, y: number, z: number, nx: number, ny: number, nz: number, out: THREE.Color) => void): Generator<void, void> {
+    const c = new THREE.Color();
+    for (const [slot, b] of this.layers.get('inside') ?? []) {
+      if (!isLit(slot)) continue;
+      for (let i = 0; i < b.n; i++) {
+        if (i % 1200 === 1199) yield;
+        const k = i * 3;
+        fn(slot, b.pos[k], b.pos[k + 1], b.pos[k + 2], b.nor[k], b.nor[k + 1], b.nor[k + 2], c);
+        b.col[k] *= c.r;
+        b.col[k + 1] *= c.g;
+        b.col[k + 2] *= c.b;
+      }
+    }
+  }
+
   /** Adds a geometry. It must be closed or meant to be seen from its front only. */
   add(geo: THREE.BufferGeometry, slot: Slot, color: number, x = 0, y = 0, z = 0, o: PartOptions = {}): this {
     const g = geo.index ? geo.toNonIndexed() : geo;
@@ -255,10 +354,10 @@ export class Writer {
     const nm = new THREE.Matrix3().getNormalMatrix(full);
     const base = new THREE.Color(color);
     const id = this.counter++;
-    const lum = slot === 'glow' || slot === 'fire' ? 1 : 0.94 + hash(id) * 0.12;
+    const lum = !isLit(slot) || o.even ? 1 : 0.94 + hash(id) * 0.12;
     const T = TEXTURE_SIZE[slot];
-    const ou = hash(id * 3.3) * (slot === 'stone' || slot === 'wood' || slot === 'roof' ? 0 : 1);
-    const dirt = slot === 'glow' || slot === 'fire' ? 0 : (o.dirt ?? 0.2);
+    const ou = hash(id * 3.3) * (slot === 'stone' || slot === 'wood' || slot === 'roof' || o.even ? 0 : 1);
+    const dirt = !isLit(slot) ? 0 : (o.dirt ?? 0.2);
     let minY = Infinity;
     let maxY = -Infinity;
     if (dirt) {
@@ -521,7 +620,7 @@ export class Writer {
         g.setAttribute('uv', new THREE.BufferAttribute(b.uv.slice(0, b.n * 2), 2));
         const mesh = new THREE.Mesh(g, materials[slot]);
         mesh.name = `${layer}_${slot}`;
-        const lit = slot !== 'glow' && slot !== 'fire';
+        const lit = isLit(slot);
         mesh.castShadow = lit && slot !== 'water' && layer !== 'inside';
         mesh.receiveShadow = lit;
         out[layer].add(mesh);

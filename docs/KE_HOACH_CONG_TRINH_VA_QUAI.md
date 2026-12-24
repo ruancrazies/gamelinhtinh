@@ -143,7 +143,7 @@ Cỡ việc là so tương đối giữa các giai đoạn: S nhỏ, M vừa, L 
 
 **Đạt khi:** `qa:dungeon`, `qa:server`, `qa:online` và `qa:world` đạt; hai người chơi online cùng vào hầm và thấy cùng một đàn quái. **Bạn đi thử và chốt sơ đồ** trước khi làm đẹp.
 
-**Tình trạng (24/12/2026): đã code xong, chờ bạn đi thử và chốt sơ đồ.**
+**Tình trạng: đã xong; bạn chốt sơ đồ ngày 24/12/2026.**
 
 - Gò đất, tường, va chạm, tìm đường, camera và phần lớn trang trí đến từ nhánh công trình (PR 6). Giai đoạn này chỉ thêm phần còn thiếu.
 - Mỗi phòng khai báo quái của mình trong `dens` của `wildMaze` (`packages/shared/src/structurePlans.ts`): tổng 29 con trong 7 phòng. Muốn đổi loài hay số lượng thì sửa ở đó rồi chạy `npm run qa:dungeon`.
@@ -162,6 +162,13 @@ Cỡ việc là so tương đối giữa các giai đoạn: S nhỏ, M vừa, L 
 - Cây cỏ không mọc xuyên gò; bản đồ và banner hiện đúng tên hầm.
 
 **Đạt khi:** giữ ngân sách của `PERF_BASELINE.md` trên GPU T500 (Medium ≤ 16,7 ms, High ≤ 33,3 ms) trong phòng đông quái nhất, và bạn duyệt ảnh chụp từng phòng.
+
+**Tình trạng (24/12/2026): đã code xong, chờ bạn duyệt ảnh.**
+
+- Mỗi phòng có màu đá, ánh sáng, đèn và sương riêng, khai báo trong bảng `MOODS` của `apps/client/src/world/structures/caveMoods.ts`. Đường hầm chuyển dần từ màu phòng này sang phòng kia.
+- Ánh đuốc được tô sẵn lên đá lúc dựng hầm (`bakeCaveLight`), nên mọi ngọn đuốc đều sáng ở mọi khoảng cách, kể cả ở mức đồ họa Low, mà không tốn thêm đèn động. Trong hầm, ngày và đêm sáng như nhau.
+- Đèn theo phòng: đuốc, đèn lồng mỏ, nến trên gò sọ, nấm phát sáng, tinh thể tím.
+- Vật ở sát ống kính (đuốc, cột gỗ kim loại) tan dần, không còn che màn hình.
 
 ### Giai đoạn 5 — Trùm và phần thưởng (M)
 

@@ -381,7 +381,8 @@ vec3 applyAerialPerspective(vec3 surfaceColor, vec3 worldPos, vec3 camPos) {
   vec3 dir = toFrag / dist;
 
   if (uAerialUnderwater > 0.5) {
-    float uwFactor = 1.0 - exp(-dist * uAerialUnderwaterDensity);
+    // negative: air of a cave, which must not swallow the daylight behind its mouth
+    float uwFactor = 1.0 - exp(-(uAerialUnderwaterDensity < 0.0 ? min(dist, 45.0) : dist) * abs(uAerialUnderwaterDensity));
     return mix(surfaceColor, uAerialUnderwaterColor, clamp(uwFactor, 0.0, 0.985));
   }
 

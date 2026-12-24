@@ -38,6 +38,17 @@ export class AerialPerspective {
     this.patcher.aerialUniforms.uRimEnabled.value = enabled ? 1.0 : 0.0;
   }
 
+  private cave = 0;
+  private caveDensity = 0;
+  private readonly caveColor = new THREE.Color();
+
+  /** Air inside a cave: `dark` 0..1 = how deep inside the camera is. */
+  public setCave(dark: number, color: THREE.Color, density: number): void {
+    this.cave = dark;
+    this.caveDensity = density;
+    this.caveColor.copy(color);
+  }
+
   public update(cameraPos: THREE.Vector3): void {
     const u = this.patcher.aerialUniforms;
     const p = this.sky.preset;
@@ -95,6 +106,12 @@ export class AerialPerspective {
       this.sky.setUnderwater(true, u.uAerialUnderwaterColor.value);
     } else {
       this.sky.setUnderwater(false);
+      if (this.cave > 0.3) {
+        // same branch of the shader; a negative density stands for the air of a cave
+        u.uAerialUnderwater.value = 1;
+        u.uAerialUnderwaterColor.value.copy(this.caveColor);
+        u.uAerialUnderwaterDensity.value = -Math.max(1e-5, (this.caveDensity * (this.cave - 0.3)) / 0.7);
+      }
     }
   }
 }
