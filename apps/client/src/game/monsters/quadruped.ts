@@ -6,10 +6,10 @@ import { smooth, stepCycle, type Limb, type Rig } from './Rig';
 
 const { sin, cos, min, PI } = Math;
 
-export type QuadMove = 'bite' | 'pounce' | 'claw' | 'slam' | 'gore' | 'breath' | 'howl' | 'tail';
+export type QuadMove = 'bite' | 'pounce' | 'claw' | 'slam' | 'gore' | 'breath' | 'howl' | 'tail' | 'aim';
 const MOVES: Readonly<Record<string, QuadMove>> = {
   can_xe: 'bite', nhay_vo: 'pounce', vuot: 'claw', dam_manh: 'slam', huc: 'gore', hoi_tho_lua: 'breath', hoa_cau_q: 'breath',
-  cong_kich_bay: 'howl', tieng_thet: 'howl', cuong_hoa: 'howl', ban_gai: 'tail', noc_doc: 'tail',
+  cong_kich_bay: 'howl', tieng_thet: 'howl', cuong_hoa: 'howl', ban_gai: 'tail', noc_doc: 'tail', mui_ten: 'aim',
 };
 
 /** What a species' `extra` needs to know about this frame. All amounts run 0..1. */
@@ -131,7 +131,8 @@ export function quadruped(height: number, s: QuadStyle): (rig: Rig, p: MonsterPo
       sink = 0.03 * wind;
       neck = 0.65 * (wind + strike);
       jaw += 0.4 * (wind + strike);
-    } else {
+    } else if (move === 'aim') lunge = -0.02 * strike;
+    else {
       sink = 0.07 * wind;
       neck = -0.1 * wind;
       whip = strike;

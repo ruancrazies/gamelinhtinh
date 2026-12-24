@@ -165,6 +165,8 @@ test('Các loài chưa có mô hình riêng vẫn dựng và cử động đư�
   }
 });
 
+/** Skills with a wind-up of their own worth a picture. */
+const SHOWN = new Set(['to_nhen', 'mui_ten', 'dong_dat', 'gai_dat', 'nem_da', 'ban_gai', 'hoi_tho_lua', 'anh_mat_hoa_da', 'phun_muc', 'voi_nuoc', 'nguyen_rua', 'gam_hieu_trieu']);
 const shots = process.argv.find((a) => a.startsWith('--shots'));
 if (shots) await photograph(shots.split('=')[1] ?? 'qa-monsters');
 console.log(failed ? `\n${failed} bài hỏng` : '\nTất cả đạt');
@@ -196,7 +198,7 @@ async function photograph(dir: string): Promise<void> {
     await page.evaluate('window.monsterViewer.ready');
     for (const id of asked.length ? asked : Object.keys(CREATURES)) {
       const def = MONSTERS.get(id)!;
-      const web = def.skills.find((s) => s === 'to_nhen') ?? '';
+      const web = def.skills.find((s) => SHOWN.has(s)) ?? '';
       await page.evaluate(`window.monsterViewer.show(${JSON.stringify(id)})`);
       const { box: b } = (await page.evaluate(`window.monsterViewer.shoot(0, [0, 0, 0], 10, 0, 0)`)) as { box: number[] };
       const d = 3.1 * Math.max(b[4] - b[1], (b[3] - b[0]) * 0.8, (b[5] - b[2]) * 0.8);

@@ -9,6 +9,11 @@ export type Side = string;
 /** Places a point on the creature's left or right. */
 export type Place = (p: V3) => V3;
 export const SIDES: ReadonlyArray<readonly ['L' | 'R', Place]> = [['L', (p) => p], ['R', mirror]];
+/** Mirrors the angles of a tilted shape along with its place. */
+export const tilt = (m: Place, r: V3): V3 => {
+  const s = m([1, 0, 0])[0];
+  return [r[0], r[1] * s, r[2] * s];
+};
 export const both = (make: (s: 'L' | 'R', m: Place) => Shape[]): Shape[] => SIDES.flatMap(([s, m]) => make(s, m));
 
 /** Left and right bones; a parent ending in `*` means the bone of the same side. */

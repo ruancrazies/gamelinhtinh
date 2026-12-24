@@ -37,10 +37,12 @@ export const poseKobold = biped(1, {
 /** Heavy stone: still as a statue at rest, wings folded; spreads them before every blow. */
 export const poseGargoyle = gargoyle(1.5);
 
+export const poseGargoyleElder = gargoyle(2);
+
 function gargoyle(height: number): ReturnType<typeof biped> {
   const k = height / 1.5;
   return biped(height, {
-    reach: 1.2 * k, duty: 0.55, lift: 0.1 * k, crouch: [0.05 * k, 0.085 * k], lean: [0.1, 0.32], armSwing: 0.35, attack: 'claws', breath: 0, lying: 0.17 * k, forward: true, hideCrouch: 0.3 * k, gaze: 0.12, jawOpen: 0.02,
+    reach: 1.2 * k, duty: 0.55, lift: 0.1 * k, crouch: [0.05 * k, 0.085 * k], lean: [0.1, 0.32], armSwing: 0.35, attack: 'claws', moves: { gai_dat: 'smash' }, breath: 0, lying: 0.17 * k, forward: true, hideCrouch: 0.3 * k, gaze: 0.12, jawOpen: 0.02,
     extra: (rig, f, mood) => {
       const up = 1 - f.fall;
       const open = Math.max(f.wind, 0.75 * f.strike, f.dash, 0.6 * f.recoil) * up;
