@@ -50,6 +50,7 @@ import {
 } from './leveling.ts';
 import { monsterBodyMetrics, type MonsterBodyPlan } from './monsterMetrics.ts';
 import { SpatialGrid } from './spatialGrid.ts';
+import type { StatusKind } from './spells.ts';
 import { starterZoneAt, starterZoneLevelCap } from './starterZones.ts';
 import { caveAt, caveFloorOk, cavePath, caveSight, caveSpawnPoint, isInSafeStructure, isStructureGround } from './structurePlans.ts';
 import { getWalkableSurfaceHeight } from './terrainMath.ts';
@@ -115,6 +116,9 @@ export type MonsterAiState =
   | 'dead';
 
 /** Read-only player snapshot passed into `MonsterSim.step()`. */
+const notices = (m: { readonly x: number; readonly z: number }, p: MonsterPlayerTarget, range: number): boolean =>
+  p.detectMult === undefined || p.detectMult >= 1 || Math.hypot(p.x - m.x, p.z - m.z) < range * p.detectMult;
+
 export interface MonsterPlayerTarget {
   readonly id: string;
   readonly x: number;
@@ -128,6 +132,18 @@ export interface MonsterPlayerTarget {
   readonly height?: number;
   /** True during dodge i-frames / temporary invulnerability (prevents hit landing & DoT). */
   readonly invulnerable?: boolean;
+  /** Fraction of incoming damage removed by shields and buffs. */
+  readonly reduction?: number;
+  /** Factor on the distance at which monsters notice the player (disguises). */
+  readonly detectMult?: number;
+}
+
+/** Spell effects that change how monsters and their shots move (walls, storms). */
+export interface SpellField {
+  /** True when a wall between the two points stops a shot; the wall takes `damage`. */
+  stopsShot(x0: number, z0: number, x1: number, z1: number, y: number, damage: number): boolean;
+  stopsWalk(x0: number, z0: number, x1: number, z1: number, y: number): boolean;
+  shotScale(x: number, z: number): number;
 }
 
 export class MonsterState implements Damageable {
@@ -173,6 +189,8 @@ export class MonsterState implements Damageable {
   buffSpeed = 0;
   buffLeft = 0;
   invulnLeft = 0;
+  /** Spell statuses (s). */
+  readonly status = { wetLeft: 0, slowLeft: 0, slowPower: 0, rootLeft: 0, stunLeft: 0, healCutLeft: 0, healCutPower: 0 };
   revived = false;
   expAwarded = false;
   usedRage = false;
@@ -341,6 +359,9 @@ export class MonsterSim {
     this.spawnConfig = { ...DEFAULT_MONSTER_SPAWN_CONFIG, ...opts.spawnConfig };
   }
 
+  /** Set by `WorldSim`. */
+  field: SpellField | null = null;
+
   private rand = (): number => {
     // mulberry32
     this.rngState = (this.rngState + 0x6d2b79f5) >>> 0;
@@ -408,6 +429,40 @@ export class MonsterSim {
       events.push({ type: 'monsterTelegraphClear', monsterId: m.id });
     }
     return { result, events };
+  }
+
+  /** Giants shrug off stuns and roots and are slowed half as much; big ones are held half as long. */
+  applyStatus(target: string, kind: StatusKind, seconds: number, power: number, events: MonsterSimEvent[]): void {
+    const m = this.byId.get(target);
+    if (!m || !m.alive || m.invulnLeft > 0) return;
+    const s = m.status;
+    if (kind === 'wet') s.wetLeft = Math.max(s.wetLeft, seconds);
+    else if (kind === 'healCut') [s.healCutLeft, s.healCutPower] = [Math.max(s.healCutLeft, seconds), power];
+    else if (kind === 'slow') {
+      const p = m.poise === 2 ? power / 2 : power;
+      s.slowPower = s.slowLeft > 0 ? Math.max(s.slowPower, p) : p;
+      s.slowLeft = Math.max(s.slowLeft, seconds);
+    } else if (m.poise < 2) {
+      const held = m.poise === 1 ? seconds / 2 : seconds;
+      if (kind === 'root') s.rootLeft = Math.max(s.rootLeft, held);
+      else {
+        s.stunLeft = Math.max(s.stunLeft, held);
+        if (m.aiState === 'windup' || m.aiState === 'dash') {
+          this.setState(m, 'flinch', 0.1);
+          events.push({ type: 'monsterTelegraphClear', monsterId: m.id });
+        }
+      }
+    }
+  }
+
+  /** Blows away every shot for which `hit` is true. */
+  clearShots(hit: (x: number, y: number, z: number) => boolean, events: MonsterSimEvent[]): void {
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+      if (!hit(p.x, p.y, p.z)) continue;
+      this.projectiles.splice(i, 1);
+      events.push({ type: 'monsterProjectileRemoved', projectileId: p.id, x: p.x, y: p.y, z: p.z, splash: 0, element: p.skill.element });
+    }
   }
 
   applyDot(
@@ -867,6 +922,17 @@ export class MonsterSim {
       if (Math.abs(m.vx) + Math.abs(m.vz) < 0.05) m.vx = m.vz = 0;
     }
 
+    const st = m.status;
+    st.wetLeft = Math.max(0, st.wetLeft - dt);
+    st.slowLeft = Math.max(0, st.slowLeft - dt);
+    st.rootLeft = Math.max(0, st.rootLeft - dt);
+    st.healCutLeft = Math.max(0, st.healCutLeft - dt);
+    if (st.stunLeft > 0 && m.alive) {
+      st.stunLeft = Math.max(0, st.stunLeft - dt);
+      this.syncY(m);
+      return;
+    }
+
     switch (m.aiState) {
       case 'dead':
         m.deadTime += dt;
@@ -885,7 +951,7 @@ export class MonsterSim {
         this.syncY(m);
         return;
       case 'hidden': {
-        const nearest = this.alivePlayerGrid.nearestWithinRadius(m.x, m.z, m.def.detectRange * 0.6, true, (p) => caveSight(m.x, m.z, p.x, p.z));
+        const nearest = this.alivePlayerGrid.nearestWithinRadius(m.x, m.z, m.def.detectRange * 0.6, true, (p) => notices(m, p, m.def.detectRange * 0.6) && caveSight(m.x, m.z, p.x, p.z));
         if (nearest) {
           m.aggro = true;
           this.provoke(m, nearest.item.id);
@@ -954,7 +1020,7 @@ export class MonsterSim {
   }
 
   private speedOf(m: MonsterState): number {
-    return Math.max(0.5, m.def.speed) * (1 + m.buffSpeed);
+    return Math.max(0.5, m.def.speed) * (1 + m.buffSpeed) * (m.status.slowLeft > 0 ? 1 - m.status.slowPower : 1);
   }
 
   private updateIdle(m: MonsterState, dt: number, _alivePlayers: readonly MonsterPlayerTarget[]): void {
@@ -966,7 +1032,7 @@ export class MonsterSim {
         m.z,
         m.def.detectRange,
         true,
-        (p) => (b !== 'Canh giữ' || Math.hypot(p.x - m.homeX, p.z - m.homeZ) < guardMax) && caveSight(m.x, m.z, p.x, p.z),
+        (p) => notices(m, p, m.def.detectRange) && (b !== 'Canh giữ' || Math.hypot(p.x - m.homeX, p.z - m.homeZ) < guardMax) && caveSight(m.x, m.z, p.x, p.z),
       );
       if (noticed) {
         this.provoke(m, noticed.item.id);
@@ -1137,6 +1203,7 @@ export class MonsterSim {
       base: m.stats.atk * Math.max(0, s.damageMult),
       bonuses: [m.buffDamage],
       targetDef: target.defense,
+      reduction: target.reduction,
     });
   }
 
@@ -1340,7 +1407,7 @@ export class MonsterSim {
         break;
       }
       case 'Hồi máu': {
-        const heal = Math.round(m.vitals.maxHp * parseHealFraction(s.effect));
+        const heal = Math.round(m.vitals.maxHp * parseHealFraction(s.effect) * (m.status.healCutLeft > 0 ? 1 - m.status.healCutPower : 1));
         m.vitals.hp = Math.min(m.vitals.maxHp, m.vitals.hp + heal);
         events.push({ type: 'monsterTextFx', x: m.x, y: m.y + m.height + 0.2, z: m.z, text: `+${heal}`, kind: 'normal' });
         this.setState(m, 'recover', 0.3);
@@ -1444,10 +1511,17 @@ export class MonsterSim {
   ): void {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
-      p.x += p.dx * p.speed * dt;
-      p.y += p.dy * p.speed * dt;
-      p.z += p.dz * p.speed * dt;
+      const move = p.speed * dt * (this.field?.shotScale(p.x, p.z) ?? 1);
+      const [x0, z0] = [p.x, p.z];
+      p.x += p.dx * move;
+      p.y += p.dy * move;
+      p.z += p.dz * move;
       p.left -= dt;
+      if (this.field?.stopsShot(x0, z0, p.x, p.z, p.y, p.rawBase)) {
+        this.projectiles.splice(i, 1);
+        events.push({ type: 'monsterProjectileRemoved', projectileId: p.id, x: p.x, y: p.y, z: p.z, splash: p.splash, element: p.skill.element });
+        continue;
+      }
 
       // Check direct hit against alive players in deterministic ID order (pick nearest)
       const nearPlayers = this.alivePlayerGrid.queryRadius(p.x, p.z, Math.max(2.5, p.splash + 2.5), true);
@@ -1510,7 +1584,7 @@ export class MonsterSim {
   ): void {
     if (!target.alive || target.invulnerable) return;
     const d = Math.hypot(target.x - fromX, target.z - fromZ) || 1;
-    const hit = computeDamage({ base: p.rawBase, bonuses: [p.buffDamage], targetDef: target.defense });
+    const hit = computeDamage({ base: p.rawBase, bonuses: [p.buffDamage], targetDef: target.defense, reduction: target.reduction });
     if (!hit.blocked) {
       const dot = dotOf(p.skill.effect);
       if (dot && p.skill.effectSeconds > 0) {
@@ -1573,6 +1647,7 @@ export class MonsterSim {
 
   private walkToward(m: MonsterState, ux: number, uz: number, speed: number, dt: number, turn = true): void {
     if (turn) this.face(m, ux, uz, dt, 6);
+    if (m.status.rootLeft > 0) return;
     this.moveBy(m, ux * speed * dt, uz * speed * dt);
     m.moveSpeed = speed;
   }
@@ -1580,6 +1655,7 @@ export class MonsterSim {
   private moveBy(m: MonsterState, dx: number, dz: number): void {
     const nx = m.x + dx;
     const nz = m.z + dz;
+    if (this.field?.stopsWalk(m.x, m.z, nx, nz, m.y)) return;
     if (!this.groundOk(m.def, nx, nz)) return; // land monsters stay out of deep water, sea monsters stay in it
     if (getHubMask(nx, nz) > 0.05 && getHubMask(m.x, m.z) <= 0.05) return; // do not walk into Hub City
     if (isInTown(nx, nz) && !isInTown(m.x, m.z)) return; // nor into a town
@@ -1658,6 +1734,7 @@ export class MonsterSim {
       mixNum(m.aimX);
       mixNum(m.aimZ);
       mixNum(m.hitDone ? 1 : 0);
+      for (const v of Object.values(m.status)) mixNum(v);
       const cdKeys = [...m.cooldowns.keys()].sort();
       for (const k of cdKeys) {
         mixStr(k);

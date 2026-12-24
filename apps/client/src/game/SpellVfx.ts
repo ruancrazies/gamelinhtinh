@@ -39,9 +39,10 @@ export interface PuffOptions {
   floor?: number;
 }
 
-const MAX_PUFFS = 900;
+const MAX_PUFFS = 1300;
 const MAX_SPRITES = 96;
 const MAX_MARKS = 24;
+const MAX_RUNES = 10;
 const MAX_ORBS = 16;
 const NO_FLOOR = -1e5;
 
@@ -445,7 +446,7 @@ export class SpellVfx {
   constructor() {
     this.puffBatch = new QuadBatch(MAX_PUFFS + MAX_SPRITES, premultiplied({ vertexShader: PUFF_VERT, fragmentShader: PUFF_FRAG, uniforms: { uNoise: { value: makeNoiseTexture() } } }), 22);
     this.markBatch = new QuadBatch(
-      MAX_MARKS + 4,
+      MAX_MARKS + MAX_RUNES,
       premultiplied({ vertexShader: MARK_VERT, fragmentShader: MARK_FRAG, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }),
       20,
     );
@@ -453,7 +454,7 @@ export class SpellVfx {
     for (let i = 0; i < MAX_PUFFS; i++) this.puffs.push(newPuff());
     for (let i = 0; i < MAX_SPRITES; i++) this.sprites.push(newPuff());
     for (let i = 0; i < MAX_MARKS; i++) this.marks.push(newMark());
-    for (let i = 0; i < 4; i++) this.runes.push(newMark());
+    for (let i = 0; i < MAX_RUNES; i++) this.runes.push(newMark());
     const orbGeo = new THREE.IcosahedronGeometry(1, 9);
     for (let i = 0; i < MAX_ORBS; i++) {
       const orb = new SpellOrb(orbGeo, this.time);

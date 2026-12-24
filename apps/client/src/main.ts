@@ -41,7 +41,7 @@ import { MonsterManager, type Monster } from './game/MonsterManager';
 import { WorldSim, type WorldSimEvent, type WorldStepOptions } from '@shared/worldSim';
 import type { MonsterSimEvent } from '@shared/monsterSim';
 import type { SimEvent } from '@shared/playerSim';
-import type { SpellSimEvent } from '@shared/spellSim';
+import { DOT_HIT_MODES, type SpellSimEvent } from '@shared/spellSim';
 import type { DamageResult } from '@shared/combat';
 import { TownPopulation } from './game/TownPopulation';
 import { DroppedBags, Inventory, InventoryPanel, lootLabel } from './game/Inventory';
@@ -75,6 +75,7 @@ import { pvpModeAt } from '@shared/pvpRules';
 import { isTyping } from './ui/dom';
 import { LoginPanel, type EntryChoice } from './ui/LoginPanel';
 import { OnlineHud } from './ui/OnlineHud';
+import { loadSavedLoadout, SpellBookPanel } from './ui/SpellBookPanel';
 import { OnlineItemsPanel } from './ui/OnlineItemsPanel';
 import { SHOT_BOOKMARKS, getShotBookmark, resolveShotPose, resolveShotXZ, type ShotBookmark } from './qa/shotBookmarks';
 import { getGpuInfo, measureFramePerformance } from './qa/perfProbe';
@@ -423,7 +424,7 @@ function dispatchWorldEvents(worldEvents: readonly WorldSimEvent[], now: number)
       spellEvs.push(we.event);
       if (we.damageResult) spellResults.set(we.event, we.damageResult);
       if (we.event.type === 'spellHit' && !we.event.blocked && (we.damageResult?.damage ?? 0) > 0) {
-        monsters.flashMonster(we.event.targetId, we.event.mode === 'burn' || we.event.mode === 'stream_tick' ? 0.5 : 1);
+        monsters.flashMonster(we.event.targetId, DOT_HIT_MODES.has(we.event.mode) ? 0.5 : 1);
       }
     }
   }
@@ -591,7 +592,10 @@ function setCameraMode(mode: CameraMode): void {
   if (mode !== 'play') castBarWrap.style.display = 'none';
   shotWrap.style.display = mode === 'play' ? 'none' : 'inline-flex';
   animPreview.style.display = mode === 'play' ? 'none' : 'inline-block';
-  if (mode !== 'play') player.releaseAllSpells();
+  if (mode !== 'play') {
+    player.releaseAllSpells();
+    spellBook.toggle(false);
+  }
 
   if (mode === 'play') {
     controls.enabled = false;
@@ -757,6 +761,14 @@ renderer.domElement.addEventListener(
 );
 
 const activeSpellKeys = getSpellKeys(SPELL_BAR_CONFIG.slotCount);
+const spellBook = new SpellBookPanel(appEl, playerSim, activeSpellKeys, (spells) => {
+  if (onlineSession) onlineSession.act({ kind: 'setLoadout', spells });
+  else playerSim.caster.setLoadout(spells);
+});
+if (!isOnlineMode) {
+  const saved = loadSavedLoadout();
+  if (saved) playerSim.caster.setLoadout(saved);
+}
 const activeSpellKeyLabels = activeSpellKeys.map((code) => code.replace('Key', '')).join(' ');
 
 // Quick bookmark switcher (1-9), Tab (Orbit <-> Fly), F1 (ToD), F2 (Wireframe), F3 (HUD), F4 (PNG)
@@ -782,6 +794,12 @@ window.addEventListener('keydown', (e) => {
   }
   if (camMode === 'play') {
     if (e.code === 'Space') e.preventDefault();
+    if (e.code === 'KeyB' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      spellBook.toggle();
+      if (spellBook.isOpen && document.pointerLockElement) document.exitPointerLock();
+      return;
+    }
     if (e.code === 'KeyJ' && !e.repeat) player.pressAttack();
     if (e.code === 'KeyK' && !e.repeat) player.pressDodge(keysDown);
     const spellSlot = activeSpellKeys.indexOf(e.code);
@@ -1284,7 +1302,7 @@ async function jumpToShot(
       monsters.spawnQaMonster(defId, x, z, yaw, hpOverride),
     clearMonsters: () => monsters.clear(),
     /** Advances one deterministic combat + camera + feel + fx + render frame (for QA shots & benchmarks). */
-    stepCombatFrame: (dtSec = 1 / 60) => {
+    stepCombatFrame: (dtSec = 1 / 60, draw = true) => {
       const now = clock.elapsedTime + dtSec;
       const isNight = sky.nightFactor > 0.5;
       player.spells.lightScale = 0.3 + 0.7 * sky.nightFactor;
@@ -1301,6 +1319,7 @@ async function jumpToShot(
       updateCamera(dtSec);
       combatFeel.update(dtSec, camera, camMode === 'play' && !qaFreeze && !transition.active);
       combatFx.update(dtSec * combatFeel.fxTimeScale, camera);
+      if (!draw) return;
       sunCascade.update();
       post.render();
     },
@@ -1945,6 +1964,8 @@ function startOnline(serverUrl: string, choice: EntryChoice): void {
     onFirstSelfSnapshot: (snap) => {
       const s = snap.selfState;
       if (!s) return;
+      const loadout = loadSavedLoadout();
+      if (loadout && loadout.join() !== s.caster.loadout.join()) onlineSession?.act({ kind: 'setLoadout', spells: loadout });
       loadAreaAroundPlayer(s.x, s.z, () => {
         player.showFromSim();
         setCameraMode('play');
@@ -2170,9 +2191,12 @@ function animate(): void {
     const caster = player.caster;
     mpBar.fill.style.width = `${(caster.mana / caster.maxMana) * 100}%`;
     mpBar.label.textContent = `Ma năng ${Math.floor(caster.mana)} / ${caster.maxMana}`;
+    spellBook.refresh();
     slotEls.forEach((el, i) => {
       const sp = caster.slots[i];
-      const label = sp ? (getSpellPresentation(sp.id)?.name ?? sp.id) : '—';
+      const { form, effects } = player.sim;
+      const formLeft = sp?.shift?.kind === form ? ` ${Math.ceil(effects.formLeft)}s${form === 'scout' ? ' (bấm để hủy)' : ''}` : '';
+      const label = sp ? (getSpellPresentation(sp.id)?.name ?? sp.id) + formLeft : '—';
       if (el.name.textContent !== label) el.name.textContent = label;
       el.cd.style.height = `${caster.cooldownFraction(i) * 100}%`;
       const active = caster.castingSlot === i;
@@ -2194,7 +2218,7 @@ function animate(): void {
     }
     const locked = document.pointerLockElement === renderer.domElement;
     playHint.textContent = locked
-      ? `WASD: Di chuyển | Shift: Chạy | Space: Nhảy | Chuột trái / J: Đánh (3 đòn) | Chuột phải / K: Né | ${activeSpellKeyLabels}: Chiêu (giữ R phun, giữ T thắp lửa, giữ F niệm rồi thả) | Lăn chuột: Zoom | I: Túi đồ${onlineSession ? ' | X: Tương tác | Enter: Trò chuyện' : ''} | H: Debug | P: Thoát | Esc: Nhả chuột`
+      ? `WASD: Di chuyển | Shift: Chạy | Space: Nhảy | Chuột trái / J: Đánh (3 đòn) | Chuột phải / K: Né | ${activeSpellKeyLabels}: Phép | B: Sách phép | Lăn chuột: Zoom | I: Túi đồ${onlineSession ? ' | X: Tương tác | Enter: Trò chuyện' : ''} | H: Debug | P: Thoát | Esc: Nhả chuột`
       : 'Click vào màn hình để khóa chuột và điều khiển camera | P: Thoát chế độ chơi';
   }
   hudStats.textContent =

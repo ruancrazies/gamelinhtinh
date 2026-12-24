@@ -2,8 +2,8 @@
  * Spell system (GDD Ch.1 "Cấu trúc một chiêu thức" + Ch.4 "Niệm chú", "Ô chiêu") — pure TypeScript,
  * no 'three' / DOM, so a future authoritative server can resolve casts with the exact same code.
  *
- * Scope of this file: TIER 1 spells (Hỏa + chiêu chung). Every number is a tunable prototype
- * value (tạm) and is meant to be adjusted while playtesting.
+ * This file holds the rule types, the five prototype spells and the cast state machine; the other spells of the
+ * workbook sheet are in `spellCatalog.ts`. Every number is tunable (tạm).
  *
  * Tier-1 groups (see GDD discussion):
  *   projectile    — bắn tia / quả cầu năng lượng       (instant, cheap, fast cooldown)
@@ -14,9 +14,15 @@ import type { CombatTarget, DamageOutput, HitReaction } from './combat.ts';
 import { computeDamage, DEFAULT_BODY_HEIGHT } from './combat.ts';
 import type { ElementType } from './types.ts';
 import { GAME_DATA } from './gameData.ts';
+import { CATALOG_SPELL_RULES } from './spellCatalog.ts';
+import { CATALOG_SPELL_TEXTS } from './spellTexts.ts';
 
-export type SpellForm = 'orb' | 'bolt' | 'stream' | 'utility';
-export type SpellActivation = 'instant' | 'hold' | 'cast';
+export type SpellForm = 'orb' | 'bolt' | 'stream' | 'utility' | 'area' | 'support' | 'move' | 'summon' | 'shift';
+/** `reactive` spells sit in a slot and go off by themselves (see `SpellRule.trigger`). */
+export type SpellActivation = 'instant' | 'hold' | 'cast' | 'reactive';
+export type SpellTrigger = 'lethal' | 'melee' | 'finisher';
+/** Monster weakness lists know the Vietnamese names of the two schools that are not one of the five elements. */
+export type SpellElement = ElementType | 'pure' | 'Tử Linh' | 'Không gian';
 export type SpellGroup = 'projectile' | 'basic_control' | 'small_scale' | 'area';
 
 /** GDD Ch.1 "Bậc ma pháp": spell power scale 1..10 (separate from monster Cấp Bậc tiers). */
@@ -48,6 +54,157 @@ export interface ProjectileDef {
   splashRadius: number;
   /** Damage multiplier applied to splash victims (direct target takes 1.0). */
   splashMult: number;
+  /** Projectiles per cast, fanned out by `spread` radians between neighbours. */
+  count?: number;
+  spread?: number;
+  /** Passes through targets, hitting each of them once. */
+  pierce?: boolean;
+  /** Pierces, flies back to the caster and hits again; pressing the slot again blows it up early. */
+  returns?: { radius: number; mult: number; stun: number };
+}
+
+export type StatusKind = 'wet' | 'slow' | 'root' | 'stun' | 'healCut';
+
+export interface StatusDef {
+  kind: StatusKind;
+  seconds: number;
+  /** Fraction taken away (slow, healCut). */
+  power?: number;
+  /** Duration instead of `seconds` when the target is already wet. */
+  wetSeconds?: number;
+}
+
+export interface AreaPhase {
+  /** Seconds after the area appears (after it is triggered, for a trap). */
+  at: number;
+  count?: number;
+  every?: number;
+  /** Share of the spell's damage dealt by each pulse. */
+  mult: number;
+  radius?: number;
+  /** Pulses without a reaction are damage ticks: they neither stagger nor push. */
+  reaction?: HitReaction;
+  knockback?: number;
+  /** Shown as a separate explosion. */
+  burst?: boolean;
+  /** Push towards the centre instead of away from it. */
+  pull?: boolean;
+  /** Defaults to the spell's own for pulses with a reaction, none for ticks. */
+  statuses?: readonly StatusDef[];
+  burn?: BurnDef;
+  /** Gives the spell's `support` to allies inside; `noHeal` leaves out healing and cleansing. */
+  support?: boolean;
+  noHeal?: boolean;
+}
+
+export interface AreaDef {
+  /** `line` is a front that runs forward from the caster and hits each target once. */
+  shape: 'circle' | 'cone' | 'line';
+  at: 'aim' | 'self';
+  range: number;
+  /** Centre pushed forward from the caster (m), for `self`. */
+  offset?: number;
+  /** Circle / cone reach, or half the width of a line. */
+  radius: number;
+  arc?: number;
+  length?: number;
+  speed?: number;
+  phases: readonly AreaPhase[];
+  /** Moves forward at this speed (m/s). */
+  drift?: number;
+  /** Before each pulse, jumps to the nearest enemy within this many metres. */
+  track?: number;
+  /** Each target is hit by at most one pulse. */
+  once?: boolean;
+  /** Extra damage for targets in the middle. */
+  centerBonus?: number;
+  /** Waits (at most `life` seconds) until an enemy steps within `radius`. */
+  trap?: { radius: number; life: number };
+  /** Stuns whoever stays inside for `after` seconds. */
+  dwellStun?: { after: number; seconds: number };
+  /** Stuns whoever leaves the area (s). */
+  edgeStun?: number;
+  /** Leaves a wall across the aim direction; `hp` scales with the tier. */
+  wall?: { width: number; height: number; hp: number; seconds: number };
+  /** Speed factor of monster projectiles inside. */
+  shotSlow?: number;
+  friendly?: boolean;
+}
+
+/** `[base, per tier]`. */
+export type TierScale = readonly [number, number];
+
+/** What a spell gives to its caster or to allies. */
+export interface SupportDef {
+  /** `ally`: the hurt ally looked at, else the caster. */
+  target: 'self' | 'ally';
+  range?: number;
+  seconds: number;
+  /** Fraction of ATK healed / absorbed (scaled by tier), or flat HP absorbed per tier. */
+  healAtk?: number;
+  shieldAtk?: number;
+  shieldFlat?: number;
+  /** Fraction of max HP healed. */
+  healMax?: number;
+  /** `tier`: removes tier − 1 harmful effects. */
+  cleanse?: 'all' | 'tier' | 'burn' | 'slow';
+  haste?: TierScale;
+  /** `haste` also raises jumps. */
+  jump?: boolean;
+  def?: TierScale;
+  atk?: TierScale;
+  attackSpeed?: TierScale;
+  /** Fraction of incoming damage removed. */
+  damageCut?: number;
+  /** Extra Hỏa damage. */
+  fire?: number;
+  invuln?: number;
+  /** Blocks every hit and heals 2% of max HP for each. */
+  ward?: boolean;
+  /** No flinch and no push. */
+  steady?: boolean;
+  ccImmune?: boolean;
+  slowImmune?: boolean;
+  ccResist?: number;
+  /** Cannot move. */
+  stone?: boolean;
+  /** Extra magic damage of basic attacks, as a fraction of ATK. */
+  weapon?: { mult: number; kind: 'single' | 'chain' | 'burst'; perTier?: boolean };
+}
+
+export interface MoveDef {
+  kind: 'dash' | 'blink' | 'anchor';
+  distance: number;
+  speed: number;
+  /** How long an anchor waits before pulling the caster back. */
+  seconds?: number;
+}
+
+/** Turns the caster into something else for a while. */
+export interface ShiftDef {
+  kind: 'scout' | 'disguise' | 'giant';
+  seconds: TierScale;
+  /** Extra walking speed. */
+  haste?: TierScale;
+  /** Extra max HP; current HP keeps its share of the bar. */
+  maxHp?: TierScale;
+  /** Factor on how far monsters notice the caster. */
+  detect?: number;
+  /** What basic attacks become. `mult` is a share of ATK per tier. */
+  melee?: { mult: number; reach: number; arc: number; knockback: number };
+}
+
+export interface SummonDef {
+  count: TierScale;
+  /** How many of them shoot from afar. */
+  archers?: number;
+  seconds: number;
+  speed: number;
+  interval: number;
+  reach: number;
+  splash: number;
+  height: number;
+  randomElement?: boolean;
 }
 
 export interface StreamDef {
@@ -59,6 +216,10 @@ export interface StreamDef {
   tickInterval: number;
   /** Every `pulseInterval` seconds the stream also applies the hit reaction + knockback. */
   pulseInterval: number;
+  /** Only the nearest target is hit. */
+  single?: boolean;
+  /** Narrow beam: follows the locked target like a projectile would. */
+  aimed?: boolean;
 }
 
 export interface BurnDef {
@@ -83,7 +244,7 @@ export interface SpellRule {
    */
   scalesByTier?: boolean;
   /** `pure` = năng lượng thuần, không thuộc hệ nào. */
-  element: ElementType | 'pure';
+  element: SpellElement;
   group: SpellGroup;
   form: SpellForm;
   activation: SpellActivation;
@@ -109,6 +270,31 @@ export interface SpellRule {
   projectile?: ProjectileDef;
   stream?: StreamDef;
   burn?: BurnDef;
+  bleed?: BurnDef;
+  statuses?: readonly StatusDef[];
+  area?: AreaDef;
+  support?: SupportDef;
+  move?: MoveDef;
+  summon?: SummonDef;
+  shift?: ShiftDef;
+  /** When a `reactive` spell goes off. */
+  trigger?: SpellTrigger;
+  /** Pressing the slot during the cooldown emits `recast`. */
+  recast?: boolean;
+  /** Longest hold (s). */
+  maxHold?: number;
+  /** Fraction of the damage dealt that heals the caster. */
+  lifesteal?: number;
+  /** Removes monster projectiles in the cone in front of the caster. */
+  clearsShots?: boolean;
+  /** Fraction of the target's DEF ignored. */
+  defPierce?: number;
+  /** Extra damage as a fraction of the target's max HP (at most 10× ATK). */
+  maxHpDamage?: number;
+  /** Sets off what is left of the target's burn. */
+  detonateBurn?: { mult: number; radius: number };
+  /** Added to the tier before damage scaling. */
+  damageTierOffset?: number;
 }
 
 /** Client-only presentation metadata for a spell (name, FX colour, UI description). */
@@ -242,6 +428,8 @@ export const SPELL_RULES: Readonly<Record<string, SpellRule>> = {
     projectile: { speed: 22, range: 30, radius: 0.55, splashRadius: 4.5, splashMult: 0.8 },
     burn: { dps: 4, seconds: 4 },
   },
+
+  ...CATALOG_SPELL_RULES,
 };
 
 /** Client-only spell presentation metadata (names, FX colours, descriptions), decoupled from `SPELL_RULES`. */
@@ -276,6 +464,8 @@ export const SPELL_PRESENTATION: Readonly<Record<string, SpellPresentation>> = {
     color: 0xff4e1a,
     description: 'Niệm chú gọi thiên thạch lửa nổ bán kính 4,5 m, đẩy lùi mạnh và gây Bỏng.',
   },
+
+  ...CATALOG_SPELL_TEXTS,
 };
 
 /** Looks up client presentation metadata for a spell ID. */
@@ -321,6 +511,18 @@ export function createLoadout(
   return Array.from({ length: slotCount }, (_, i) => ids[i] ?? null);
 }
 
+/** Checks an untrusted loadout: known spells, none twice, at most `slotCount` slots. Null when it is not valid. */
+export function parseLoadout(raw: unknown, slotCount: SpellSlotCount = SPELL_BAR_CONFIG.slotCount): (string | null)[] | null {
+  if (!Array.isArray(raw) || raw.length > slotCount) return null;
+  const seen = new Set<string>();
+  for (const id of raw) {
+    if (id === null) continue;
+    if (typeof id !== 'string' || !Object.hasOwn(SPELL_RULES, id) || seen.has(id)) return null;
+    seen.add(id);
+  }
+  return createLoadout(raw as (string | null)[], slotCount);
+}
+
 /** Default active loadout derived from `SPELL_BAR_CONFIG`. */
 export const DEFAULT_LOADOUT: readonly (string | null)[] = createLoadout();
 
@@ -352,11 +554,11 @@ export function spellScalesByTier(spell: Pick<SpellRule, 'tierMin' | 'tierMax' |
 
 /** Effective damage multiplier (fraction of ATK) of `spell` at `tier` (defaults to `spell.tierMin`). */
 export function spellDamageMultAtTier(
-  spell: Pick<SpellRule, 'tierMin' | 'tierMax' | 'scalesByTier' | 'damageMult'>,
+  spell: Pick<SpellRule, 'tierMin' | 'tierMax' | 'scalesByTier' | 'damageMult' | 'damageTierOffset'>,
   tier?: number,
 ): number {
   const t = clampSpellTier(tier ?? spell.tierMin, spell);
-  return spellScalesByTier(spell) ? spell.damageMult * spellTierDamageMult(t) : spell.damageMult;
+  return spellScalesByTier(spell) ? spell.damageMult * (spellTierDamageMult(t) + (spell.damageTierOffset ?? 0)) : spell.damageMult;
 }
 
 /** Effective mana cost of `spell` when fired at `tier` (defaults to `spell.tierMin`). */
@@ -447,7 +649,7 @@ export function spellDamageAtAttack(spell: SpellRule, attack: number, targetDef 
 /** GDD Ch.1 "Hồi ma năng theo bối cảnh": 'world' regenerates over time; 'pvp' disables passive regen. */
 export type ManaContext = 'world' | 'pvp';
 
-export type CastFailReason = 'empty' | 'cooldown' | 'no_mana' | 'busy';
+export type CastFailReason = 'empty' | 'cooldown' | 'no_mana' | 'busy' | 'reactive';
 
 export type CastCancelReason = 'released_early' | 'interrupted' | 'no_mana';
 
@@ -459,6 +661,7 @@ export type CastEvent =
   | { type: 'holdStart'; slot: number; spell: SpellRule; tier: SpellTier }
   | { type: 'holdTick'; slot: number; spell: SpellRule; tier: SpellTier }
   | { type: 'holdEnd'; slot: number; spell: SpellRule; tier: SpellTier; reason: 'released' | 'no_mana' | 'interrupted' }
+  | { type: 'recast'; slot: number; spell: SpellRule; tier: SpellTier }
   | { type: 'fail'; slot: number; spell: SpellRule | null; reason: CastFailReason };
 
 export interface SpellCasterStateSnapshot {
@@ -469,6 +672,9 @@ export interface SpellCasterStateSnapshot {
   readonly held: number;
   readonly heldTier: SpellTier;
   readonly tickAcc: number;
+  readonly heldTime: number;
+  /** Equipped spell IDs, so a loadout change on the server reaches the predicting client. */
+  readonly loadout: readonly (string | null)[];
   readonly castSlot: number;
   readonly castTier: SpellTier;
   readonly castElapsed: number;
@@ -496,6 +702,9 @@ export class SpellCaster {
   private castDurationVal = 0;
   private castReadyEmitted = false;
   private tickAcc = 0;
+  private heldTime = 0;
+  /** Cooldowns of spells taken out of the bar: swapping must not reset them. */
+  private readonly benched = new Map<string, number>();
   private events: CastEvent[] = [];
 
   constructor(
@@ -510,6 +719,35 @@ export class SpellCaster {
     this.cooldowns = this.slots.map(() => 0);
     this.setCooldownReduction(cooldownReduction);
     this.manaContext = context;
+  }
+
+  /** Replaces the equipped spells. Cooldowns follow each spell, also while it is not equipped. */
+  setLoadout(ids: readonly (string | null)[]): void {
+    this.interrupt();
+    this.slots.forEach((s, i) => s && this.cooldowns[i] > 0 && this.benched.set(s.id, this.cooldowns[i]));
+    for (let i = 0; i < this.slots.length; i++) {
+      const id = ids[i] ?? null;
+      this.slots[i] = id ? SPELL_RULES[id] ?? null : null;
+      this.cooldowns[i] = id ? this.benched.get(id) ?? 0 : 0;
+      if (id) this.benched.delete(id);
+    }
+  }
+
+  /** Sets off an equipped reactive spell. Its `cast` event comes out of the next `update`. */
+  trigger(kind: SpellTrigger): SpellRule | null {
+    const slot = this.slots.findIndex((s, i) => s?.trigger === kind && this.cooldowns[i] <= 0 && this.mana >= spellManaCostAtTier(s));
+    if (slot < 0) return null;
+    this.fire(slot, this.slots[slot]!, this.slots[slot]!.tierMin);
+    return this.slots[slot];
+  }
+
+  private fire(slot: number, spell: SpellRule, tier: SpellTier): void {
+    // GDD: mana is only spent once the spell is actually fired.
+    const cost = spellManaCostAtTier(spell, tier);
+    this.mana -= cost;
+    if (cost > 0) this.manaDelay = MANA.regenDelay;
+    this.cooldowns[slot] = this.effectiveCooldown(spell);
+    this.events.push({ type: 'cast', slot, spell, tier });
   }
 
   /** Active mana-regeneration context ('world' = passive regen; 'pvp' = no passive regen). */
@@ -605,6 +843,7 @@ export class SpellCaster {
   check(slot: number, tier?: number): 'ok' | CastFailReason {
     const spell = this.slots[slot];
     if (!spell) return 'empty';
+    if (spell.activation === 'reactive') return 'reactive';
     if (this.held >= 0 || this.castSlot >= 0) return 'busy';
     if (this.cooldowns[slot] > 0) return 'cooldown';
     if ((spell.activation === 'instant' || spell.activation === 'cast') && this.mana < spellManaCostAtTier(spell, tier)) {
@@ -617,6 +856,10 @@ export class SpellCaster {
   press(slot: number, tier?: number): void {
     const spell = this.slots[slot] ?? null;
     const status = this.check(slot, tier);
+    if (status === 'cooldown' && spell?.recast) {
+      this.events.push({ type: 'recast', slot, spell, tier: clampSpellTier(tier ?? spell.tierMin, spell) });
+      return;
+    }
     if (status !== 'ok') {
       this.events.push({ type: 'fail', slot, spell, reason: status });
       return;
@@ -624,12 +867,7 @@ export class SpellCaster {
     const s = spell as SpellRule;
     const resolvedTier = clampSpellTier(tier ?? s.tierMin, s);
     if (s.activation === 'instant') {
-      // GDD: mana is only spent once the spell is actually fired.
-      const cost = spellManaCostAtTier(s, resolvedTier);
-      this.mana -= cost;
-      if (cost > 0) this.manaDelay = MANA.regenDelay;
-      this.cooldowns[slot] = this.effectiveCooldown(s);
-      this.events.push({ type: 'cast', slot, spell: s, tier: resolvedTier });
+      this.fire(slot, s, resolvedTier);
     } else if (s.activation === 'cast') {
       // GDD: hold to chant, release after castTime to fire; mana is NOT spent until fired.
       const duration = this.effectiveCastTime(s, resolvedTier);
@@ -646,6 +884,7 @@ export class SpellCaster {
       this.held = slot;
       this.heldTier = resolvedTier;
       this.tickAcc = 0;
+      this.heldTime = 0;
       this.events.push({ type: 'holdStart', slot, spell: s, tier: resolvedTier });
     }
   }
@@ -670,10 +909,7 @@ export class SpellCaster {
         this.events.push({ type: 'castCancel', slot, spell, tier, reason: 'no_mana' });
         return;
       }
-      this.mana -= cost;
-      if (cost > 0) this.manaDelay = MANA.regenDelay;
-      this.cooldowns[slot] = this.effectiveCooldown(spell);
-      this.events.push({ type: 'cast', slot, spell, tier });
+      this.fire(slot, spell, tier);
     }
   }
 
@@ -700,6 +936,7 @@ export class SpellCaster {
     this.mana = this.maxMana;
     this.manaDelay = 0;
     this.cooldowns.fill(0);
+    this.benched.clear();
   }
 
   setMaxMana(maxMana: number, refill = false): void {
@@ -717,6 +954,8 @@ export class SpellCaster {
       held: this.held,
       heldTier: this.heldTier,
       tickAcc: this.tickAcc,
+      heldTime: this.heldTime,
+      loadout: this.slots.map((s) => s?.id ?? null),
       castSlot: this.castSlot,
       castTier: this.castTierVal,
       castElapsed: this.castElapsed,
@@ -728,6 +967,10 @@ export class SpellCaster {
 
   /** Restores full internal state from an authoritative snapshot (clears unconsumed event queue). */
   restoreState(s: SpellCasterStateSnapshot): void {
+    s.loadout.forEach((id, i) => {
+      if (i < this.slots.length && (this.slots[i]?.id ?? null) !== id) this.slots[i] = id ? SPELL_RULES[id] ?? null : null;
+    });
+    this.heldTime = Number.isFinite(s.heldTime) ? Math.max(0, s.heldTime) : 0;
     this.maxMana = Math.max(1, Number.isFinite(s.maxMana) ? s.maxMana : MANA.max);
     this.mana = Number.isFinite(s.mana) ? Math.max(0, Math.min(this.maxMana, s.mana)) : 0;
     this.manaDelay = Number.isFinite(s.manaDelay) ? Math.max(0, s.manaDelay) : 0;
@@ -763,6 +1006,11 @@ export class SpellCaster {
       if (this.cooldowns[i] > 0) this.cooldowns[i] = Math.max(0, this.cooldowns[i] - safeDt);
     }
 
+    for (const [id, left] of this.benched) {
+      if (left > safeDt) this.benched.set(id, left - safeDt);
+      else this.benched.delete(id);
+    }
+
     if (this.castSlot >= 0) {
       this.castElapsed += safeDt;
       if (!this.castReadyEmitted && this.castElapsed >= this.castDurationVal) {
@@ -789,6 +1037,8 @@ export class SpellCaster {
       if (this.mana <= 0.0001) {
         this.mana = 0;
         this.endHold('no_mana');
+      } else if (heldSpell.maxHold && (this.heldTime += safeDt) >= heldSpell.maxHold) {
+        this.endHold('released');
       }
     } else if (heldSpell) {
       // Free hold (e.g. Đốm Lửa): no ticks, no drain.

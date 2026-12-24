@@ -13,6 +13,7 @@
  * uv / sv are unsigned / zigzag varints. Quantised fields travel as integer differences.
  */
 import type { MonsterAiState } from './monsterSim.ts';
+import { createPlayerEffects, restoreEffects } from './playerEffects.ts';
 import type { PlayerSimStateSnapshot, SimAction } from './playerSim.ts';
 import type { SpellCasterStateSnapshot } from './spells.ts';
 import {
@@ -66,6 +67,8 @@ export const PLAYER_SCHEMA: EntitySchema = {
     ['attackIdx', 'int'],
     ['castingSlot', 'int'],
     ['castProgress', 'cm'],
+    ['form', 'int'],
+    ['formLook', 'int'],
   ],
 };
 
@@ -290,12 +293,12 @@ const SELF_FIELDS = Object.keys({
   spawned: 1, x: 1, y: 1, z: 1, yaw: 1, camYaw: 1, camPitch: 1, vy: 1, grounded: 1, ridingLandmarkId: 1, airVx: 1, airVz: 1,
   platformVx: 1, platformVy: 1, platformVz: 1, walkPhase: 1, walkAmount: 1, recoveryTime: 1, castAnim: 1, hp: 1, maxHp: 1,
   stamina: 1, staminaDelay: 1, sinceHit: 1, stagger: 1, staggerDuration: 1, invuln: 1, dodgeTime: 1, dodgeDirX: 1, dodgeDirZ: 1,
-  dodgeBack: 1, kx: 1, kz: 1, dead: 1, deathTimer: 1, attackIdx: 1, attackTime: 1, hitResolved: 1, comboTimer: 1, nextIdx: 1,
+  dodgeBack: 1, kx: 1, kz: 1, dead: 1, deathTimer: 1, effects: 1, attackIdx: 1, attackTime: 1, hitResolved: 1, comboTimer: 1, nextIdx: 1,
   queued: 1, attackPressed: 1, lastMoving: 1, lastSprinting: 1, level: 1, exp: 1,
 } satisfies Record<SelfField, 1>) as SelfField[];
 
 const CASTER_FIELDS = Object.keys({
-  mana: 1, maxMana: 1, manaDelay: 1, cooldowns: 1, held: 1, heldTier: 1, tickAcc: 1, castSlot: 1, castTier: 1, castElapsed: 1,
+  mana: 1, maxMana: 1, manaDelay: 1, cooldowns: 1, held: 1, heldTier: 1, tickAcc: 1, heldTime: 1, loadout: 1, castSlot: 1, castTier: 1, castElapsed: 1,
   castDuration: 1, castReadyEmitted: 1, context: 1,
 } satisfies Record<CasterField, 1>) as CasterField[];
 
@@ -312,6 +315,7 @@ function unflattenSelf(values: readonly unknown[]): PlayerSimStateSnapshot {
   const caster: Record<string, unknown> = {};
   CASTER_FIELDS.forEach((k, i) => (caster[k] = values[SELF_FIELDS.length + i]));
   caster.cooldowns = [...(caster.cooldowns as number[])];
+  caster.loadout = [...(caster.loadout as (string | null)[])];
   out.caster = caster;
   return out as unknown as PlayerSimStateSnapshot;
 }
@@ -359,6 +363,8 @@ function deriveSelfAction(s: PlayerSimStateSnapshot): SimAction {
 
 function deriveSelfSnapshot(id: string, name: string, s: PlayerSimStateSnapshot): PlayerSnapshot {
   const c = s.caster;
+  const effects = createPlayerEffects();
+  restoreEffects(effects, s.effects);
   return {
     id,
     name,
@@ -374,6 +380,8 @@ function deriveSelfSnapshot(id: string, name: string, s: PlayerSimStateSnapshot)
     attackIdx: s.attackIdx,
     castingSlot: c.castSlot >= 0 ? c.castSlot : c.held,
     castProgress: c.castSlot < 0 ? 0 : c.castDuration <= 0 ? 1 : Math.min(1, c.castElapsed / c.castDuration),
+    form: effects.formKind,
+    formLook: effects.formLook,
   };
 }
 
