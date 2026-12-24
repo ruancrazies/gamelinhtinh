@@ -41,6 +41,8 @@ const SOURCES: Readonly<Record<string, () => Promise<CreatureSource>>> = {
   cockatrice: async () => (await import('./creatures/cockatrice.ts')).cockatrice,
   giant_squid: async () => (await import('./creatures/giantSquid.ts')).giantSquid,
   basilisk: async () => (await import('./creatures/basilisk.ts')).basilisk,
+  tiamat: async () => (await import('./creatures/tiamat.ts')).tiamat,
+  mengzhang: async () => (await import('./creatures/mengzhang.ts')).mengzhang,
 };
 
 await MeshoptSimplifier.ready;

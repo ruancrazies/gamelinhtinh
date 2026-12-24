@@ -1,8 +1,8 @@
-/** Thần dê: wiry man on goat legs, ram horns, leather vest, pan flute in his right hand. */
+/** Thần dê: grey-skinned man on goat legs, dark ram horns, blue sash edged with gold, pan flute in his right hand, a rune-stone maul on his back. */
 import type { CreatureSource } from '../lib/creature/bake.ts';
 import { faceEyes, faceShapes, faceTint, sweep } from '../lib/creature/face.ts';
-import { armShapes, bipedBones, both, chain, eyeSwatch, furTexel, hand, headPoint, leatherTexel, legShapes, loft, SIDES, skinTexel, skirt, tufts, woodTexel, type Biped, type HeadFrame, tilt } from '../lib/creature/kit.ts';
-import { add, box, capsule, ellipsoid, fbm, fieldOf, mirror, mix3, mul, norm, rng, sculpt, smooth, spike, tube, type Chart, type Shape, type V3 } from '../lib/creature/sculpt.ts';
+import { armShapes, bipedBones, both, chain, clothTexel, eyeSwatch, furTexel, hand, headPoint, leatherTexel, legShapes, loft, rock, SIDES, skinTexel, skirt, tufts, woodTexel, type Biped, type HeadFrame, tilt } from '../lib/creature/kit.ts';
+import { add, box, capsule, ellipsoid, fbm, fieldOf, mirror, mix3, mul, norm, rng, sculpt, smooth, spike, tube, ball, type Chart, type Shape, type V3 } from '../lib/creature/sculpt.ts';
 
 const b: Biped = {
   hips: [0, 0.85, 0], spine: [0, 0.94, 0], chest: [0, 1.06, 0], neck: [0, 1.245, 0.005], head: [0, 1.315, 0.02], jaw: [0, 1.36, 0.03],
@@ -48,10 +48,10 @@ const vest: Shape[] = [
 const crumple = (x: number, y: number, z: number): number => (fbm(x * 15, y * 7, z * 15, 3) - 0.5) * 0.018;
 const [field, headField] = [fieldOf(body), fieldOf(head)];
 const charts: Chart[] = [
-  ...sculpt(body, { piece: 'body', cell: 0.0135, tris: 1600, soft: 0.03 }),
+  ...sculpt(body, { piece: 'body', cell: 0.0135, tris: 1390, soft: 0.03 }),
   ...sculpt(head, { piece: 'face', cell: 0.0072, tris: 760, soft: 0.02, density: 1.6 }),
   ...sculpt(jaw, { piece: 'face', cell: 0.0085, tris: 190, soft: 0.02, density: 1.3 }),
-  ...sculpt(vest, { piece: 'vest', cell: 0.0135, tris: 480, soft: 0.04, bump: crumple }),
+  ...sculpt(vest, { piece: 'vest', cell: 0.0135, tris: 410, soft: 0.04, bump: crumple }),
   ...faceEyes(H),
 ];
 const grip = mirror(add(b.wrist, [-0.022, -0.105, 0.04]));
@@ -65,6 +65,7 @@ for (let i = 0; i < 9; i++) {
 for (const d of [-0.012, 0.045]) charts.push(loft('leather', [-3.6, 5.6].map((i) => ({ at: add(add(grip, mul(row, i * 0.0215)), mul(down, d)), w: 0.0085, h: 0.0145, skin: R })), down, { density: 0.8 }));
 
 const rnd = rng(9);
+const W0 = [['hips', 0.6], ['spine', 0.4]] as const;
 for (const [s, m] of SIDES) {
   charts.push(...hand(s, m, b.wrist, { size: 0.185, thick: 0.0115, curl: s === 'R' ? 0.85 : 0.35, tris: 200, dir: [0.02, -0.96, 0.28] }));
   // cloven hoof
@@ -128,6 +129,17 @@ for (let i = 0; i < 12; i++) {
   const p = mix3(TAIL[0], [0, 0.89, -0.21], t);
   charts.push(spike(p, add(p, [(rnd() - 0.5) * 0.05, 0.035 + rnd() * 0.02, -0.075]), 0.018, [[t < 0.45 ? 'tail0' : 'tail1', 1]], 'fur', { tint: rnd(), flat: 0.5 }));
 }
+// sash from the left shoulder to the right hip, gold along its edges
+const C1 = [['chest', 1]] as const;
+const path = ([[0.155, 1.262, -0.03], [0.135, 1.235, 0.09], [0.075, 1.15, 0.142], [0.0, 1.06, 0.145], [-0.075, 0.97, 0.135], [-0.135, 0.9, 0.08]] as const).map((at, i) => ({ at: at as unknown as V3, skin: i > 3 ? W0 : C1 }));
+const across = norm([0.78, -0.62, 0]);
+charts.push(loft('sash', path.map(({ at, skin }) => ({ at, w: 0.05, h: 0.006, skin })), across, { density: 0.9 }));
+for (const d of [1, -1]) charts.push(loft('brass', path.map(({ at, skin }) => ({ at: add(at, add(mul(across, d * 0.05), [0, 0, 0.003])), w: 0.007, h: 0.007, skin })), across, { density: 0.6 }));
+charts.push(...[1, -1].map((d) => ball([d * 0.165, 1.245, 0.045], 0.026, [d * 0.3, 0.2, 1], C1, 'brass', { seg: 7, rings: 4, squash: 0.5 })));
+// maul slung across the back: shaft from the left hip to the right shoulder
+const shaft: [V3, V3] = [[0.2, 0.87, -0.165], [-0.2, 1.36, -0.185]];
+charts.push(tube([0, 0.5, 1].map((t) => ({ at: mix3(shaft[0], shaft[1], t), r: 0.0145, skin: C1 })), 6, { piece: 'reed' }));
+for (const [k, o] of [[0, [0.035, 0.015, 0]], [1, [-0.035, -0.02, 0]], [2, [0, 0, -0.01]]] as const) charts.push(rock('chest', add(shaft[1], o as unknown as V3), k === 2 ? [0, 0, -1] : [k ? -0.8 : 0.8, k ? -0.6 : 0.6, 0], [0.085, 0.085, 0.075], 31 + k, 'maul'));
 // belt, buckle, pouches, fur loincloth
 const W = [['hips', 1]] as const;
 charts.push(loft('leather', Array.from({ length: 17 }, (_, i) => {
@@ -138,7 +150,7 @@ charts.push(loft('brass', [-0.02, 0.02].map((x) => ({ at: [x, 0.882, 0.123] as V
 for (const [, m] of SIDES) charts.push(...sculpt([box('hips', m([0.132, 0.835, 0.065]), [0.04, 0.042, 0.022], 0.012, 0.01, m([0, 0.8, 0])), box('hips', m([0.137, 0.86, 0.072]), [0.044, 0.02, 0.025], 0.008, 0.004, m([0, 0.8, 0]))], { piece: 'leather', cell: 0.012, tris: 90, soft: 0.01 }));
 charts.push(...skirt({ piece: 'pelt', top: { y: 0.88, z: 0, rx: 0.14, rz: 0.118 }, bottom: { y: 0.7, z: 0.005, rx: 0.2, rz: 0.165 }, jag: 0.045, cols: 18, rows: 3, follow: 0.55, longer: (a) => 0.1 * Math.max(0, Math.cos(a)) }));
 
-const SKIN: [V3, V3] = [[0.72, 0.5, 0.36], [0.6, 0.38, 0.27]];
+const SKIN: [V3, V3] = [[0.5, 0.45, 0.43], [0.36, 0.31, 0.31]];
 export const satyr: CreatureSource = {
   id: 'satyr',
   height: 1.6,
@@ -147,7 +159,14 @@ export const satyr: CreatureSource = {
   charts,
   occluders: [field, headField, jawField, fieldOf(vest)],
   aoReach: 0.11,
-  paint: ({ piece, p, n }) => {
+  glow: [0.2, 0.7, 1.7],
+  paint: ({ piece, p, n, uv }) => {
+    if (piece === 'sash') return clothTexel(p, [0.1, 0.25, 0.45], [0.05, 0.12, 0.24], uv);
+    if (piece === 'maul') {
+      const f = fbm(p[0] * 30, p[1] * 30, p[2] * 30, 4);
+      const rune = smooth(0.03, 0.012, Math.abs(fbm(p[0] * 11 + 3, p[1] * 11, p[2] * 11, 2) - 0.5));
+      return { c: mix3(mul([0.3, 0.31, 0.36], 0.55 + f * 0.8), [0.35, 0.7, 1], rune * 0.8), rough: 0.85, h: f * 0.004, glow: rune * 0.6 };
+    }
     if (piece === 'vest') return leatherTexel(p, [0.33, 0.2, 0.125]);
     if (piece === 'leather') return leatherTexel(p, [0.27, 0.155, 0.09]);
     if (piece === 'brass') return { c: [0.55, 0.42, 0.2], rough: 0.4, metal: 0.7 };
@@ -157,30 +176,33 @@ export const satyr: CreatureSource = {
       const c = [Math.abs(p[0]) - 0.1, p[1] - 1.415, p[2]];
       const ring = Math.abs(Math.sin(Math.atan2(c[2], c[1]) * 15));
       const g = fbm(p[0] * 40, p[1] * 40, p[2] * 40, 3);
-      return { c: mul(mix3([0.33, 0.25, 0.17], [0.66, 0.55, 0.4], ring * 0.7 + g * 0.3), 0.8 + g * 0.35), rough: 0.6, h: ring * 0.004 };
+      return { c: mul(mix3([0.13, 0.115, 0.12], [0.4, 0.36, 0.35], ring * 0.7 + g * 0.3), 0.8 + g * 0.35), rough: 0.6, h: ring * 0.004 };
     }
     if (piece === 'pelt') {
-      const g = fbm(p[0] * 60, p[1] * 9, p[2] * 60, 3);
-      return { c: mul(mix3([0.2, 0.135, 0.085], [0.47, 0.35, 0.22], g), 0.95), rough: 0.95, h: g * 0.006 };
+      // blue cloth, gold hem that follows the torn edge
+      const t = clothTexel(p, [0.1, 0.25, 0.45], [0.05, 0.12, 0.24], uv);
+      const hem = smooth(0.022, 0.016, Math.abs(p[1] - 0.735 + 0.07 * Math.max(0, p[2] * 6)));
+      return { ...t, c: mix3(t.c, [0.66, 0.5, 0.22], hem * 0.85) };
     }
     const skin = skinTexel(p, SKIN[0], SKIN[1], 1.2);
     if (piece === 'face') {
       const [y, z] = [(p[1] - H.at[1]) / H.size, (p[2] - H.at[2]) / H.size];
-      const t = faceTint(H, p, skin, [0.5, 0.25, 0.2], [0.17, 0.11, 0.08]);
+      const t = faceTint(H, p, skin, [0.36, 0.2, 0.19], [0.13, 0.1, 0.1]);
       const scalp = smooth(0.0, 0.05, y - (z > -0.05 ? 0.27 + 0.05 * Math.sin(p[0] * 90) : -0.1)) * (Math.abs(p[0]) > 0.095 && y < 0.2 ? 0 : 1);
       return { ...t, c: mix3(t.c, mul([0.14, 0.095, 0.07], 0.7 + 0.6 * fbm(p[0] * 120, p[1] * 30, p[2] * 30, 2)), scalp) };
     }
     if (piece === 'body') {
       const fur = smooth(0.9, 0.85, p[1] + (fbm(p[0] * 30, 1, p[2] * 30, 2) - 0.5) * 0.05) * (Math.abs(p[0]) < 0.24 || p[1] < 0.6 ? 1 : 0);
-      if (fur > 0.5) return furTexel(p, n, [0, -1, -0.15], mul([0.46, 0.32, 0.2], p[1] < 0.3 ? 0.62 : 1), [0.17, 0.11, 0.07], 150);
+      if (fur > 0.5) return furTexel(p, n, [0, -1, -0.15], mul([0.31, 0.27, 0.26], p[1] < 0.3 ? 0.62 : 1), [0.1, 0.085, 0.085], 150);
       const chest = smooth(0.06, 0.02, Math.abs(p[0])) * smooth(0.95, 1.0, p[1]) * smooth(0.6, 0.9, n[2]) * fbm(p[0] * 200, p[1] * 90, 1, 2);
       return { ...skin, c: mix3(skin.c, [0.25, 0.16, 0.11], chest * 0.6) };
     }
     return skin;
   },
   swatches: {
+    brass: (u, v) => ({ c: mul(mix3([0.45, 0.32, 0.13], [0.74, 0.58, 0.28], v), 0.85 + u * 0.2), rough: 0.4, metal: 0.6 }),
     hair: (u, v) => ({ c: mul(mix3([0.09, 0.06, 0.045], [0.24, 0.16, 0.11], v), 0.75 + u * 0.6), rough: 0.85 }),
-    fur: (u, v) => ({ c: mul(mix3([0.24, 0.16, 0.1], [0.52, 0.38, 0.24], v), 0.7 + u * 0.45), rough: 0.94 }),
+    fur: (u, v) => ({ c: mul(mix3([0.13, 0.11, 0.11], [0.38, 0.33, 0.31], v), 0.7 + u * 0.45), rough: 0.94 }),
     eye: eyeSwatch([0.02, 0.015, 0.01], [0.62, 0.4, 0.1], [0.78, 0.7, 0.6], 0.13, 0.34),
   },
 };

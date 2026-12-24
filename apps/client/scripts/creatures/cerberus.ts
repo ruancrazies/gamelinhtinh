@@ -1,9 +1,9 @@
-/** Chó ba đầu: black mastiff with three necks, spiked bronze collars and snapped chains. Sculpted one metre to the ears. */
+/** Chó ba đầu: violet mastiff with three necks, spiked steel over neck, back and forelegs, snapped chains, one horn on the middle brow. Sculpted one metre to the ears. */
 import type { CreatureSource } from '../lib/creature/bake.ts';
 import { links, sweep } from '../lib/creature/face.ts';
-import { blend, furTexel, hornSwatch } from '../lib/creature/kit.ts';
+import { blend, furTexel, hornSwatch, ironTexel, plateOver } from '../lib/creature/kit.ts';
 import { beastHead, fireSwatch, flames, headTint, paws, pointedEar, quadBones, quadLegs, scaled, type Quad } from '../lib/creature/quad.ts';
-import { add, capsule, cross, ellipsoid, fbm, fieldOf, mix3, mul, norm, sculpt, smooth, spike, sub, type BoneDef, type Chart, type Shape, type V3 } from '../lib/creature/sculpt.ts';
+import { add, capsule, cross, ellipsoid, fbm, fieldOf, mix3, mul, norm, sculpt, smooth, spike, sub, tube, type BoneDef, type Chart, type Shape, type V3 } from '../lib/creature/sculpt.ts';
 
 const S = 0.32;
 const LOOK = { size: S, long: 0.18, wide: 0.15, skull: 0.215, tall: 0.18, teeth: 0.15, molars: 2, snout: 0.9, eye: 0.034, eyeAt: [0.12, 0.05, 0.215], drop: 0.045, frown: 1.1 } as const;
@@ -35,21 +35,40 @@ const body: Shape[] = [
 ];
 const field = fieldOf(body);
 const charts: Chart[] = [
-  ...sculpt(body, { piece: 'body', cell: 0.0122, tris: 1530, soft: 0.028 }),
-  ...paws(q, { length: 0.17, width: 0.112, toes: 4, thick: 0.028, claw: 0.03, ankle: 0.038, out: 0.07, tris: 118 }),
+  ...sculpt(body, { piece: 'body', cell: 0.0122, tris: 1300, soft: 0.028 }),
+  ...paws(q, { length: 0.17, width: 0.112, toes: 4, thick: 0.028, claw: 0.036, ankle: 0.038, out: 0.07, tris: 110 }),
 ];
 const bones: BoneDef[] = [];
+// lames over the back, each with a row of spikes
+for (const [i, z] of [0.15, 0.065, -0.02, -0.105, -0.19, -0.275].entries()) {
+  const wide = 1.5 - i * 0.08;
+  const lame = plateOver(field, body, { z, y: 0.52, from: -wide, to: wide, w: 0.049, lift: 0.009 + (i % 2) * 0.006, slant: -0.016, steps: 6 });
+  charts.push(lame);
+  for (const a of i % 2 ? [-0.55, 0.55] : [-0.95, 0, 0.95]) {
+    const o: V3 = [Math.sin(a), Math.cos(a), 0];
+    const reach = a ? 0.125 : 0.115;
+    const at: V3 = add([0, 0.54, z], mul(o, reach));
+    charts.push(spike(at, add(at, add(mul(o, 0.1), [0, 0, -0.035])), 0.021, [[z > 0.02 ? 'chest' : z > -0.18 ? 'spine' : 'hips', 1]], 'spike', { sides: 4 }));
+  }
+}
+// greaves on the forelegs, a spike at the elbow
+for (const d of [1, -1]) {
+  const m = (p: V3): V3 => [p[0] * d, p[1], p[2]];
+  const s = d > 0 ? 'L' : 'R';
+  charts.push(tube([[0.12, 0.07], [0.2, 0.076], [0.55, 0.06], [0.72, 0.066]].map(([t, r]) => ({ at: m(mix3(q.elbow, q.wrist, t)), r, skin: [[`forearm${s}`, 1]] as const })), 8, { piece: 'steel', density: 0.9 }));
+  charts.push(spike(m(add(q.elbow, [0.02, -0.06, -0.04])), m(add(q.elbow, [0.05, 0.02, -0.15])), 0.022, [[`forearm${s}`, 1]], 'spike', { sides: 4 }));
+}
 for (const { s, h, from, nape, yaw } of HEADS) {
   const [neck, head] = [[[`neck${s}`, 1]] as const, `head${s}`];
   charts.push(
-    ...sculpt(h.head, { piece: `head${s}`, cell: 0.0074, tris: 440, soft: 0.02, density: 1.5 }),
+    ...sculpt(h.head, { piece: `head${s}`, cell: 0.0074, tris: 400, soft: 0.02, density: 1.5 }),
     ...sculpt(h.jaw, { piece: `jaw${s}`, cell: 0.0076, tris: 96, soft: 0.02, density: 1.2 }),
     ...h.parts,
     ...[1, -1].flatMap((d) => pointedEar(h, S, d, { at: [0.13, 0.14, -0.05], tip: [0.225, 0.4, -0.1], wide: 0.085, bone: head })),
   );
   const mouth = h.P(0, -0.14, 0.24);
   const forward = norm(sub(h.P(0, -0.1, 1), h.P(0, 0, 0)));
-  charts.push(...flames(`spit${s}`, mouth, forward, 0.17, 5, 40 + yaw * 10, 0.3));
+  charts.push(...flames(`spit${s}`, mouth, forward, 0.17, 3, 40 + yaw * 10, 0.3));
   // collar, square to the neck
   const axis = norm(sub(nape, from));
   const side = norm(cross([0, 1, 0], [Math.sin(yaw), 0, Math.cos(yaw)]));
@@ -57,8 +76,9 @@ for (const { s, h, from, nape, yaw } of HEADS) {
   const c = mix3(from, nape, 0.62);
   const r = 0.098;
   const at = (a: number, k: number): V3 => add(c, add(mul(side, Math.sin(a) * k), mul(out, Math.cos(a) * k)));
-  charts.push(sweep(Array.from({ length: 11 }, (_, i) => at((i / 10) * Math.PI * 2, r)), 0.017, 0.017, `neck${s}`, 'bronze', 4));
-  for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2; charts.push(spike(at(a, r + 0.008), at(a, r + 0.052), 0.0115, neck, 'spike', { sides: 4 })); }
+  charts.push(sweep(Array.from({ length: 11 }, (_, i) => at((i / 10) * Math.PI * 2, r)), 0.026, 0.026, `neck${s}`, 'steel', 4));
+  for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2; charts.push(spike(at(a, r + 0.008), at(a, r + 0.075), 0.017, neck, 'spike', { sides: 4 })); }
+  if (!s) charts.push(sweep(([[0, 0.17, 0.1], [0, 0.3, 0.13], [0, 0.46, 0.1], [0, 0.6, 0.01]] as const).map(([x, y, z]) => h.P(x, y, z)), 0.024, 0.003, 'head', 'horn', 7, 1.2));
   // three links and a broken one, hanging from the front
   const hang = at(0, r + 0.014)[2] > c[2] ? at(0, r + 0.014) : at(Math.PI, r + 0.014);
   charts.push(...links(`chain${s}`, add(hang, [0, -0.008, 0.006]), 4, 0.046));
@@ -76,16 +96,21 @@ export const cerberus: CreatureSource = scaled({
   aoReach: 0.09,
   glow: [2, 0.6, 0.08],
   paint: ({ piece, p, n }) => {
-    if (piece === 'bronze' || piece === 'chain') {
+    if (piece === 'horn') { const r = 0.5 + 0.5 * Math.sin(p[1] * 300); return { c: mul([0.3, 0.27, 0.33], 0.6 + r * 0.6), rough: 0.5, h: r * 0.0015 }; }
+    if (piece === 'steel') {
+      const t = ironTexel(p, 0.12);
+      return { ...t, c: mul(mix3(t.c, [0.36, 0.38, 0.44], 0.75), 0.35 + 1.1 * fbm(p[0] * 22, p[1] * 22, p[2] * 22, 4)), rough: 0.38 };
+    }
+    if (piece === 'chain') {
       const f = fbm(p[0] * 50, p[1] * 50, p[2] * 50, 3);
-      const base: V3 = piece === 'bronze' ? [0.5, 0.33, 0.17] : [0.38, 0.29, 0.2];
+      const base: V3 = [0.36, 0.35, 0.37];
       return { c: mul(mix3(base, [0.2, 0.17, 0.11], smooth(0.45, 0.65, f)), 0.6 + f * 0.7), rough: 0.5, metal: 0.65, h: f * 0.002 };
     }
     const built = HEADS.find(({ s }) => piece === `head${s}` || piece === `jaw${s}`)?.h;
     const flow: V3 = built ? [0, 0.15, -1] : p[1] < 0.35 ? [0, -1, -0.2] : [0, -0.4, -1];
-    const t = furTexel(p, n, flow, [0.29, 0.265, 0.25], [0.095, 0.083, 0.08], 300);
+    const t = furTexel(p, n, flow, mix3([0.4, 0.28, 0.54], [0.2, 0.17, 0.26], smooth(0.45, 0.62, p[1]) * (built ? 0.35 : 0.8)), [0.1, 0.06, 0.16], 300);
     const worn = smooth(0.55, 0.75, fbm(p[0] * 9, p[1] * 9, p[2] * 9, 3));
-    let c = mul(mix3(t.c, [0.27, 0.19, 0.155], worn * 0.5), 0.8 + 0.4 * fbm(p[0] * 5, p[1] * 5, p[2] * 5, 3));
+    let c = mul(mix3(t.c, [0.2, 0.12, 0.27], worn * 0.5), 0.8 + 0.4 * fbm(p[0] * 5, p[1] * 5, p[2] * 5, 3));
     if (!built) {
       // old claw marks on flank and shoulder
       let scar = 0;
@@ -96,15 +121,15 @@ export const cerberus: CreatureSource = scaled({
       return blend({ ...t, c }, { c: [0.42, 0.2, 0.16], rough: 0.6, h: -0.002 }, scar * 0.85);
     }
     const l = built.local(p);
-    c = mix3(c, [0.3, 0.2, 0.16], smooth(0.24, 0.36, l[2]) * 0.35);
+    c = mix3(c, [0.5, 0.36, 0.6], smooth(0.24, 0.36, l[2]) * 0.35);
     return headTint(built, { ...t, c }, p, n, piece.startsWith('jaw'), [0.035, 0.03, 0.03], [0.45, 0.13, 0.11]).t;
   },
   swatches: {
     claw: hornSwatch([0.1, 0.08, 0.075], [0.34, 0.28, 0.23]),
     tooth: hornSwatch([0.62, 0.5, 0.32], [0.94, 0.89, 0.75]),
-    spike: (u, v) => ({ c: mul(mix3([0.4, 0.27, 0.14], [0.72, 0.56, 0.34], v), 0.85 + u * 0.2), rough: 0.4, metal: 0.65 }),
-    ear: (u, v) => ({ c: mul(mix3([0.17, 0.15, 0.145], [0.08, 0.07, 0.07], v), 0.8 + u * 0.3), rough: 0.9 }),
-    earIn: (_, v) => ({ c: mix3([0.34, 0.17, 0.14], [0.14, 0.09, 0.08], v), rough: 0.9 }),
+    spike: (u, v) => ({ c: mul(mix3([0.2, 0.21, 0.24], [0.6, 0.62, 0.68], v), 0.85 + u * 0.2), rough: 0.35, metal: 0.6 }),
+    ear: (u, v) => ({ c: mul(mix3([0.27, 0.18, 0.38], [0.12, 0.07, 0.19], v), 0.8 + u * 0.3), rough: 0.9 }),
+    earIn: (_, v) => ({ c: mix3([0.42, 0.18, 0.3], [0.16, 0.08, 0.16], v), rough: 0.9 }),
     fire: fireSwatch,
     eye: (_, v) => ({ c: v < 0.13 ? [0.3, 0.05, 0] : v < 0.42 ? [1, 0.42, 0.08] : [0.16, 0.05, 0.03], rough: 0.2, glow: v < 0.13 ? 0.2 : v < 0.42 ? 1 : 0.05 }),
   },

@@ -1,6 +1,6 @@
-/** Gấu đá: brown bear with mossy rock grown over back, shoulders and forearms. Sculpted one metre tall. */
+/** Gấu đá: brown bear with mossy rock along its back, golden runes burning in chest and shoulders, vines and bark round the forelegs. Sculpted one metre tall. */
 import type { CreatureSource, Texel } from '../lib/creature/bake.ts';
-import { add, capsule, ellipsoid, fbm, fieldOf, gradient, mix3, mul, rng, sculpt, skinFrom, smooth, type Chart, type Shape, type V3 } from '../lib/creature/sculpt.ts';
+import { add, capsule, ellipsoid, fbm, fieldOf, gradient, mix3, mul, rng, sculpt, skinFrom, smooth, spike, tube, type Chart, type Shape, type V3 } from '../lib/creature/sculpt.ts';
 import { blend, both, eyeSwatch, furTexel, hornSwatch, onSurface, rock, stoneTexel, tufts } from '../lib/creature/kit.ts';
 import { beastHead, paws, quadBones, quadLegs, scaled, type Quad } from '../lib/creature/quad.ts';
 
@@ -48,9 +48,9 @@ const rocks: Chart[] = [];
   }
   for (const s of [1, -1]) {
     // shoulders
-    for (const [y, z, a] of [[0.72, 0.17, 0.12], [0.59, 0.2, 0.115], [0.63, 0.06, 0.1], [0.48, 0.13, 0.085]] as const) put([s * 0.8, y + 0.08, z], [0, y, z], [a, a * 0.8, 0.055], [0, 0.35, -0.15]);
+    for (const [y, z, a] of [[0.74, 0.12, 0.1]] as const) put([s * 0.8, y + 0.08, z], [0, y, z], [a, a * 0.8, 0.055], [0, 0.35, -0.15]);
     // forearms: long blades pointing back and up
-    for (const [y, a] of [[0.33, 0.065], [0.25, 0.06], [0.18, 0.05]] as const) put([s * 0.7, y, 0.13], [s * 0.1, y, 0.13], [a, a * 1.35, 0.055], [0, 0.5, -0.35]);
+    for (const [y, a] of [[0.3, 0.07]] as const) put([s * 0.7, y, 0.13], [s * 0.1, y, 0.13], [a, a * 1.35, 0.055], [0, 0.5, -0.35]);
     put([s * 0.45, 0.3, 0.6], [s * 0.18, 0.28, 0.1], [0.05, 0.06, 0.035]);
     // flank and haunch
     put([s * 0.8, 0.5, -0.33], [0, 0.48, -0.33], [0.06, 0.075, 0.03]);
@@ -58,8 +58,43 @@ const rocks: Chart[] = [];
   }
 }
 
+// vines wound round the forelegs from paw to shoulder, leaves along them
+const vines: Chart[] = [];
+{
+  const r = rng(44);
+  for (const d of [1, -1]) for (const turn of [0, 2.6]) {
+    const pts = Array.from({ length: 17 }, (_, i) => {
+      const t = i / 16;
+      const y = 0.14 + t * 0.5;
+      const a = turn + t * 8.5;
+      const c: V3 = y < 0.35 ? mix3([d * 0.18, 0.085, 0.175], [d * 0.19, 0.35, 0.1], (y - 0.085) / 0.265) : mix3([d * 0.19, 0.35, 0.1], [d * 0.14, 0.66, 0.15], (y - 0.35) / 0.31);
+      const o: V3 = [Math.sin(a), 0, Math.cos(a)];
+      const p = onSurface(field, add(c, mul(o, y < 0.5 ? 0.13 : 0.24)), c);
+      return { p: add(p, mul(o, 0.008)), o, skin: skinFrom(body, p, 0.03) };
+    });
+    vines.push(tube(pts.map(({ p, skin }, i) => ({ at: p, r: 0.017 * (1 - i / 24), skin })), 5, { piece: 'bark', density: 0.9 }));
+    for (let i = 2; i < 16; i += 2) {
+      const { p, o, skin } = pts[i];
+      vines.push(spike(p, add(p, add(mul(o, 0.055 + r() * 0.02), [(r() - 0.5) * 0.06, 0.03 + r() * 0.03, (r() - 0.5) * 0.06])), 0.024, skin, 'leaf', { sides: 4, flat: 0.2, steps: 2, tint: r() }));
+    }
+  }
+}
+/** Golden signs: nested chevrons down the breast, broken rings on the shoulders. */
+const runeAt = (p: V3, n: V3): number => {
+  const ax = Math.abs(p[0]);
+  const line = (d: number): number => smooth(0.013, 0.006, Math.abs(d));
+  const front = smooth(0.25, 0.5, n[2]) * smooth(0.14, 0.12, ax) * smooth(0.18, 0.24, p[2]);
+  const chevron = Math.max(...[0.62, 0.55, 0.48].map((y, i) => line((p[1] - y - ax * 0.8) * 0.78) * smooth(0.014 + i * 0.008, 0.022 + i * 0.008, ax + (i === 1 ? 0.05 : 0))));
+  const r = Math.hypot(p[1] - 0.58, p[2] - 0.17);
+  const a = Math.atan2(p[1] - 0.58, p[2] - 0.17);
+  const side = smooth(0.3, 0.6, Math.abs(n[0]));
+  const ring = Math.max(line(r - 0.095) * (Math.sin(a * 3) > -0.6 ? 1 : 0), line(r - 0.05) * (Math.sin(a * 2 + 1) > -0.3 ? 1 : 0), line(p[1] - 0.58 + (p[2] - 0.17) * 0.6) * smooth(0.055, 0.04, r));
+  return Math.max(front * chevron, side * ring);
+};
+
 const charts: Chart[] = [
-  ...sculpt(body, { piece: 'body', cell: 0.0165, tris: 1950, soft: 0.03, bump: shag }),
+  ...vines,
+  ...sculpt(body, { piece: 'body', cell: 0.0165, tris: 1740, soft: 0.03, bump: shag }),
   ...sculpt(head.head, { piece: 'head', cell: 0.0066, tris: 760, soft: 0.02, density: 1.6 }),
   ...sculpt(head.jaw, { piece: 'jaw', cell: 0.0066, tris: 180, soft: 0.02, density: 1.2 }),
   ...sculpt(ears, { piece: 'ear', cell: 0.005, tris: 200, soft: 0.02 }),
@@ -67,14 +102,14 @@ const charts: Chart[] = [
   ...head.parts,
   ...rocks,
   ...tufts({
-    field, shapes: body, count: 210, seed: 8, soft: 0.03,
+    field, shapes: body, count: 150, seed: 8, soft: 0.03,
     from: (r) => {
       const z = -0.48 + r() * 0.86;
       const a = (r() - 0.5) * 4.6;
       const c: V3 = [0, 0.62, z];
       return { from: add(c, [Math.sin(a) * 0.7, Math.cos(a) * 0.7, 0]), to: c };
     },
-    hair: (p, n, r) => (p[1] < 0.2 ? null : { dir: add([0, -0.75, -0.7], mul(n, 0.4)), length: 0.06 + r() * 0.045, width: 0.022 }),
+    hair: (p, n, r) => (p[1] < 0.2 || (p[2] > 0.02 && p[1] > 0.4 && p[1] < 0.72) ? null : { dir: add([0, -0.75, -0.7], mul(n, 0.4)), length: 0.06 + r() * 0.045, width: 0.022 }),
   }),
   // ruff around the face
   ...tufts({
@@ -98,10 +133,12 @@ export const giantBear: CreatureSource = scaled({
   charts,
   occluders: [field, headField, fieldOf(head.jaw)],
   aoReach: 0.12,
+  glow: [2, 1.15, 0.2],
   paint: ({ piece, p, n }) => {
     const moss = (amount: number): number => amount * smooth(0.5, 0.62, fbm(p[0] * 11, p[1] * 11 + 3, p[2] * 11, 4)) * smooth(-0.1, 0.5, n[1]);
     const green: Texel = { c: mul([0.33, 0.37, 0.19], 0.6 + 0.8 * fbm(p[0] * 90, p[1] * 90, p[2] * 90, 2)), rough: 0.97, h: 0.004 };
     if (piece === 'rock') return blend(stoneTexel(p, [0.64, 0.635, 0.61], [0.33, 0.33, 0.33], 0.13), green, moss(1));
+    if (piece === 'bark') { const f = fbm(p[0] * 60, p[1] * 25, p[2] * 60, 3); return blend({ c: mul([0.34, 0.23, 0.14], 0.5 + f), rough: 0.9, h: f * 0.006 }, green, moss(0.9)); }
     if (piece === 'ear') {
       const inner = smooth(0.2, 0.7, n[2]);
       return blend(furTexel(p, n, [0, 1, 0], LIGHT, DARK, 160), { c: [0.25, 0.16, 0.12], rough: 0.9 }, inner);
@@ -120,9 +157,12 @@ export const giantBear: CreatureSource = scaled({
       t = blend(t, { c: [0.055, 0.05, 0.05], rough: 0.35 }, k.nose);
       return { ...t, c: mul(t.c, 1 - 0.75 * k.socket) };
     }
+    const rune = piece === 'body' ? runeAt(p, n) : 0;
+    if (rune > 0.02) return { ...blend(t, { c: [1, 0.76, 0.3], rough: 0.5, h: -0.002 }, rune), glow: rune * 0.8 };
     return blend(t, green, moss(0.75) * smooth(0.6, 0.75, p[1]) * smooth(0.26, 0.16, p[2]));
   },
   swatches: {
+    leaf: (u, v) => ({ c: mul(mix3([0.16, 0.27, 0.07], [0.42, 0.56, 0.16], v), 0.75 + u * 0.5), rough: 0.8 }),
     claw: hornSwatch([0.24, 0.2, 0.17], [0.62, 0.55, 0.45]),
     tooth: (u, v) => ({ c: mul(mix3([0.66, 0.53, 0.34], [0.93, 0.88, 0.74], smooth(0, 0.5, v)), 0.9 + u * 0.12), rough: 0.3 }),
     tuft: (u, v) => ({ c: mul(mix3(DARK, LIGHT, 0.2 + v * 0.6), 0.75 + u * 0.45), rough: 0.95 }),

@@ -12,7 +12,8 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MONSTERS } from '../../../packages/shared/src/gameData.ts';
+import { BOSS_TIER, MONSTERS } from '../../../packages/shared/src/gameData.ts';
+import { monsterBodyMetrics } from '../../../packages/shared/src/monsterMetrics.ts';
 import type { MonsterAiState } from '../../../packages/shared/src/monsterSim.ts';
 import { CreatureBody } from '../src/game/monsters/CreatureBody.ts';
 import { CREATURES, readCreatureModel, type CreatureModel } from '../src/game/monsters/creatures.ts';
@@ -20,6 +21,8 @@ import { PlanBody } from '../src/game/monsters/PlanBody.ts';
 
 const ASSETS = 'apps/client/public/assets/creatures';
 const BUDGET = { near: 6000, nearCalls: 4, far: 1700, farCalls: 1 };
+/** Bosses fill the screen and come one at a time. */
+const BOSS_BUDGET = { near: 13000, nearCalls: 4, far: 3400, farCalls: 1 };
 const STATES: ReadonlyArray<readonly [MonsterAiState, number]> = [
   ['idle', 0], ['chase', 0], ['windup', 0.5], ['recover', 0.5], ['dash', 0.4], ['flinch', 0.3], ['knockdown', 1.4], ['dead', 0], ['hidden', 0],
 ];
@@ -84,7 +87,8 @@ const asked = process.argv.filter((a) => Object.hasOwn(CREATURES, a));
 for (const id of asked.length ? asked : Object.keys(CREATURES)) {
   const def = MONSTERS.get(id);
   assert(def, `${id} is not in the game data`);
-  const h = def.height;
+  // the size it has in the game, where colossi are capped
+  const h = monsterBodyMetrics(def).height;
   const model = await load(id);
   const body = new CreatureBody(model, h);
   const pose = (state: MonsterAiState, time: number, duration: number, phase = 0, moving = false, skill?: string, now = 3 + time): void =>
@@ -92,8 +96,9 @@ for (const id of asked.length ? asked : Object.keys(CREATURES)) {
 
   test(`${def.nameVi}: trong ngân sách vẽ`, () => {
     const [near, far] = [meshes(body, 0), meshes(body, 1)];
-    assert(near.length <= BUDGET.nearCalls && triangles(near) <= BUDGET.near, `gần: ${near.length} lệnh vẽ, ${triangles(near)} tam giác`);
-    assert(far.length <= BUDGET.farCalls && triangles(far) <= BUDGET.far, `xa: ${far.length} lệnh vẽ, ${triangles(far)} tam giác`);
+    const budget = def.tier >= BOSS_TIER ? BOSS_BUDGET : BUDGET;
+    assert(near.length <= budget.nearCalls && triangles(near) <= budget.near, `gần: ${near.length} lệnh vẽ, ${triangles(near)} tam giác`);
+    assert(far.length <= budget.farCalls && triangles(far) <= budget.far, `xa: ${far.length} lệnh vẽ, ${triangles(far)} tam giác`);
   });
 
   test(`${def.nameVi}: cao đúng dữ liệu, đứng trên mặt đất`, () => {
@@ -156,7 +161,8 @@ for (const id of asked.length ? asked : Object.keys(CREATURES)) {
       const { y } = bounds(body, 5).min;
       assert(y > -h * 0.09 && y < highest, `điểm thấp nhất ${y.toFixed(3)} m khi đi`);
     }
-    if (ends.length) assert(slip / steps < 0.35, `chân trượt ${((slip / steps) * 100).toFixed(0)}% quãng đường`);
+    // flyers push off nothing; everyone else has to touch the ground
+    if (ends.length && hover === undefined) assert(steps > 0 && slip / steps < 0.35, `chân trượt ${((slip / steps) * 100).toFixed(0)}% quãng đường`);
   });
 
   test(`${def.nameVi}: mọi trạng thái hợp lệ và nằm trong khung cắt`, () => {

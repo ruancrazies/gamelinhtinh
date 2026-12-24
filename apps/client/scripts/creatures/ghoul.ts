@@ -57,9 +57,9 @@ for (const [s, m] of SIDES) {
 }
 
 const flesh = (p: V3, raw: number): Texel => {
-  const t = skinTexel(p, [0.66, 0.62, 0.57], [0.52, 0.45, 0.43], 1);
+  const t = skinTexel(p, [0.6, 0.55, 0.56], [0.42, 0.34, 0.38], 1);
   const vein = smooth(0.86, 0.97, 1 - Math.abs(Math.sin(p[0] * 60 + Math.sin(p[1] * 24) * 2.2 + p[2] * 33))) * 0.18;
-  return blend({ ...t, c: mul(t.c, 1 - vein) }, { ...t, c: mul([0.6, 0.4, 0.38], 0.9) }, raw);
+  return blend({ ...t, c: mul(t.c, 1 - vein) }, { ...t, c: mul([0.5, 0.3, 0.33], 0.9) }, raw);
 };
 
 export const ghoul: CreatureSource = {
@@ -72,7 +72,7 @@ export const ghoul: CreatureSource = {
   aoReach: 0.13,
   glow: [1.3, 0.85, 0.1],
   paint: ({ piece, p, uv }) => {
-    if (piece === 'cloth') return clothTexel(p, [0.24, 0.23, 0.19], [0.13, 0.12, 0.1], uv);
+    if (piece === 'cloth') return clothTexel(p, [0.46, 0.2, 0.09], [0.22, 0.1, 0.055], uv);
     if (piece === 'hand' || piece === 'foot') return flesh(p, 0.55);
     const near = (q: V3, r: number): number => smooth(r, r * 0.4, Math.min(...SIDES.map(([, m]) => Math.hypot(...(add(p, mul(m(q), -1)) as [number, number, number])))));
     const raw = Math.max(near(b.knee, 0.08), near(b.elbow, 0.08), near(b.wrist, 0.12), near(b.ankle, 0.12), near(b.shoulder, 0.09) * 0.6);

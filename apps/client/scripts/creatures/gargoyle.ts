@@ -80,7 +80,7 @@ export const gargoyleStone = (p: V3, n: V3, size: number, light: V3, dark: V3, h
   const hot = smooth(0.35, 0.95, crack) * smooth(0.57, 0.66, fbm(p[0] * 3.2 / size * 0.1 + 11, p[1] * 0.32 / size, p[2] * 0.32 / size, 2)) * heat;
   const m = smooth(0.45, 0.85, n[1]) * smooth(0.44, 0.56, fbm(p[0] * 15, p[1] * 15, p[2] * 15 + 3, 3)) * moss;
   const g = fbm(p[0] * 130, p[1] * 130, p[2] * 130, 2);
-  const stone: Texel = { ...t, c: mix3(t.c, [1, 0.42, 0.1], hot), glow: hot };
+  const stone: Texel = { ...t, c: mix3(t.c, [0.35, 0.92, 1], hot), glow: hot };
   return m > 0.05 ? { ...blend(stone, { c: mul([0.33, 0.39, 0.14], 0.55 + g * 0.8), rough: 0.98, h: 0.004 + g * 0.004 }, m), glow: hot * (1 - m) } : stone;
 };
 
@@ -92,20 +92,20 @@ export const gargoyle: CreatureSource = {
   charts,
   occluders: [field, headField],
   aoReach: 0.1,
-  glow: [1.7, 0.55, 0.08],
+  glow: [0.12, 1.05, 1.35],
   paint: ({ piece, p, n }) => {
     if (piece === 'wing') {
-      const t = gargoyleStone(p, n, 0.17, [0.47, 0.43, 0.39], [0.28, 0.25, 0.23], 1, 0);
+      const t = gargoyleStone(p, n, 0.17, [0.36, 0.42, 0.5], [0.2, 0.235, 0.29], 1, 0);
       return { ...t, c: mul(t.c, 0.9) };
     }
-    const t = gargoyleStone(p, n, piece === 'wingbone' ? 0.08 : 0.115, [0.63, 0.61, 0.57], [0.36, 0.35, 0.33], piece === 'wingbone' ? 0.3 : 1, 1);
+    const t = gargoyleStone(p, n, piece === 'wingbone' ? 0.08 : 0.115, [0.48, 0.55, 0.64], [0.24, 0.285, 0.35], piece === 'wingbone' ? 0.3 : 1, 0.45);
     const eye = Math.hypot(Math.abs(p[0]) - 0.047, p[1] - 1.268, p[2] - 0.16);
     return { ...t, c: mul(t.c, 0.35 + 0.65 * smooth(0.014, 0.03, eye)) };
   },
   swatches: {
-    claw: hornSwatch([0.4, 0.38, 0.35], [0.2, 0.19, 0.18]),
-    horn: hornSwatch([0.46, 0.43, 0.38], [0.24, 0.22, 0.2], 10),
-    chip: hornSwatch([0.46, 0.45, 0.42], [0.6, 0.58, 0.54]),
-    eye: (u, v) => ({ ...eyeSwatch([0.25, 0.08, 0.01], [1, 0.55, 0.1], [0.3, 0.12, 0.04], 0.11, 0.4)(u, v), glow: v < 0.11 ? 0.1 : v < 0.4 ? 0.75 : 0 }),
+    claw: hornSwatch([0.32, 0.37, 0.43], [0.14, 0.16, 0.2]),
+    horn: hornSwatch([0.36, 0.41, 0.48], [0.16, 0.19, 0.24], 10),
+    chip: hornSwatch([0.36, 0.42, 0.5], [0.58, 0.66, 0.75]),
+    eye: (u, v) => ({ ...eyeSwatch([0.02, 0.2, 0.25], [0.4, 0.95, 1], [0.05, 0.2, 0.26], 0.11, 0.4)(u, v), glow: v < 0.11 ? 0.1 : v < 0.4 ? 0.75 : 0 }),
   },
 };

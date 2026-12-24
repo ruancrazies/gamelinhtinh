@@ -1,9 +1,9 @@
-/** Centaur chiến binh: exiled archer, scarred torso on a dark brown horse, braids, worn leather and bronze. */
+/** Centaur chiến binh: exiled archer, scarred torso on a grey-white horse, braids, gilded cuirass, a torn red cape. */
 import type { CreatureSource } from '../lib/creature/bake.ts';
 import { faceEyes, faceShapes, faceTint } from '../lib/creature/face.ts';
 import { both, clothTexel, eyeSwatch, furTexel, hand, headPoint, leatherTexel, loft, pairBones, SIDES, skinTexel, skirt, tufts, woodTexel, type HeadFrame, tilt } from '../lib/creature/kit.ts';
 import { hooves, quadBones, quadLegs, type Quad } from '../lib/creature/quad.ts';
-import { add, capsule, ellipsoid, fbm, fieldOf, mix3, mul, norm, rng, sculpt, smooth, spike, tube, type Chart, type Shape, type V3 } from '../lib/creature/sculpt.ts';
+import { add, capsule, ellipsoid, fbm, fieldOf, mix3, mul, norm, rng, sculpt, sheet, smooth, spike, tube, type Chart, type Shape, type V3 } from '../lib/creature/sculpt.ts';
 
 const q: Quad = {
   hips: [0, 1.06, -0.5], spine: [0, 1.08, -0.25], chest: [0, 1.08, 0.08], neck: [0, 1.27, 0.23], head: [0, 1.94, 0.27], jaw: [0, 2.0, 0.285],
@@ -61,8 +61,8 @@ const [horseField, torsoField, headField, jawField, armorField] = [fieldOf(horse
 
 const rename = (c: Chart): Chart => ({ ...c, verts: c.verts.map((v) => ({ ...v, skin: v.skin.map(([b, w]) => [b.replace(/^hand([LR])U$/, 'grip$1'), w] as const) })) });
 const charts: Chart[] = [
-  ...sculpt(horse, { piece: 'horse', cell: 0.021, tris: 1130, soft: 0.05 }),
-  ...sculpt(torso, { piece: 'torso', cell: 0.017, tris: 640, soft: 0.04, density: 1.2 }),
+  ...sculpt(horse, { piece: 'horse', cell: 0.021, tris: 1030, soft: 0.05 }),
+  ...sculpt(torso, { piece: 'torso', cell: 0.017, tris: 540, soft: 0.04, density: 1.2 }),
   ...sculpt(head, { piece: 'face', cell: 0.0082, tris: 560, soft: 0.02, density: 1.8 }),
   ...sculpt(jaw, { piece: 'face', cell: 0.01, tris: 125, soft: 0.02, density: 1.5 }),
   ...sculpt(armor, { piece: 'armor', cell: 0.0175, tris: 330, soft: 0.04 }),
@@ -90,6 +90,15 @@ charts.push(loft('sash', [[0.17, 1.875, 0.18], [0.14, 1.79, 0.385], [0.075, 1.71
 const rag = { top: 'neck', left: 'armL', right: 'armR' };
 charts.push(...skirt({ piece: 'sash', top: { y: 1.33, z: 0.23, rx: 0.178, rz: 0.18 }, bottom: { y: 1.06, z: 0.225, rx: 0.262, rz: 0.275 }, jag: 0.07, cols: 18, rows: 3, follow: 0.35, bones: rag, longer: (a) => 0.24 * Math.max(0, Math.cos(a)) ** 3 }));
 charts.push(...skirt({ piece: 'leather', top: { y: 1.34, z: 0.23, rx: 0.183, rz: 0.186 }, bottom: { y: 1.17, z: 0.226, rx: 0.25, rz: 0.262 }, jag: 0.035, cols: 14, rows: 2, follow: 0.25, seed: 8, bones: rag }));
+// cape from both shoulders down over the back of the horse
+const drape: ReadonlyArray<readonly [y: number, z: number, half: number, onHorse: number]> = [[1.87, 0.13, 0.17, 0], [1.72, 0.03, 0.235, 0], [1.52, -0.07, 0.27, 0.3], [1.355, -0.22, 0.29, 0.8], [1.33, -0.42, 0.3, 1], [1.33, -0.62, 0.29, 1]];
+charts.push(...sheet(drape.map(([y, z, half, k], j) => Array.from({ length: 8 }, (_, i) => {
+  const x = (i / 7) * 2 - 1;
+  const jag = j === 5 ? ((i * 0.618) % 1) * 0.13 : 0;
+  return { p: [x * half, y - Math.abs(x) ** 2.4 * (0.05 + 0.2 * k) + 0.014 * Math.sin(i * 2.3 + j), z + jag - 0.02 * Math.cos(i * 1.9) * (1 - k)] as V3, skin: k >= 1 ? ([['spine', 1]] as const) : k ? ([['neck', 1 - k], ['spine', k]] as const) : W };
+})), { piece: 'cape', density: 0.8 }));
+// circlet
+charts.push(tube(Array.from({ length: 13 }, (_, i) => { const a = (i / 12) * Math.PI * 2; return { at: add(H.at, [Math.sin(a) * 0.092, 0.062, -0.002 + Math.cos(a) * 0.112]), r: 0.0095, skin: [['head', 1]] as const }; }), 4, { piece: 'bronze', density: 0.8 }));
 // bow in the left hand, string towards the archer
 const g = add(A.wrist, [-0.012, -0.095, 0.035]);
 const B = [['gripL', 1]] as const;
@@ -111,7 +120,7 @@ for (const [x, z, l] of [[0, 0, 0.17], [0.032, 0.014, 0.14], [-0.03, 0.02, 0.15]
 // long hair with braids, short beard
 const r = rng(12);
 charts.push(...tufts({
-  field: headField, shapes: head, count: 80, seed: 5, soft: 0.02, swatch: 'hair',
+  field: headField, shapes: head, count: 68, seed: 5, soft: 0.02, swatch: 'hair',
   from: (k) => {
     const a = k() * Math.PI * 2;
     const y = k();
@@ -167,22 +176,21 @@ export const centaur: CreatureSource = {
   paint: ({ piece, p, n, uv }) => {
     if (piece === 'horse') {
       const dark = Math.max(smooth(0.55, 0.3, p[1]), smooth(0.7, 0.3, n[1] + 0.4) * 0.15);
-      const t = furTexel(p, n, [0, -0.7, -0.5], mix3([0.36, 0.2, 0.13], [0.16, 0.1, 0.075], dark), mix3([0.2, 0.105, 0.07], [0.08, 0.05, 0.04], dark), 260);
+      const t = furTexel(p, n, [0, -0.7, -0.5], mix3([0.8, 0.77, 0.72], [0.4, 0.37, 0.35], dark), mix3([0.6, 0.57, 0.53], [0.2, 0.18, 0.17], dark), 260);
       return { ...t, rough: 0.6, c: mul(t.c, 0.9 + 0.2 * fbm(p[0] * 4, p[1] * 4, p[2] * 4, 2)) };
     }
     if (piece === 'hoof') return { c: mul([0.13, 0.1, 0.085], 0.7 + 0.6 * fbm(p[0] * 30, p[1] * 70, p[2] * 30, 3)), rough: 0.45 };
-    if (piece === 'mane' || piece === 'braids') return { c: mul([0.1, 0.065, 0.05], 0.5 + fbm(p[0] * 90, p[1] * 7, p[2] * 90, 2)), rough: 0.8 };
-    if (piece === 'armor') {
-      const t = leatherTexel(p, [0.36, 0.22, 0.12]);
-      const stud = Math.hypot(Math.sin(p[0] * 55), Math.sin(p[1] * 55)) > 1.36 ? 1 : 0;
-      return { ...t, c: mix3(t.c, [0.6, 0.45, 0.22], stud * 0.7), rough: t.rough - stud * 0.3 };
-    }
-    if (piece === 'bronze') {
+    if (piece === 'cape') return clothTexel(p, [0.56, 0.085, 0.065], [0.27, 0.05, 0.05], uv);
+    if (piece === 'mane') return { c: mul([0.86, 0.82, 0.74], 0.5 + fbm(p[0] * 90, p[1] * 7, p[2] * 90, 2)), rough: 0.8 };
+    if (piece === 'braids') return { c: mul([0.1, 0.065, 0.05], 0.5 + fbm(p[0] * 90, p[1] * 7, p[2] * 90, 2)), rough: 0.8 };
+    if (piece === 'armor' || piece === 'bronze') {
+      // gilded plate, engraved, darkened in the hollows
       const f = fbm(p[0] * 25, p[1] * 25, p[2] * 25, 4);
-      return { c: mul(mix3([0.55, 0.38, 0.18], [0.24, 0.2, 0.13], smooth(0.4, 0.65, f)), 0.75 + f * 0.4), rough: 0.42, metal: 0.6, h: f * 0.002 };
+      const line = smooth(0.03, 0.012, Math.abs(fbm(p[0] * 13 + 4, p[1] * 13, p[2] * 13, 2) - 0.5));
+      return { c: mul(mix3([0.74, 0.54, 0.24], [0.34, 0.24, 0.12], Math.max(smooth(0.5, 0.7, f), line * 0.8)), 0.75 + f * 0.45), rough: 0.36, metal: 0.6, h: f * 0.002 - line * 0.002 };
     }
     if (piece === 'leather') return leatherTexel(p, [0.24, 0.14, 0.085]);
-    if (piece === 'sash') return clothTexel(p, [0.4, 0.36, 0.28], [0.24, 0.2, 0.15], uv);
+    if (piece === 'sash') return clothTexel(p, [0.8, 0.75, 0.64], [0.5, 0.43, 0.33], uv);
     if (piece === 'wood') return woodTexel(p, [0, 1, 0], [0.5, 0.31, 0.17], [0.25, 0.14, 0.08]);
     if (piece === 'string') return { c: [0.7, 0.65, 0.55], rough: 0.8 };
     const skin = skinTexel(p, [0.7, 0.46, 0.33], [0.6, 0.36, 0.26], 1);
