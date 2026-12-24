@@ -214,6 +214,7 @@ export class SnapshotBroadcaster {
         aggro: m.aggro,
         split: m.split,
         summoned: m.summoned,
+        skill: m.skill?.id ?? '',
       });
     }
     for (const n of this.listNpcs()) this.npcs.put(n.id, n.x, n.z, n as unknown as Record<string, unknown>);

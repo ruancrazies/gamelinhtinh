@@ -141,6 +141,8 @@ export interface MonsterSnapshot {
   readonly aggro: boolean;
   readonly split: boolean;
   readonly summoned: boolean;
+  /** Last skill the monster started, picks its attack animation. */
+  readonly skill?: string;
 }
 
 export type NpcRole = 'vip' | 'guard' | 'bandit' | 'boss';

@@ -1,0 +1,191 @@
+# Kế hoạch công trình và quái vật
+
+Lập ngày 23/12/2026. Trạng thái: **chờ duyệt, chưa sửa code.**
+
+## 1. Mục tiêu
+
+Làm trọn một nơi trước rồi mới nhân rộng: **Mê Cung Đồng Hoang** (vùng 16), gồm một hầm ngục đi vào được và 9 loài quái có hình dáng riêng. Sau đó dùng lại đúng cách làm đó cho các vùng cấp thấp 7, 11, 12, 15 và 19.
+
+**Xong nghĩa là:** một nhóm người chơi online đi từ ngoài đồng vào hầm, đánh qua các phòng, hạ trùm và đi ra, trên cả server lẫn bản chơi một mình, không kẹt tường và không tụt khung hình quá ngân sách ở mục 6.
+
+**Không làm trong kế hoạch này:** mô hình quái mua ngoài hoặc tạo bằng AI, hầm riêng cho từng nhóm, hầm ngục thứ hai, Cung điện đáy biển, và các loài từ vùng cấp cao.
+
+## 2. Hiện trạng (đã kiểm tra trong code)
+
+| Phần | Hiện có | Còn thiếu |
+| --- | --- | --- |
+| Quái | 85 loài có chỉ số, chiêu và bảng rơi đồ | Chỉ 6 kiểu thân dùng chung. Nhện có 6 chân, Cerberus có một đầu, Mimic là hình người |
+| Chi phí vẽ | Mỗi con 14–31 mesh, 650–5.800 tam giác | Mỗi mesh là một lệnh vẽ, nên đàn 14 con tốn khoảng 200–430 lệnh, chưa tính bóng |
+| Vùng 16 | Có tên, có bảng sinh 9 loài | Không điểm nào trên bản đồ thuộc vùng 16, nên bảng này chưa từng được dùng. 9 loài hiện chỉ xuất hiện ở vùng khác |
+| Cửa hầm | `site_goblin_entrance` tại `(-4915, 13347)`, cách Thủ phủ Nanh Vàng khoảng 3,4 km | Chỉ là khối đá với mảng đen, không vào được |
+| Nền đất | Phẳng ở cao độ 4,2 m trong bán kính ít nhất 120 m | — |
+| Va chạm | Collider tường và trần dùng chung cho client và server; quái cỡ thường bị tường chặn | Quái đi thẳng tới mục tiêu nên sẽ kẹt sau tường. Quái cũng nhìn thấy người chơi xuyên tường |
+| Sinh quái | Ngẫu nhiên, cách người chơi từ 45 m | Không có điểm sinh cố định. Cột `respawnSeconds` trong dữ liệu chưa được dùng |
+| Camera | Không xuống dưới đất, không xuyên trần | Chưa tránh tường, nên trong hành lang sẽ chui vào tường |
+| Công trình các vùng | Khối thô, ghi rõ trong code là để thay sau | Bản chi tiết |
+
+## 3. Quyết định thiết kế
+
+### 3.1. Hầm nằm trong một gò đất, không đào xuống dưới
+
+Địa hình hiện chỉ có một độ cao tại mỗi điểm, và người chơi không thể đứng thấp hơn mặt đất. Tôi đã cân nhắc ba cách:
+
+| Cách | Ưu | Nhược |
+| --- | --- | --- |
+| **A. Gò đất lớn, phòng nằm bên trong (chọn)** | Đi bộ thẳng vào, không màn hình chờ. Sàn hầm là mặt đất có sẵn, nên quái, đạn và server chạy đúng ngay | Từ ngoài thấy một gò lớn; hầm có một tầng |
+| B. Dịch chuyển vào một nơi kín ở chỗ khác | Hầm lớn tùy ý, nhiều tầng | Mất cảm giác liền mạch; phải làm thêm dịch chuyển trên server và cho quái đi trên sàn không phải mặt đất |
+| C. Khoét lỗ trong địa hình | Đúng nghĩa "xuống hầm" | Phải sửa địa hình, va chạm, vẽ và dữ liệu đã bake cùng lúc |
+
+Hành lang tối dần, trần thấp dần và đất đá quanh cửa sẽ tạo cảm giác đi xuống. Nếu sau này cần hầm nhiều tầng thì làm cách B, và phần quái, phòng, ánh sáng vẫn dùng lại được.
+
+### 3.2. Goblin không phải là quái
+
+GDD Phần 2 xếp Goblin là chủng tộc, và vùng 16 là nơi khởi đầu của tộc này. Vì vậy hầm **không có Goblin để giết**. Goblin giữ một trạm buôn nhỏ ở phòng đầu, là chỗ an toàn; quái chiếm các phòng sâu hơn.
+
+### 3.3. Một bản thiết kế, dùng cho cả hai bên
+
+Sơ đồ hầm (tường, trần, cửa, đuốc, điểm sinh quái) là một file dữ liệu trong `packages/shared/src`. Client dựng hình từ đó, server dựng va chạm từ đó. Nhờ vậy tường nhìn thấy và tường chặn người luôn trùng nhau.
+
+### 3.4. Quái dựng bằng code, thay được về sau
+
+Mỗi loài có một hàm dựng riêng trong `apps/client/src/game/monsters/`. Loài chưa làm vẫn dùng kiểu thân cũ. Chỉ số, chiêu, chiều cao và vùng trúng đòn **không đổi**, nên cân bằng game giữ nguyên.
+
+## 4. Chín loài quái
+
+Mục tiêu là nhận ra loài từ 25 m chỉ qua bóng dáng, và đọc được đòn sắp đánh qua tư thế.
+
+| Loài | Cao | Hình dáng | Cử động và báo đòn |
+| --- | --: | --- | --- |
+| Chuột khổng lồ | 0,6 m | Lưng gù, mõm nhọn, răng cửa, đuôi trụi dài | Chạy lon ton sát đất; chồm hai chân trước rồi cắn |
+| Nhện khổng lồ | 1,2 m | 8 chân gập khớp, bụng to, 8 mắt, càng nọc | Chân bước so le; nhổm bụng lên trước khi phun tơ |
+| Chất nhờn | 0,5 m | Khối nhớt trong, có lõi sáng và mảnh xương bên trong | Nhún co giãn khi đi; phồng lên trước khi phun axit; tách đôi khi chết |
+| Rương bẫy | 1 m | Rương gỗ nẹp sắt; khi lộ mặt có răng, lưỡi và chân ngắn | Lúc giả dạng đứng yên như rương thật; mở nắp thật rộng trước khi nuốt |
+| Kobold | 1 m | Bò sát nhỏ, mõm dài, sừng, đuôi, đèn mỏ, cuốc chim | Lom khom, ngó nghiêng; giơ cuốc quá đầu; hú gọi bầy |
+| Bộ xương | 1,7 m | Xương sườn rỗng, hộp sọ, hàm rời, kiếm và khiên gỉ | Đi khựng từng nhịp; khi chết đổ rời thành đống xương |
+| Thây ma | 1,75 m | Lệch vai, áo rách, một tay buông thõng | Lê một chân; đưa hai tay ra trước rồi vồ |
+| Quỷ ăn xác | 1,7 m | Gầy, tay dài quá gối, móng lớn, lưng còng | Bò bốn chi khi đuổi, đứng dậy khi cào |
+| Gargoyle | 1,5 m | Tượng đá có cánh, sừng, vết nứt phát sáng | Ngồi xổm bất động như tượng; xòe cánh rồi bổ nhào |
+
+**Ngân sách mỗi con:** tối đa 4 lệnh vẽ và 6.000 tam giác khi gần; bản đơn giản 1 lệnh vẽ khi xa hơn 35 m. Để đạt mức này, thân mỗi con là một mesh có xương (`SkinnedMesh`) thay cho hàng chục mesh rời như hiện nay.
+
+Năm loài chỉ hoạt động ban đêm (Bộ xương, Thây ma, Nhện, Gargoyle, Quỷ ăn xác). Trong hầm luôn tối, nên chúng sẽ có mặt cả ngày; ngoài trời vẫn giữ luật cũ.
+
+## 5. Hầm ngục
+
+Gò đất khoảng 100 × 80 m, cao 14 m. Hành lang rộng 5 m, phòng cao 6–9 m. Đi một vòng hết hầm khoảng 250–300 m.
+
+```text
+                     ┌──────────────────┐
+                     │ 7. Phòng trùm    │
+                     └────────┬─────────┘
+   ┌───────────────┐   ┌──────┴───────┐   ┌───────────────┐
+   │ 6. Kho báu    ├───┤ 5. Sảnh tượng├───┤ 4. Hầm mộ     │
+   │ Rương bẫy     │   │ Gargoyle     │   │ Xương, Thây ma│
+   └───────────────┘   └──────┬───────┘   │ Quỷ ăn xác    │
+                              │           └───────┬───────┘
+   ┌───────────────┐   ┌──────┴───────┐   ┌───────┴───────┐
+   │ 3. Tổ nhện    ├───┤ 2. Ngã ba    ├───┤ 3b. Mỏ Kobold │
+   │ Nhện, Nhờn    │   │ Chuột        │   │ Kobold        │
+   └───────────────┘   └──────┬───────┘   └───────────────┘
+                       ┌──────┴───────┐
+                       │ 1. Trạm buôn │  an toàn, có Goblin
+                       └──────┬───────┘
+                           Cửa hang
+```
+
+- **Độ khó tăng dần:** phòng 1–3 cho cấp 1–3, phòng 4–6 cho cấp 3–5. Quỷ ăn xác cấp 8–13 chỉ có một con, ở góc sâu nhất của hầm mộ.
+- **Có đường vòng** qua mỏ Kobold và hầm mộ, nên người chơi không phải quay lại đúng đường cũ.
+- **Hồi quái** theo cột `respawnSeconds` có sẵn (60–120 giây), và không hồi khi còn người chơi trong phòng đó.
+- **Hầm dùng chung** cho mọi người trong shard, hợp với định hướng thế giới chung của GDD.
+- **Luật chết giữ nguyên:** chết trong hầm vẫn rơi đồ như ngoài thế giới.
+
+## 6. Các giai đoạn
+
+Cỡ việc là so tương đối giữa các giai đoạn: S nhỏ, M vừa, L lớn. Mỗi giai đoạn là một nhánh và một PR riêng.
+
+### Giai đoạn 1 — Khung quái mới và 3 loài mẫu (M)
+
+- Tách `MonsterBody.ts` thành khung chung và hàm dựng theo loài; mỗi con là một mesh có xương để giảm lệnh vẽ.
+- Làm Chuột, Nhện và Chất nhờn: ba dáng khác nhau nhất, đủ để thử khung.
+- Trang xem quái: đứng yên, đi, báo đòn, trúng đòn, chết; dùng để chụp ảnh so sánh.
+- Lệnh kiểm tra mới `qa:monsters`: dựng được mọi loài, đúng chiều cao trong dữ liệu (lệch tối đa 10%), chân chạm đất, trong ngân sách.
+
+**Đạt khi:** `qa:monsters` đạt, 82 loài còn lại trông như cũ, và **bạn duyệt ảnh 3 loài mẫu** trước khi tôi làm tiếp.
+
+**Tình trạng (23/12/2026): đã code xong, chờ duyệt ảnh 3 loài mẫu.**
+
+- Mô hình được tạc bằng code trong `apps/client/scripts/creatures/`, nung thành file GLB có xương và ảnh bề mặt bằng `npm run build:creatures`. Muốn sửa dáng thì sửa code rồi dựng lại, không sửa file GLB.
+- Cử động viết bằng code trong `apps/client/src/game/monsters/`. Trong lúc file GLB đang tải, quái tạm dùng thân kiểu cũ.
+- Khi gần: Chuột 1 lệnh vẽ, Nhện 2, Chất nhờn 3; mỗi con 4.500–5.700 tam giác. Xa hơn 35 m: 1 lệnh vẽ và dưới 1.200 tam giác.
+- Xem quái: chạy `npm run dev` rồi mở `/monsters.html`.
+- Giao thức online có thêm trường tùy chọn `skill` để quái ra đúng thế đòn khi chơi online.
+
+### Giai đoạn 2 — Sáu loài còn lại (M)
+
+- Rương bẫy, Kobold, Bộ xương, Thây ma, Quỷ ăn xác, Gargoyle.
+- Cảnh thử 14 con cùng lúc, đo trước và sau.
+
+**Đạt khi:** đàn 14 con đứng gần tốn không quá 60 lệnh vẽ, chưa tính bóng (hiện khoảng 200–430), và bản online hiện đúng tư thế như bản chơi một mình.
+
+### Giai đoạn 3 — Hầm chơi được, hình còn thô (L)
+
+- File sơ đồ hầm, tường và trần trên cả client lẫn server.
+- Điểm bên trong hầm thuộc vùng 16; quái ngẫu nhiên của vùng 7 không sinh trong gò.
+- Điểm sinh quái cố định theo phòng.
+- Quái tìm đường quanh tường và chỉ phát hiện người chơi khi không bị tường che.
+- Camera tự tiến gần khi vướng tường.
+- Lệnh kiểm tra mới `qa:dungeon`: đi được tới mọi phòng, không lọt tường, quái đuổi tới nơi từ mọi phòng kề, hai lượt chạy cho cùng kết quả.
+
+**Đạt khi:** `qa:dungeon`, `qa:server`, `qa:online` và `qa:world` đạt; hai người chơi online cùng vào hầm và thấy cùng một đàn quái. **Bạn đi thử và chốt sơ đồ** trước khi làm đẹp.
+
+### Giai đoạn 4 — Làm đẹp hầm (L)
+
+- Gò đất, cửa hang, đá, cột chống, mạng nhện, quan tài, ray mỏ, tượng, trạm buôn Goblin.
+- Ánh sáng trong hầm: chặn ánh trời và mặt trời, đuốc, nấm phát sáng, sương thấp, bụi.
+- Cây cỏ không mọc xuyên gò; bản đồ và banner hiện đúng tên hầm.
+
+**Đạt khi:** giữ ngân sách của `PERF_BASELINE.md` trên GPU T500 (Medium ≤ 16,7 ms, High ≤ 33,3 ms) trong phòng đông quái nhất, và bạn duyệt ảnh chụp từng phòng.
+
+### Giai đoạn 5 — Trùm và phần thưởng (M)
+
+- Trùm có hai giai đoạn đánh, đòn báo trước rõ ràng, cửa phòng mở lại khi trùm hoặc cả nhóm chết.
+- Rương thưởng do server quyết định, mỗi người chơi nhận một lần cho mỗi lần hạ trùm.
+
+**Đạt khi:** `qa:dungeon` có ca hạ trùm; bot thử nhận thưởng hai lần thì bị server từ chối.
+
+### Giai đoạn 6 — Các vùng cấp thấp còn lại (L, chia theo vùng)
+
+Làm lần lượt, mỗi vùng một PR. Sau giai đoạn này có 36 trong 85 loài mang hình dáng riêng.
+
+| Thứ tự | Vùng | Công trình làm lại | Loài mới |
+| --: | --- | --- | --- |
+| 1 | 7 Thảo Nguyên Hoang Dã | Thủ phủ Nanh Vàng | 10: Sói quỷ, Gấu đá, Lợn rừng, Ong sát thủ, Bọ khổng lồ, Mandragora, Tiểu linh, Thần dê, Lửng chó tinh, Centaur |
+| 2 | 12 Cao Nguyên Đá Vụn | Hang Ogre | 3: Ogre lưu vong, Gargoyle trưởng thành, Cự nhân một mắt |
+| 3 | 11 Thảo Nguyên Huyết Nguyệt | Doanh trại Huyết Nguyệt | 7: Tiểu quỷ, Đại tiểu quỷ, Sói quỷ bầy đêm, Ác thú, Manticore, Chó địa ngục, Thủ lĩnh Orc phản loạn |
+| 4 | 19 Sa Mạc Cát Đỏ | Kim Tự Tháp Cát Đỏ | 5: Chimera, Xà vương, Gà quỷ, Chó ba đầu, Tiểu ác ma hoang |
+| 5 | 15 Bờ Đông | Cảng Bờ Đông | 2: Người cá hoang, Mực khổng lồ |
+
+## 7. Rủi ro
+
+| Rủi ro | Cách xử lý |
+| --- | --- |
+| Quái dựng bằng code vẫn không đủ đẹp | Bạn duyệt 3 loài mẫu ở giai đoạn 1; không đạt thì đổi cách làm trước khi tốn công cho 6 loài còn lại |
+| Quái kẹt ở góc tường | Đường đi tính sẵn theo ô từ sơ đồ hầm; `qa:dungeon` thử từ mọi phòng |
+| Tìm đường làm server chậm | Chỉ chạy cho quái trong hầm; đo lại bằng `qa:load` và so với `SERVER_PERF_BASELINE.md` |
+| Ánh trời lọt vào hầm | Làm thử một phòng ở đầu giai đoạn 4 trước khi dựng hết |
+| Sửa trùng file với Antigravity | Báo trước nhánh và danh sách file; không giao việc trên `apps/client/src/game` và `packages/shared/src` cùng lúc |
+
+## 8. Cần bạn chốt
+
+Nếu bạn không có ý khác, tôi làm theo cột đề xuất.
+
+| # | Câu hỏi | Đề xuất | Cần trước |
+| --: | --- | --- | --- |
+| 1 | Hầm nằm trong gò đất hay dịch chuyển xuống nơi riêng? | Trong gò đất | Giai đoạn 3 |
+| 2 | Phòng đầu có trạm buôn Goblin an toàn không? | Có | Giai đoạn 3 |
+| 3 | Hầm dùng chung hay riêng cho từng nhóm? | Dùng chung | Giai đoạn 3 |
+| 4 | Trùm là con gì? | **Nhện hang chúa**, vì GDD đã nhắc tới và hợp với hang | Giai đoạn 5 |
+| 5 | Chỉ số và đồ rơi của trùm | Tôi soạn bản nháp, bạn thêm vào file Excel đang làm, rồi tôi nhập lại vào game | Giai đoạn 5 |
+| 6 | Ai code? | Tôi code, bạn duyệt ảnh và chơi thử | Giai đoạn 1 |
+
+Giai đoạn 1 và 2 chỉ phụ thuộc câu 6, nên có thể bắt đầu ngay khi bạn duyệt.

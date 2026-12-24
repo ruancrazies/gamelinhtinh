@@ -33,6 +33,8 @@ Lần build Rust đầu tiên mất vài phút. Trên Windows app yêu cầu Web
 | `npm run build` | Kiểm tra TypeScript (`tsc --noEmit`) và đóng gói production (`vite build`) |
 | `npm run preview` | Xem trước bản build production |
 | `npm run build:terrain` | Bake dữ liệu địa hình **Option C** (`144` tile `8 m` + `macro` `32 m`) vào `apps/client/public/data/terrain/` |
+| `npm run build:creatures` | Dựng mô hình quái (`apps/client/scripts/creatures/`) thành GLB trong `apps/client/public/assets/creatures/`; thêm `-- --draft <id>` để thử nhanh một con |
+| `npm run qa:monsters` | Kiểm tra mô hình quái: đủ loài, chiều cao, chân chạm đất, ngân sách vẽ; thêm `-- --shots` để chụp ảnh |
 | `npm run build:roads` | Tính lại mạng đường bộ nội khối bằng A* (`data/world_roads.json`) |
 | `npm run qa:world` | Kiểm tra sai lệch Hub (`0.0000 m`), **đi bộ nội khối (`≤ 46°`) trên từng khối đất liền**, **phủ teleport cho mọi khối đất**, tính hợp lệ của chunk và landmark |
 | `npm run qa:worldmap` | Xuất bản đồ địa hình hill-shade (đường dẫn tạm đa nền tảng), diện tích từng vùng, thống kê dốc và tỷ lệ biên giới song song trục (`±5°`) |
