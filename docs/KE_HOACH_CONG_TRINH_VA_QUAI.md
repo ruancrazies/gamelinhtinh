@@ -168,8 +168,9 @@ Cỡ việc là so tương đối giữa các giai đoạn: S nhỏ, M vừa, L 
 - Mỗi phòng có màu đá, ánh sáng, đèn và sương riêng, khai báo trong bảng `MOODS` của `apps/client/src/world/structures/caveMoods.ts`. Đường hầm chuyển dần từ màu phòng này sang phòng kia.
 - Ánh đuốc được tô sẵn lên đá lúc dựng hầm (`bakeCaveLight`), nên mọi ngọn đuốc đều sáng ở mọi khoảng cách, kể cả ở mức đồ họa Low, mà không tốn thêm đèn động. Trong hầm, ngày và đêm sáng như nhau.
 - Đèn theo phòng: đuốc, đèn lồng mỏ, nến trên gò sọ, nấm phát sáng, tinh thể tím.
-- Vật ở sát ống kính (đuốc, cột gỗ kim loại) tan dần, không còn che màn hình.
-
+- Vật kim loại và ngọn lửa ở sát ống kính tan dần, nên đuốc không còn che màn hình.
+- Đứng khuất cửa hầm thì cảnh ngoài trời và bóng nắng không được vẽ nữa (`renderFrame` trong `main.ts`, `outOfDaylight` trong `RegionLandmarks.ts`).
+- Đo ở 1920×1080, thời gian GPU trung vị mỗi khung hình trong Hầm mộ, Đại động và Sảnh tượng: Medium 10–11 ms (ngân sách 16,7 ms), High 13–16 ms (ngân sách 33,3 ms). Nếu vẫn vẽ cảnh ngoài trời thì Medium thường mất 18–20 ms. Quanh cửa hầm và trạm buôn, nơi còn thấy bên ngoài, vẫn phải vẽ đủ.
 ### Giai đoạn 5 — Trùm và phần thưởng (M)
 
 - Trùm có hai giai đoạn đánh, đòn báo trước rõ ràng, cửa phòng mở lại khi trùm hoặc cả nhóm chết.

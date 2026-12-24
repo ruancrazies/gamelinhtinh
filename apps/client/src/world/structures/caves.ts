@@ -264,6 +264,8 @@ export function* bakeCaveLight(w: Writer, f: CaveField): Generator<void, void> {
     out.setRGB(r, g, b);
     if (slot === 'cave') out.multiply(mood.rock);
     else if (slot === 'earth') out.multiply(mood.floor);
+    // pale things next to a lamp (bones, cobwebs) would glare
+    else out.multiplyScalar(Math.max(1, r, g, b) ** -0.7);
   });
 }
 
