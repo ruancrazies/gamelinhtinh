@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { BASIC_COMBO, computeDamage } from '../src/combat.ts';
 import { elementMultiplier, GAME_DATA } from '../src/gameData.ts';
-import { LEVELING, damageReduction, monsterStatsAtLevel, scaleWeaponDamage, statsAtLevel } from '../src/leveling.ts';
+import { damageReduction, monsterStatsAtLevel, scaleWeaponDamage, statsAtLevel } from '../src/leveling.ts';
 
 function parseTargets(): number[] {
   const inline = process.argv.find((arg) => arg.startsWith('--targets='));
@@ -57,7 +57,7 @@ const results = tiers.map((tier, index) => {
   const currentDamagePerHit = monster.atk * (1 - damageReduction(player.def, playerLevel));
   const currentMonsterHits = Math.ceil(player.maxHp / currentDamagePerHit);
   const target = targets[index];
-  const speciesLevelGrowth = 1 + LEVELING.monsterGrowth.atk * (monsterLevel - species.levelMin);
+  const speciesLevelGrowth = monster.atk / (tier.damage * species.damageMult);
   const requiredBaseDamage = player.maxHp / target / (1 - player.damageReduction) / species.damageMult / speciesLevelGrowth;
   const proposedBaseDamage = Math.max(1, Math.ceil(requiredBaseDamage));
   const proposedAttack = Math.max(1, Math.round(proposedBaseDamage * species.damageMult * speciesLevelGrowth));

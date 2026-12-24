@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { getTerrainHeight } from '@shared/terrainMath';
 import { SEA_LEVEL, getHubMask, getRegionBlend, weightOf } from '@shared/worldTerrain';
 import { getWaterSurfaceHeight } from '@shared/worldWater';
+import { isUnderground } from '@shared/structurePlans';
 import { isNearRoad } from '@shared/worldRoads';
 import { terrainData } from '@shared/worldTerrainData';
 import type { QualityTier } from '../core/QualityManager';
@@ -221,7 +222,7 @@ export class GroundClutter {
 
             const dist = Math.hypot(x - camX, z - camZ);
             if (dist < minR || dist > maxR) continue;
-            if (isNearRoad(x, z)) continue;
+            if (isNearRoad(x, z) || isUnderground(x, z)) continue;
             if (terrainData.isActive && !terrainData.hasTileAtWorld(x, z)) continue;
 
             // Smooth stochastic density falloff in outer third of each ring (zero hard ring boundary!)

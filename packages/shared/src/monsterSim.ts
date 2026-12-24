@@ -27,6 +27,7 @@ import {
   BOSS_TIER,
   dotOf,
   elementMultiplier,
+  MAX_SPAWN_TIER,
   MONSTERS,
   MONSTER_SKILLS,
   parseBuff,
@@ -49,6 +50,8 @@ import {
 } from './leveling.ts';
 import { monsterBodyMetrics, type MonsterBodyPlan } from './monsterMetrics.ts';
 import { SpatialGrid } from './spatialGrid.ts';
+import { starterZoneAt, starterZoneLevelCap } from './starterZones.ts';
+import { caveAt, caveFloorOk, cavePath, caveSight, caveSpawnPoint, isInSafeStructure, isStructureGround } from './structurePlans.ts';
 import { getWalkableSurfaceHeight } from './terrainMath.ts';
 import { isWorldSolid, type HorizontalResolver } from './walkPhysics.ts';
 import { getHubMask, getRegionAt } from './worldTerrain.ts';
@@ -303,6 +306,10 @@ export interface MonsterSimOptions {
   /** Optional overrides for monster spawn caps & distances. */
   spawnConfig?: Partial<MonsterSpawnConfig>;
 }
+
+/** Tallest monster (m) that fits through the caves, and how close to a player it may appear there. */
+const CAVE_MAX_HEIGHT = 4.5;
+const CAVE_SPAWN_MIN = 16;
 
 export class MonsterSim {
   readonly monsters: MonsterState[] = [];
@@ -636,6 +643,12 @@ export class MonsterSim {
     if (this.onWarn) this.onWarn(msg);
   }
 
+  /** Random level inside the species' range, not above `cap`. */
+  private rollLevel(def: MonsterDef, cap = Infinity): number {
+    const max = Math.max(def.levelMin, Math.min(def.levelMax, Math.floor(cap)));
+    return def.levelMin + Math.floor(this.rand() * (max - def.levelMin + 1));
+  }
+
   private spawnOne(
     def: MonsterDef,
     x: number,
@@ -646,11 +659,7 @@ export class MonsterSim {
     level?: number,
     events?: MonsterSimEvent[],
   ): MonsterState | null {
-    const spawnLevel =
-      level ??
-      (def.levelMax >= def.levelMin
-        ? def.levelMin + Math.floor(this.rand() * (def.levelMax - def.levelMin + 1))
-        : def.levelMin);
+    const spawnLevel = level ?? this.rollLevel(def);
     const stats = monsterStatsAtLevel(def.id, spawnLevel);
     if (!stats) {
       this.warnInvalidLevelData(def);
@@ -682,7 +691,8 @@ export class MonsterSim {
 
   private groundOk(def: MonsterDef, x: number, z: number, forSpawn = false): boolean {
     const depth = getWalkableWaterDepth(x, z, this.seed);
-    if (def.category === 'Thủy quái') return depth > 1.5;
+    // Sea monsters need enough water to swim; small ones come close to the shore, where players can wade.
+    if (def.category === 'Thủy quái') return depth > Math.min(1.5, def.height * 0.5);
     // Land monsters spawn on dry ground (or very shallow edge), and can wade up to MAX_WADE_DEPTH (0.8 m)
     return forSpawn ? depth <= 0.05 : depth <= MAX_WADE_DEPTH;
   }
@@ -694,7 +704,10 @@ export class MonsterSim {
     night: boolean,
     events: MonsterSimEvent[],
   ): number {
-    const region = getRegionAt(anchor.x, anchor.z, this.seed);
+    const cave = caveAt(anchor.x, anchor.z);
+    if (cave && cave.site.plan.safe > 0) return globalAlive;
+    const dungeon = cave?.grid.cave.dungeon ?? false;
+    const region = dungeon ? cave!.site.site.region : getRegionAt(anchor.x, anchor.z, this.seed);
     if (!region) return globalAlive;
     const { maxAlivePerPlayer, maxAliveGlobal, despawnDist, spawnMinDist, spawnMaxDist } = this.spawnConfig;
     if (globalAlive >= maxAliveGlobal) return globalAlive;
@@ -705,15 +718,24 @@ export class MonsterSim {
       const m = nearbyMonsters[i];
       if (!m.alive) continue;
       if (Math.hypot(m.x - anchor.x, m.z - anchor.z) <= despawnDist) {
+        // what roams on the surface does not count for a player underground, and the other way round
+        if ((caveAt(m.x, m.z)?.site ?? null) !== (cave?.site ?? null)) continue;
         if (!m.summoned) nearCount++;
         if (m.isBoss) hasNearbyBoss = true;
       }
     }
     if (nearCount >= maxAlivePerPlayer) return globalAlive;
 
-    const table = spawnTable(region, night).filter((s) => {
+    // A starter zone has its own monster table, and its monsters get stronger away from the settlement.
+    const zone = dungeon ? null : starterZoneAt(anchor.x, anchor.z);
+    const levelCap = zone ? starterZoneLevelCap(zone, anchor.x, anchor.z) : Infinity;
+    // it is always dark in a cave: the monsters of the day and of the night both live there
+    const hours = cave ? new Set([...spawnTable(zone?.region ?? region, true, zone !== null), ...spawnTable(zone?.region ?? region, false, zone !== null)]) : null;
+    const table = (hours ? [...hours] : spawnTable(zone?.region ?? region, night, zone !== null)).filter((s) => {
       const def = MONSTERS.get(s.monster)!;
-      if (def.tier > 8 || !monsterStatsAtLevel(def.id, def.levelMin)) {
+      if (cave && (def.category === 'Thủy quái' || def.height > CAVE_MAX_HEIGHT)) return false;
+      if (def.levelMin > levelCap) return false;
+      if (def.tier > MAX_SPAWN_TIER || !monsterStatsAtLevel(def.id, def.levelMin)) {
         this.warnInvalidLevelData(def);
         return false;
       }
@@ -726,15 +748,27 @@ export class MonsterSim {
     const def = MONSTERS.get(entry.monster)!;
 
     for (let attempt = 0; attempt < 8; attempt++) {
-      const a = this.rand() * Math.PI * 2;
-      const d = spawnMinDist + this.rand() * (spawnMaxDist - spawnMinDist);
-      const x = anchor.x + Math.sin(a) * d;
-      const z = anchor.z + Math.cos(a) * d;
-      if (getHubMask(x, z) > 0.05 || isInTown(x, z, 1.6)) continue; // never inside Hub City or a town
-      if (getRegionAt(x, z, this.seed) !== region) continue;
+      let x: number;
+      let z: number;
+      if (cave) {
+        // out of sight round a corner, or at the far end of a big hall
+        const p = caveSpawnPoint(cave, this.rand);
+        if (!p || p.dist < CAVE_SPAWN_MIN || p.dist > spawnMaxDist || (p.sees && p.dist < CAVE_SPAWN_MIN * 1.6)) continue;
+        x = p.x;
+        z = p.z;
+      } else {
+        const a = this.rand() * Math.PI * 2;
+        const d = spawnMinDist + this.rand() * (spawnMaxDist - spawnMinDist);
+        x = anchor.x + Math.sin(a) * d;
+        z = anchor.z + Math.cos(a) * d;
+        if (getHubMask(x, z) > 0.05 || isInTown(x, z, 1.6)) continue; // never inside Hub City or a town
+        if (isInSafeStructure(x, z) || isStructureGround(x, z)) continue; // nor in a camp or on a building
+        if (starterZoneAt(x, z) !== zone) continue;
+        if (!zone && getRegionAt(x, z, this.seed) !== region) continue;
+      }
       if (!this.groundOk(def, x, z, true)) continue;
       // In multiplayer, avoid spawning right on top of another player.
-      if (alivePlayers.length > 1) {
+      if (alivePlayers.length > 1 && !cave) {
         if (this.alivePlayerGrid.hasWithinRadius(x, z, spawnMinDist * 0.95, true)) continue;
       }
       const pack = ++this.packCounter;
@@ -746,8 +780,8 @@ export class MonsterSim {
         if (globalAlive >= maxAliveGlobal) break;
         const ox = i === 0 ? 0 : (this.rand() - 0.5) * 8;
         const oz = i === 0 ? 0 : (this.rand() - 0.5) * 8;
-        if (this.groundOk(def, x + ox, z + oz)) {
-          const spawned = this.spawnOne(def, x + ox, z + oz, pack, false, false, undefined, events);
+        if (this.groundOk(def, x + ox, z + oz) && (!cave || caveFloorOk(x + ox, z + oz))) {
+          const spawned = this.spawnOne(def, x + ox, z + oz, pack, false, false, this.rollLevel(def, levelCap), events);
           if (spawned) {
             this.monsterGrid.insert(spawned, spawned.x, spawned.z);
             globalAlive++;
@@ -851,7 +885,7 @@ export class MonsterSim {
         this.syncY(m);
         return;
       case 'hidden': {
-        const nearest = this.alivePlayerGrid.nearestWithinRadius(m.x, m.z, m.def.detectRange * 0.6, true);
+        const nearest = this.alivePlayerGrid.nearestWithinRadius(m.x, m.z, m.def.detectRange * 0.6, true, (p) => caveSight(m.x, m.z, p.x, p.z));
         if (nearest) {
           m.aggro = true;
           this.provoke(m, nearest.item.id);
@@ -876,7 +910,9 @@ export class MonsterSim {
           this.syncY(m);
           return;
         }
-        this.walkToward(m, hx / hd, hz / hd, this.speedOf(m) * 1.2, dt, true);
+        const via = cavePath(m.x, m.z, m.homeX, m.homeZ);
+        const vd = via ? Math.hypot(via.x - m.x, via.z - m.z) || 1 : hd;
+        this.walkToward(m, (via ? via.x - m.x : hx) / vd, (via ? via.z - m.z : hz) / vd, this.speedOf(m) * 1.2, dt, true);
         this.syncY(m);
         return;
       }
@@ -930,7 +966,7 @@ export class MonsterSim {
         m.z,
         m.def.detectRange,
         true,
-        b === 'Canh giữ' ? (p) => Math.hypot(p.x - m.homeX, p.z - m.homeZ) < guardMax : undefined,
+        (p) => (b !== 'Canh giữ' || Math.hypot(p.x - m.homeX, p.z - m.homeZ) < guardMax) && caveSight(m.x, m.z, p.x, p.z),
       );
       if (noticed) {
         this.provoke(m, noticed.item.id);
@@ -980,6 +1016,15 @@ export class MonsterSim {
     const dx = target.x - m.x;
     const dz = target.z - m.z;
     const dist = targetInfo.dist;
+    if (!caveSight(m.x, m.z, target.x, target.z)) {
+      // a cave wall is in the way: walk round it
+      const via = cavePath(m.x, m.z, target.x, target.z);
+      if (via) {
+        const vd = Math.hypot(via.x - m.x, via.z - m.z) || 1;
+        this.walkToward(m, (via.x - m.x) / vd, (via.z - m.z) / vd, this.speedOf(m), dt, true);
+      }
+      return;
+    }
     this.face(m, dx, dz, dt, 8);
     const pick = this.chooseSkill(m, dist);
     if (pick) {
@@ -1538,11 +1583,14 @@ export class MonsterSim {
     if (!this.groundOk(m.def, nx, nz)) return; // land monsters stay out of deep water, sea monsters stay in it
     if (getHubMask(nx, nz) > 0.05 && getHubMask(m.x, m.z) <= 0.05) return; // do not walk into Hub City
     if (isInTown(nx, nz) && !isInTown(m.x, m.z)) return; // nor into a town
+    if (isInSafeStructure(nx, nz) && !isInSafeStructure(m.x, m.z)) return; // nor into a camp
+    const cave = caveAt(nx, nz);
+    if (cave?.room.safe && !caveAt(m.x, m.z)?.room.safe) return; // nor into the trading post of the maze
     m.x = nx;
     m.z = nz;
-    if (m.radius < 2 && this.colliders) {
+    if ((m.radius < 2 || cave) && this.colliders) {
       const p = { x: m.x, y: m.y, z: m.z };
-      this.colliders.resolveHorizontal(p, m.radius, Math.min(4, m.height));
+      this.colliders.resolveHorizontal(p, Math.min(m.radius, 2), Math.min(4, m.height));
       m.x = p.x;
       m.z = p.z;
     }

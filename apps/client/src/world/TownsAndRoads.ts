@@ -12,10 +12,12 @@ import { roadWidth, WORLD_ROAD_CROSSINGS, WORLD_ROADS } from '@shared/worldRoads
 import { BRIDGE_RAMP_EXTRA, evalRiverBridgeDeckProfile } from '@shared/worldRivers';
 import { getWaterSurfaceHeight } from '@shared/worldWater';
 import { getRegionBlend, weightOf } from '@shared/worldTerrain';
+import { caveAt, isUnderground } from '@shared/structurePlans';
 import { terrainData } from '@shared/worldTerrainData';
 import { townLife } from '@shared/worldTownLife';
 import { buildProp, propMaterials, type PropMaterials } from './TownProps';
 
+const CAVE_LIGHT = new THREE.Color(0xffe6cc);
 const VIEW_DISTANCE = 1100;
 const UNLOAD_DISTANCE = 5000;
 const ROAD_STEP = 4;
@@ -351,6 +353,7 @@ export class TownsAndRoads {
         tz /= tl;
         if (i > 0) dist += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
         const r11W = weightOf(getRegionBlend(x, z, this.seed), '11');
+        const indoors = isUnderground(x, z);
         for (const [k, off, edgeW] of cols) {
           const vx = x - tz * off;
           const vz = z + tx * off;
@@ -367,7 +370,7 @@ export class TownsAndRoads {
           }
           col.push(tmpC.r, tmpC.g, tmpC.b);
           uv.push((off / 3.2) + 0.5, dist / 5.5);
-          edgeAttr.push(edgeW, r11W);
+          edgeAttr.push(indoors ? 0 : edgeW, r11W); // caves have their own floor
         }
         if (i > 0) {
           const a = (i - 1) * 5;
@@ -657,6 +660,9 @@ export class TownsAndRoads {
     });
   }
 
+  /** Lamps of the region structures share the light pool; those inside caves burn by day as well. */
+  public extraLights: ReadonlyArray<{ x: number; y: number; z: number; inside: boolean; color: number }> = [];
+
   update(cameraPos: THREE.Vector3, nightFactor: number, maxSpillLights = 5, elapsed?: number): boolean {
     let builtAny = false;
     const tSec = elapsed !== undefined ? elapsed : performance.now() * 0.001;
@@ -665,7 +671,7 @@ export class TownsAndRoads {
     // forge embers flicker
     this.propMats.ember.emissiveIntensity = 1.3 + Math.sin(spin * 23) * 0.25 + Math.sin(spin * 57) * 0.15;
 
-    const candidates: Array<{ x: number; y: number; z: number; distSq: number }> = [];
+    const candidates: Array<{ x: number; y: number; z: number; distSq: number; color: number; inside: boolean }> = [];
 
     // Unload distant roadside inns & watchtowers (> 5 km) so VRAM stays bounded across continent teleports
     for (let i = this.roadsideEntries.length - 1; i >= 0; i--) {
@@ -700,8 +706,19 @@ export class TownsAndRoads {
         for (const a of v.spillAnchors) {
           const dx = a.x - cameraPos.x;
           const dz = a.z - cameraPos.z;
-          candidates.push({ x: a.x, y: a.y, z: a.z, distSq: dx * dx + dz * dz });
+          candidates.push({ x: a.x, y: a.y, z: a.z, distSq: dx * dx + dz * dz, color: 0xffa444, inside: false });
         }
+      }
+    }
+
+    if (maxSpillLights > 0) {
+      const underground = caveAt(cameraPos.x, cameraPos.z) !== null;
+      for (const a of this.extraLights) {
+        const dx = a.x - cameraPos.x;
+        const dz = a.z - cameraPos.z;
+        const distSq = dx * dx + dz * dz;
+        if (distSq > (a.inside ? 60 * 60 : 300 * 300) || (a.inside ? !underground && distSq > 40 * 40 : underground || nightFactor <= 0.22)) continue;
+        candidates.push({ x: a.x, y: a.y, z: a.z, distSq, color: a.color, inside: a.inside });
       }
     }
 
@@ -723,7 +740,10 @@ export class TownsAndRoads {
         const c = candidates[i];
         pl.visible = true;
         pl.position.set(c.x, c.y, c.z);
-        pl.intensity = spillIntensity;
+        // light on a wall is much paler than the flame itself
+        pl.color.setHex(c.color);
+        if (c.inside) pl.color.lerp(CAVE_LIGHT, 0.5);
+        pl.intensity = c.inside ? 30 : spillIntensity;
       } else {
         pl.visible = false;
         pl.intensity = 0;

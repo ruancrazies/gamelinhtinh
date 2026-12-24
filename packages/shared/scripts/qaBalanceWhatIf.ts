@@ -1,21 +1,18 @@
 /** Read-only damage what-if table; this script never writes game data or workbook files. */
 import { BASIC_COMBO, computeDamage } from '../src/combat.ts';
-import { elementMultiplier, GAME_DATA, MONSTERS } from '../src/gameData.ts';
+import { elementMultiplier, MONSTERS } from '../src/gameData.ts';
 import { damageReduction, monsterStatsAtLevel, scaleWeaponDamage, statsAtLevel } from '../src/leveling.ts';
 import { SPELL_BOOK, spellDamageAtAttack } from '../src/spells.ts';
 
-const referenceSpecies = new Map([[1, 'slime'], [2, 'ghoul'], [3, 'cockatrice'], [4, 'onryo']]);
+const references = [[1, 'slime'], [10, 'slime'], [50, 'dire_wolf'], [180, 'ghoul'], [250, 'cockatrice'], [400, 'onryo']] as const;
 const scenarios = [1, 2, 3, 5] as const;
 
 console.log('Balance what-if (read-only): tier 1–3 standard damage scaled; tier 4 held at ×1.');
 console.log('Level | Tier | Monster | HP | Sword hits | Fireball casts | Mob hits ×1 | ×2 | ×3 | ×5');
 
-for (const level of [1, 10, 30, 55]) {
-  const tier = GAME_DATA.tiers.find((row) => level >= row.playerLevelMin && level <= row.playerLevelMax);
-  if (!tier) throw new Error(`No recommended tier for player level ${level}`);
-  const speciesId = referenceSpecies.get(tier.tier);
-  const species = speciesId ? MONSTERS.get(speciesId) : undefined;
-  if (!species) throw new Error(`Missing reference species for tier ${tier.tier}`);
+for (const [level, speciesId] of references) {
+  const species = MONSTERS.get(speciesId);
+  if (!species) throw new Error(`Missing reference species ${speciesId}`);
 
   const monsterLevel = Math.max(species.levelMin, Math.min(species.levelMax, level));
   const monster = monsterStatsAtLevel(species.id, monsterLevel);
@@ -50,15 +47,12 @@ for (const level of [1, 10, 30, 55]) {
     species.reduction,
   );
   const fireballCasts = Math.ceil(monster.maxHp / fireballDamage);
-  const delta = monsterLevel - species.levelMin;
   const monsterHits = scenarios.map((scenario) => {
-    const factor = tier.tier <= 3 ? scenario : 1;
-    const attack = Math.max(1, Math.round(
-      tier.damage * factor * species.damageMult * (1 + GAME_DATA.leveling.monsterGrowth.atk * delta),
-    ));
+    const factor = species.tier <= 3 ? scenario : 1;
+    const attack = Math.max(1, Math.round(monster.atk * factor));
     const damageTaken = attack * (1 - damageReduction(player.def, level));
     return Math.ceil(player.maxHp / damageTaken);
   });
 
-  console.log(`${level} | ${tier.tier} | ${species.nameVi} Lv.${monsterLevel} | ${monster.maxHp} | ${swordHits} | ${fireballCasts} | ${monsterHits.join(' | ')}`);
+  console.log(`${level} | ${species.tier} | ${species.nameVi} Lv.${monsterLevel} | ${monster.maxHp} | ${swordHits} | ${fireballCasts} | ${monsterHits.join(' | ')}`);
 }

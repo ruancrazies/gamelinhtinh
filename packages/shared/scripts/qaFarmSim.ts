@@ -1,115 +1,8 @@
 /** Read-only EXP farming simulation; only its Markdown report is written. */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { inflateRawSync } from 'node:zlib';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { GAME_DATA } from '../src/gameData.ts';
-import { expLevelModifier, expToNext, monsterExpReward } from '../src/leveling.ts';
-
-type Cell = string | number | boolean | null;
-type Grid = Map<number, Map<number, Cell>>;
-
-interface ZipEntry {
-  method: number;
-  compressedSize: number;
-  start: number;
-}
-
-function indexZip(buffer: Buffer): Map<string, ZipEntry> {
-  let end = buffer.length - 22;
-  while (end >= 0 && buffer.readUInt32LE(end) !== 0x06054b50) end--;
-  if (end < 0) throw new Error('Workbook is not a valid .xlsx archive.');
-  const count = buffer.readUInt16LE(end + 10);
-  let cursor = buffer.readUInt32LE(end + 16);
-  const entries = new Map<string, ZipEntry>();
-  for (let i = 0; i < count; i++) {
-    const method = buffer.readUInt16LE(cursor + 10);
-    const compressedSize = buffer.readUInt32LE(cursor + 20);
-    const nameLength = buffer.readUInt16LE(cursor + 28);
-    const extraLength = buffer.readUInt16LE(cursor + 30);
-    const commentLength = buffer.readUInt16LE(cursor + 32);
-    const local = buffer.readUInt32LE(cursor + 42);
-    const name = buffer.toString('utf8', cursor + 46, cursor + 46 + nameLength);
-    const localNameLength = buffer.readUInt16LE(local + 26);
-    const localExtraLength = buffer.readUInt16LE(local + 28);
-    const start = local + 30 + localNameLength + localExtraLength;
-    entries.set(name, { method, compressedSize, start });
-    cursor += 46 + nameLength + extraLength + commentLength;
-  }
-  return entries;
-}
-
-function readZipText(buffer: Buffer, entries: Map<string, ZipEntry>, filename: string): string {
-  const entry = entries.get(filename);
-  if (!entry) return '';
-  const data = buffer.subarray(entry.start, entry.start + entry.compressedSize);
-  return (entry.method === 0 ? data : inflateRawSync(data)).toString('utf8');
-}
-
-const unescapeXml = (text: string): string => text
-  .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
-  .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(Number(dec)))
-  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
-  .replace(/&apos;/g, "'").replace(/&amp;/g, '&');
-
-const richText = (xml: string): string => [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)]
-  .map((match) => unescapeXml(match[1])).join('');
-
-function columnIndex(ref: string): number {
-  let result = 0;
-  for (const char of ref.replace(/\d+/g, '')) result = result * 26 + char.charCodeAt(0) - 64;
-  return result;
-}
-
-function readWorkbookSheet(filename: string, requestedSheet: string): Grid {
-  const buffer = readFileSync(filename);
-  const entries = indexZip(buffer);
-  const workbookXml = readZipText(buffer, entries, 'xl/workbook.xml');
-  const relationshipsXml = readZipText(buffer, entries, 'xl/_rels/workbook.xml.rels');
-  const sharedStringsXml = readZipText(buffer, entries, 'xl/sharedStrings.xml');
-  const shared = [...sharedStringsXml.matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => richText(m[1]));
-  const relationships = new Map<string, string>();
-  for (const match of relationshipsXml.matchAll(/<Relationship\b[^>]*>/g)) {
-    const id = /Id="([^"]+)"/.exec(match[0])?.[1];
-    const target = /Target="([^"]+)"/.exec(match[0])?.[1];
-    if (id && target) relationships.set(id, target.replace(/^\/?xl\//, '').replace(/^\//, ''));
-  }
-
-  const sheetMatch = [...workbookXml.matchAll(/<sheet\b[^>]*>/g)].find((match) =>
-    unescapeXml(/name="([^"]+)"/.exec(match[0])?.[1] ?? '') === requestedSheet,
-  );
-  if (!sheetMatch) throw new Error(`Workbook is missing the "${requestedSheet}" sheet.`);
-  const relId = /r:id="([^"]+)"/.exec(sheetMatch[0])?.[1];
-  const target = relId ? relationships.get(relId) : undefined;
-  if (!target) throw new Error(`Workbook has no worksheet relationship for "${requestedSheet}".`);
-  const sheetPath = `xl/${target.replace(/^\/?xl\//, '').replace(/^\//, '')}`;
-  const sheetXml = readZipText(buffer, entries, sheetPath);
-  const grid: Grid = new Map();
-  for (const cell of sheetXml.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-    const attrs = cell[1];
-    const body = cell[2] ?? '';
-    const ref = /\br="([A-Z]+\d+)"/.exec(attrs)?.[1];
-    if (!ref) continue;
-    const type = /\bt="([^"]+)"/.exec(attrs)?.[1] ?? 'n';
-    const raw = /<v>([\s\S]*?)<\/v>/.exec(body)?.[1];
-    let value: Cell = null;
-    if (type === 's' && raw !== undefined) value = shared[Number(raw)] ?? null;
-    else if (type === 'inlineStr') value = richText(body);
-    else if (type === 'str' && raw !== undefined) value = unescapeXml(raw);
-    else if (type === 'b') value = raw === '1';
-    else if (raw !== undefined && raw !== '') {
-      const parsed = Number(raw);
-      value = Number.isFinite(parsed) ? parsed : null;
-    }
-    const row = Number(ref.replace(/[A-Z]+/g, ''));
-    if (!grid.has(row)) grid.set(row, new Map());
-    grid.get(row)!.set(columnIndex(ref), value);
-  }
-  return grid;
-}
-
-function normalize(text: string): string {
-  return text.normalize('NFC').trim().toLocaleLowerCase('vi-VN');
-}
+import { GAME_DATA, MAX_SPAWN_TIER } from '../src/gameData.ts';
+import { expLevelModifier, expToNext, MAX_LEVEL, monsterExpReward } from '../src/leveling.ts';
 
 function parseArgument(name: string, fallback: string): string {
   const prefix = `${name}=`;
@@ -122,22 +15,6 @@ function parseArgument(name: string, fallback: string): string {
 const killsPerMinute = Number(parseArgument('--kills-per-min', '4'));
 if (!Number.isFinite(killsPerMinute) || killsPerMinute <= 0) {
   throw new Error('--kills-per-min must be a positive number.');
-}
-
-const workbookPath = path.resolve(process.cwd(), 'docs', GAME_DATA.source);
-const curve = readWorkbookSheet(workbookPath, 'Đường Cong Chỉ Số');
-const referenceHeader = [...curve].flatMap(([rowNumber, row]) => [...row].map(([column, value]) => ({ rowNumber, column, value })))
-  .find(({ value }) => typeof value === 'string' && normalize(value).includes(normalize('Số quái cùng cấp để lên cấp')));
-if (!referenceHeader) {
-  const textCells = [...curve.values()].flatMap((row) => [...row.values()]).filter((value): value is string => typeof value === 'string');
-  throw new Error(`Workbook is missing the "Số quái cùng cấp để lên cấp" column. Text cells include: ${textCells.slice(0, 40).join(' | ')}`);
-}
-
-const sheetKills = new Map<number, number>();
-for (const [rowNumber, row] of curve) {
-  const level = row.get(1);
-  const value = row.get(referenceHeader.column);
-  if (rowNumber > referenceHeader.rowNumber && typeof level === 'number' && typeof value === 'number' && value > 0) sheetKills.set(level, value);
 }
 
 interface FarmChoice {
@@ -153,7 +30,7 @@ function bestFarm(playerLevel: number): FarmChoice | null {
   const windowMax = playerLevel + 3;
   let best: FarmChoice | null = null;
   for (const species of GAME_DATA.monsters) {
-    if (species.tier < 1 || species.tier > 8) continue;
+    if (species.tier < 1 || species.tier > MAX_SPAWN_TIER) continue;
     if (species.levelMin > windowMax || species.levelMax < windowMin) continue;
     const monsterLevel = Math.min(species.levelMax, windowMax);
     if (monsterLevel < windowMin) continue;
@@ -191,19 +68,12 @@ function levelsMatching(predicate: (row: FarmChoice | null) => boolean, rows: Ma
 }
 
 const scan = new Map<number, FarmChoice | null>();
-for (let level = 1; level <= 500; level++) scan.set(level, bestFarm(level));
+for (let level = 1; level <= MAX_LEVEL; level++) scan.set(level, bestFarm(level));
 
-const reportLevels = [...Array.from({ length: 60 }, (_, index) => index + 1), 70, 85, 105, 125, 155, 185, 220, 260, 300, 400, 500];
+const reportLevels = [...Array.from({ length: 60 }, (_, index) => index + 1), 70, 85, 105, 125, 155, 185, 220, 260, 300, 400, 500, 600, 700, 800, 900, 999];
 const tableRows = reportLevels.map((level) => {
   const choice = scan.get(level) ?? null;
-  const baseline = sheetKills.get(level);
-  const delta = baseline && choice ? choice.killsToNext - baseline : null;
-  const roundedDelta = delta === null ? null : Math.round(delta);
-  const deltaText = roundedDelta === null ? '—' : roundedDelta === 0 ? '0' : `${roundedDelta > 0 ? '+' : ''}${formatNumber(roundedDelta)}`;
-  const comparison = baseline && choice
-    ? `${formatNumber(baseline)}; ${deltaText} (${(choice.killsToNext / baseline).toFixed(2)}×)`
-    : baseline ? `${formatNumber(baseline)}; —` : '—';
-  return `| ${level} | ${choice ? `${choice.monsterName} (${choice.monsterId})` : '—'} | ${choice ? choice.monsterLevel : '—'} | ${choice ? choice.expPerKill : '—'} | ${choice ? choice.killsToNext : '—'} | ${comparison} |`;
+  return `| ${level} | ${choice ? `${choice.monsterName} (${choice.monsterId})` : '—'} | ${choice ? choice.monsterLevel : '—'} | ${choice ? choice.expPerKill : '—'} | ${choice ? choice.killsToNext : '—'} |`;
 });
 
 const gapLevels = [...scan].filter(([, choice]) => choice === null).map(([level]) => level);
@@ -239,21 +109,20 @@ const mismatchTable = mismatchLines.length
 const markdown = [
   '# Farm EXP simulation',
   '',
-  `- Nguồn dữ liệu: \`${GAME_DATA.source}\` và \`data/game_data.json\`.`,
+  '- Nguồn dữ liệu: `data/game_data.json`.',
   `- Tốc độ farm: **${killsPerMinute} kill/phút — GIẢ ĐỊNH** (đổi bằng \`--kills-per-min\`).`,
   '- Cửa sổ farm: loài có khoảng level giao với [L−3, L+3]; chọn level cao nhất của loài không vượt L+3.',
-  '- Chỉ dùng loài bậc 1–8 vì các bậc 9–10 hiện không được spawn trong game. EXP gồm tăng trưởng +8% mỗi level từ level thấp nhất của loài; hệ số chênh level hiện là 1.0.',
-  '- So sánh sheet lấy giá trị số đã lưu trong ô Excel; ô trống hoặc công thức không có cached value được hiển thị là —.',
+  '- Chỉ dùng loài bậc 1–9 vì bậc 10 chưa được spawn trong game. EXP của quái tăng theo EXP cần để lên cấp; hệ số chênh level hiện là 1.0.',
   '',
   '## Farm tối ưu tại các mốc',
   '',
-  '| Player Lv | Loài farm tối ưu | Monster Lv | EXP/kill | Kill lên level kế | Sheet “Số quái cùng cấp” (chênh lệch) |',
-  '|---:|---|---:|---:|---:|---:|',
+  '| Player Lv | Loài farm tối ưu | Monster Lv | EXP/kill | Kill lên level kế |',
+  '|---:|---|---:|---:|---:|',
   ...tableRows,
   '',
   '## Khoảng trống và tốc độ lên cấp',
   '',
-  `- Không có loài farm phủ cửa sổ ở các level trong phạm vi 1–500: **${compressLevels(gapLevels)}**.`,
+  `- Không có loài farm phủ cửa sổ ở các level trong phạm vi 1–${MAX_LEVEL}: **${compressLevels(gapLevels)}**.`,
   `- Tường grind (>150 kill/level): **${heavyGrind}**.`,
   `- Lên cấp quá nhanh (<3 kill/level): **${tooFast}**.`,
   '',

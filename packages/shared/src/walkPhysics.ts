@@ -176,7 +176,6 @@ export function isWorldSolid(
   poses?: LandmarkPoseMap,
 ): boolean {
   if (y < getTerrainHeight(x, z, seed) - 0.05) return true;
-  if (meshLandmarks.count === 0) return false;
   for (const s of meshLandmarks.samplesAt(x, z, poses)) {
     if (y >= s.solidBottom && y <= s.solidTop) return true;
   }

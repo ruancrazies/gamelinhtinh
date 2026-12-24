@@ -19,6 +19,7 @@ import { constants as perfConstants, monitorEventLoopDelay, PerformanceObserver 
 import { createInterface } from 'node:readline';
 import { generateCityLayout } from '@shared/cityGenerator';
 import { buildCollisionData, ColliderGrid } from '@shared/collision';
+import { buildWorldColliders } from '@shared/worldQueries';
 import { DEFAULT_SEED } from '@shared/constants';
 import { spawnTable } from '@shared/gameData';
 import { getHubMask, getRegionAt } from '@shared/worldTerrain';
@@ -174,7 +175,7 @@ async function main(): Promise<void> {
   const landmarkColliders = loadServerLandmarks();
   const layout = generateCityLayout(seed);
   const collision = buildCollisionData(layout, seed);
-  const grid = new ColliderGrid([...collision.colliders, ...landmarkColliders]);
+  const grid = new ColliderGrid([...collision.colliders, ...landmarkColliders, ...buildWorldColliders(seed)]);
 
   const clusteredSpawn = findClusteredSpawn(seed);
   let spawnPoints: Array<{ x: number; z: number; yaw: number }> | undefined;
