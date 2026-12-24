@@ -23,9 +23,23 @@ export const poseDireBeast = quadruped(1.8, {
   extra: (_, f, mood) => void (mood.glow = 0.75 + 0.25 * Math.sin(f.t * 1.7) + 1.1 * Math.max(f.wind, f.strike) - 0.6 * f.fall),
 });
 
+/** Bat wings of a beast: half folded on the walk, thrown open before a blow, tucked in on the ground. */
+export function beatWings(rig: Rig, f: Pick<QuadFrame, 't' | 'wind' | 'strike' | 'recoil' | 'rear' | 'fall' | 'walk'>): void {
+  const up = 1 - f.fall;
+  const open = Math.max(f.wind, f.strike, 0.8 * f.recoil, f.rear) * up;
+  const tuck = Math.min(1, f.fall * 6);
+  const beat = up * Math.sin(f.t * (1.6 + 7 * open)) * (0.05 + 0.22 * open);
+  for (const [s, side] of [['L', 1], ['R', -1]] as const) {
+    const fold = (1 - open) * (0.45 + 0.1 * f.walk);
+    rig.turn(`wing${s}`, 0.1 * open, side * (fold * (1 - tuck) + 0.75 * tuck), side * (beat + 0.3 * open + 0.03 * Math.sin(f.t * 1.2) + (side > 0 ? 0.35 : 0.75) * tuck));
+    rig.turn(`wingtip${s}`, 0, side * (0.55 * (1 - open) * (1 - tuck) + 0.85 * tuck), side * (beat * 0.9 + 0.25 * open + (side > 0 ? 0.05 : 0.45) * tuck));
+  }
+}
+
 export const poseManticore = quadruped(1.8, {
-  reach: 1.75, duty: 0.52, lift: 0.14, gait: 'walk', crouch: [0.01, 0.03], basic: 'claw', lying: 0.23, stoop: 0.1, jawOpen: 0.12,
+  reach: 1.75, duty: 0.52, lift: 0.14, gait: 'walk', crouch: [0.01, 0.03], basic: 'claw', lying: 0.27, stoop: 0.1, jawOpen: 0.12,
   extra: (rig, f) => {
+    beatWings(rig, f);
     // the tail hangs over the back, coils tight and lashes forwards
     const up = 1 - f.fall;
     const lash = f.move === 'tail' ? 0.55 * f.strike - 0.3 * f.wind : 0.12 * f.strike;
@@ -56,10 +70,11 @@ export const poseHellhound = quadruped(1.2, {
 
 /** Three minds: the lion bites and breathes fire, the goat tosses its horns, the snake strikes over the back. */
 export const poseChimera = quadruped(2, {
-  reach: 1.95, duty: 0.54, lift: 0.15, gait: 'walk', crouch: [0.01, 0.03], basic: 'bite', lying: 0.26, stoop: 0.08, jawOpen: 0.1,
+  reach: 1.95, duty: 0.54, lift: 0.15, gait: 'walk', crouch: [0.01, 0.03], basic: 'bite', lying: 0.31, stoop: 0.08, jawOpen: 0.1,
   extra: (rig, f, mood) => {
     const up = 1 - f.fall;
     burn(rig, f, 0, ['spit']);
+    beatWings(rig, f);
     const act = Math.max(f.wind, f.strike);
     rig.turn('neckG', 0.5 * f.rear + 0.12 * Math.sin(f.t * 1.1 + 2) * f.calm - 0.3 * f.wind + 0.35 * f.strike + 0.2 * f.fall, 0.18 * Math.sin(f.t * 0.7 + 1) * f.calm, 0.05 * f.walk * Math.sin(f.beat));
     rig.turn('headG', 0.35 * f.rear - 0.15 * f.wind + 0.2 * f.strike, 0.25 * Math.sin(f.t * 0.7 + 0.6) * f.calm, 0.1 * Math.sin(f.t * 0.9) * f.calm);

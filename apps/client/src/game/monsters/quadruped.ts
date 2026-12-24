@@ -9,7 +9,7 @@ const { sin, cos, min, PI } = Math;
 export type QuadMove = 'bite' | 'pounce' | 'claw' | 'slam' | 'gore' | 'breath' | 'howl' | 'tail' | 'aim';
 const MOVES: Readonly<Record<string, QuadMove>> = {
   can_xe: 'bite', nhay_vo: 'pounce', vuot: 'claw', dam_manh: 'slam', huc: 'gore', hoi_tho_lua: 'breath', hoa_cau_q: 'breath',
-  cong_kich_bay: 'howl', tieng_thet: 'howl', cuong_hoa: 'howl', ban_gai: 'tail', noc_doc: 'tail', mui_ten: 'aim',
+  cong_kich_bay: 'howl', tieng_thet: 'howl', cuong_hoa: 'howl', dong_bang: 'breath', tu_linh_trieu: 'howl', gam_bao: 'howl', song_than: 'slam', ban_gai: 'tail', noc_doc: 'tail', mui_ten: 'aim',
 };
 
 /** What a species' `extra` needs to know about this frame. All amounts run 0..1. */

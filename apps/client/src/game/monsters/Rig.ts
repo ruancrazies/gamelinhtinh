@@ -93,6 +93,11 @@ export class Rig {
     this.node(name).bone.quaternion.setFromEuler(_e.set(x, y, z));
   }
 
+  /** Like `turn`, with a ready rotation. */
+  orient(name: string, q: THREE.Quaternion): void {
+    this.node(name).bone.quaternion.copy(q);
+  }
+
   /** Moves a bone from its rest position. */
   move(name: string, x: number, y: number, z: number): void {
     const n = this.node(name);

@@ -1,7 +1,7 @@
 /** Bộ xương: bare bones held by dark magic, notched sword, broken round shield, one rusty pauldron. */
 import type { CreatureSource, Texel } from '../lib/creature/bake.ts';
 import { bipedBones, blend, both, board, clothTexel, eyeSwatch, foot, hand, headEyes, headPoint, hornSwatch, ironTexel, leatherTexel, loft, SIDES, skirt, skullShapes, skullTeeth, woodTexel, type Biped, type HeadFrame, type Place } from '../lib/creature/kit.ts';
-import { add, ball, capsule, ellipsoid, fbm, fieldOf, mirror, mix3, mul, norm, sculpt, smooth, tube, type Chart, type Shape, type V3 } from '../lib/creature/sculpt.ts';
+import { add, ball, capsule, ellipsoid, fbm, fieldOf, mirror, mix3, mul, norm, sculpt, smooth, spike, tube, type Chart, type Shape, type V3 } from '../lib/creature/sculpt.ts';
 
 const b: Biped = {
   hips: [0, 0.93, 0], spine: [0, 1.03, -0.02], chest: [0, 1.17, -0.02], neck: [0, 1.37, -0.02], head: [0, 1.465, 0.015], jaw: [0, 1.545, 0.03],
@@ -71,8 +71,8 @@ for (const [, m] of SIDES) for (let i = 0; i < 9; i++) {
 }
 
 const charts: Chart[] = [
-  ...sculpt(limbs, { piece: 'bone', cell: 0.0085, tris: 1330, soft: 0.004 }),
-  ...sculpt(trunk, { piece: 'bone', cell: 0.0085, tris: 800, soft: 0.01 }),
+  ...sculpt(limbs, { piece: 'bone', cell: 0.0085, tris: 1230, soft: 0.004 }),
+  ...sculpt(trunk, { piece: 'bone', cell: 0.0085, tris: 740, soft: 0.01 }),
   ...sculpt(head, { piece: 'skull', cell: 0.0075, tris: 640, soft: 0.02, density: 1.4 }),
   ...sculpt(jaw, { piece: 'skull', cell: 0.0075, tris: 170, soft: 0.02, density: 1.3 }),
   ...ribs,
@@ -126,13 +126,22 @@ const plate: Shape[] = [
   ellipsoid('armR', add(sh, [0.005, -0.13, 0]), [0.2, 0.068, 0.2], 0.004, [0, 0, 0], true),
   ellipsoid('armR', add(sh, [0.1, -0.02, 0]), [0.07, 0.1, 0.2], 0.004, [0, 0, 0], true),
 ];
-charts.push(...sculpt(plate, { piece: 'iron', cell: 0.0105, tris: 300, soft: 0.01 }));
+charts.push(...sculpt(plate, { piece: 'iron', cell: 0.0105, tris: 240, soft: 0.01 }));
+for (const [x, y, l] of [[-0.02, 0.085, 0.075], [-0.065, 0.055, 0.07]]) charts.push(spike(add(sh, [x, y - 0.015, 0]), add(sh, [x * 1.9 - 0.01, y + l, -0.01]), 0.018, [['armR', 1]], 'iron', { sides: 4 }));
+// collar of dark plate
+charts.push(tube(Array.from({ length: 11 }, (_, i) => { const a = (i / 10) * Math.PI * 2; return { at: [Math.sin(a) * 0.085, 1.395 + 0.012 * Math.cos(a), 0.008 - Math.cos(a) * 0.075] as V3, r: 0.02, flat: 0.8, skin: [['chest', 1]] as const }; }), 5, { piece: 'iron', density: 0.8 }));
+// ghost light streaming off the crown
+for (let i = 0; i < 11; i++) {
+  const [x, k] = [((i * 0.618) % 1) - 0.5, (i * 0.37) % 1];
+  const a = headPoint(H, [x * 0.5, 0.26 - k * 0.22, -0.14 - k * 0.12]);
+  charts.push(spike(a, add(a, [x * 0.07, 0.03 + 0.035 * k, -0.1 - 0.06 * ((i * 0.27) % 1)]), 0.021, [['head', 1]], 'ghost', { sides: 4, steps: 3, flat: 0.5, bend: [0, i % 2 ? 0.018 : -0.012, 0], tint: k }));
+}
 charts.push(loft('leather', ([[-0.15, 1.36, 0.06], [-0.1, 1.31, 0.098], [-0.03, 1.25, 0.116], [0.05, 1.19, 0.112], [0.12, 1.15, 0.06], [0.135, 1.16, -0.02], [0.08, 1.22, -0.11], [-0.02, 1.3, -0.135], [-0.12, 1.37, -0.09]] as V3[]).map((at) => ({ at, w: 0.0035, h: 0.015, skin: [['chest', 1]] as const })), [0, 0, 1], { density: 0.6 }));
 
 const ivory = (p: V3): Texel => {
   const f = fbm(p[0] * 14, p[1] * 14, p[2] * 14, 4);
   const g = fbm(p[0] * 90, p[1] * 60, p[2] * 90, 3);
-  const c = mix3([0.8, 0.7, 0.5], [0.52, 0.4, 0.25], smooth(0.4, 0.72, f));
+  const c = mix3([0.7, 0.7, 0.58], [0.33, 0.37, 0.3], smooth(0.4, 0.72, f));
   return { c: mul(c, 0.8 + g * 0.35), rough: 0.68, h: g * 0.0012 };
 };
 
@@ -145,13 +154,18 @@ export const skeleton: CreatureSource = {
   occluders: [fieldOf(limbs), fieldOf(trunk), fieldOf(head), fieldOf(jaw)],
   aoReach: 0.07,
   nearOnly: ['smallRib', 'smallBone', 'rim', 'leather'],
-  glow: [0.05, 0.75, 0.95],
+  glow: [0.12, 1.25, 0.6],
   paint: ({ piece, p, uv }) => {
-    if (piece === 'cloth') return clothTexel(p, [0.25, 0.21, 0.17], [0.13, 0.11, 0.09], uv);
+    if (piece === 'cloth') return clothTexel(p, [0.15, 0.17, 0.19], [0.07, 0.08, 0.095], uv);
     if (piece === 'leather') return leatherTexel(p, [0.3, 0.19, 0.12]);
     if (piece === 'plank') return woodTexel(p, [0, 1, 0], [0.4, 0.27, 0.17], [0.17, 0.11, 0.07]);
-    if (piece === 'iron' || piece === 'rim') return ironTexel(p, 0.75);
-    if (piece === 'blade') return ironTexel(p, 0.45);
+    if (piece === 'iron' || piece === 'rim') { const t = ironTexel(p, 0.2); return { ...t, c: mul(mix3(t.c, [0.17, 0.2, 0.27], 0.7), 0.6 + 0.8 * fbm(p[0] * 30, p[1] * 30, p[2] * 30, 3)) }; }
+    if (piece === 'blade') {
+      // rust over dark steel, ghost light along cracks
+      const t = ironTexel(p, 0.55);
+      const k = smooth(0.03, 0.01, Math.abs(fbm(p[0] * 22 + 5, p[1] * 22, p[2] * 22, 2) - 0.5));
+      return { ...t, c: mix3(mul(t.c, 0.8), [0.35, 1, 0.6], k * 0.8), glow: k * 0.8 };
+    }
     let t = ivory(p);
     if (piece === 'skull') {
       const socket = Math.min(...SIDES.map(([, m]) => Math.hypot(...(add(p, mul(headPoint(H, m([0.112, 0, 0.25])), -1)) as [number, number, number]))));
@@ -166,7 +180,8 @@ export const skeleton: CreatureSource = {
   },
   swatches: {
     tooth: hornSwatch([0.6, 0.48, 0.3], [0.85, 0.78, 0.6]),
-    iron: (u, v) => ironTexel([u * 0.12, v * 0.12, 0.3], 0.7),
-    eye: (u, v) => ({ ...eyeSwatch([0.7, 1, 1], [0.2, 0.75, 0.8], [0.02, 0.08, 0.1], 0.14, 0.4)(u, v), glow: 1 - smooth(0.2, 0.5, v) }),
+    ghost: (u, v) => ({ c: mix3([0.5, 1, 0.72], [0.06, 0.5, 0.3], v), rough: 1, glow: 0.75 - v * (0.35 + 0.3 * u) }),
+    iron: (u, v) => { const t = ironTexel([u * 0.12, v * 0.12, 0.3], 0.2); return { ...t, c: mix3(t.c, [0.17, 0.2, 0.27], 0.7) }; },
+    eye: (u, v) => ({ ...eyeSwatch([0.8, 1, 0.85], [0.25, 0.95, 0.5], [0.02, 0.1, 0.05], 0.14, 0.4)(u, v), glow: 1 - smooth(0.2, 0.5, v) }),
   },
 };

@@ -1,5 +1,6 @@
 /** Legless bodies: a chain of bones on the ground that coils up at rest and follows the head's track on the move. */
 import { cyclesPerPhase } from './biped';
+import { beatWings } from './beasts';
 import type { CreatureMood } from './creatures';
 import type { MonsterPose } from './pose';
 import { smooth, type Rig } from './Rig';
@@ -66,5 +67,6 @@ export function poseBasilisk(rig: Rig, p: MonsterPose, mood: CreatureMood): void
   // frill folded back at ease, thrown open in anger
   const open = max(wind, strike, recoil * 0.7) * up;
   for (const [s, side] of [['L', 1], ['R', -1]] as const) rig.turn(`frill${s}`, 0, side * (0.4 - 0.75 * open + 0.06 * sin(t * 1.7) + 0.25 * fall + 0.25 * w), 0);
+  beatWings(rig, { t, wind, strike, recoil, rear: 0, fall, walk: w });
   mood.glow = (0.75 + 0.12 * sin(t * 2.6) + gaze * (1.6 * wind + 2.4 * strike) + 0.4 * wind) * (1 - 0.85 * fall);
 }

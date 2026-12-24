@@ -1,7 +1,8 @@
-/** Nhện khổng lồ: brown chitin, bristles, eight amber eyes, a swollen abdomen above the head. */
+/** Nhện khổng lồ: black glossy chitin, a blistered red abdomen, a pale ruff and legs that end in glowing green sickles. */
 import type { CreatureSource, Texel } from '../lib/creature/bake.ts';
+import { loft } from '../lib/creature/kit.ts';
 import {
-  add, ball, capsule, clamp, ellipsoid, fbm, fieldOf, gradient, mirror, mix3, mul, noise, norm, rng, sculpt, smooth, spike, sub, tube,
+  add, ball, capsule, clamp, cross, ellipsoid, fbm, fieldOf, gradient, mirror, mix3, mul, norm, rng, sculpt, smooth, spike, sub, tube,
   type BoneDef, type Chart, type Field, type Ring, type Shape, type SkinWeight, type V3,
 } from '../lib/creature/sculpt.ts';
 
@@ -19,7 +20,7 @@ const SIDES = [['L', (p: V3): V3 => p], ['R', mirror]] as const;
 const legPoints = (i: number): V3[] => {
   const [hip, foot] = LEGS[i];
   const at = (t: number, y: number): V3 => [hip[0] + (foot[0] - hip[0]) * t, y, hip[2] + (foot[2] - hip[2]) * t];
-  return [hip, at(0.36, [0.9, 0.86, 0.88, 0.95][i]), at(0.83, 0.25), foot];
+  return [hip, at(0.36, [0.9, 0.86, 0.88, 0.95][i]), at(0.68, 0.45), foot];
 };
 
 const bones: BoneDef[] = [
@@ -55,6 +56,14 @@ const abdomen: Shape[] = [
   ellipsoid('abdomen', ABDOMEN, [0.315, 0.33, 0.4], 0.02, [0.12, 0, 0]),
   ellipsoid('abdomen', [0, 0.76, -0.24], [0.17, 0.15, 0.16], 0.08),
   ellipsoid('abdomen', [0, 0.66, -0.8], [0.09, 0.07, 0.09], 0.09),
+  // blisters over the back
+  ...Array.from({ length: 21 }, (_, i): Shape => {
+    const a = i * 2.4;
+    const up = 1 - (i + 0.5) / 24;
+    const r = Math.sqrt(1 - up * up);
+    const s = 0.075 + 0.035 * ((i * 0.618) % 1);
+    return ellipsoid('abdomen', add(ABDOMEN, [Math.sin(a) * r * 0.285, up * 0.3, Math.cos(a) * r * 0.36]), [s, s, s], 0.022);
+  }),
 ];
 const jaws = SIDES.map(([s, m]): Shape[] => [
   ellipsoid(`fang${s}`, m([0.053, 0.6, 0.43]), [0.05, 0.095, 0.058], 0.01, [-0.15, 0, 0]),
@@ -67,7 +76,7 @@ const jawField = fieldOf(jaws.flat());
 
 const charts: Chart[] = [
   ...sculpt(head, { piece: 'head', cell: 0.014, tris: 850, soft: 0.02 }),
-  ...sculpt(abdomen, { piece: 'abdomen', cell: 0.022, tris: 800, soft: 0.02, density: 0.8 }),
+  ...sculpt(abdomen, { piece: 'abdomen', cell: 0.02, tris: 1150, soft: 0.02, density: 0.8 }),
   ...jaws.flatMap((j) => sculpt(j, { piece: 'jaw', cell: 0.009, tris: 110, soft: 0.02 })),
 ];
 
@@ -91,22 +100,22 @@ for (const [s, m] of SIDES) {
     const [hip, knee, ankle, foot] = legPoints(i).map(m);
     const [b0, b1, b2] = [`leg${i}${s}`, `knee${i}${s}`, `ankle${i}${s}`];
     const patella = mix3(knee, ankle, 0.2);
-    const meta = mix3(ankle, foot, 0.62);
-    const rings = [
+    const rings: Ring[] = [
       ...segment(hip, knee, 0.05, 0.047, b0, [['body', 0.5], [b0, 0.5]]),
       ...segment(knee, patella, 0.052, 0.045, b1, [[b0, 0.5], [b1, 0.5]]).filter((_r, k) => k !== 2),
       ...segment(patella, ankle, 0.045, 0.033, b1, [[b1, 1]]),
-      ...segment(ankle, meta, 0.032, 0.024, b2, [[b1, 0.5], [b2, 0.5]]).filter((_r, k) => k !== 2),
-      ...segment(meta, add(foot, [0, 0.022, 0]), 0.021, 0.015, b2, [[b2, 1]]).filter((_r, k) => k !== 2),
+      { at: mix3(ankle, foot, 0.04), r: 0.036, skin: [[b2, 1]] },
+      { at: mix3(ankle, foot, 0.14), r: 0.024, skin: [[b2, 1]] },
     ];
     charts.push(tube(rings, 7, { piece: 'leg', density: 0.75 }));
     const out = norm([foot[0] - ankle[0], 0, foot[2] - ankle[2]]);
     const side: V3 = [out[2], 0, -out[0]];
-    for (const k of [-1, 1]) {
-      const root = add(foot, [0, 0.022, 0]);
-      charts.push(spike(root, add(root, add(mul(out, 0.05), add(mul(side, k * 0.026), [0, -0.02, 0]))), 0.011, [[b2, 1]], 'claw', { sides: 4, bend: [0, 0.01, 0], steps: 2 }));
-    }
-    for (const [a, b, n, bone, r] of [[hip, knee, 6, b0, 0.045], [patella, ankle, 11, b1, 0.037], [ankle, meta, 4, b2, 0.026]] as const) {
+    // sickle: bows outwards, edge on the inside, point on the ground
+    const down = norm(sub(foot, ankle));
+    const wide = norm(cross(side, down));
+    charts.push(loft('blade', [[0, 0.03], [0.18, 0.052], [0.42, 0.058], [0.68, 0.045], [0.88, 0.022], [1, 0.001]].map(([t, w]) => ({ at: add(mix3(ankle, foot, t), mul(out, 0.13 * Math.sin(Math.PI * t))), w, h: 0.015 * (1 - t * 0.8), skin: [[b2, 1]] as const })), wide, { diamond: true, density: 1.1 }));
+    charts.push(spike(add(ankle, mul(out, 0.02)), add(ankle, add(mul(out, 0.09), [0, 0.11, 0])), 0.02, [[b1, 1]], 'claw', { sides: 4 }));
+    for (const [a, b, n, bone, r] of [[hip, knee, 6, b0, 0.045], [patella, ankle, 6, b1, 0.037]] as const) {
       const t = norm(sub(b, a));
       for (let k = 0; k < n; k++) {
         const ang = rnd() * Math.PI * 2;
@@ -150,7 +159,15 @@ for (const side of [1, -1]) {
     charts.push(ball(add(p, mul(n, r * 0.25)), r, n, [['body', 1]], 'eye', { seg: 7, rings: 4, material: 'eye' }));
   }
 }
-for (let i = 0; i < 90; i++) {
+// ruff between head and abdomen
+for (let i = 0; i < 64; i++) {
+  const a = (i / 64) * Math.PI * 2 + rnd() * 0.1;
+  const z = -0.05 - rnd() * 0.09;
+  const o: V3 = [Math.sin(a), Math.cos(a), 0];
+  const p = surface(headField, add([0, 0.7, z], mul(o, 0.5)), mul(o, -1));
+  charts.push(spike(add(p, mul(o, -0.01)), add(p, add(mul(o, 0.075 + rnd() * 0.04), [0, -0.02, 0.05 - rnd() * 0.07])), 0.017, [['body', 1]], 'fur', { sides: 3, flat: 0.5, tint: rnd() }));
+}
+for (let i = 0; i < 34; i++) {
   const dir = norm([(rnd() - 0.5) * 2, rnd() * 1.5 - 0.35, (rnd() - 0.6) * 2]);
   const p = surface(abdomenField, add(ABDOMEN, mul(dir, 0.8)), mul(dir, -1));
   if (p[2] > -0.22) continue;
@@ -161,9 +178,14 @@ for (let i = 0; i < 90; i++) {
 const chitin = (p: V3, base: V3): Texel => {
   const blotch = fbm(p[0] * 9, p[1] * 9, p[2] * 9, 4);
   const grain = fbm(p[0] * 70, p[1] * 70, p[2] * 70, 3);
-  return { c: mul(base, 0.55 + blotch * 0.65 + grain * 0.3), rough: 0.36 + grain * 0.3, h: grain * 0.0035 };
+  return { c: mul(base, 0.55 + blotch * 0.65 + grain * 0.3), rough: 0.2 + grain * 0.25, h: grain * 0.0025 };
 };
-const BROWN: V3 = [0.285, 0.215, 0.172];
+/** How far a point stands out of the smooth egg under the blisters. */
+const egg = fieldOf([abdomen[0]]);
+const abdomenLump = (p: V3): number => egg(p[0], p[1], p[2]);
+const SHELL: V3 = [0.085, 0.08, 0.095];
+/** Colour of the venom. */
+const VENOM: V3 = [0.42, 0.95, 0.2];
 
 export const giantSpider: CreatureSource = {
   id: 'giant_spider',
@@ -173,31 +195,35 @@ export const giantSpider: CreatureSource = {
   charts,
   occluders: [headField, abdomenField, jawField],
   aoReach: 0.14,
-  materials: { eye: { color: [0.4, 0.12, 0.01], emissive: [0.62, 0.17, 0.012], rough: 0.12 } },
+  glow: [0.35, 1.35, 0.12],
+  materials: { eye: { color: [0.1, 0.32, 0.03], emissive: [0.2, 0.75, 0.05], rough: 0.12 } },
   paint: ({ piece, p, n }) => {
+    if (piece === 'blade') {
+      const g = smooth(0.4, 0.12, p[1]);
+      const f = fbm(p[0] * 40, p[1] * 25, p[2] * 40, 3);
+      return { c: mix3(mul([0.07, 0.12, 0.07], 0.6 + f), mul(VENOM, 0.6 + f * 0.6), g), rough: 0.18, glow: g * (0.25 + f * 0.5) };
+    }
     if (piece === 'leg') {
       const near = Math.min(...joints.map((j) => Math.hypot(p[0] - j[0], p[1] - j[1], p[2] - j[2])));
-      const t = chitin(p, BROWN);
+      const t = chitin(p, SHELL);
       const rim = smooth(0.062, 0.05, near) * smooth(0.026, 0.045, near);
       const crease = smooth(0.034, 0.02, near);
-      return { ...t, c: mul(mix3(t.c, [0.45, 0.33, 0.25], rim * 0.55), 1 - crease * 0.55) };
+      return { ...t, c: mul(mix3(t.c, [0.2, 0.36, 0.16], rim * 0.6), 1 - crease * 0.55) };
     }
     if (piece === 'jaw') {
-      const t = chitin(p, [0.26, 0.125, 0.095]);
+      const t = chitin(p, [0.15, 0.045, 0.05]);
       return { ...t, c: mul(t.c, 0.7 + smooth(0.5, 0.66, p[1]) * 0.45), rough: 0.25 };
     }
     if (piece === 'abdomen') {
-      const t = chitin(p, [0.24, 0.18, 0.148]);
-      // broken red bands mirrored about the spine, strongest on the back
-      const [x, z] = [Math.abs(p[0]), p[2] + 0.49];
-      const wob = (fbm(x * 8 + 2, p[1] * 8, z * 8, 3) - 0.5) * 0.2;
-      const band = Math.max(...[-0.24, -0.09, 0.06, 0.19].map((c) => smooth(0.04, 0.016, Math.abs(z + x * 0.55 - c + wob))));
-      const mark = band * smooth(0.02, 0.07, x) * smooth(0.36, 0.24, x) * smooth(-0.35, 0.1, n[1]) * smooth(0.28, 0.42, noise(x * 24, p[1] * 24, z * 24));
-      const spine = smooth(0.02, 0.006, x + wob * 0.05) * smooth(0.2, 0.7, n[1]);
-      return { ...t, c: mul(mix3(t.c, [0.36, 0.06, 0.055], mark * 0.85), 1 - spine * 0.35), h: (t.h ?? 0) - spine * 0.004 };
+      const t = chitin(p, [0.5, 0.085, 0.06]);
+      // blisters glow warm at the top, black net in the folds between them
+      const lump = abdomenLump(p);
+      const net = smooth(0.0, 0.02, lump);
+      const hot = smooth(0.02, 0.055, lump) * smooth(-0.2, 0.5, n[1]);
+      return { ...t, c: mix3(mix3([0.06, 0.03, 0.035], t.c, 0.25 + 0.75 * net), [0.78, 0.2, 0.08], hot * 0.5) };
     }
     // carapace: grooves fanning out from a pit in the middle
-    const t = chitin(p, BROWN);
+    const t = chitin(p, SHELL);
     const [dx, dz] = [p[0], p[2] - 0.04];
     const r = Math.hypot(dx, dz);
     const ray = Math.pow(Math.abs(Math.cos(Math.atan2(dx, dz) * 4)), 14) * smooth(0.02, 0.06, r) * smooth(0.24, 0.15, r) * smooth(0.1, 0.5, n[1]);
@@ -206,9 +232,10 @@ export const giantSpider: CreatureSource = {
     return { ...t, c: mul(t.c, clamp(1.08 - ray * 0.45 - pit * 0.6 - edge)), h: (t.h ?? 0) - ray * 0.008 - pit * 0.008 };
   },
   swatches: {
-    claw: (_, v) => ({ c: mix3([0.17, 0.12, 0.1], [0.05, 0.04, 0.035], v), rough: 0.3 }),
-    fang: (_, v) => ({ c: mix3([0.2, 0.08, 0.06], [0.035, 0.025, 0.025], smooth(0, 0.4, v)), rough: 0.16 }),
-    bristle: (u, v) => ({ c: mul(mix3([0.13, 0.09, 0.07], [0.33, 0.25, 0.19], v), 0.8 + u * 0.4), rough: 0.8 }),
+    claw: (_, v) => ({ c: mix3([0.1, 0.1, 0.11], [0.2, 0.42, 0.14], v), rough: 0.2 }),
+    fang: (_, v) => ({ c: mix3([0.12, 0.05, 0.05], VENOM, smooth(0.45, 1, v)), rough: 0.16, glow: smooth(0.5, 1, v) * 0.6 }),
+    bristle: (u, v) => ({ c: mul(mix3([0.05, 0.05, 0.055], [0.2, 0.19, 0.2], v), 0.8 + u * 0.4), rough: 0.8 }),
+    fur: (u, v) => ({ c: mul(mix3([0.5, 0.47, 0.42], [0.86, 0.83, 0.76], v), 0.75 + u * 0.3), rough: 0.95 }),
     eye: () => ({ c: [0.9, 0.5, 0.1], rough: 0.2 }),
   },
 };
