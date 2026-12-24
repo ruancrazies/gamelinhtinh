@@ -3466,6 +3466,44 @@
    "description": "Mẹ của các long thú, con rồng phản bội theo ma thần, giờ đã mất trí."
   },
   {
+   "id": "mengzhang",
+   "name": "Mengzhang",
+   "nameVi": "Mạnh Chương",
+   "tier": 8,
+   "levelMin": 820,
+   "levelMax": 890,
+   "category": "Long thú",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Lôi",
+   "regions": [
+    "5"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 60,
+   "hpMult": 2.3,
+   "damageMult": 2,
+   "reduction": 0.5,
+   "speed": 9,
+   "detectRange": 30,
+   "resist": [
+    "Lôi",
+    "Phong"
+   ],
+   "weak": [
+    "Thổ"
+   ],
+   "skills": [
+    "quan_siet",
+    "tia_set",
+    "loc_xoay",
+    "gam_bao"
+   ],
+   "dropTable": "drop_mengzhang",
+   "respawnSeconds": 86400,
+   "description": "Thanh long phương Đông, thân dài uốn lượn giữa mây, giữ viên ngọc sấm trên Đỉnh Thiên Trụ. Chỉ nổi giận khi có kẻ đến gần."
+  },
+  {
    "id": "primordial_chaos",
    "name": "Primordial Chaos",
    "nameVi": "Hỗn mang nguyên thủy",
@@ -5081,6 +5119,18 @@
    "use": "Nguyên liệu chế tác trang bị mang sức mạnh của trùm.",
    "source": "Rơi từ Tiamat (trùm cấp 8), chỉ cho người gây sát thương nhiều nhất.",
    "description": "Phần ma lực tinh túy nhất của Tiamat."
+  },
+  {
+   "id": "tinh_hoa_mengzhang",
+   "name": "Tinh Hoa Mạnh Chương",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
+   "maxStack": 1,
+   "price": 500000,
+   "dropsOnDeath": false,
+   "use": "Nguyên liệu chế tác trang bị mang sức mạnh của trùm.",
+   "source": "Rơi từ Mạnh Chương (trùm cấp 8), chỉ cho người gây sát thương nhiều nhất.",
+   "description": "Phần ma lực tinh túy nhất của Mạnh Chương."
   },
   {
    "id": "tinh_hoa_primordial_chaos",
@@ -8193,6 +8243,62 @@
    "condition": "Chỉ người gây sát thương nhiều nhất"
   },
   {
+   "table": "drop_mengzhang",
+   "item": "loi_ma_cap_8",
+   "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_mengzhang",
+   "item": "vay_cung",
+   "rate": 1,
+   "min": 20,
+   "max": 30,
+   "condition": ""
+  },
+  {
+   "table": "drop_mengzhang",
+   "item": "ngoc_trai_bac",
+   "rate": 1,
+   "min": 10,
+   "max": 20,
+   "condition": ""
+  },
+  {
+   "table": "drop_mengzhang",
+   "item": "thien_thach",
+   "rate": 1,
+   "min": 3,
+   "max": 5,
+   "condition": ""
+  },
+  {
+   "table": "drop_mengzhang",
+   "item": "co_ngu",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_mengzhang",
+   "item": "da_thuc_tinh",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_mengzhang",
+   "item": "tinh_hoa_mengzhang",
+   "rate": 0.25,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
    "table": "drop_primordial_chaos",
    "item": "loi_ma_cap_8",
    "rate": 1,
@@ -10236,6 +10342,16 @@
    "region": "5",
    "monster": "tiamat",
    "area": "Hồ máu Vùng Đất Cháy",
+   "weight": 1,
+   "packMin": 1,
+   "packMax": 1,
+   "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "5",
+   "monster": "mengzhang",
+   "area": "Biển mây phía Đông",
    "weight": 1,
    "packMin": 1,
    "packMax": 1,

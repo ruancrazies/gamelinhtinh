@@ -81,6 +81,13 @@ async function show(next: string, state = 'idle', withSkill = '', scale = 1): Pr
   id = next;
   body = new MonsterBody(MONSTERS.get(next)!, scale);
   scene.add(body.group);
+  // always the detailed model, however far the camera must stand
+  body.group.traverse((o) => {
+    const lod = o as THREE.LOD;
+    if (!lod.isLOD) return;
+    lod.autoUpdate = false;
+    lod.levels.forEach((l, i) => (l.object.visible = i === 0));
+  });
   skill = withSkill;
   now = phase = 0;
   enter(state);

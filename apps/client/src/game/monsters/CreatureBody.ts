@@ -4,7 +4,7 @@ import type { CreatureModel, CreatureMood, CreaturePart } from './creatures';
 import type { MonsterPose } from './pose';
 import { Rig } from './Rig';
 
-/** Beyond this the simple version is drawn, metres. */
+/** Beyond this the simple version is drawn, metres; colossi keep their detail for four times their height. */
 export const FAR_DISTANCE = 35;
 
 export class CreatureBody {
@@ -44,7 +44,7 @@ export class CreatureBody {
       return g;
     };
     lod.addLevel(level(model.near), 0);
-    if (model.far.length) lod.addLevel(level(model.far), FAR_DISTANCE, 0.08);
+    if (model.far.length) lod.addLevel(level(model.far), Math.max(FAR_DISTANCE, height * 4), 0.08);
     this.group.add(this.rig.bones[0], lod);
     this.group.scale.setScalar(height / model.height);
   }
