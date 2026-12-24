@@ -36,7 +36,7 @@ export class CreatureBody {
         const mesh = new THREE.SkinnedMesh(part.geometry, mat);
         mesh.bind(this.skeleton, new THREE.Matrix4());
         // roomy fixed bounds: every pose fits, nothing is recomputed per frame
-        mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, model.height * 0.5, 0), model.height * 2.4);
+        mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, model.height * 0.5, 0), model.height * (model.kind.bounds ?? 2.4));
         mesh.castShadow = true;
         mesh.receiveShadow = !mat.transparent;
         g.add(mesh);

@@ -1,6 +1,6 @@
 # Kế hoạch công trình và quái vật
 
-Lập ngày 23/12/2026. Trạng thái: **chờ duyệt, chưa sửa code.**
+Lập ngày 23/12/2026. Trạng thái (24/12/2026): **giai đoạn 1, 2 và phần quái của giai đoạn 6 đã code xong, chờ duyệt ảnh; hầm và công trình chưa làm.**
 
 ## 1. Mục tiêu
 
@@ -127,6 +127,8 @@ Cỡ việc là so tương đối giữa các giai đoạn: S nhỏ, M vừa, L 
 
 **Đạt khi:** đàn 14 con đứng gần tốn không quá 60 lệnh vẽ, chưa tính bóng (hiện khoảng 200–430), và bản online hiện đúng tư thế như bản chơi một mình.
 
+**Tình trạng (24/12/2026): đã code xong 6 loài, chờ duyệt ảnh.** Đã thử cả chơi một mình lẫn online.
+
 ### Giai đoạn 3 — Hầm chơi được, hình còn thô (L)
 
 - File sơ đồ hầm, tường và trần trên cả client lẫn server.
@@ -164,6 +166,12 @@ Làm lần lượt, mỗi vùng một PR. Sau giai đoạn này có 36 trong 85 
 | 3 | 11 Thảo Nguyên Huyết Nguyệt | Doanh trại Huyết Nguyệt | 7: Tiểu quỷ, Đại tiểu quỷ, Sói quỷ bầy đêm, Ác thú, Manticore, Chó địa ngục, Thủ lĩnh Orc phản loạn |
 | 4 | 19 Sa Mạc Cát Đỏ | Kim Tự Tháp Cát Đỏ | 5: Chimera, Xà vương, Gà quỷ, Chó ba đầu, Tiểu ác ma hoang |
 | 5 | 15 Bờ Đông | Cảng Bờ Đông | 2: Người cá hoang, Mực khổng lồ |
+
+**Tình trạng (24/12/2026): đã code xong cả 27 loài, chờ duyệt ảnh; phần công trình của 5 vùng chưa làm trong nhánh này.**
+
+- Làm quái của cả 5 vùng trước, gộp một PR, vì các loài dùng chung bộ khung thân.
+- Sói quỷ bầy đêm chưa có ảnh mẫu: dùng dáng của Sói quỷ, đổi màu lông và vết nứt.
+- Loài thân dài như Xà vương có khung cắt riêng (`bounds` trong `creatures.ts`) để không biến mất khi thân đã ra khỏi màn hình mà đuôi vẫn còn.
 
 ## 7. Rủi ro
 

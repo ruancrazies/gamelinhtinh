@@ -23,6 +23,8 @@ export interface BipedFrame {
   readonly skill?: string;
 }
 
+export type BipedAttack = 'claws' | 'grab' | 'chop' | 'slash' | 'smash' | 'punch' | 'cast' | 'roar';
+
 export interface BipedStyle {
   /** Metres covered by one full step cycle (both feet). */
   readonly reach: number;
@@ -34,7 +36,9 @@ export interface BipedStyle {
   /** Body leans forward, radians: standing, walking. */
   readonly lean: readonly [number, number];
   readonly armSwing: number;
-  readonly attack: 'claws' | 'grab' | 'chop' | 'slash' | 'smash' | 'punch';
+  readonly attack: BipedAttack;
+  /** Other blows for certain skills. */
+  readonly moves?: Readonly<Record<string, BipedAttack>>;
   /** Breathing, 0 for the dead and for stone. */
   readonly breath: number;
   /** Thickness lying down: keeps the back above ground, metres. */
@@ -94,17 +98,18 @@ export function biped(height: number, s: BipedStyle): (rig: Rig, p: MonsterPose,
     const sway = w * up;
     rig.move('hips', 0.012 * height * sway * sin(beat), -sink + 0.012 * height * sway * cos(beat * 2 + 0.5), height * (0.05 * strike - 0.03 * wind - 0.04 * recoil));
     rig.turn('hips', lean * 0.35, 0.1 * sway * cos(beat), 0.04 * sway * sin(beat));
-    const twist = s.attack === 'grab' ? 0 : -0.42 * wind + 0.5 * strike;
+    const attack = (p.skill && s.moves?.[p.skill]) || s.attack;
+    const twist = attack === 'grab' || attack === 'roar' ? 0 : -0.42 * wind + 0.5 * strike;
     rig.turn('spine', lean * 0.35 + 0.012 * breath, twist * 0.4 - 0.08 * sway * cos(beat), 0);
     rig.turn('chest', lean * 0.3 - 0.02 * breath, twist * 0.6 - 0.1 * sway * cos(beat) + 0.2 * recoil, 0);
     rig.scale('chest', 1 + 0.012 * breath);
     // eyes stay on the target whatever the body does
     const look = calm * (s.gaze ?? 0.25) * sin(t * 0.6) * smooth(0.1, 0.6, sin(t * 0.31) * sin(t * 0.31));
     rig.turn('neck', -lean * 0.45 + (s.forward ? -0.55 : 0.15) * fall, look * 0.5 - twist * 0.5, 0);
-    rig.turn('head', -lean * 0.45 - (s.forward ? 0.45 * fall : 0) - 0.25 * recoil + 0.03 * breath, look * 0.6 - twist * 0.45, 0);
+    rig.turn('head', -lean * 0.45 - (s.forward ? 0.45 * fall : 0) - 0.25 * recoil + 0.03 * breath - (attack === 'roar' ? 0.35 * (wind + strike) : 0), look * 0.6 - twist * 0.45, 0);
     rig.turn('jaw', (s.jawOpen ?? 0.05) + 0.4 * wind + 0.3 * strike + 0.4 * recoil + 0.25 * fall);
 
-    arms(rig, s, f, sway);
+    arms(rig, s, attack, f, sway);
     s.extra?.(rig, f, mood);
     rig.update();
     const stride = s.reach * s.duty;
@@ -122,7 +127,7 @@ export function biped(height: number, s: BipedStyle): (rig: Rig, p: MonsterPose,
 }
 
 /** -X swings an arm forwards and up; `out` spreads both arms. */
-function arms(rig: Rig, s: BipedStyle, f: BipedFrame, sway: number): void {
+function arms(rig: Rig, s: BipedStyle, attack: BipedAttack, f: BipedFrame, sway: number): void {
   const { wind, strike, recoil, fall, dash, t } = f;
   const swing = s.armSwing * sway * sin(f.beat);
   const idle = 0.03 * sin(t * 1.3) * (1 - f.fall) * (s.breath ? 1 : 0.4);
@@ -131,7 +136,7 @@ function arms(rig: Rig, s: BipedStyle, f: BipedFrame, sway: number): void {
   let [le, re] = [-0.12 * sway * (1 - sin(f.beat)), -0.12 * sway * (1 + sin(f.beat))];
   lx -= 0.35 * recoil;
   rx -= 0.35 * recoil;
-  if (s.attack === 'claws') {
+  if (attack === 'claws') {
     // both arms open wide, then rake inwards one after the other
     rx += -1.9 * wind - 0.9 * strike;
     rz -= 0.75 * wind - 0.35 * strike;
@@ -139,32 +144,48 @@ function arms(rig: Rig, s: BipedStyle, f: BipedFrame, sway: number): void {
     lx += -0.9 * wind - 1.0 * strike;
     lz += 0.6 * wind - 0.3 * strike;
     le -= 0.8 * wind + 0.3 * strike;
-  } else if (s.attack === 'grab') {
+  } else if (attack === 'grab') {
     lx -= 1.25 * wind + 1.35 * strike;
     rx -= 1.45 * wind + 1.35 * strike;
     lz += 0.2 * wind - 0.2 * strike;
     rz -= 0.2 * wind - 0.2 * strike;
     le -= 0.15 * wind;
     re -= 0.3 * wind;
-  } else if (s.attack === 'chop') {
+  } else if (attack === 'chop') {
     rx += -2.7 * wind - 0.75 * strike;
     re -= 0.7 * wind + 0.1 * strike;
     rz -= 0.15 * wind;
     lx += -0.6 * wind + 0.4 * strike;
     le -= 0.6 * wind;
-  } else if (s.attack === 'slash') {
+  } else if (attack === 'slash') {
     rx += -1.7 * wind - 1.15 * strike;
     rz -= 0.95 * wind - 0.55 * strike;
     re -= 0.9 * wind + 0.05 * strike;
     lx -= 0.55 * wind + 0.2 * strike;
     le -= 0.75 * wind + 0.3 * strike;
-  } else if (s.attack === 'smash') {
+  } else if (attack === 'smash') {
     lx -= 2.75 * wind + 0.8 * strike;
     rx -= 2.75 * wind + 0.8 * strike;
     lz -= 0.25 * wind;
     rz += 0.25 * wind;
     le -= 0.55 * wind;
     re -= 0.55 * wind;
+  } else if (attack === 'roar') {
+    // chest out, arms flung wide
+    const k = wind + strike;
+    lx -= 0.35 * k;
+    rx -= 0.35 * k;
+    lz += 0.85 * k;
+    rz -= 0.85 * k;
+    le -= 1.0 * k;
+    re -= 0.7 * k;
+  } else if (attack === 'cast') {
+    // flame gathered beside the head, then flung
+    rx -= 1.5 * wind + 1.45 * strike;
+    rz -= 0.7 * wind - 0.2 * strike;
+    re -= 1.15 * wind + 0.05 * strike;
+    lx -= 0.5 * wind - 0.5 * strike;
+    le -= 0.8 * wind;
   } else {
     rx += 0.5 * wind - 1.45 * strike;
     re -= 1.7 * wind + 0.1 * strike;

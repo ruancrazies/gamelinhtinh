@@ -76,6 +76,10 @@ function bounds(body: CreatureBody, every = 3): THREE.Box3 {
   return box;
 }
 
+// every body starts its idle motion at a random moment; the same ones each run, so a failure can be repeated
+let turn = 0;
+Math.random = () => (turn = (turn + 0.618034) % 1);
+
 const asked = process.argv.filter((a) => Object.hasOwn(CREATURES, a));
 for (const id of asked.length ? asked : Object.keys(CREATURES)) {
   const def = MONSTERS.get(id);
@@ -83,8 +87,8 @@ for (const id of asked.length ? asked : Object.keys(CREATURES)) {
   const h = def.height;
   const model = await load(id);
   const body = new CreatureBody(model, h);
-  const pose = (state: MonsterAiState, time: number, duration: number, phase = 0, moving = false, skill?: string): void =>
-    body.pose({ state, time, duration, phase, moving, dt: 0.5, now: 3 + time, skill });
+  const pose = (state: MonsterAiState, time: number, duration: number, phase = 0, moving = false, skill?: string, now = 3 + time): void =>
+    body.pose({ state, time, duration, phase, moving, dt: 0.5, now, skill });
 
   test(`${def.nameVi}: trong ngân sách vẽ`, () => {
     const [near, far] = [meshes(body, 0), meshes(body, 1)];
@@ -93,6 +97,18 @@ for (const id of asked.length ? asked : Object.keys(CREATURES)) {
   });
 
   test(`${def.nameVi}: cao đúng dữ liệu, đứng trên mặt đất`, () => {
+    const hover = CREATURES[id].hover;
+    if (hover !== undefined) {
+      // bodies start at a random moment of their bobbing: look at many, not at one
+      const low = Array.from({ length: 30 }, (_, i) => {
+        pose('idle', 0, 0, 0, false, undefined, i * 1.37);
+        return bounds(body, 2).min.y;
+      }).sort((x, y) => x - y);
+      const middle = low[15];
+      assert(low[0] > hover * 0.2, `có lúc chỉ cách đất ${low[0].toFixed(3)} m`);
+      assert(middle > hover * 0.6 && middle < hover * 1.4, `bay cách đất ${middle.toFixed(3)} m, cần khoảng ${hover} m`);
+      return;
+    }
     pose('idle', 0, 0);
     const box = bounds(body, 1);
     const top = box.max.y;
@@ -102,9 +118,12 @@ for (const id of asked.length ? asked : Object.keys(CREATURES)) {
 
   test(`${def.nameVi}: đi không bay, không lún, chân không trượt`, () => {
     const rate = 4 / Math.max(0.6, Math.sqrt(h));
+    // flyers lean into their flight, which lifts whatever trails below them
+    const hover = CREATURES[id].hover;
+    const highest = hover === undefined ? h * 0.09 : h * 0.2 + hover * 1.5;
     const feet = body.group.getObjectByName('root')!;
     const ends: THREE.Object3D[] = [];
-    feet.traverse((o) => void (/^(hand|foot|ankle)/.test(o.name) && ends.push(o)));
+    feet.traverse((o) => void (/^(hand|foot|ankle|toe)/.test(o.name) && ends.push(o)));
     const rest = new Map(ends.map((e) => [e, 0]));
     pose('idle', 0, 0);
     body.group.updateMatrixWorld(true);
@@ -119,7 +138,7 @@ for (const id of asked.length ? asked : Object.keys(CREATURES)) {
       const travelled = i * 0.02;
       pose('chase', 0, 0, travelled * rate, true);
       const box = i % 4 === 0 ? bounds(body, 5) : (body.group.updateMatrixWorld(true), null);
-      if (box) assert(box.min.y > -h * 0.09 && box.min.y < h * 0.09, `điểm thấp nhất ${box.min.y.toFixed(3)} m khi đi`);
+      if (box) assert(box.min.y > -h * 0.09 && box.min.y < highest, `điểm thấp nhất ${box.min.y.toFixed(3)} m khi đi`);
       for (const e of ends) {
         const p = e.getWorldPosition(new THREE.Vector3());
         const q = last.get(e);
@@ -130,6 +149,12 @@ for (const id of asked.length ? asked : Object.keys(CREATURES)) {
         }
         last.set(e, p);
       }
+    }
+    // breathing and bobbing go on while walking: look at other moments too
+    for (let i = 0; i < 20; i++) {
+      pose('chase', 0, 0, i * 0.7, true, undefined, i * 1.37);
+      const { y } = bounds(body, 5).min;
+      assert(y > -h * 0.09 && y < highest, `điểm thấp nhất ${y.toFixed(3)} m khi đi`);
     }
     if (ends.length) assert(slip / steps < 0.35, `chân trượt ${((slip / steps) * 100).toFixed(0)}% quãng đường`);
   });
@@ -160,6 +185,8 @@ test('Các loài chưa có mô hình riêng vẫn dựng và cử động đư�
   }
 });
 
+/** Skills with a wind-up of their own worth a picture. */
+const SHOWN = new Set(['to_nhen', 'mui_ten', 'dong_dat', 'gai_dat', 'nem_da', 'ban_gai', 'hoi_tho_lua', 'anh_mat_hoa_da', 'phun_muc', 'voi_nuoc', 'nguyen_rua', 'gam_hieu_trieu']);
 const shots = process.argv.find((a) => a.startsWith('--shots'));
 if (shots) await photograph(shots.split('=')[1] ?? 'qa-monsters');
 console.log(failed ? `\n${failed} bài hỏng` : '\nTất cả đạt');
@@ -191,7 +218,7 @@ async function photograph(dir: string): Promise<void> {
     await page.evaluate('window.monsterViewer.ready');
     for (const id of asked.length ? asked : Object.keys(CREATURES)) {
       const def = MONSTERS.get(id)!;
-      const web = def.skills.find((s) => s === 'to_nhen') ?? '';
+      const web = def.skills.find((s) => SHOWN.has(s)) ?? '';
       await page.evaluate(`window.monsterViewer.show(${JSON.stringify(id)})`);
       const { box: b } = (await page.evaluate(`window.monsterViewer.shoot(0, [0, 0, 0], 10, 0, 0)`)) as { box: number[] };
       const d = 3.1 * Math.max(b[4] - b[1], (b[3] - b[0]) * 0.8, (b[5] - b[2]) * 0.8);

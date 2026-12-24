@@ -6,8 +6,18 @@ import { poseGiantSpider } from './giantSpider';
 import type { MonsterPose } from './pose';
 import type { Rig, RigBone } from './Rig';
 import { poseSlime } from './slime';
-import { poseGargoyle, poseKobold, poseSkeleton } from './dungeon';
+import { poseGargoyle, poseGargoyleElder, poseKobold, poseSkeleton } from './dungeon';
+import { poseBear, poseBoar, poseCerberus, poseChimera, poseWolf, poseDireBeast, poseHellhound, poseManticore } from './beasts';
+import { poseCockatrice } from './birds';
+import { poseCyclops, poseOgre, poseOrcChieftain } from './brutes';
+import { poseCentaur } from './centaur';
+import { poseGreaterImp, poseImp, poseLesserDevil } from './demons';
+import { BEE_HOVER, poseBee, poseSpirit, SPIRIT_HOVER } from './flyers';
+import { poseBeetle } from './insects';
+import { poseMandragora, poseSatyr, poseTanuki } from './meadow';
 import { poseMimic } from './mimic';
+import { poseMerfolk, poseSquid, SQUID_HOVER } from './sea';
+import { poseBasilisk } from './serpent';
 import { poseGhoul, poseZombie } from './undead';
 
 /** Smoothed values a species carries from frame to frame. */
@@ -22,6 +32,10 @@ export interface CreatureMood {
 
 export interface CreatureKind {
   readonly pose: (rig: Rig, p: MonsterPose, mood: CreatureMood) => void;
+  /** Metres it floats above the ground; its wings may reach above its height. */
+  readonly hover?: number;
+  /** Radius of the culling sphere in body heights, for species much longer than they are tall. */
+  readonly bounds?: number;
 }
 
 export const CREATURES: Readonly<Record<string, CreatureKind>> = {
@@ -34,6 +48,33 @@ export const CREATURES: Readonly<Record<string, CreatureKind>> = {
   kobold: { pose: poseKobold },
   gargoyle: { pose: poseGargoyle },
   mimic: { pose: poseMimic },
+  dire_wolf: { pose: poseWolf },
+  dire_wolf_2: { pose: poseWolf },
+  giant_bear: { pose: poseBear },
+  giant_boar: { pose: poseBoar },
+  killer_bee: { pose: poseBee, hover: BEE_HOVER },
+  giant_insect: { pose: poseBeetle },
+  mandragora: { pose: poseMandragora },
+  minor_spirit: { pose: poseSpirit, hover: SPIRIT_HOVER },
+  satyr: { pose: poseSatyr },
+  lesser_tanuki: { pose: poseTanuki },
+  centaur_chien_binh: { pose: poseCentaur },
+  lesser_ogre: { pose: poseOgre },
+  gargoyle_2: { pose: poseGargoyleElder },
+  cyclops: { pose: poseCyclops },
+  imp: { pose: poseImp },
+  greater_imp: { pose: poseGreaterImp },
+  dire_beast: { pose: poseDireBeast },
+  manticore: { pose: poseManticore },
+  hellhound: { pose: poseHellhound },
+  orc_chieftain: { pose: poseOrcChieftain },
+  chimera: { pose: poseChimera },
+  cerberus: { pose: poseCerberus },
+  lesser_devil: { pose: poseLesserDevil },
+  lesser_merfolk: { pose: poseMerfolk },
+  cockatrice: { pose: poseCockatrice },
+  giant_squid: { pose: poseSquid, hover: SQUID_HOVER },
+  basilisk: { pose: poseBasilisk, bounds: 3.8 },
 };
 
 export interface CreaturePart {
