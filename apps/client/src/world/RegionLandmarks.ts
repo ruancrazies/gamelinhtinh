@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { STRUCTURE_SITES, caveAt, compiledStructure, type StructureSite } from '@shared/structurePlans';
-import { getTerrainHeight } from '@shared/terrainMath';
+import { getTerrainHeight, getWalkableSurfaceHeight } from '@shared/terrainMath';
 import { WORLD_BRIDGES, bridgeDeckHeight, type WorldBridge } from '@shared/worldSites';
 import { terrainData } from '@shared/worldTerrainData';
 import type { TextureSet } from '../textures/PainterlyTextures';
@@ -180,7 +180,7 @@ export class RegionLandmarks {
   /** 0 outdoors and at the mouth of a cave, 1 from 9 m inside. */
   public depthInCave(p: { x: number; y: number; z: number }): number {
     const c = caveAt(p.x, p.z);
-    if (!c || p.y > getTerrainHeight(p.x, p.z, this.seed) + c.room.h + 1) return 0;
+    if (!c || p.y > getWalkableSurfaceHeight(p.x, p.z, this.seed) + c.room.h + 1) return 0;
     const mouths = c.site.plan.modules.flatMap((m) => (m.k === 'cave' ? m.mouths : []));
     const d = Math.min(...mouths.map((m) => Math.hypot(c.x - (m.x0 + m.x1) / 2, c.z - m.z)));
     return Math.min(1, d / 9);

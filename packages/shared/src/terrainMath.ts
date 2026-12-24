@@ -262,10 +262,37 @@ export function getHubTerrainHeight(x: number, z: number, seed: number): number 
   return h;
 }
 
+/** Raised floor of a natural cave, which takes the place of the terrain; null = the terrain is the floor. */
+export interface CaveFloor {
+  x: number;
+  z: number;
+  r: number;
+  heightAt(x: number, z: number): number | null;
+}
+const caveFloors = new Map<string, CaveFloor>();
+
+export function setCaveFloor(id: string, f: CaveFloor): void {
+  caveFloors.set(id, f);
+}
+export function clearCaveFloors(): void {
+  caveFloors.clear();
+}
+/** World height of the cave floor at a point, null outside caves. */
+export function getCaveFloorHeight(x: number, z: number): number | null {
+  for (const f of caveFloors.values()) {
+    if (Math.abs(x - f.x) > f.r || Math.abs(z - f.z) > f.r) continue;
+    const y = f.heightAt(x, z);
+    if (y !== null) return y;
+  }
+  return null;
+}
+
 /**
- * Returns the walkable surface elevation including bridges & castle ramp decks.
+ * Returns the walkable surface elevation including bridges, castle ramp decks & cave floors.
  */
 export function getWalkableSurfaceHeight(x: number, z: number, seed: number): number {
+  const cave = getCaveFloorHeight(x, z);
+  if (cave !== null) return cave;
   let h = getTerrainHeight(x, z, seed);
 
   // Main Stone Bridge (0, 85, 10m wide x 35m long) — gentle arch (+0.9 m at center)

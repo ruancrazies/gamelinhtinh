@@ -15,7 +15,8 @@ import { MONSTERS, spawnTable } from '../src/gameData.ts';
 import { MonsterSim, type MonsterPlayerTarget, type MonsterState } from '../src/monsterSim.ts';
 import { CAVE_DENS, caveAt, caveSight, denCentre } from '../src/structurePlans.ts';
 import { toWorld, type CaveRoom } from '../src/structures.ts';
-import { getWalkableSurfaceHeight } from '../src/terrainMath.ts';
+import { getTerrainHeight, getWalkableSurfaceHeight } from '../src/terrainMath.ts';
+import { isWorldSolid } from '../src/walkPhysics.ts';
 import { buildWorldColliders } from '../src/worldQueries.ts';
 import { loadBakedTerrainNode } from './terrainNodeLoader.ts';
 
@@ -110,13 +111,39 @@ test('Quái không sinh trước mặt người vào thẳng một phòng', () =
   }
 });
 
-const touching = (a: CaveRoom, b: CaveRoom): boolean =>
-  ((a.x1 === b.x0 || b.x1 === a.x0) && Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) > 1) || ((a.z1 === b.z0 || b.z1 === a.z0) && Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1);
+const cells = new Map<string, CaveRoom>();
+const caveGrid = caveAt(guest(cave.rooms[0]).x, guest(cave.rooms[0]).z)!.grid;
+for (let x = -60; x < 60; x++) for (let z = -120; z < 0; z++) {
+  const r = caveGrid.heightAt(x + 0.5, z + 0.5) ? caveGrid.roomAt(x + 0.5, z + 0.5) : null;
+  if (r) cells.set(`${x},${z}`, r);
+}
+const touching = new Map<CaveRoom, Set<CaveRoom>>(cave.rooms.map((r) => [r, new Set()]));
+for (const [k, r] of cells) {
+  const [x, z] = k.split(',').map(Number);
+  for (const o of [cells.get(`${x + 1},${z}`), cells.get(`${x},${z + 1}`)]) if (o && o !== r) { touching.get(r)!.add(o); touching.get(o)!.add(r); }
+}
 /** Rooms one corridor away. */
 const neighbours = (r: CaveRoom): CaveRoom[] => {
-  const near = cave.rooms.filter((o) => touching(r, o));
-  return [...new Set([...near, ...near.flatMap((n) => cave.rooms.filter((o) => touching(n, o)))])].filter((o) => o !== r && !o.safe);
+  const near = [...touching.get(r)!];
+  return [...new Set([...near, ...near.flatMap((n) => [...touching.get(n)!])])].filter((o) => o !== r && !o.safe);
 };
+
+test('Hầm có dốc lên xuống, không chỗ nào quá dốc hay quá thấp', () => {
+  let [low, high] = [Infinity, -Infinity];
+  for (const k of cells.keys()) {
+    const [x, z] = k.split(',').map((v) => Number(v) + 0.5);
+    const y = caveGrid.floorAt(x, z)!;
+    [low, high] = [Math.min(low, y), Math.max(high, y)];
+    assert(caveGrid.heightAt(x, z) - y > 2.2, `trần thấp ở ${k}`);
+    for (const [i, j] of [[1, 0], [0, 1]]) if (cells.has(`${x + i - 0.5},${z + j - 0.5}`)) assert(Math.abs(caveGrid.floorAt(x + i, z + j)! - y) < 0.8, `dốc gắt ở ${k}`);
+  }
+  assert(high - low > 6, `chênh cao chỉ ${(high - low).toFixed(1)} m`);
+  // people and monsters stand on that floor
+  const p = guest(room('kho_bau'));
+  assert(p.y - getTerrainHeight(p.x, p.z, seed) > 6);
+  // spells stop at the raised floor and at the ceiling, not in between
+  assert(isWorldSolid(p.x, p.y - 0.5, p.z, seed) && !isWorldSolid(p.x, p.y + 1, p.z, seed) && isWorldSolid(p.x, p.y + 5.5, p.z, seed));
+});
 
 test('Quái đuổi tới nơi từ mọi phòng kề', () => {
   for (const id of new Set(CAVE_DENS.map((d) => d.room.id))) for (const to of neighbours(room(id))) {
@@ -137,10 +164,11 @@ test('Quái đuổi tới nơi từ mọi phòng kề', () => {
 });
 
 test('Tường che khuất người chơi', () => {
-  // in the passage to the treasury, a wall away from the slimes
+  // in the bend below the trading post, a wall away from the slimes
   const sim = new MonsterSim(seed, grid);
   run(sim, 1, [outside]);
-  const p = player(-14, -59);
+  const p = player(-11, -30);
+  assert.equal(caveAt(p.x, p.z)?.room.id, 'loi_1');
   const watched = dwellers(sim).filter((m) => CAVE_DENS[m.den].room.id === 'hang_nhot');
   run(sim, 20, [p], () => {
     for (const m of watched) assert(!m.aggro || caveSight(m.x, m.z, p.x, p.z), `${m.def.nameVi} thấy người xuyên tường`);

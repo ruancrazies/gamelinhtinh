@@ -14,7 +14,7 @@ import {
   type LandmarkPoseMap,
   type SupportSurface,
 } from './meshLandmarks.ts';
-import { getTerrainHeight, getWalkableSurfaceHeight } from './terrainMath.ts';
+import { getCaveFloorHeight, getTerrainHeight, getWalkableSurfaceHeight } from './terrainMath.ts';
 
 export { STEP_UP };
 
@@ -175,7 +175,7 @@ export function isWorldSolid(
   seed: number,
   poses?: LandmarkPoseMap,
 ): boolean {
-  if (y < getTerrainHeight(x, z, seed) - 0.05) return true;
+  if (y < (getCaveFloorHeight(x, z) ?? getTerrainHeight(x, z, seed)) - 0.05) return true;
   for (const s of meshLandmarks.samplesAt(x, z, poses)) {
     if (y >= s.solidBottom && y <= s.solidTop) return true;
   }

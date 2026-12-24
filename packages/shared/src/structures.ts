@@ -8,6 +8,7 @@
  *
  * Local axes: +z is the front of the site, `ry` follows Three.js (`group.rotation.y`), y = 0 is the ground at the site.
  */
+import { CaveField, type CaveShape } from './caveField.ts';
 import type { ColliderPrimitive } from './types.ts';
 
 // ------------------------------------------------------------------------------------------------ modules
@@ -64,12 +65,15 @@ export interface PropModule extends Base { k: 'prop'; kind: string; r: number; h
 
 export interface CaveRoom {
   id: string;
-  /** Integer cell bounds: x0 <= x < x1, z0 <= z < z1. */
+  /** Integer cell bounds: x0 <= x < x1, z0 <= z < z1. Rooms with a `shape` only lie somewhere inside them. */
   x0: number;
   z0: number;
   x1: number;
   z1: number;
+  /** Ceiling height above the floor. */
   h: number;
+  /** Natural chamber or tunnel. Either all rooms of a cave have one or none; without, rooms are boxes on level ground. */
+  shape?: CaveShape;
   /** Monsters stay out (doorway, trading post). */
   safe?: boolean;
   /** Who lives here (dungeons only): always the same species, back `respawnSeconds` after they were killed. */
@@ -85,6 +89,8 @@ export interface CaveModule {
   k: 'cave';
   look?: string;
   rooms: CaveRoom[];
+  /** Columns of rock left standing in natural caves. */
+  pillars?: Array<{ x: number; z: number; r: number }>;
   /** Openings to the outside: a stretch of the front edge (z = const, facing +z). */
   mouths: Array<{ x0: number; x1: number; z: number }>;
   /** Hill (or building) covering the rooms: a rounded rectangle. */
@@ -123,6 +129,8 @@ export interface StructurePose {
 export type Surface =
   | { t: 'rect'; id: string; cx: number; cz: number; cos: number; sin: number; hw: number; hd: number; yA: number; yB: number; thick: number; bottom: number; sag: number; stand: boolean; r: number }
   | { t: 'disc'; id: string; cx: number; cz: number; ri: number; r: number; top: number; bottom: number; stand: boolean }
+  /** Ceiling of a natural cave (its floor is part of the ground, see `setCaveFloor`). */
+  | { t: 'vault'; id: string; cx: number; cz: number; r: number; field: CaveField; pose: StructurePose; stand: false }
   | { t: 'helix'; id: string; cx: number; cz: number; ri: number; r: number; a0: number; turns: number; y0: number; y1: number; thick: number; stand: boolean };
 
 export interface SurfaceSample {
@@ -144,6 +152,12 @@ export function sampleSurface(s: Surface, x: number, z: number, out: SurfaceSamp
     const t = (lz + s.hd) / (2 * s.hd);
     const top = s.yA + (s.yB - s.yA) * t - s.sag * 4 * t * (1 - t);
     out.push({ top, bottom: Number.isNaN(s.bottom) ? top - s.thick : s.bottom, stand: s.stand });
+    return;
+  }
+  if (s.t === 'vault') {
+    const l = toLocal(s.pose, x, z);
+    const y = s.field.ceilingAt(l.x, l.z);
+    if (y !== null) out.push({ top: s.pose.y + y + 1.5, bottom: s.pose.y + y, stand: false });
     return;
   }
   const d = Math.hypot(dx, dz);
@@ -189,9 +203,16 @@ export class CaveGrid {
   readonly walls: CaveWallRun[] = [];
   private readonly fields = new Map<number, Map<number, number>>();
   private roomyList: Array<{ x: number; z: number }> | null = null;
+  /** Set for natural caves. */
+  readonly field: CaveField | null;
 
-  constructor(readonly cave: CaveModule) {
-    for (const r of cave.rooms) for (let x = r.x0; x < r.x1; x++) for (let z = r.z0; z < r.z1; z++) this.cells.set(cellKey(x, z), r.h);
+  /** `ground` = terrain height at a local point, relative to the site. */
+  constructor(readonly cave: CaveModule, ground: (x: number, z: number) => number) {
+    this.field = cave.rooms.some((r) => r.shape) ? new CaveField(cave, ground) : null;
+    if (this.field) {
+      const f = this.field;
+      for (let x = f.x0; x < f.x0 + f.nx - 1; x++) for (let z = f.z0; z < f.z0 + f.nz - 1; z++) if (f.open(x + 0.5, z + 0.5) > 0.2) this.cells.set(cellKey(x, z), f.ceilingAt(x + 0.5, z + 0.5)!);
+    } else for (const r of cave.rooms) for (let x = r.x0; x < r.x1; x++) for (let z = r.z0; z < r.z1; z++) this.cells.set(cellKey(x, z), r.h);
     for (const k of this.cells.keys()) {
       const x = Math.floor(k / 1024) - 512;
       const z = (k % 1024) - 512;
@@ -199,7 +220,8 @@ export class CaveGrid {
       for (let i = -1; i <= 1 && ok; i++) for (let j = -1; j <= 1; j++) if (!this.cells.has(cellKey(x + i, z + j)) && !this.isMouth(x + i, z + j)) ok = false;
       if (ok) this.roomy.add(k);
     }
-    this.buildWalls();
+    if (this.field) this.walls.push(...this.field.walls.flat());
+    else this.buildWalls();
   }
 
   /** Something solid stands here: `inside` tells whether a local point is too close to it to walk there. */
@@ -220,10 +242,18 @@ export class CaveGrid {
 
   /** Ceiling height at a local point, 0 = not a floor cell. */
   heightAt(lx: number, lz: number): number {
+    // walls of natural caves cut through cells
+    if (this.field) return this.field.open(lx, lz) > -0.3 ? this.field.ceilingAt(lx, lz)! : 0;
     return this.cells.get(cellKey(Math.floor(lx), Math.floor(lz))) ?? 0;
   }
 
+  /** Floor height above the site ground at a local point; null where the terrain is the floor. */
+  floorAt(lx: number, lz: number): number | null {
+    return this.field?.floorAt(lx, lz) ?? null;
+  }
+
   roomAt(lx: number, lz: number): CaveRoom | null {
+    if (this.field) return this.field.roomAt(lx, lz);
     return this.cave.rooms.find((r) => lx >= r.x0 && lx < r.x1 && lz >= r.z0 && lz < r.z1) ?? null;
   }
 
@@ -305,6 +335,17 @@ export class CaveGrid {
   next(x: number, z: number, tx: number, tz: number): { x: number; z: number } | null {
     let gx = Math.floor(tx);
     let gz = Math.floor(tz);
+    if (this.field && !this.cells.has(cellKey(gx, gz)) && this.field.open(tx, tz) > -1) {
+      // leaning on a wall: walk to the nearest cell
+      let best = Infinity;
+      const [ox, oz] = [gx, gz];
+      for (let i = -2; i <= 2; i++) {
+        for (let j = -2; j <= 2; j++) {
+          const d = Math.hypot(ox + i + 0.5 - tx, oz + j + 0.5 - tz);
+          if (d < best && this.cells.has(cellKey(ox + i, oz + j))) [best, gx, gz] = [d, ox + i, oz + j];
+        }
+      }
+    }
     if (!this.cells.has(cellKey(gx, gz))) {
       // target outside: head for the nearest mouth
       const m = [...this.cave.mouths].sort((a, b) => Math.hypot((a.x0 + a.x1) / 2 - tx, a.z - tz) - Math.hypot((b.x0 + b.x1) / 2 - tx, b.z - tz))[0];
@@ -312,7 +353,7 @@ export class CaveGrid {
       gx = Math.floor((m.x0 + m.x1) / 2);
       gz = m.z - 1;
     }
-    const field = this.field(gx, gz);
+    const field = this.wayTo(gx, gz);
     const cx = Math.floor(x);
     const cz = Math.floor(z);
     let best = field.get(cellKey(cx, cz)) ?? Infinity;
@@ -332,7 +373,7 @@ export class CaveGrid {
     return out;
   }
 
-  private field(gx: number, gz: number): Map<number, number> {
+  private wayTo(gx: number, gz: number): Map<number, number> {
     const key = cellKey(gx, gz);
     const hit = this.fields.get(key);
     if (hit) return hit;
@@ -373,7 +414,11 @@ export class CaveGrid {
   /** Is every room reachable from the first mouth? (QA) */
   unreachableRooms(): string[] {
     const m = this.cave.mouths[0];
-    const f = this.field(Math.floor((m.x0 + m.x1) / 2), m.z - 1);
+    const f = this.wayTo(Math.floor((m.x0 + m.x1) / 2), m.z - 1);
+    if (this.field) {
+      const met = new Set([...f.keys()].map((k) => this.roomAt(Math.floor(k / 1024) - 512 + 0.5, (k % 1024) - 512 + 0.5)));
+      return this.cave.rooms.filter((r) => !met.has(r)).map((r) => r.id);
+    }
     return this.cave.rooms.filter((r) => !f.has(cellKey(Math.floor((r.x0 + r.x1) / 2), Math.floor((r.z0 + r.z1) / 2)))).map((r) => r.id);
   }
 }
@@ -456,14 +501,31 @@ export function compileStructure(plan: StructurePlan, pose: StructurePose, terra
   const id = (): string => `col_st_${plan.siteId}_${n++}`;
   const sid = (): string => `sf_${plan.siteId}_${surfaces.length}`;
 
+  const localGround = (x: number, z: number): number => {
+    const p = toWorld(pose, x, z);
+    return terrain(p.x, p.z) - pose.y;
+  };
+  // caves first: what stands in a natural one stands on its floor
+  const caveGrids = new Map<CaveModule, CaveGrid>();
+  for (const m of plan.modules) if (m.k === 'cave') caveGrids.set(m, new CaveGrid(m, localGround));
+  caves.push(...caveGrids.values());
+  /** World height of the floor of a cave (the site ground elsewhere). */
+  const floorY = (x: number, z: number): number => {
+    for (const c of caves) {
+      const y = c.floorAt(x, z);
+      if (y !== null) return pose.y + y;
+    }
+    return pose.y;
+  };
+
   /** Furniture as the walkers of a cave see it: local centre, reach and shape. */
   const solids: Array<{ x: number; z: number; reach: number; inside: (x: number, z: number) => boolean }> = [];
   /** Too low to stop anybody, or overhead. */
-  const underfoot = (y: number, h: number): boolean => y + h < pose.y + 0.3 || y > pose.y + 2.5;
+  const underfoot = (y: number, h: number, floor: number): boolean => y + h < floor + 0.3 || y > floor + 2.5;
 
   /** Solid box: local centre, sizes, world base height `y`. */
   const box = (lx: number, lz: number, w: number, d: number, y: number, h: number, ry: number, tag = 'structure'): void => {
-    if (tag !== 'cave' && !underfoot(y, h)) {
+    if (tag !== 'cave' && !underfoot(y, h, floorY(lx, lz))) {
       const inside = (x: number, z: number): boolean => {
         const q = toLocal({ x: lx, y: 0, z: lz, ry }, x, z);
         return Math.abs(q.x) < w / 2 + CAVE_ELBOW_ROOM && Math.abs(q.z) < d / 2 + CAVE_ELBOW_ROOM;
@@ -475,7 +537,7 @@ export function compileStructure(plan: StructurePlan, pose: StructurePose, terra
     colliders.push({ id: id(), kind: 'box', x: p.x, y: y + h / 2, z: p.z, halfW: w / 2, halfH: h / 2, halfD: d / 2, rotationY: -(pose.ry + ry), tag });
   };
   const cyl = (lx: number, lz: number, r: number, y: number, h: number, tag = 'structure'): void => {
-    if (!underfoot(y, h)) solids.push({ x: lx, z: lz, reach: r + CAVE_ELBOW_ROOM, inside: (x, z) => Math.hypot(x - lx, z - lz) < r + CAVE_ELBOW_ROOM });
+    if (!underfoot(y, h, floorY(lx, lz))) solids.push({ x: lx, z: lz, reach: r + CAVE_ELBOW_ROOM, inside: (x, z) => Math.hypot(x - lx, z - lz) < r + CAVE_ELBOW_ROOM });
     const p = toWorld(pose, lx, lz);
     colliders.push({ id: id(), kind: 'cylinder', x: p.x, y: y + h / 2, z: p.z, radius: r, halfH: h / 2, tag });
   };
@@ -488,7 +550,7 @@ export function compileStructure(plan: StructurePlan, pose: StructurePose, terra
     });
   };
   const baseY = (m: { x: number; z: number; y?: number; ground?: boolean }): number => {
-    if (!m.ground) return pose.y + (m.y ?? 0);
+    if (!m.ground) return floorY(m.x, m.z) + (m.y ?? 0);
     const p = toWorld(pose, m.x, m.z);
     return terrain(p.x, p.z) + (m.y ?? 0);
   };
@@ -591,16 +653,23 @@ export function compileStructure(plan: StructurePlan, pose: StructurePose, terra
         break;
       }
       case 'cave': {
-        const grid = new CaveGrid(m);
-        caves.push(grid);
+        const grid = caveGrids.get(m)!;
         const TH = 1.4;
-        for (const w of grid.walls) {
+        if (grid.field) {
+          for (const w of grid.walls) {
+            const len = Math.hypot(w.x1 - w.x0, w.z1 - w.z0);
+            box((w.x0 + w.x1) / 2 - (w.nx * TH) / 2, (w.z0 + w.z1) / 2 - (w.nz * TH) / 2, len + 0.1, TH, pose.y - 6, w.h + 8, Math.atan2(-(w.z1 - w.z0), w.x1 - w.x0), 'cave');
+          }
+          const c = toWorld(pose, m.mound.x, m.mound.z);
+          surfaces.push({ t: 'vault', id: sid(), cx: c.x, cz: c.z, r: Math.hypot(m.mound.rx, m.mound.rz), field: grid.field, pose, stand: false });
+        }
+        for (const w of grid.field ? [] : grid.walls) {
           const cx = (w.x0 + w.x1) / 2 - (w.nx * TH) / 2;
           const cz = (w.z0 + w.z1) / 2 - (w.nz * TH) / 2;
           const len = Math.hypot(w.x1 - w.x0, w.z1 - w.z0);
           box(cx, cz, w.nx ? TH : len, w.nx ? len : TH, pose.y - 6, w.h + 8, 0, 'cave');
         }
-        for (const r of m.rooms) {
+        for (const r of grid.field ? [] : m.rooms) {
           rect((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2, r.x1 - r.x0, r.z1 - r.z0, 0, pose.y + r.h + 1.5, pose.y + r.h + 1.5, { bottom: pose.y + r.h, stand: false });
         }
         if (m.hill) {

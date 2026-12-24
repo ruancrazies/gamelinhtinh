@@ -23,16 +23,16 @@ function post(s: StructureSite): Settlement {
   const spots: Record<JobKind, Spot[]> = {
     blacksmith: [], farmer: [], herder: [], innkeeper: [], patron: [], priest: [],
     // behind the two stalls
-    merchant: [spot(-7.7, -12, Math.PI / 2, 'sell'), spot(7.7, -16, -Math.PI / 2, 'sell')],
+    merchant: [spot(-5.7, -17, Math.PI / 2, 'sell'), spot(11.6, -20, -Math.PI / 2, 'sell')],
     // either side of the way down
-    guard: [spot(-4.2, -19.6, Math.PI, 'guard'), spot(4.2, -19.6, Math.PI, 'guard')],
-    villager: [spot(-2.6, -12.4, -Math.PI / 2, 'idle'), spot(2.6, -15.4, Math.PI / 2, 'idle'), spot(3.2, -9.6, 1.2, 'tend'), spot(-1.5, -17.5, 0, 'idle')],
+    guard: [spot(-4.6, -20, -2.4, 'guard'), spot(1.4, -23.4, -2.4, 'guard')],
+    villager: [spot(-0.8, -16.6, -Math.PI / 2, 'idle'), spot(6.6, -20.4, Math.PI / 2, 'idle'), spot(6.6, -14.8, 1.2, 'tend'), spot(2, -19.5, 0, 'idle')],
   };
-  const middle = toWorld(pose, 0, -14);
+  const middle = toWorld(pose, 3, -17.5);
   return {
     site: { ...s.site, id: `${s.site.id}_post`, ...middle, flatRadius: 0, town: { nation: '', size: 'village', style: 'goblin' } },
     life: {
-      roles: new Map(), props: [], spots, seats: [], homes: [spot(0, -14, 0, 'idle')], farms: [], gates: [],
+      roles: new Map(), props: [], spots, seats: [], homes: [spot(3, -17.5, 0, 'idle')], farms: [], gates: [],
       population: [{ job: 'merchant', count: 2 }, { job: 'guard', count: 2 }, { job: 'villager', count: 2 }],
     },
     waypoints: [{ id: `${s.site.id}_post_0`, x: middle.x, y: 0, z: middle.z, neighbors: [] }],
