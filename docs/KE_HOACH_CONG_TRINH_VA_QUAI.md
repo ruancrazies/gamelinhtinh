@@ -143,7 +143,7 @@ Cỡ việc là so tương đối giữa các giai đoạn: S nhỏ, M vừa, L 
 
 **Đạt khi:** `qa:dungeon`, `qa:server`, `qa:online` và `qa:world` đạt; hai người chơi online cùng vào hầm và thấy cùng một đàn quái. **Bạn đi thử và chốt sơ đồ** trước khi làm đẹp.
 
-**Tình trạng (24/12/2026): đã code xong, chờ bạn đi thử và chốt sơ đồ.**
+**Tình trạng: đã xong; bạn chốt sơ đồ ngày 24/12/2026.**
 
 - Gò đất, tường, va chạm, tìm đường, camera và phần lớn trang trí đến từ nhánh công trình (PR 6). Giai đoạn này chỉ thêm phần còn thiếu.
 - Mỗi phòng khai báo quái của mình trong `dens` của `wildMaze` (`packages/shared/src/structurePlans.ts`): tổng 29 con trong 7 phòng. Muốn đổi loài hay số lượng thì sửa ở đó rồi chạy `npm run qa:dungeon`.
@@ -162,6 +162,15 @@ Cỡ việc là so tương đối giữa các giai đoạn: S nhỏ, M vừa, L 
 - Cây cỏ không mọc xuyên gò; bản đồ và banner hiện đúng tên hầm.
 
 **Đạt khi:** giữ ngân sách của `PERF_BASELINE.md` trên GPU T500 (Medium ≤ 16,7 ms, High ≤ 33,3 ms) trong phòng đông quái nhất, và bạn duyệt ảnh chụp từng phòng.
+
+**Tình trạng (24/12/2026): đã code xong, chờ bạn duyệt ảnh.**
+
+- Mỗi phòng có màu đá, ánh sáng, đèn và sương riêng, khai báo trong bảng `MOODS` của `apps/client/src/world/structures/caveMoods.ts`. Đường hầm chuyển dần từ màu phòng này sang phòng kia.
+- Ánh đuốc được tô sẵn lên đá lúc dựng hầm (`bakeCaveLight`), nên mọi ngọn đuốc đều sáng ở mọi khoảng cách, kể cả ở mức đồ họa Low, mà không tốn thêm đèn động. Trong hầm, ngày và đêm sáng như nhau.
+- Đèn theo phòng: đuốc, đèn lồng mỏ, nến trên gò sọ, nấm phát sáng, tinh thể tím.
+- Vật kim loại và ngọn lửa ở sát ống kính tan dần, nên đuốc không còn che màn hình.
+- Đứng khuất cửa hầm thì cảnh ngoài trời và bóng nắng không được vẽ nữa (`renderFrame` trong `main.ts`, `outOfDaylight` trong `RegionLandmarks.ts`).
+- Đo ở 1920×1080, thời gian GPU trung vị mỗi khung hình trong Hầm mộ, Đại động và Sảnh tượng: Medium 10–11 ms (ngân sách 16,7 ms), High 13–16 ms (ngân sách 33,3 ms). Nếu vẫn vẽ cảnh ngoài trời thì Medium thường mất 18–20 ms. Quanh cửa hầm và trạm buôn, nơi còn thấy bên ngoài, vẫn phải vẽ đủ.
 
 ### Giai đoạn 5 — Trùm và phần thưởng (M)
 

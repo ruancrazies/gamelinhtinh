@@ -63,6 +63,11 @@ export class TownsAndRoads {
     return this.spillLights.length;
   }
 
+  /** Everything but the lamps, which also light caves. */
+  public get scenery(): THREE.Object3D[] {
+    return this.group.children.filter((o) => !(o as THREE.PointLight).isPointLight);
+  }
+
   constructor(
     private readonly seed: number,
     private readonly textures: TextureSet,
@@ -661,7 +666,7 @@ export class TownsAndRoads {
   }
 
   /** Lamps of the region structures share the light pool; those inside caves burn by day as well. */
-  public extraLights: ReadonlyArray<{ x: number; y: number; z: number; inside: boolean; color: number }> = [];
+  public extraLights: ReadonlyArray<{ x: number; y: number; z: number; inside: boolean; color: number; baked?: boolean }> = [];
 
   update(cameraPos: THREE.Vector3, nightFactor: number, maxSpillLights = 5, elapsed?: number): boolean {
     let builtAny = false;
@@ -671,7 +676,7 @@ export class TownsAndRoads {
     // forge embers flicker
     this.propMats.ember.emissiveIntensity = 1.3 + Math.sin(spin * 23) * 0.25 + Math.sin(spin * 57) * 0.15;
 
-    const candidates: Array<{ x: number; y: number; z: number; distSq: number; color: number; inside: boolean }> = [];
+    const candidates: Array<{ x: number; y: number; z: number; distSq: number; color: number; inside: boolean; baked?: boolean }> = [];
 
     // Unload distant roadside inns & watchtowers (> 5 km) so VRAM stays bounded across continent teleports
     for (let i = this.roadsideEntries.length - 1; i >= 0; i--) {
@@ -718,7 +723,7 @@ export class TownsAndRoads {
         const dz = a.z - cameraPos.z;
         const distSq = dx * dx + dz * dz;
         if (distSq > (a.inside ? 60 * 60 : 300 * 300) || (a.inside ? !underground && distSq > 40 * 40 : underground || nightFactor <= 0.22)) continue;
-        candidates.push({ x: a.x, y: a.y, z: a.z, distSq, color: a.color, inside: a.inside });
+        candidates.push({ x: a.x, y: a.y, z: a.z, distSq, color: a.color, inside: a.inside, baked: a.baked });
       }
     }
 
@@ -734,6 +739,8 @@ export class TownsAndRoads {
     candidates.sort((a, b) => a.distSq - b.distSq);
     const activeCount = Math.min(this.spillLights.length, maxSpillLights, candidates.length);
     const spillIntensity = nightFactor * 68.0;
+    // painted lamps fade out before another one takes their place
+    const cut = activeCount < candidates.length ? Math.sqrt(candidates[activeCount].distSq) : Infinity;
     for (let i = 0; i < this.spillLights.length; i++) {
       const pl = this.spillLights[i];
       if (i < activeCount) {
@@ -744,6 +751,8 @@ export class TownsAndRoads {
         pl.color.setHex(c.color);
         if (c.inside) pl.color.lerp(CAVE_LIGHT, 0.5);
         pl.intensity = c.inside ? 30 : spillIntensity;
+        pl.distance = c.baked ? 13 : 56;
+        if (c.baked) pl.intensity = 7 * Math.min(1, (cut - Math.sqrt(c.distSq)) / 4) * (1 + 0.1 * Math.sin((elapsed ?? 0) * 9 + c.x) * Math.sin((elapsed ?? 0) * 5.3 + c.z));
       } else {
         pl.visible = false;
         pl.intensity = 0;
