@@ -14,7 +14,7 @@ import {
   type DamageResult,
   type HitReaction,
 } from '@shared/combat';
-import { BOSS_TIER, type LootRoll, type MonsterDef, type MonsterSkillDef, type SkillShape } from '@shared/gameData';
+import { isBoss, type LootRoll, type MonsterDef, type MonsterSkillDef, type SkillShape } from '@shared/gameData';
 import type { MonsterLevelStats } from '@shared/leveling';
 import type { MonsterBodyPlan } from '@shared/monsterMetrics';
 import {
@@ -25,8 +25,8 @@ import {
   type MonsterState,
 } from '@shared/monsterSim';
 import { caveSight } from '@shared/structurePlans';
-import { getWalkableSurfaceHeight } from '@shared/terrainMath';
 import { MonsterBody } from './MonsterBody';
+import { Telegraph } from './monsters/Telegraph';
 import type { Combatant, CombatantSource } from './CombatWorld';
 import type { CombatFx } from './CombatFx';
 import type { CombatFeel } from './CombatFeel';
@@ -53,6 +53,8 @@ export interface MonsterTarget extends NpcTarget {
 }
 
 export interface MonsterEvents {
+  /** A boss started its next stage. */
+  onPhase?(name: string): void;
   /** A monster was killed and rolled loot (empty for summons). */
   onKill(monster: Monster, loot: LootRoll[], exp: number, killerId: AttackerId | null): void;
 }
@@ -66,7 +68,7 @@ export class Monster implements Combatant {
   hitFlashG = 1;
   hitFlashB = 1;
   walkPhase = 0;
-  telegraph: THREE.Mesh | null = null;
+  telegraph: Telegraph | null = null;
   readonly plate: HTMLDivElement;
   readonly barFill: HTMLDivElement;
 
@@ -81,7 +83,7 @@ export class Monster implements Combatant {
       "font:600 11px 'Segoe UI',system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;";
     const label = document.createElement('div');
     const def = simState.def;
-    const tierColor = def.tier >= BOSS_TIER ? '#ff6a4a' : def.tier >= 4 ? '#ffb347' : def.tier >= 2 ? '#ffe28a' : '#e8e8e8';
+    const tierColor = isBoss(def) ? '#ff6a4a' : def.tier >= 4 ? '#ffb347' : def.tier >= 2 ? '#ffe28a' : '#e8e8e8';
     label.innerHTML = `${def.nameVi}${simState.split ? ' (nhỏ)' : ''} · <span style="color:${tierColor}">Lv.${simState.level} · Bậc ${def.tier}${simState.stats.title ? ' ' + simState.stats.title : ''}</span>`;
     const wrap = document.createElement('div');
     wrap.style.cssText = 'width:64px;height:6px;background:rgba(0,0,0,0.65);border:1px solid rgba(0,0,0,0.85);border-radius:3px;overflow:hidden;';
@@ -335,6 +337,10 @@ export class MonsterManager implements CombatantSource {
         case 'monsterRebirth':
           this.fx.spawnText(ev.skillName + '!', new THREE.Vector3(ev.x, ev.y, ev.z), 'heavy');
           break;
+        case 'monsterPhase':
+          this.fx.spawnText(ev.name, new THREE.Vector3(ev.x, ev.y, ev.z), 'kill');
+          this.events.onPhase?.(ev.name);
+          break;
         case 'monsterKilled': {
           const view = this.views.get(ev.monsterId);
           if (view) this.events.onKill(view, ev.loot, ev.exp, ev.killerId);
@@ -442,9 +448,7 @@ export class MonsterManager implements CombatantSource {
     });
     if (st.aiState === 'dead' && st.deadTime > 2) m.body.setOpacity(Math.max(0, 1 - (st.deadTime - 2)));
     if (st.aiState === 'windup' && m.telegraph) {
-      const mat = m.telegraph.material as THREE.MeshBasicMaterial;
-      mat.opacity = 0.18 + 0.32 * Math.min(1, st.stateTime / Math.max(0.01, st.stateDuration));
-      this.placeTelegraph(m);
+      m.telegraph.update(st.stateTime / Math.max(0.01, st.stateDuration), m.x, m.z, m.yaw);
     }
   }
 
@@ -455,52 +459,15 @@ export class MonsterManager implements CombatantSource {
 
   private showTelegraph(m: Monster): void {
     this.clearTelegraph(m);
-    const s = m.skill;
-    if (!s || !['Vùng', 'Cận chiến', 'Lao tới'].includes(s.kind)) return;
-    let geo: THREE.BufferGeometry;
-    if (s.kind === 'Lao tới') {
-      geo = new THREE.PlaneGeometry(m.radius * 2, s.range);
-      geo.rotateX(-Math.PI / 2);
-      geo.translate(0, 0, s.range / 2);
-    } else if (m.shape.arc !== undefined || s.kind === 'Cận chiến') {
-      const arc = m.shape.arc ?? Math.PI * 0.55;
-      const r = s.range + m.radius;
-      // After rotateX(-90°) angle θ points to (cos θ, 0, −sin θ): θ = −90° is +Z, the monster's forward.
-      geo = new THREE.CircleGeometry(r, 24, -Math.PI / 2 - arc / 2, arc);
-      geo.rotateX(-Math.PI / 2);
-    } else {
-      const r = (m.shape.radius ?? 4) + (s.range > 0 ? 0 : m.radius);
-      geo = new THREE.CircleGeometry(r, 32);
-      geo.rotateX(-Math.PI / 2);
-    }
-    // Small, fast melee swings of weak monsters get no ground marker (the body animation is the tell).
-    if (s.kind === 'Cận chiến' && m.def.tier < 3) {
-      geo.dispose();
-      return;
-    }
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0.2, depthWrite: false }));
-    mesh.renderOrder = 2;
-    m.telegraph = mesh;
-    this.group.add(mesh);
-    this.placeTelegraph(m);
-  }
-
-  private placeTelegraph(m: Monster): void {
-    const t = m.telegraph;
-    const s = m.skill;
-    if (!t || !s) return;
-    const atAim = s.kind === 'Vùng' && s.range > 0 && m.shape.arc === undefined;
-    const x = atAim ? m.aimX : m.x;
-    const z = atAim ? m.aimZ : m.z;
-    t.position.set(x, getWalkableSurfaceHeight(x, z, this.seed) + 0.12, z);
-    t.rotation.y = atAim ? 0 : m.yaw;
+    if (!m.skill) return;
+    m.telegraph = Telegraph.of(m.def, m.skill, m.radius, m.simState.aimPoints, this.seed);
+    if (!m.telegraph) return;
+    m.telegraph.update(0, m.x, m.z, m.yaw);
+    this.group.add(m.telegraph.group);
   }
 
   private clearTelegraph(m: Monster): void {
-    if (!m.telegraph) return;
-    this.group.remove(m.telegraph);
-    m.telegraph.geometry.dispose();
-    (m.telegraph.material as THREE.Material).dispose();
+    m.telegraph?.dispose();
     m.telegraph = null;
   }
 

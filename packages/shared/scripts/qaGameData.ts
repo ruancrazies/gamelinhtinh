@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import {
   BOSS_TIER,
+  isBoss,
   dotOf,
   elementMultiplier,
   GAME_DATA,
@@ -265,7 +266,7 @@ test('Thông số thân quái (dáng, chiều cao, bán kính, poise) khớp tuy
       const expectedHeight = Math.min(MAX_VISUAL_HEIGHT, Math.max(0.3, m.height)) * scale;
       const expectedRadius = Math.min(12, Math.max(0.3, expectedHeight * (expectedPlan === 'humanoid' ? 0.22 : 0.4)));
       const expectedPoise: 0 | 1 | 2 =
-        m.tier >= BOSS_TIER || expectedHeight > 8 ? 2 : m.tier >= 4 || expectedHeight > 3.5 ? 1 : 0;
+        isBoss(m) || expectedHeight > 8 ? 2 : m.tier >= 4 || expectedHeight > 3.5 ? 1 : 0;
 
       assert.equal(got.plan, expectedPlan, `${m.id} (scale=${scale}): plan`);
       assert.equal(got.height, expectedHeight, `${m.id} (scale=${scale}): height`);

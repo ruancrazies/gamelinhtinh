@@ -4,14 +4,16 @@
  *  - a provoked monster finds its way to a player in every neighbouring room and never ends up in the rock;
  *  - walls hide players; the trading post is safe;
  *  - the dead come back after `respawnSeconds`, but not while somebody is in the room;
+ *  - the boss closes its room, changes its fight at half HP, and leaves one share of the reward to everyone who took part;
  *  - two runs give the same result.
  *
  * Usage: tsx packages/shared/scripts/qaDungeon.ts
  */
 import assert from 'node:assert/strict';
+import { BOSS_ARENAS, GatedColliders, inArena } from '../src/bossArena.ts';
 import { ColliderGrid } from '../src/collision.ts';
 import { DEFAULT_SEED } from '../src/constants.ts';
-import { MONSTERS, spawnTable } from '../src/gameData.ts';
+import { MONSTER_SKILLS, MONSTERS, spawnTable } from '../src/gameData.ts';
 import { MonsterSim, type MonsterPlayerTarget, type MonsterState } from '../src/monsterSim.ts';
 import { CAVE_DENS, caveAt, caveSight, denCentre } from '../src/structurePlans.ts';
 import { toWorld, type CaveRoom } from '../src/structures.ts';
@@ -73,7 +75,7 @@ test('Các ổ quái hợp với dữ liệu', () => {
   const listed = new Set([true, false].flatMap((night) => spawnTable(site.site.region, night).map((s) => s.monster)));
   for (const d of CAVE_DENS) {
     assert(MONSTERS.has(d.monster), `không có loài ${d.monster}`);
-    assert(listed.has(d.monster), `${d.monster} không thuộc bảng của vùng ${site.site.region}`);
+    assert(listed.has(d.monster) || MONSTERS.get(d.monster)!.boss, `${d.monster} không thuộc bảng của vùng ${site.site.region}`);
     assert(!d.room.safe, `${d.room.id} là phòng an toàn`);
   }
   for (const id of listed) assert(CAVE_DENS.some((d) => d.monster === id), `${id} không có phòng nào`);
@@ -147,7 +149,8 @@ test('Hầm có dốc lên xuống, không chỗ nào quá dốc hay quá thấp
 
 test('Quái đuổi tới nơi từ mọi phòng kề', () => {
   for (const id of new Set(CAVE_DENS.map((d) => d.room.id))) for (const to of neighbours(room(id))) {
-    for (const kind of new Set(CAVE_DENS.filter((d) => d.room.id === id).map((d) => d.monster))) {
+    // a boss never leaves its room
+    for (const kind of new Set(CAVE_DENS.filter((d) => d.room.id === id && !MONSTERS.get(d.monster)!.boss).map((d) => d.monster))) {
       const sim = new MonsterSim(seed, grid);
       run(sim, 1, [outside]);
       const m = dwellers(sim).find((o) => o.def.id === kind && CAVE_DENS[o.den].room.id === id)!;
@@ -214,12 +217,138 @@ test('Rời hầm rồi quay lại không làm quái đã chết hồi sớm', (
   assert(!dwellers(sim).some((m) => m.den === den), 'Quỷ ăn xác hồi sớm');
 });
 
+// ------------------------------------------------------------------------------------------------ boss
+
+const arena = BOSS_ARENAS[0];
+const bossDef = MONSTERS.get(arena.plan.monster)!;
+/** A fresh maze whose gates can close, with the boss at home. */
+const lair = (): { sim: MonsterSim; gates: GatedColliders; boss: MonsterState } => {
+  const gates = new GatedColliders(grid);
+  const sim = new MonsterSim(seed, gates);
+  sim.gates = gates;
+  run(sim, 2, [outside]);
+  // the brood would get in the way of what is tested here
+  for (const m of dwellers(sim)) if (m.def.id === 'giant_spider') sim.applyHit(m, 1e9, 'flinch', 0, 0, 0, 0, 'other');
+  return { sim, gates, boss: sim.monsters.find((m) => m.arena === arena)! };
+};
+const fighter = (id = 'p1'): MonsterPlayerTarget => ({ ...guest(arena.room), id });
+const strike = (sim: MonsterSim, m: MonsterState, damage: number, by = 'p1'): void => void sim.applyHit(m, damage, 'flinch', 0, 0, 0, 0, by);
+
+test('Trùm: ra đủ chiêu ở cả hai giai đoạn, không rời phòng', () => {
+  const { sim, boss } = lair();
+  const used = [new Set<string>(), new Set<string>()];
+  const watch = (): void => {
+    assert(inArena(arena, boss.x, boss.z), `ra khỏi phòng tới ${caveAt(boss.x, boss.z)?.room.id}`);
+    if (boss.aiState === 'windup' && boss.skill) used[boss.phase].add(boss.skill.id);
+  };
+  const p = fighter();
+  const far = { ...player(12, -96), id: 'p1' };
+  strike(sim, boss, 1);
+  for (let k = 0; k < 6; k++) run(sim, 14, [k % 2 ? far : p], watch);
+  strike(sim, boss, boss.vitals.hp - Math.floor(boss.vitals.maxHp * 0.49));
+  assert.equal(boss.phase, 1, 'chưa sang giai đoạn 2');
+  assert.equal(sim.applyHit(boss, 50, 'flinch', 0, 0, 0, 0, 'p1').result.damage, 0, 'phải miễn sát thương khi đang gầm');
+  let brood = 0;
+  for (let k = 0; k < 10; k++) run(sim, 14, [k % 2 ? far : p], () => { watch(); brood = Math.max(brood, sim.monsters.filter((m) => m.summoned && m.alive).length); });
+  for (const [i, skills] of [bossDef.skills, bossDef.phases![0].skills].entries()) for (const s of skills) assert(used[i].has(s), `giai đoạn ${i + 1} chưa dùng ${MONSTER_SKILLS.get(s)?.name ?? s}`);
+  assert(brood >= 2 && brood <= 4, `${brood} nhện con`);
+  sim.applyHit(boss, 1e9, 'flinch', 0, 0, 0, 0, 'p1');
+  assert(!boss.alive && sim.monsters.every((m) => !m.summoned || !m.alive), 'nhện con còn sống sau khi trùm chết');
+});
+
+test('Trùm: mọi đòn mạnh đều báo trước ít nhất 0,8 giây và né được', () => {
+  for (const id of new Set([...bossDef.skills, ...bossDef.phases![0].skills])) {
+    const s = MONSTER_SKILLS.get(id)!;
+    if (s.damageMult >= 0.5) assert(s.windup >= 0.8, `${s.name} chỉ báo trước ${s.windup} giây`);
+  }
+  // every circle of the venom rain is known before it falls
+  const { sim, boss } = lair();
+  strike(sim, boss, 1);
+  const p = { ...player(12, -96), id: 'p1' };
+  assert(run(sim, 60, [p], () => boss.aiState === 'windup' && boss.skill?.id === 'chua_mua_noc') < 60);
+  assert.equal(boss.aimPoints.length, 3);
+});
+
+test('Cửa phòng trùm: đóng khi đánh, không ai lọt qua, mở lại khi trùm chết', () => {
+  const { sim, gates, boss } = lair();
+  const p = fighter();
+  strike(sim, boss, 1);
+  assert(gates.closed.size < 1);
+  assert(run(sim, 10, [p], () => gates.closed.size === 1) < 5, 'cửa không đóng');
+  for (const g of arena.gates) for (const side of [-1, 1]) for (let off = -g.half; off <= g.half; off += 0.5) {
+    // walk through the doorway in steps of a sprinting player
+    const at = { x: g.x - g.nx * side * 3 + g.nz * off, y: 0, z: g.z - g.nz * side * 3 - g.nx * off };
+    at.y = getWalkableSurfaceHeight(at.x, at.z, seed);
+    if (!caveAt(at.x, at.z)) continue;
+    for (let k = 0; k < 40; k++) {
+      at.x += g.nx * side * 0.3;
+      at.z += g.nz * side * 0.3;
+      gates.resolveHorizontal(at, 0.35, 1.7);
+    }
+    assert(((at.x - g.x) * g.nx + (at.z - g.z) * g.nz) * side < 0, `lọt cửa ở ${off.toFixed(1)} m từ phía ${side > 0 ? 'ngoài' : 'trong'}`);
+  }
+  strike(sim, boss, 1e9);
+  run(sim, 0.2, [p]);
+  assert.equal(gates.closed.size, 0, 'cửa còn đóng sau khi trùm chết');
+});
+
+test('Cửa phòng trùm: mở lại và trùm hồi đầy máu khi cả nhóm chết', () => {
+  const { sim, gates, boss } = lair();
+  const p = fighter();
+  strike(sim, boss, Math.ceil(boss.vitals.maxHp * 0.6));
+  run(sim, 8, [p]);
+  assert(gates.closed.size === 1);
+  assert.deepEqual([boss.phase], [1]);
+  run(sim, 12, [{ ...p, alive: false }, outside]);
+  assert.equal(gates.closed.size, 0);
+  assert(boss.alive && boss.phase === 0 && boss.vitals.hp === boss.vitals.maxHp && !boss.aggro);
+  assert(!sim.monsters.some((m) => m.summoned));
+});
+
+test('Trùm không bị bắn tỉa từ hành lang', () => {
+  const { sim, boss } = lair();
+  const sniper = player(21, -81);
+  assert(!inArena(arena, sniper.x, sniper.z));
+  for (let k = 0; k < 12; k++) {
+    strike(sim, boss, Math.ceil(boss.vitals.maxHp * 0.1));
+    run(sim, 2.5, [sniper], () => assert(inArena(arena, boss.x, boss.z)));
+  }
+  assert(boss.alive, 'bị hạ từ ngoài phòng');
+});
+
+test('Rương trùm: mỗi người góp sức nhận đúng một lần', () => {
+  const { sim, boss } = lair();
+  const [p, healer, late] = [fighter('p1'), { ...player(4, -95), id: 'healer' }, { ...outside, id: 'late' }];
+  strike(sim, boss, 1);
+  run(sim, 5, [p, healer, late]);
+  const kill = sim.applyHit(boss, 1e9, 'flinch', 0, 0, 0, 0, 'p1');
+  const slain = kill.events.find((e) => e.type === 'monsterKilled');
+  assert(slain?.type === 'monsterKilled' && slain.loot.length === 0 && slain.exp > 0);
+  const [chest] = sim.chests;
+  assert.deepEqual([...chest.eligible].sort(), ['healer', 'p1']);
+  const at = { x: chest.x, y: chest.y, z: chest.z, alive: true };
+  const refused = (id: string, where = at): string => {
+    const r = sim.openChest(id, chest.id, where);
+    assert('refused' in r, `${id} không được mở`);
+    return r.refused;
+  };
+  assert.match(refused('late'), /góp sức/);
+  assert.match(refused('p1', { ...at, x: at.x + 9 }), /xa/);
+  const r = sim.openChest('p1', chest.id, at);
+  assert('loot' in r && r.loot.length >= 3, 'rương rỗng');
+  assert.match(refused('p1'), /đã nhận/);
+  assert('loot' in sim.openChest('healer', chest.id, at));
+  run(sim, 0.2, [p]);
+  assert.equal(sim.chests.length, 0, 'rương còn lại sau khi ai cũng đã nhận');
+});
+
 test('Hai lượt chạy cho cùng kết quả', () => {
   const play = (): number => {
     const sim = new MonsterSim(seed, grid);
     run(sim, 2, [outside]);
     run(sim, 15, [guest(room('nga_ba'))]);
     run(sim, 15, [guest(room('ham_mo'))]);
+    run(sim, 20, [guest(room('dai_dong'))]);
     return sim.stateHash();
   };
   assert.equal(play(), play());

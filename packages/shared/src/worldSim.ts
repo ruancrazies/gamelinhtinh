@@ -39,6 +39,7 @@ import {
   type SpellSimEvent,
 } from './spellSim.ts';
 import { SpatialGrid } from './spatialGrid.ts';
+import { GatedColliders } from './bossArena.ts';
 import type { HorizontalResolver } from './walkPhysics.ts';
 
 export const WORLD_SIM_FIXED_DT = 1 / 30;
@@ -166,11 +167,13 @@ export class WorldSim {
     this.seed = opts.seed;
     this.fixedDt = opts.fixedDt ?? WORLD_SIM_FIXED_DT;
     this.pvpEnabled = opts.pvpEnabled ?? DEFAULT_PVP_ENABLED;
-    this.colliders = opts.colliders ?? null;
+    const gates = opts.colliders ? new GatedColliders(opts.colliders) : null;
+    this.colliders = gates;
     this.colliderAt = makeSpellColliderProbe(this.colliders);
     this.spells = new SpellSim(opts.seed);
     this.monsters = new MonsterSim(opts.seed, this.colliders, opts.monsterOptions);
     this.monsters.field = this.spells;
+    this.monsters.gates = gates;
   }
 
   /** Creates and registers a `PlayerSim` owned by this `WorldSim`. */

@@ -68,6 +68,23 @@ export interface MonsterDef {
   dropTable: string;
   respawnSeconds: number;
   description: string;
+  /** A boss below `BOSS_TIER`: the lord of a dungeon. */
+  boss?: boolean;
+  /** EXP compared with a common monster of its level; 1 when absent. */
+  expMult?: number;
+  /** Later stages of a boss fight, in order. */
+  phases?: MonsterPhaseDef[];
+}
+
+export interface MonsterPhaseDef {
+  /** Starts when HP falls below this fraction. */
+  below: number;
+  /** Shown to the players when it starts. */
+  name: string;
+  /** Replaces the skills of the monster. */
+  skills: string[];
+  /** Added to the walking speed, 0.25 = +25%. */
+  speed: number;
 }
 
 export interface MonsterSkillDef {
@@ -89,6 +106,8 @@ export interface MonsterSkillDef {
   effectSeconds: number;
   counter: string;
   description: string;
+  /** Species called by a "Triệu hồi" skill; the caster's own kind when absent. */
+  summons?: string;
 }
 
 export interface ItemDef {
@@ -303,5 +322,6 @@ export function rollDrops(table: string, rand: () => number): LootRoll[] {
 
 /** Bosses (tier ≥ 6, "trùm vùng") are limited to one alive per region. */
 export const BOSS_TIER = 6;
+export const isBoss = (m: Pick<MonsterDef, 'tier' | 'boss'>): boolean => m.tier >= BOSS_TIER || m.boss === true;
 /** Highest tier that spawns. Tier 10 is reserved for world events that are not designed yet. */
 export const MAX_SPAWN_TIER = 9;

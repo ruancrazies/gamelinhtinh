@@ -78,6 +78,8 @@ export interface CaveRoom {
   safe?: boolean;
   /** Who lives here (dungeons only): always the same species, back `respawnSeconds` after they were killed. */
   dens?: CaveDenPlan[];
+  /** Boss room: doorways that close during the fight (normal pointing inwards) and the place of the reward. */
+  arena?: { gates: Array<{ x: number; z: number; nx: number; nz: number; half: number; h: number }>; chest: { x: number; z: number } };
 }
 export interface CaveDenPlan {
   monster: string;
@@ -399,6 +401,22 @@ export class CaveGrid {
     }
     this.fields.set(key, dist);
     return dist;
+  }
+
+  /** The closest cell with room to stand that can be reached in a straight line: the way out of a corner. */
+  nearestRoomy(lx: number, lz: number): { x: number; z: number } | null {
+    let best: { x: number; z: number } | null = null;
+    let bestD = 0.25;
+    let reach = Infinity;
+    for (let x = Math.floor(lx) - 3; x <= lx + 3; x++) {
+      for (let z = Math.floor(lz) - 3; z <= lz + 3; z++) {
+        if (!this.roomy.has(cellKey(x, z))) continue;
+        const d = Math.hypot(x + 0.5 - lx, z + 0.5 - lz);
+        if (d < bestD || d >= reach || !this.isOpen(lx, lz, x + 0.5, z + 0.5)) continue;
+        [best, reach] = [{ x: x + 0.5, z: z + 0.5 }, d];
+      }
+    }
+    return best;
   }
 
   /** Is there room to stand here, away from the walls? */

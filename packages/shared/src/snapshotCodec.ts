@@ -85,6 +85,7 @@ export const MONSTER_SCHEMA: EntitySchema = {
     ['aggro', 'bool'],
     ['split', 'bool'],
     ['summoned', 'bool'],
+    ['fight', 'int'],
   ],
 };
 

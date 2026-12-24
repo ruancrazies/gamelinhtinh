@@ -19,6 +19,7 @@
     "qa:server": "tsx apps/server/scripts/qaServerIntegration.ts",
     "qa:db": "tsx apps/server/scripts/qaPersistence.ts",
     "qa:online": "tsx apps/server/scripts/qaOnlinePersistence.ts && tsx apps/server/scripts/qaOnlineCombat.ts",
+    "qa:boss": "tsx apps/server/scripts/qaBoss.ts",
     "qa:world-events": "tsx apps/server/scripts/qaLivingWorld.ts",
     "qa:shards": "tsx apps/server/scripts/qaShards.ts",
     "qa:load": "tsx apps/server/scripts/qaServerLoad.ts --suite matrix",

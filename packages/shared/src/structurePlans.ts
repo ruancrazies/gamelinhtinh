@@ -553,7 +553,11 @@ const wildMaze: Build = (p) => {
       { ...chamber('kho_bau', -32, -58, 7, 6.5, 8.4, 5), dens: [{ monster: 'mimic', count: 2 }] },
       // down a wide ramp to the bottom
       tunnel('loi_trum', 6, [5, -72, 3.2], [13, -76, 2.8], [21, -81, 2.8], [17, -89, 3.6]),
-      { ...chamber('dai_dong', 0, -92.5, 19, 12, 1.1, 13, 0.05, 0.03), dens: [{ monster: 'giant_spider', count: 5 }] }, // the queen's brood
+      {
+        ...chamber('dai_dong', 0, -92.5, 19, 12, 1.1, 13, 0.05, 0.03),
+        dens: [{ monster: 'giant_spider', count: 4 }, { monster: 'spider_queen', count: 1, at: { x: 0, z: -92.5 } }],
+        arena: { gates: [{ x: 19, z: -85, nx: -4, nz: -8, half: 4.4, h: 7 }, { x: -20.8, z: -92, nx: 1, nz: 0, half: 3, h: 4 }], chest: { x: 3, z: -89 } },
+      },
       // the back way, from the cavern up to the treasury
       tunnel('loi_tat', 3.2, [-16, -92, 2.2], [-24, -92, 1.6], [-29, -87, 1.5], [-28, -81, 1.8]), chamber('hoc_toi', -29, -78, 5.2, 4.4, 4.2, 4.2),
       tunnel('loi_tat_2', 3.2, [-31, -75, 1.7], [-37, -71, 1.5], [-37, -65, 1.5], [-34, -61, 1.9]),
@@ -578,7 +582,7 @@ const wildMaze: Build = (p) => {
   p.prop('gold', -35, -57, 1.8, 1.4).prop('gold', -30, -55, 1.1, 0.9).prop('chest', -33, -54.6, 0.9, 1, { ry: 0.3 }).prop('chest', -29, -62, 0.9, 1, { ry: 2.8 });
   p.prop('bones', -30, -78, 1.4, 0.9, { s: 4 });
   // great cavern
-  p.prop('eggs', -13, -98, 1.4, 2, { s: 7 }).prop('eggs', 12, -99.5, 1.4, 2, { s: 8 }).prop('eggs', -14, -86, 1.1, 1.6, { s: 1 }).prop('eggs', 1, -102, 1.1, 1.6, { s: 3 }).prop('bones', 0, -94, 2.2, 1.4, { s: 2 }).decor('webs', 1, -92, { r: 15, h: 9 });
+  p.prop('eggs', -13, -98, 1.4, 2, { s: 7 }).prop('eggs', 12, -99.5, 1.4, 2, { s: 8 }).prop('eggs', -14, -86, 1.1, 1.6, { s: 1 }).prop('eggs', 1, -102, 1.1, 1.6, { s: 3 }).prop('bones', 9.5, -86.5, 1.8, 1.2, { s: 2 }).decor('webs', 1, -92, { r: 15, h: 9 });
   return { clear: 36, safe: 0, arrival: { x: 0, z: 18 } };
 };
 
@@ -845,6 +849,13 @@ export function cavePath(ax: number, az: number, bx: number, bz: number): { x: n
   if (c.grid.sees(a.x, a.z, c.x, c.z)) return null;
   const m = c.grid.cave.mouths[0];
   return toWorld(q, (m.x0 + m.x1) / 2, m.z - (Math.abs(a.x - (m.x0 + m.x1) / 2) < 2 ? 2 : -3));
+}
+
+/** Where to step (world) to get away from the wall somebody is caught on. */
+export function caveWayOut(x: number, z: number): { x: number; z: number } | null {
+  const c = caveAt(x, z);
+  const p = c?.grid.nearestRoomy(c.x, c.z);
+  return c && p ? toWorld(poseOf(c.site), p.x, p.z) : null;
 }
 
 /** World points inside the cave where a monster can stand, away from walls and safe rooms. */

@@ -45,8 +45,11 @@ import type { MonsterSimEvent } from '@shared/monsterSim';
 import type { SimEvent } from '@shared/playerSim';
 import { DOT_HIT_MODES, type SpellSimEvent } from '@shared/spellSim';
 import type { DamageResult } from '@shared/combat';
+import { BOSS_ARENAS } from '@shared/bossArena';
 import { dungeonRegionAt } from '@shared/structurePlans';
+import { toWorld } from '@shared/structures';
 import { TownPopulation } from './game/TownPopulation';
+import { BossPresence, type BossFightView } from './game/BossPresence';
 import { DroppedBags, Inventory, InventoryPanel, lootLabel } from './game/Inventory';
 import { PlayerController } from './game/PlayerController';
 import { SuisuiAvatar } from './game/SuisuiAvatar';
@@ -353,6 +356,10 @@ const worldSim = new WorldSim({
   fixedDt: 1 / 60,
   monsterOptions: { onWarn: (msg) => console.warn(msg) },
 });
+/** World colliders plus the closed gates of boss rooms; `closed` follows the server when online. */
+const gatedColliders = worldSim.monsters.gates!;
+const bossPresence = new BossPresence(appEl, seed, !isOnlineMode);
+scene.add(bossPresence.group);
 const playerSim = worldSim.addPlayer({ id: 'player_1', initialProgress: savedProgress.progress });
 const monsters = new MonsterManager(
   seed,
@@ -434,6 +441,10 @@ function dispatchWorldEvents(worldEvents: readonly WorldSimEvent[], now: number)
     }
   }
 
+  for (const ev of monsterEvs) {
+    if (ev.type === 'bossChest' && ev.chest.eligible.has(player.id)) bossPresence.addChest(ev.chest);
+    else if (ev.type === 'bossChestGone') bossPresence.removeChest(ev.chestId, false);
+  }
   const playerPositions = new Map([[player.id, { x: playerSim.x, y: playerSim.y, z: playerSim.z }]]);
   if (monsterEvs.length) monsters.applyExternalEvents(monsterEvs, playerPositions);
   if (playerEvs.length) player.applyExternalEvents(playerEvs, now);
@@ -805,6 +816,7 @@ window.addEventListener('keydown', (e) => {
       if (spellBook.isOpen && document.pointerLockElement) document.exitPointerLock();
       return;
     }
+    if (e.code === 'KeyX' && !e.repeat && !onlineSession && openNearbyChest()) return;
     if (e.code === 'KeyJ' && !e.repeat) player.pressAttack();
     if (e.code === 'KeyK' && !e.repeat) player.pressDodge(keysDown);
     const spellSlot = activeSpellKeys.indexOf(e.code);
@@ -1327,6 +1339,13 @@ async function jumpToShot(
       if (!draw) return;
       sunCascade.update();
       post.render();
+    },
+  },
+  /** Local coordinates of the Wild Maze's plan to world ones (QA shots). */
+  dungeon: {
+    world: (lx: number, lz: number) => {
+      const { site, ry } = BOSS_ARENAS[0].plan.site;
+      return toWorld({ x: site.x, y: 0, z: site.z, ry }, lx, lz);
     },
   },
   flyToBookmark,
@@ -2002,7 +2021,7 @@ function startOnline(serverUrl: string, choice: EntryChoice): void {
     name: choice.kind === 'guest' ? choice.name : undefined,
     credentials: choice.kind === 'character' ? { token: choice.token, characterId: choice.characterId } : null,
     playerSim,
-    colliders: colliderGrid,
+    colliders: gatedColliders,
     emulation: import.meta.env.DEV ? { rttMs: devNetRttMs, jitterMs: devNetJitterMs } : { rttMs: 0, jitterMs: 0 },
     onStatusChange: (status, detail) => updateOnlineBanner(status, detail),
     onJoined: (ev) => {
@@ -2021,7 +2040,7 @@ function startOnline(serverUrl: string, choice: EntryChoice): void {
   });
   session.pvp = (attackerId, targetId) => state.mayFight(attackerId, targetId, session.latestSnapshot, clock.elapsedTime);
   onlineSession = session;
-  onlineHud = new OnlineHud(appEl, session, state);
+  onlineHud = new OnlineHud(appEl, session, state, (x, z) => bossPresence.chestNear(x, z));
   onlineItems = new OnlineItemsPanel(appEl, state, (action) => session.act(action), () => pvpModeAt(playerSim.x, playerSim.y, playerSim.z) === 'none');
   session.connect();
   window.addEventListener('beforeunload', () => session.disconnect());
@@ -2042,6 +2061,8 @@ function updateOnlineUi(session: OnlineSession, dt: number, elapsed: number): vo
   for (const ev of events) {
     state.apply(ev, elapsed);
     onlineHud?.onEvent(ev);
+    if (ev.kind === 'chestAppeared') bossPresence.addChest({ id: ev.chestId, x: ev.x, y: ev.y, z: ev.z });
+    if (ev.kind === 'chestGone') bossPresence.removeChest(ev.chestId, true);
     if (ev.kind === 'inventory') inventory.replace(ev.items.filter((i) => i.loc === 'bag'));
     if (ev.kind === 'inventory' || ev.kind === 'trade' || ev.kind === 'tradeEnded' || ev.kind === 'joined') itemsChanged = true;
     // The trade window needs the mouse.
@@ -2075,6 +2096,35 @@ function followServerSky(): void {
   if (preset === serverSky) return;
   serverSky = preset;
   sky.applyTimeOfDay(preset);
+}
+
+/** Closed boss rooms right now; online they also decide which gates the prediction runs into. */
+function bossFights(): readonly BossFightView[] {
+  if (onlineWorldView) {
+    const fights = onlineWorldView.bossFights;
+    gatedColliders.closed.clear();
+    for (const f of fights) gatedColliders.closed.add(f.arena);
+    return fights;
+  }
+  return [...gatedColliders.closed].flatMap((arena) => {
+    const m = worldSim.monsters.monsters.find((o) => o.alive && o.arena === BOSS_ARENAS[arena]);
+    return m ? [{ arena, defId: m.def.id, level: m.level, hp: m.vitals.hp, maxHp: m.vitals.maxHp }] : [];
+  });
+}
+
+function openNearbyChest(): boolean {
+  const id = bossPresence.chestNear(player.position.x, player.position.z);
+  if (!id) return false;
+  const { x, y, z, alive } = playerSim;
+  const r = worldSim.monsters.openChest(player.id, id, { x, y, z, alive });
+  if ('refused' in r) {
+    combatFx.spawnText(r.refused, new THREE.Vector3(x, y + 2.4, z), 'normal');
+    return true;
+  }
+  bossPresence.removeChest(id, true);
+  inventory.add(r.loot);
+  r.loot.forEach((l, i) => combatFx.spawnText(lootLabel(l), new THREE.Vector3(x, y + 2.4 + 0.45 * i, z), 'heavy'));
+  return true;
 }
 
 function animate(): void {
@@ -2169,6 +2219,7 @@ function animate(): void {
       }
     }
   }
+  bossPresence.update(safeDt, elapsed, bossFights(), player.position, camMode === 'play' && hudVisible);
   updateCamera(dt);
   combatFeel.update(safeDt, camera, camMode === 'play' && !qaFreeze && !transition.active);
   combatFx.update(safeDt * combatFeel.fxTimeScale, camera);

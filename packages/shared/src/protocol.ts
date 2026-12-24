@@ -13,7 +13,7 @@ import type { InputFrame, PlayerSimStateSnapshot, SimAction } from './playerSim.
 import type { SpellFx } from './spellFx.ts';
 import { parseLoadout, SPELL_BAR_CONFIG } from './spells.ts';
 
-export const PROTOCOL_VERSION = 7 as const;
+export const PROTOCOL_VERSION = 8 as const;
 
 export const PROTOCOL_LIMITS = {
   /** Maximum UTF-8 byte length of a single client JSON frame. */
@@ -100,7 +100,9 @@ export type ClientAction =
   | { readonly kind: 'tradeCancel' }
   | { readonly kind: 'npcTalk'; readonly npcId: string; readonly topic: NpcTopic }
   /** Takes the ferry the player is standing at. */
-  | { readonly kind: 'ferry' };
+  | { readonly kind: 'ferry' }
+  /** Takes one's own share out of a boss chest. */
+  | { readonly kind: 'openChest'; readonly chestId: string };
 
 export interface ActionMessage {
   readonly v: typeof PROTOCOL_VERSION;
@@ -148,6 +150,8 @@ export interface MonsterSnapshot {
   readonly aggro: boolean;
   readonly split: boolean;
   readonly summoned: boolean;
+  /** Bosses of closed rooms: 0 calm, 1 gates closed, 2 and up = later stages of the fight. */
+  readonly fight: number;
   /** Last skill the monster started, picks its attack animation. */
   readonly skill?: string;
 }
@@ -238,7 +242,10 @@ export type DuelEndReason = 'defeated' | 'forfeit' | 'left_area' | 'timeout';
 /** Social, inventory and duel messages, always addressed to specific players. */
 export type ServerPlayerEvent =
   | { readonly kind: 'inventory'; readonly items: readonly ItemView[] }
-  | { readonly kind: 'lootGained'; readonly loot: readonly LootView[]; readonly source: 'monster' | 'pickup' | 'event' }
+  | { readonly kind: 'lootGained'; readonly loot: readonly LootView[]; readonly source: 'monster' | 'pickup' | 'event' | 'chest' }
+  /** A boss chest this player may open, and its end (opened, or too late). */
+  | { readonly kind: 'chestAppeared'; readonly chestId: string; readonly x: number; readonly y: number; readonly z: number; readonly seconds: number }
+  | { readonly kind: 'chestGone'; readonly chestId: string }
   | { readonly kind: 'sackAppeared'; readonly sackId: string; readonly x: number; readonly y: number; readonly z: number }
   | { readonly kind: 'sackGone'; readonly sackId: string }
   | { readonly kind: 'chat'; readonly channel: ChatChannel; readonly fromId: string; readonly from: string; readonly text: string }
@@ -353,6 +360,16 @@ export type ServerGameEvent =
       readonly yaw: number;
       readonly range: number;
       readonly arc: number;
+    }
+  | { readonly kind: 'bossPhase'; readonly monsterId: string; readonly text: string; readonly x: number; readonly y: number; readonly z: number }
+  /** A boss announces an attack; `points` are the circles on the ground, empty when it strikes from its own place. */
+  | {
+      readonly kind: 'bossTelegraph';
+      readonly monsterId: string;
+      readonly skillId: string;
+      readonly points: ReadonlyArray<readonly [x: number, z: number]>;
+      readonly x: number;
+      readonly z: number;
     }
   | {
       readonly kind: 'monsterSlash';
@@ -495,6 +512,8 @@ export function validateAction(raw: unknown): ClientAction | null {
       const spells = parseLoadout(raw.spells);
       return spells && { kind: 'setLoadout', spells };
     }
+    case 'openChest':
+      return isId(raw.chestId) ? { kind: 'openChest', chestId: raw.chestId } : null;
     case 'pickup':
       return isId(raw.sackId) ? { kind: 'pickup', sackId: raw.sackId } : null;
     case 'moveItems':

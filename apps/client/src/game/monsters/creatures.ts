@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { poseGiantRat } from './giantRat';
-import { poseGiantSpider } from './giantSpider';
+import { poseGiantSpider, poseSpiderQueen } from './giantSpider';
 import type { MonsterPose } from './pose';
 import type { Rig, RigBone } from './Rig';
 import { poseSlime } from './slime';
@@ -42,6 +42,7 @@ export interface CreatureKind {
 export const CREATURES: Readonly<Record<string, CreatureKind>> = {
   giant_rat: { pose: poseGiantRat },
   giant_spider: { pose: poseGiantSpider },
+  spider_queen: { pose: poseSpiderQueen },
   slime: { pose: poseSlime },
   ghoul: { pose: poseGhoul },
   zombie: { pose: poseZombie },

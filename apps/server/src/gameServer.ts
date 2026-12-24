@@ -12,6 +12,7 @@ import { createServer, type IncomingMessage, type RequestListener, type Server a
 import type { AddressInfo } from 'node:net';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { isNightAt } from '@shared/dayCycle';
+import type { BossChest } from '@shared/bossArena';
 import type { LootRoll } from '@shared/gameData';
 import { expLevelModifier } from '@shared/leveling';
 import { DEFAULT_MONSTER_SPAWN_CONFIG } from '@shared/monsterSim';
@@ -502,6 +503,8 @@ export class GameServer implements WorldEventHost, TravelHost {
         if (!entry.sim.canChangeLoadout) return 'Chỉ đổi phép được khi đã ngoài giao tranh';
         entry.sim.caster.setLoadout(a.spells);
         return null;
+      case 'openChest':
+        return this.openChest(entry, a.chestId);
       case 'pickup':
         return this.inventory.pickUp(entry, a.sackId);
       case 'moveItems':
@@ -689,6 +692,7 @@ export class GameServer implements WorldEventHost, TravelHost {
       ],
     });
     this.inventory.resend(entry);
+    for (const c of this.world.monsters.chests) this.showChest(entry.id, c);
     this.worldEvents?.brief(entry);
   }
 
@@ -1078,6 +1082,19 @@ export class GameServer implements WorldEventHost, TravelHost {
             loot: killer && !killer.owner ? ev.loot : [],
           });
           this.rewardKill(ev);
+        } else if (ev.type === 'bossChest') {
+          for (const id of ev.chest.eligible) this.showChest(id, ev.chest);
+        } else if (ev.type === 'bossChestGone') {
+          for (const id of this.sessionByPlayerId.keys()) this.send(id, { kind: 'chestGone', chestId: ev.chestId });
+        } else if (ev.type === 'monsterPhase') {
+          out.push({ kind: 'bossPhase', monsterId: ev.monsterId, text: ev.name, x: round3(ev.x), y: round3(ev.y), z: round3(ev.z) });
+        } else if (ev.type === 'monsterTelegraphStart') {
+          const m = this.world.monsters.getMonster(ev.monsterId);
+          if (m?.isBoss && m.skill) {
+            out.push({
+              kind: 'bossTelegraph', monsterId: m.id, skillId: m.skill.id, points: m.aimPoints.map((p) => [round3(p.x), round3(p.z)] as const), x: round3(m.x), z: round3(m.z),
+            });
+          }
         } else if (ev.type === 'monsterSlashFx') {
           out.push({
             kind: 'monsterSlash',
@@ -1101,6 +1118,25 @@ export class GameServer implements WorldEventHost, TravelHost {
     const killer = killerId ? this.players.get(killerId) : undefined;
     this.inventory.dropOnDeath(entry, at, killer ? { killerPlayer: killer.owner?.characterId ?? killer.name } : { killer: killerId ?? 'unknown' });
     this.save(entry);
+  }
+
+  // --------------------------------------------------------------------------- boss chests
+
+  /** Tells a player about a chest they may still open. */
+  private showChest(playerId: string, c: BossChest): void {
+    if (!c.eligible.has(playerId) || c.claimed.has(playerId)) return;
+    this.send(playerId, { kind: 'chestAppeared', chestId: c.id, x: round3(c.x), y: round3(c.y), z: round3(c.z), seconds: Math.round(c.left) });
+  }
+
+  private openChest(entry: PlayerEntry, chestId: string): string | null {
+    const { sim } = entry;
+    const r = this.world.monsters.openChest(entry.id, chestId, { x: sim.x, y: sim.y, z: sim.z, alive: sim.alive });
+    if ('refused' in r) return r.refused;
+    this.send(entry.id, { kind: 'chestGone', chestId });
+    if (entry.owner) this.inventory.grantLoot(entry, r.loot, 'chest', { monster: r.chest.defId, level: r.chest.level, chest: chestId });
+    // guests keep their bag on their own side, as with other loot
+    else this.send(entry.id, { kind: 'lootGained', loot: r.loot, source: 'chest' });
+    return null;
   }
 
   /** EXP and loot go to everyone who dealt damage, pooled per party. */
@@ -1220,6 +1256,8 @@ export class GameServer implements WorldEventHost, TravelHost {
         case 'spellImpact':
         case 'spellFx':
         case 'monsterSlash':
+        case 'bossPhase':
+        case 'bossTelegraph':
         case 'npcSlash':
           pushNear(ev);
           break;

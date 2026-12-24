@@ -3,7 +3,7 @@
  * authoritative snapshot reconciliation by `lastInputSeq`, and exponential visual smoothing for
  * small corrections (`apps/client/src/net/OnlineSession.ts`).
  */
-import type { ColliderGrid } from '@shared/collision';
+import type { HorizontalResolver } from '@shared/walkPhysics';
 import type { Damageable, PvpPolicy } from '@shared/combat';
 import type { InputFrame, PlayerSim } from '@shared/playerSim';
 import {
@@ -54,7 +54,7 @@ export interface OnlineSessionOptions {
   /** Plays a stored character; also lets a dropped connection resume by itself. */
   readonly credentials?: { readonly token: string; readonly characterId: string } | null;
   readonly playerSim: PlayerSim;
-  readonly colliders: ColliderGrid;
+  readonly colliders: HorizontalResolver;
   /** Optional dev-only latency/jitter simulation (defaults to disabled: 0 ms). */
   readonly emulation?: NetEmulationOptions;
   /** After every connection, shard changes included. */
@@ -113,7 +113,7 @@ export class OnlineSession {
   visualOffsetZ = 0;
 
   private ws: WebSocket | null = null;
-  private readonly colliders: ColliderGrid;
+  private readonly colliders: HorizontalResolver;
   private readonly colliderAt: ((x: number, y: number, z: number) => boolean) | undefined;
   private readonly pendingInputs: PendingInput[] = [];
   private readonly snapshotBuffer: TimedSnapshot[] = [];

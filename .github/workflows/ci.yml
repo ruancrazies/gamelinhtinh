@@ -75,6 +75,8 @@ jobs:
         run: npm run qa:db
       - name: Online play, PvP and cheating
         run: npm run qa:online
+      - name: Boss room
+        run: npm run qa:boss
       - name: World events
         run: npm run qa:world-events
       - name: Shards and hand-overs
