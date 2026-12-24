@@ -263,7 +263,7 @@ Nhóm chủng tộc thứ tư, chỉ có một chủng tộc. Long tộc có tr�
 - **Văn hóa:** Sống đơn độc hoặc theo gia đình nhỏ. Trưởng lão giữ tri thức của thời trước đại chiến. Phần lớn đứng về phe ngũ thần trong đại chiến, một vài kẻ phản bội theo ma thần. Phần lớn thờ ơ với chính trị các tộc khác, nhưng sự xuất hiện của một con rồng có thể thay đổi cán cân chiến tranh.
 - **Tuổi thọ:** hàng chục nghìn năm.
 - **Ưu điểm:** Ma lực khổng lồ, thân thể gần như bất khả xâm phạm, thân hòa nguyên tố theo dòng máu, có thể hóa hình.
-- **Nhược điểm:** Số lượng cực ít, sinh sản cực chậm, bị săn vì vật liệu quý, bị tàn dư ma thần truy sát.
+- **Nhược điểm:** Số lượng cực ít, sinh sản cực chậm, bị săn vì vật liệu quý, bị những thế lực từng theo ma thần truy sát.
 - **Kỹ năng bẩm sinh gợi ý:** Long uy (Passive), Long tức (Active), Hóa hình (Special), Vảy rồng (Passive).
 
 Wyvern, địa long và các "long thú" bản năng là hậu duệ thoái hóa mất trí tuệ, thuộc nhóm Quái vật (mục 10), không phải Long tộc.
@@ -357,7 +357,7 @@ Quy tắc phân biệt: **có ngôn ngữ và tổ chức xã hội ổn định
 
 | Loại | Đặc điểm | Ví dụ |
 | --- | --- | --- |
-| Thú quái | Thú bị ma lực biến dị | Sói quỷ, gấu đá, thỏ sừng |
+| Thú quái | Thú đột biến hoặc tiến hóa do hấp thụ quá nhiều ma lực | Sói quỷ, gấu đá, thỏ sừng |
 | Trùng quái | Côn trùng, nhện khổng lồ | Nhện hang, bọ cạp giáp |
 | Thực quái | Cây cối, nấm có ma lực | Cây nuốt người, bào tử độc |
 | Bất tử hoang dã | Xác chết hay vong linh tự sinh nơi ma lực nặng | Ma trơi, thây ma hầm mộ |
@@ -385,7 +385,8 @@ Dùng lại 10 danh hiệu của ma pháp cho dễ nhớ, nhưng đây là **h�
 
 ### 10.3. Nguyên tắc sinh thái
 
-- Quái vật mạnh xuất hiện ở nơi mật độ ma lực cao. Vùng mật độ "Rất cao" (5, 10) có quái vật cấp 7 trở lên.
+- Quái vật sinh ra khi sinh vật hấp thụ quá nhiều ma lực từ môi trường hoặc từ sinh vật khác, rồi đột biến hay tiến hóa. Hấp thụ càng nhiều thì cấp càng cao, **kể cả cấp 10**. Vì vậy số quái cấp 10 không bị giới hạn bởi cốt truyện.
+- Quái vật mạnh thường xuất hiện ở nơi mật độ ma lực cao. Vùng mật độ "Rất cao" (5, 10) có quái vật cấp 7 trở lên.
 - Quái vật không có xã hội nhưng có địa bàn. Chúng chiếm các **hiểm địa**, thường nằm giữa biên giới các nước.
 - **Thú triều** là sự kiện định kỳ: quái vật tràn ra khỏi hiểm địa, buộc các tộc thù địch tạm liên minh.
 - Quái vật chỉ dùng kỹ năng và ma lực bản năng. Chúng không học ma pháp, không có hệ bậc ma pháp riêng.
@@ -393,7 +394,7 @@ Dùng lại 10 danh hiệu của ma pháp cho dễ nhớ, nhưng đây là **h�
 
 ## 11. Thần linh và lịch sử thế giới
 
-Thế giới hiện tại là tàn dư của một cuộc chiến thần thánh: hàng nghìn năm trước, ngũ thần sáng thế đã giao chiến với tam đại ma thần, 90% sinh vật bị diệt và Long tộc gần như biến mất. Tên riêng và chi tiết dưới đây là đề xuất để bạn chỉnh.
+Thế giới hiện tại là tàn dư của một cuộc chiến thần thánh: hơn 11.700 năm trước, ngũ thần sáng thế đã giao chiến với tam đại ma thần, 90% sinh vật bị diệt và Long tộc gần như biến mất. Tên riêng và chi tiết dưới đây là đề xuất để bạn chỉnh.
 
 **Tất cả các vị thần, cả ngũ thần lẫn tam đại ma thần, đều đã không còn.** Thần không còn ảnh hưởng đáng kể đến thế giới, nhưng vẫn được nhiều nơi và nhiều tộc thờ phụng.
 
@@ -431,15 +432,17 @@ Năm thần ứng với năm nguyên tố của Ma pháp Nguyên tố. Thánh qu
 | Ma thần | Quyền năng (đề xuất) | Tàn dư hoặc hậu duệ |
 | --- | --- | --- |
 | Ma thần Tử Vong | Tử linh, Nguyền rủa | Bất tử hoang dã |
-| Ma thần Hư Vô | Không gian, Thời gian bị bẻ cong, xóa sổ | Cự thú, quái vật cấp 10 |
+| Ma thần Hư Vô | Không gian, Thời gian bị bẻ cong, xóa sổ | Không có hậu duệ rõ ràng |
 | Ma thần Dục Vọng | Tinh thần, Huyễn thuật, giao kèo | Ác ma (nhiều quý tộc tự nhận là hậu duệ) |
 
 ### 11.3. Đại chiến và hệ quả
 
+- **Mốc thời gian:** hiện tại là năm **11627**. Năm 0 là khi loài người bắt đầu tái thiết cuộc sống, khoảng 100 năm sau khi Đại chiến kết thúc. Dòng thời gian chi tiết nằm trong `LICH_SU.md`.
+- **Cuộc đại chiến thứ hai**, khoảng 2000 năm trước: hai hoàng tử của Ma tộc và Nhân loại, vốn là bạn thân, bị tàn dư ma thần làm biến chất và kéo thế giới vào chiến tranh. Một vị anh hùng đã giết cả hai và chấm dứt nó. Tàn dư ma thần vỡ thành nhiều mảnh, thất lạc khắp thế giới. Các quốc gia hiện nay hình thành sau đó.
 - Trước chiến tranh, Long tộc đứng ngang hàng thần, nên là lực lượng quyết định của cuộc chiến. Phần lớn Long tộc đứng về phe ngũ thần (phe chính nghĩa), một vài kẻ phản bội theo tam đại ma thần.
 - Sau chiến tranh, 90% sinh vật bị diệt, Long tộc chỉ còn vài cá thể.
-- Điểm ma lực là nơi thần và rồng ngã xuống. Vì vậy mật độ ma lực rất cao ở Đỉnh Thiên Trụ và Vùng Đất Cháy.
-- Quái vật cấp cao là sinh vật bị ma lực của ma thần ô nhiễm. Quái vật cấp 10 là tàn dư ma lực còn sót lại của một ma thần.
+- Ma lực vốn phân bố không đều trong không gian, không phải do Đại chiến tạo ra. Nơi mật độ cao gọi là điểm ma lực, ví dụ Đỉnh Thiên Trụ và Vùng Đất Cháy.
+- Sinh vật có ma lực khi chết sẽ giải phóng ma lực ra xung quanh. Sinh vật khác có thể hấp thụ lượng ma lực này (xem mục 10.3).
 - Dân số thấp và tài nguyên khan hiếm giải thích vì sao các tộc cạnh tranh gay gắt (mục 5 và 8).
 - Tàn tích cổ, hầm mộ và trang bị thần thoại là nội dung khám phá.
 

@@ -4,6 +4,7 @@
  *
  * Usable with the mouse locked: X opens the menu, digits choose, Y/N answer invitations, Enter chats.
  */
+import { FORM_KINDS } from '@shared/playerEffects';
 import type { ChatChannel, ClientAction, NpcSnapshot, PlayerSnapshot, ServerGameEvent } from '@shared/protocol';
 import { PROTOCOL_LIMITS } from '@shared/protocol';
 import { ferryAt } from '@shared/shardMap';
@@ -298,7 +299,7 @@ export class OnlineHud {
         ],
       };
     }
-    const player = nearest(snap.players, PLAYER_REACH);
+    const player = nearest(snap.players.filter((p) => FORM_KINDS[p.form] !== 'disguise' || this.state.inParty(p.id)), PLAYER_REACH);
     if (player) {
       const targetId = player.id;
       return {

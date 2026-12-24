@@ -11,6 +11,7 @@
  * Both the offline client and the future multiplayer server run this exact simulation loop.
  */
 import {
+  canAttackTarget,
   DEFAULT_PVP_ENABLED,
   type AttackerId,
   type Damageable,
@@ -31,6 +32,7 @@ import {
   type SimEvent,
 } from './playerSim.ts';
 import {
+  DOT_HIT_MODES,
   makeSpellColliderProbe,
   SpellSim,
   type SpellSimEnv,
@@ -104,6 +106,8 @@ interface PlayerHit {
   readonly blocked: boolean;
   readonly attackerId: AttackerId;
   readonly isCrit: boolean;
+  /** Spell hits come from afar even when the caster stands close. */
+  readonly ranged?: boolean;
 }
 
 interface PendingPlayerHit {
@@ -166,6 +170,7 @@ export class WorldSim {
     this.colliderAt = makeSpellColliderProbe(this.colliders);
     this.spells = new SpellSim(opts.seed);
     this.monsters = new MonsterSim(opts.seed, this.colliders, opts.monsterOptions);
+    this.monsters.field = this.spells;
   }
 
   /** Creates and registers a `PlayerSim` owned by this `WorldSim`. */
@@ -319,6 +324,10 @@ export class WorldSim {
       elementMult,
       colliderAt: this.colliderAt,
       pvpEnabled: pvp,
+      allies: (casterId, x, z, radius) =>
+        orderedPlayers.filter(
+          (p) => p.alive && p.spawned && Math.hypot(p.x - x, p.z - z) <= radius && (p.id === casterId || !canAttackTarget(casterId, 'player', { id: p.id, alive: true, kind: 'player' }, pvp)),
+        ),
     };
 
     // ------------------------------------------------------------------------- 1. PlayerSim phase
@@ -362,7 +371,7 @@ export class WorldSim {
               yaw: ev.yaw,
               pitch: ev.pitch,
               aim: ev.aim,
-              attackerStats: player.levelStats,
+              attackerStats: player.combatStats,
             },
             sharedSpellEnv,
           );
@@ -423,9 +432,15 @@ export class WorldSim {
       attackerId: hit.attackerId,
       isCrit: hit.isCrit,
       lethal: opts.isLethal?.(hit.attackerId, target.id) ?? true,
+      melee: !hit.ranged && this.isNextTo(hit.attackerId, target),
     });
     for (const pe of res.events) out.push({ kind: 'player', playerId: target.id, event: pe });
     return res.landed;
+  }
+
+  private isNextTo(attackerId: AttackerId, target: PlayerSim): boolean {
+    const a = this.monsters.getMonster(attackerId) ?? this.players.get(attackerId);
+    return a !== undefined && Math.hypot(a.x - target.x, a.z - target.z) - a.radius < 3;
   }
 
   private settlePendingHits(opts: WorldStepOptions, out: WorldSimEvent[]): void {
@@ -457,7 +472,7 @@ export class WorldSim {
   ): void {
     for (const ev of events) {
       if (ev.type === 'spellHit') {
-        const isDotMode = ev.mode === 'burn' || ev.mode === 'stream_tick';
+        const isDotMode = DOT_HIT_MODES.has(ev.mode);
         const damageResult = this.applyDamageToTarget(
           ev.targetId,
           ev.damage,
@@ -469,14 +484,64 @@ export class WorldSim {
           ev.blocked,
           ev.isCrit,
           isDotMode,
-          ev.mode === 'burn' ? 'Bỏng' : ev.element,
+          ev.mode === 'burn' ? 'Bỏng' : ev.mode === 'bleed' ? 'Chảy máu' : ev.element,
           opts,
           out,
         );
         out.push({ kind: 'spell', event: ev, damageResult: damageResult ?? undefined });
+      } else if (ev.type === 'spellSupport') {
+        const target = this.players.get(ev.targetId);
+        if (!target?.alive) continue;
+        const healed = target.receiveSupport(ev.spell, ev.tier, ev.atk, ev.heal);
+        if (ev.heal && ev.spell.support?.cleanse) this.cleanse(target, ev.spell.support.cleanse, ev.tier);
+        out.push({ kind: 'spell', event: { ...ev, healed } });
       } else {
+        if (ev.type === 'spellStatus') this.applyStatus(ev, opts, out);
+        else if (ev.type === 'spellLifesteal') this.players.get(ev.casterId)?.heal(ev.amount);
+        else if (ev.type === 'spellGust') {
+          const evs: MonsterSimEvent[] = [];
+          this.monsters.clearShots((x, y, z) => {
+            const dx = x - ev.x;
+            const dz = z - ev.z;
+            const turn = Math.atan2(dx, dz) - ev.yaw;
+            return Math.hypot(dx, dz) <= ev.range && Math.abs(y - ev.y - 1) < 4 && Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) <= ev.arc / 2;
+          }, evs);
+          for (const event of evs) out.push({ kind: 'monster', event });
+        }
         out.push({ kind: 'spell', event: ev });
       }
+    }
+  }
+
+  private applyStatus(ev: Extract<SpellSimEvent, { type: 'spellStatus' }>, opts: WorldStepOptions, out: WorldSimEvent[]): void {
+    const player = this.players.get(ev.targetId);
+    if (player) {
+      if (canAttackTarget(ev.attackerId, 'player', player, opts.pvpEnabled ?? this.pvpEnabled)) player.receiveStatus(ev.status, ev.seconds, ev.power);
+      return;
+    }
+    const evs: MonsterSimEvent[] = [];
+    this.monsters.applyStatus(ev.targetId, ev.status, ev.seconds, ev.power, evs);
+    for (const event of evs) out.push({ kind: 'monster', event });
+  }
+
+  /** Removes harmful effects, the most dangerous first. */
+  private cleanse(p: PlayerSim, what: 'all' | 'tier' | 'burn' | 'slow', tier: number): void {
+    const e = p.effects;
+    const harms: { slow?: boolean; burn?: boolean; active: boolean; remove: () => void }[] = [
+      { burn: true, active: this.spells.burning.has(p.id), remove: () => this.spells.burning.delete(p.id) },
+      { active: this.spells.bleeding.has(p.id), remove: () => this.spells.bleeding.delete(p.id) },
+      // Monster burns share one list with poison and bleeding
+      { burn: true, active: this.monsters.dots.has(p.id), remove: () => this.monsters.dots.delete(p.id) },
+      { active: e.rootLeft > 0, remove: () => (e.rootLeft = 0) },
+      { slow: true, active: e.slowLeft > 0, remove: () => (e.slowLeft = 0) },
+      { active: e.healCutLeft > 0, remove: () => (e.healCutLeft = 0) },
+      { active: e.wetLeft > 0, remove: () => (e.wetLeft = 0) },
+    ];
+    let left = what === 'tier' ? tier - 1 : Infinity;
+    for (const h of harms) {
+      if (!h.active || left <= 0 || (what === 'burn' && !h.burn) || (what === 'slow' && !h.slow)) continue;
+      h.remove();
+      left--;
     }
   }
 
@@ -530,7 +595,7 @@ export class WorldSim {
       } else {
         const landed = this.hitPlayer(
           targetPlayer,
-          { damage, dirX, dirZ, knockback, reaction, element: labelOrElement, blocked, attackerId, isCrit },
+          { damage, dirX, dirZ, knockback, reaction, element: labelOrElement, blocked, attackerId, isCrit, ranged: labelOrElement !== undefined },
           opts,
           out,
         );

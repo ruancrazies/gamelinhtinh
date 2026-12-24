@@ -511,7 +511,7 @@ export class OnlineSession {
     const out: Damageable[] = [];
     const add = (kind: 'monster' | 'player' | 'npc', e: SnapshotMessage['monsters'][number] | SnapshotMessage['players'][number] | SnapshotMessage['npcs'][number], radius: number, height: number) => {
       if (!e.alive) return;
-      out.push({ id: e.id, kind, x: e.x, y: e.y, z: e.z, radius, height, alive: true, defense: 0, reduction: 0, vitals: { hp: e.hp, maxHp: e.maxHp } });
+      out.push({ ...('defId' in e ? { defId: e.defId } : null), id: e.id, kind, x: e.x, y: e.y, z: e.z, radius, height, alive: true, defense: 0, reduction: 0, vitals: { hp: e.hp, maxHp: e.maxHp } });
     };
     for (const m of snap.monsters) add('monster', m, 0.7, 1.8);
     for (const p of snap.players) if (p.id !== snap.selfId) add('player', p, this.playerSim.radius, this.playerSim.height);

@@ -197,6 +197,8 @@ export class SnapshotBroadcaster {
         attackIdx: sim.attackIdx,
         castingSlot: sim.caster.castingSlot,
         castProgress: sim.caster.castProgress,
+        form: sim.effects.formKind,
+        formLook: sim.form === 'disguise' ? sim.effects.formLook : 0,
       });
     }
     for (const m of this.world.monsters.monsters) {
@@ -221,6 +223,10 @@ export class SnapshotBroadcaster {
     for (const p of this.world.spells.projectiles) {
       const { x, y, z } = p.state;
       this.projectiles.put(p.id, x, z, { owner: 'spell', ownerId: p.casterId, kind: p.spell.id, element: p.spell.element, x, y: y ?? 0, z });
+    }
+    // Minions move like slow projectiles, so they travel in the same list.
+    for (const m of this.world.spells.minions) {
+      this.projectiles.put(m.id, m.x, m.z, { owner: 'spell', ownerId: m.casterId, kind: m.spell.id, element: m.spell.element, x: m.x, y: m.y, z: m.z });
     }
     for (const p of this.world.monsters.projectiles) {
       const { x, y, z } = p;

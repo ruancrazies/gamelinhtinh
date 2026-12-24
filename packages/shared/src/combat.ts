@@ -234,6 +234,8 @@ export interface Damageable extends CombatTarget {
   readonly kind?: DamageableKind;
   /** True during dodge i-frames: attacks pass through instead of landing. */
   readonly invulnerable?: boolean;
+  /** Spell statuses that change the damage taken. */
+  readonly status?: { readonly wetLeft: number };
 }
 
 /**

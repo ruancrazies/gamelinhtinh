@@ -21,6 +21,7 @@ import {
   type SimEvent,
 } from '@shared/playerSim';
 import type { SpellSim } from '@shared/spellSim';
+import { FormBody, preloadForm } from './FormBody';
 import { Humanoid } from './Humanoid';
 import { HumanoidAnimator, type HumanoidAction, type HumanoidAnimationState } from './HumanoidAnimator';
 import type { SuisuiAvatar } from './SuisuiAvatar';
@@ -48,6 +49,9 @@ export class PlayerController implements NpcTarget, Damageable {
   readonly spells: SpellSystem;
   camDistance = 6.5;
   private camReach = 6.5;
+  /** Pulls the camera back for a giant. */
+  private camZoom = 1;
+  private readonly form = new FormBody(() => this.spells.transform(this.position.x, this.position.y, this.position.z, this.form.height));
 
   /** Called once when the player dies (GDD Ch.1: the carried bag drops). */
   onDeath: ((x: number, y: number, z: number) => void) | null = null;
@@ -92,7 +96,7 @@ export class PlayerController implements NpcTarget, Damageable {
       colliders,
       fx,
       this.stats,
-      () => this.sim.levelStats,
+      () => this.sim.combatStats,
       this.sim.id,
       undefined,
       worldBinding?.spellSim,
@@ -104,7 +108,7 @@ export class PlayerController implements NpcTarget, Damageable {
     this.buildSword();
     this.avatar.body.add(this.swordPivot);
     this.avatar.body.visible = false; // hidden pose rig: Suisui plays clips from its state (attack swing from its pose)
-    this.avatar.group.add(this.model.group);
+    this.avatar.group.add(this.model.group, this.form.group);
     this.avatar.group.visible = false;
   }
 
@@ -223,6 +227,10 @@ export class PlayerController implements NpcTarget, Damageable {
   }
 
   pressSpell(slot: number): void {
+    const spell = this.sim.caster.slots[slot];
+    if (spell && this.sim.form === 'scout' && spell.shift?.kind !== 'scout') {
+      this.fx.spawnText('Đang hóa thú', new THREE.Vector3(this.position.x, this.position.y + 1.6, this.position.z), 'normal');
+    }
     this.pendingSpellPresses.push(slot);
   }
 
@@ -295,6 +303,7 @@ export class PlayerController implements NpcTarget, Damageable {
       { vy: this.sim.vy, dodgeBack: this.sim.dodgeBack, castHold: !!this.sim.caster.activeSpell },
       this.swordPivot.rotation,
     );
+    this.showForm();
   }
 
   update(dt: number, now: number, keys: ReadonlySet<string>): void {
@@ -324,6 +333,15 @@ export class PlayerController implements NpcTarget, Damageable {
       { vy: this.sim.vy, dodgeBack: this.sim.dodgeBack, castHold: !!this.sim.caster.activeSpell },
       this.swordPivot.rotation,
     );
+    this.showForm();
+  }
+
+  private showForm(): void {
+    const { effects } = this.sim;
+    const next = this.sim.caster.chantingSpell?.shift;
+    if (next) preloadForm(next.kind);
+    this.model.group.visible = !this.form.update(effects.formKind, this.sim.form === 'disguise' ? effects.formLook : 0, this.anim);
+    this.form.setFlash(this.feel?.suppressTargetFlash ? 0 : this.flash);
   }
 
   private buildInputFrame(keys: ReadonlySet<string>): InputFrame {
@@ -437,6 +455,10 @@ export class PlayerController implements NpcTarget, Damageable {
               now,
             );
           }
+          break;
+        case 'playerBlinked':
+          this.spells.blink(ev.x, ev.y, ev.z);
+          this.spells.blink(ev.toX, ev.toY, ev.toZ);
           break;
         case 'playerBlocked':
           this.tmpTextAt.set(this.position.x, this.position.y + HEIGHT + 0.3, this.position.z);
@@ -572,7 +594,23 @@ export class PlayerController implements NpcTarget, Damageable {
   }
 
   private castContext(): CastContext {
-    return { x: this.sim.x, y: this.sim.y, z: this.sim.z, yaw: this.sim.yaw, pitch: this.sim.lookPitch, aim: null };
+    const caster = this.sim.caster;
+    // castingSlot also covers held spells (stream, hand flame); only a real chant has a duration
+    const active = caster.castingSlot >= 0 ? caster.slots[caster.castingSlot] : null;
+    const chanting = caster.castDuration > 0 ? active : null;
+    return {
+      x: this.sim.x,
+      y: this.sim.y,
+      z: this.sim.z,
+      yaw: this.sim.yaw,
+      pitch: this.sim.lookPitch,
+      aim: null,
+      charge: chanting ? { spell: chanting, progress: caster.castProgress } : null,
+      held: active?.activation === 'hold' ? active : null,
+      effects: this.sim.effects,
+      invulnerable: this.sim.invuln > 0 && !this.sim.dodging && !this.sim.dead,
+      groundAim: chanting?.area?.at === 'aim' ? this.sim.solveGroundAim(chanting.area.range, this.buildEnv()) : null,
+    };
   }
 
   private buildSword(): void {
@@ -645,32 +683,35 @@ export class PlayerController implements NpcTarget, Damageable {
   }
 
   /** How far (m) the camera can go from `target` along `off` before a building, rock or cave wall is in the way. */
-  private freeCameraDistance(target: THREE.Vector3, off: THREE.Vector3): number {
+  private freeCameraDistance(target: THREE.Vector3, off: THREE.Vector3, wanted: number): number {
     const STEP = 0.3;
-    for (let d = STEP * 2; d < this.camDistance + 0.4; d += STEP) {
-      const k = d / this.camDistance;
+    for (let d = STEP * 2; d < wanted + 0.4; d += STEP) {
+      const k = d / wanted;
       const x = target.x + off.x * k;
       const y = target.y + off.y * k;
       const z = target.z + off.z * k;
       // the ground itself is handled below by lifting the camera
       if (this.spells.colliderAt(x, y, z) || (y > supportHeight(x, z, y, this.seed) && isWorldSolid(x, y, z, this.seed))) return Math.max(0.7, d - STEP - 0.3);
     }
-    return this.camDistance;
+    return wanted;
   }
 
   /** Third-person follow camera. */
   updateCamera(camera: THREE.PerspectiveCamera): void {
-    const target = new THREE.Vector3(this.position.x, this.position.y + 1.55, this.position.z);
+    const giant = this.sim.form === 'giant';
+    this.camZoom += ((giant ? 1.6 : 1) - this.camZoom) * 0.08;
+    const dist = this.camDistance * this.camZoom;
+    const target = new THREE.Vector3(this.position.x, this.position.y + 1.55 + (this.camZoom - 1) * 2.6, this.position.z);
     const cp = Math.cos(this.sim.camPitch);
     const off = new THREE.Vector3(
-      Math.sin(this.sim.camYaw) * cp * this.camDistance,
-      Math.sin(this.sim.camPitch) * this.camDistance,
-      Math.cos(this.sim.camYaw) * cp * this.camDistance,
+      Math.sin(this.sim.camYaw) * cp * dist,
+      Math.sin(this.sim.camPitch) * dist,
+      Math.cos(this.sim.camYaw) * cp * dist,
     );
     // walls between the player and the camera pull it in at once; it moves back out gently
-    const free = this.freeCameraDistance(target, off);
+    const free = this.freeCameraDistance(target, off, dist);
     this.camReach = free < this.camReach ? free : Math.min(free, this.camReach + 0.16);
-    camera.position.copy(target).addScaledVector(off, this.camReach / this.camDistance);
+    camera.position.copy(target).addScaledVector(off, this.camReach / dist);
     const g = supportHeight(camera.position.x, camera.position.z, camera.position.y, this.seed);
     if (camera.position.y < g + 0.5) camera.position.y = g + 0.5;
     const ceil = meshLandmarks.ceiling(camera.position.x, camera.position.z, this.position.y);
