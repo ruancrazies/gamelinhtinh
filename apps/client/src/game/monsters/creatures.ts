@@ -7,6 +7,8 @@ import type { MonsterPose } from './pose';
 import type { Rig, RigBone } from './Rig';
 import { poseSlime } from './slime';
 import { poseGargoyle, poseKobold, poseSkeleton } from './dungeon';
+import { poseBear, poseBoar, poseWolf } from './beasts';
+import { BEE_HOVER, poseBee } from './flyers';
 import { poseMimic } from './mimic';
 import { poseGhoul, poseZombie } from './undead';
 
@@ -22,6 +24,8 @@ export interface CreatureMood {
 
 export interface CreatureKind {
   readonly pose: (rig: Rig, p: MonsterPose, mood: CreatureMood) => void;
+  /** Metres it floats above the ground; its wings may reach above its height. */
+  readonly hover?: number;
 }
 
 export const CREATURES: Readonly<Record<string, CreatureKind>> = {
@@ -34,6 +38,11 @@ export const CREATURES: Readonly<Record<string, CreatureKind>> = {
   kobold: { pose: poseKobold },
   gargoyle: { pose: poseGargoyle },
   mimic: { pose: poseMimic },
+  dire_wolf: { pose: poseWolf },
+  dire_wolf_2: { pose: poseWolf },
+  giant_bear: { pose: poseBear },
+  giant_boar: { pose: poseBoar },
+  killer_bee: { pose: poseBee, hover: BEE_HOVER },
 };
 
 export interface CreaturePart {

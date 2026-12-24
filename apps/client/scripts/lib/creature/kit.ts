@@ -150,11 +150,13 @@ export interface FootOptions {
   readonly out?: number;
   /** Ankle radius. */
   readonly ankle: number;
+  /** Bone it hangs from, without the side; `foot` by default. */
+  readonly bone?: string;
 }
 
 /** Foot flat on the ground under the ankle. */
 export function foot(s: Side, m: Place, ankle: V3, o: FootOptions): Chart[] {
-  const bone = `foot${s}`;
+  const bone = `${o.bone ?? 'foot'}${s}`;
   const out = o.out ?? 0.15;
   const f: V3 = [Math.sin(out), 0, Math.cos(out)];
   const r: V3 = [Math.cos(out), 0, -Math.sin(out)];
@@ -585,4 +587,43 @@ export function thorns(field: Field, shapes: readonly Shape[], points: ReadonlyA
     const out = norm(add(norm(sub(from, to)), lean ?? [0, 0, 0]));
     return spike(add(p, mul(out, -size * 0.25)), add(p, mul(out, size)), size * 0.42, skinFrom(shapes, p, soft), swatch, { sides: 4, flat });
   });
+}
+
+/** Rough block of stone sitting on a surface: flat faces, leaning top. `out` points away from the body. */
+export function rock(bone: string, at: V3, out: V3, size: V3, seed: number, piece = 'rock'): Chart {
+  const r = rng(seed);
+  const n = norm(out);
+  const u = norm(cross(Math.abs(n[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0], n));
+  const v = cross(n, u);
+  const sides = 5 + Math.floor(r() * 2);
+  const spin = r() * 6;
+  const lean: V3 = add(mul(u, (r() - 0.5) * size[0] * 0.5), mul(v, (r() - 0.5) * size[1] * 0.5));
+  const corner = Array.from({ length: sides }, (_, i) => {
+    const a = spin + ((i + (r() - 0.5) * 0.6) / sides) * Math.PI * 2;
+    return { p: add(mul(u, Math.cos(a) * size[0]), mul(v, Math.sin(a) * size[1])), top: 0.45 + r() * 0.3, h: 0.7 + r() * 0.5 };
+  });
+  const base = corner.map((c) => add(add(at, c.p), mul(n, -size[2] * 0.5)));
+  const top = corner.map((c) => add(add(add(at, mul(c.p, c.top)), lean), mul(n, size[2] * c.h)));
+  const chart: Chart = { verts: [], tris: [], piece, material: 'skin', density: 0.8 };
+  let shift = 0;
+  const face = (pts: readonly V3[]): void => {
+    let m = norm(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])));
+    const mid = mul(pts.reduce((a, b) => add(a, b)), 1 / pts.length);
+    const flip = m[0] * (mid[0] - at[0]) + m[1] * (mid[1] - at[1]) + m[2] * (mid[2] - at[2]) < 0;
+    if (flip) m = mul(m, -1);
+    const x = norm(sub(pts[1], pts[0]));
+    const y = cross(m, x);
+    const uv = pts.map((p) => {
+      const d = sub(p, pts[0]);
+      return [d[0] * x[0] + d[1] * x[1] + d[2] * x[2], d[0] * y[0] + d[1] * y[1] + d[2] * y[2]] as const;
+    });
+    const [lu, lv] = [Math.min(...uv.map((q) => q[0])), Math.min(...uv.map((q) => q[1]))];
+    const k = chart.verts.length;
+    pts.forEach((p, i) => chart.verts.push({ p, n: m, skin: [[bone, 1]], uv: [shift + uv[i][0] - lu, uv[i][1] - lv] }));
+    shift += Math.max(...uv.map((q) => q[0])) - lu + 0.006;
+    for (let i = 1; i < pts.length - 1; i++) chart.tris.push(k, ...(flip ? [k + i + 1, k + i] : [k + i, k + i + 1]));
+  };
+  for (let i = 0; i < sides; i++) face([base[i], base[(i + 1) % sides], top[(i + 1) % sides], top[i]]);
+  face(top);
+  return chart;
 }

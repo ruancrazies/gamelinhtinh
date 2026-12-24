@@ -95,6 +95,11 @@ for (const id of asked.length ? asked : Object.keys(CREATURES)) {
   test(`${def.nameVi}: cao đúng dữ liệu, đứng trên mặt đất`, () => {
     pose('idle', 0, 0);
     const box = bounds(body, 1);
+    const hover = CREATURES[id].hover;
+    if (hover !== undefined) {
+      assert(box.min.y > hover * 0.5 && box.min.y < hover * 1.5, `bay cách đất ${box.min.y.toFixed(3)} m, cần khoảng ${hover} m`);
+      return;
+    }
     const top = box.max.y;
     assert(Math.abs(top - h) <= h * 0.1, `cao ${top.toFixed(3)} m, dữ liệu ${h} m`);
     assert(Math.abs(box.min.y) <= h * 0.04, `điểm thấp nhất ${box.min.y.toFixed(3)} m`);
@@ -104,7 +109,7 @@ for (const id of asked.length ? asked : Object.keys(CREATURES)) {
     const rate = 4 / Math.max(0.6, Math.sqrt(h));
     const feet = body.group.getObjectByName('root')!;
     const ends: THREE.Object3D[] = [];
-    feet.traverse((o) => void (/^(hand|foot|ankle)/.test(o.name) && ends.push(o)));
+    feet.traverse((o) => void (/^(hand|foot|ankle|toe)/.test(o.name) && ends.push(o)));
     const rest = new Map(ends.map((e) => [e, 0]));
     pose('idle', 0, 0);
     body.group.updateMatrixWorld(true);
@@ -119,7 +124,7 @@ for (const id of asked.length ? asked : Object.keys(CREATURES)) {
       const travelled = i * 0.02;
       pose('chase', 0, 0, travelled * rate, true);
       const box = i % 4 === 0 ? bounds(body, 5) : (body.group.updateMatrixWorld(true), null);
-      if (box) assert(box.min.y > -h * 0.09 && box.min.y < h * 0.09, `điểm thấp nhất ${box.min.y.toFixed(3)} m khi đi`);
+      if (box) assert(box.min.y > -h * 0.09 && box.min.y < h * 0.09 + (CREATURES[id].hover ?? 0) * 1.6, `điểm thấp nhất ${box.min.y.toFixed(3)} m khi đi`);
       for (const e of ends) {
         const p = e.getWorldPosition(new THREE.Vector3());
         const q = last.get(e);
