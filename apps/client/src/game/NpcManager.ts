@@ -24,6 +24,7 @@ import { Humanoid, type HumanoidColors } from './Humanoid';
 import type { Combatant, CombatantSource } from './CombatWorld';
 import type { CombatFeel } from './CombatFeel';
 import type { JobKind } from '@shared/worldTownLife';
+import { caveSight } from '@shared/structurePlans';
 import type { BrainHost, TownBrain } from '@shared/townBrain';
 
 /** `job`: following the town schedule (NpcLife); `home`: indoors, invisible. */
@@ -675,7 +676,7 @@ export class NpcManager implements CombatantSource {
         continue;
       }
       this.tmp.set(npc.x, npc.y + npc.role.height + 0.4, npc.z).project(camera);
-      if (this.tmp.z > 1 || Math.abs(this.tmp.x) > 1.1 || Math.abs(this.tmp.y) > 1.1) {
+      if (this.tmp.z > 1 || Math.abs(this.tmp.x) > 1.1 || Math.abs(this.tmp.y) > 1.1 || !caveSight(camera.position.x, camera.position.z, npc.x, npc.z)) {
         npc.plate.style.display = 'none';
         continue;
       }

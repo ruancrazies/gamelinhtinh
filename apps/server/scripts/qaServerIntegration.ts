@@ -21,6 +21,8 @@ import { buildWorldColliders } from '@shared/worldQueries';
 import { DEFAULT_SEED } from '@shared/constants';
 import { parseClientMessage, PROTOCOL_VERSION, type InputTickEntry, type MonsterSnapshot, type SnapshotMessage } from '@shared/protocol';
 import { PlayerSim, stripEdgeInputs, type InputFrame } from '@shared/playerSim';
+import { CAVE_DENS, caveAt } from '@shared/structurePlans';
+import { toWorld } from '@shared/structures';
 import { WorldSim } from '@shared/worldSim';
 import { getHubMask, getRegionAt } from '@shared/worldTerrain';
 import { isInTown } from '@shared/worldTowns';
@@ -606,6 +608,54 @@ async function main(): Promise<void> {
     } finally {
       bot1.disconnect();
       bot2.disconnect();
+      await server.stop();
+    }
+  });
+
+  await test('2 bots enter the Wild Maze together: same monsters, nothing from the surface, one kill for both', async () => {
+    const den = CAVE_DENS.find((d) => d.monster === 'giant_rat')!;
+    const pose = { x: den.site.site.x, y: 0, z: den.site.site.z, ry: den.site.ry };
+    // side by side in the passage before the crossroads, looking into the maze
+    const at = toWorld(pose, 0, -26.5);
+    const server = new GameServer(grid, {
+      host: '127.0.0.1', port: 0, tickHz: 30, snapshotHz: 15, defaultPlayerLevel: 30, defaultSpawn: { x: at.x, z: at.z, yaw: Math.PI + den.site.ry },
+    });
+    const addr = await server.start();
+    const bots = ['MazeA', 'MazeB'].map((name) => new BotClient({ url: `ws://${addr.host}:${addr.port}`, name }));
+    try {
+      const seen = bots.map(() => new Map<number, string>());
+      const ids: string[] = [];
+      for (const [i, bot] of bots.entries()) {
+        await bot.connect();
+        ids.push(await bot.join());
+        bot.onSnapshot = (snap) => {
+          const near = snap.monsters.filter((m) => m.alive && Math.hypot(m.x - at.x, m.z - at.z) < 40);
+          seen[i].set(snap.tick, near.map((m) => `${m.id}:${m.defId}:${m.level}:${m.hp}:${m.aiState}`).sort().join());
+        };
+      }
+      const rats = (bot: BotClient): MonsterSnapshot[] => (bot.latestSnapshot?.monsters ?? []).filter((m) => m.alive && m.defId === 'giant_rat' && caveAt(m.x, m.z));
+      for (const bot of bots) await bot.waitUntil(() => rats(bot).length > 0, 6000, `${bot.name} sees rats in the maze`);
+
+      const target = rats(bots[0]).sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0].id;
+      const dead = (bot: BotClient): boolean => bot.events.some((e) => e.kind === 'monsterKilled' && e.monsterId === target);
+      for (let t = 0; t < 750 && !dead(bots[0]); t++) {
+        for (const [i, bot] of bots.entries()) {
+          bot.sendInput(buildBotHunterInput(bot.selfSnapshot, bot.latestSnapshot?.monsters.find((m) => m.id === target) ?? null, t, i * 0.4, true));
+        }
+        await new Promise((r) => setTimeout(r, 33));
+      }
+      for (const bot of bots) await bot.waitUntil(() => dead(bot), 2000, `${bot.name} sees the kill`);
+
+      const shared = [...seen[0]].filter(([tick]) => seen[1].has(tick));
+      assert.ok(shared.length > 10, `only ${shared.length} snapshots to compare`);
+      for (const [tick, list] of shared) assert.equal(list, seen[1].get(tick), `the bots see different monsters at tick ${tick}`);
+      for (const m of bots[0].latestSnapshot!.monsters) {
+        const spot = caveAt(m.x, m.z);
+        assert.ok(!spot?.room.safe, `${m.defId} in the trading post`);
+        if (spot) assert.ok(CAVE_DENS.some((d) => d.monster === m.defId), `${m.defId} does not belong in the maze`);
+      }
+    } finally {
+      for (const bot of bots) bot.disconnect();
       await server.stop();
     }
   });

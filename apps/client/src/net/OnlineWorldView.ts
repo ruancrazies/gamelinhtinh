@@ -11,6 +11,7 @@ import { BOSS_TIER, MONSTERS } from '@shared/gameData';
 import type { MonsterAiState } from '@shared/monsterSim';
 import type { LootView, MonsterSnapshot, NpcAnim, NpcRole, NpcSnapshot, PlayerSnapshot, ProjectileSnapshot, ServerGameEvent } from '@shared/protocol';
 import { getSpellPresentation } from '@shared/spells';
+import { caveSight } from '@shared/structurePlans';
 import type { CombatFeel } from '../game/CombatFeel';
 import type { CombatFx } from '../game/CombatFx';
 import { Humanoid, type HumanoidColors } from '../game/Humanoid';
@@ -656,7 +657,7 @@ export class OnlineWorldView {
         return;
       }
       this.tmp.set(x, y, z).project(camera);
-      if (this.tmp.z > 1 || Math.abs(this.tmp.x) > 1.1 || Math.abs(this.tmp.y) > 1.1) {
+      if (this.tmp.z > 1 || Math.abs(this.tmp.x) > 1.1 || Math.abs(this.tmp.y) > 1.1 || !caveSight(camera.position.x, camera.position.z, x, z)) {
         plate.style.display = 'none';
         return;
       }
@@ -671,7 +672,7 @@ export class OnlineWorldView {
       }
     }
     for (const m of this.remoteMonsters.values()) {
-      if (!m.alive) {
+      if (!m.alive || m.state === 'hidden') {
         m.plate.style.display = 'none';
         continue;
       }

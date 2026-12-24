@@ -8,7 +8,8 @@ import {
   compileStructure, moundDistance, toLocal, toWorld,
   type CaveGrid, type CompiledStructure, type CaveRoom, type HallDoor, type PropModule, type RoofKind, type StructureModule, type StructurePlan, type StructurePose,
 } from './structures.ts';
-import { getTerrainHeight } from './terrainMath.ts';
+import type { CaveShape, TunnelPoint } from './caveField.ts';
+import { clearCaveFloors, getTerrainHeight, setCaveFloor } from './terrainMath.ts';
 import { isNearRoad } from './worldRoads.ts';
 import { WORLD_BRIDGES, WORLD_SITES, type WorldSite } from './worldSites.ts';
 import { terrainData } from './worldTerrainData.ts';
@@ -491,6 +492,17 @@ const trollBridge: Build = (p) => {
 // ------------------------------------------------------------------------------------------------ caves and halls
 
 const room = (id: string, x0: number, x1: number, z0: number, z1: number, h: number): CaveRoom => ({ id, x0, x1, z0, z1, h });
+/** Natural oval chamber: middle, radii, floor height, ceiling height, and how the floor slopes along x and z. */
+const chamber = (id: string, x: number, z: number, rx: number, rz: number, y: number, h: number, tx = 0, tz = 0): CaveRoom => {
+  const shape: CaveShape = { k: 'chamber', x, z, rx, rz, y, tx, tz };
+  return { id, x0: Math.floor(x - rx) - 1, x1: Math.ceil(x + rx) + 1, z0: Math.floor(z - rz) - 1, z1: Math.ceil(z + rz) + 1, h, shape };
+};
+/** Winding tunnel through [x, z, half width, floor height?]; it takes the floor of the chambers it ends in. */
+const tunnel = (id: string, h: number, ...way: Array<[number, number, number, number?]>): CaveRoom => {
+  const path: TunnelPoint[] = way.map(([x, z, w, y]) => ({ x, z, w, y }));
+  const reach = (k: 'x' | 'z', s: 1 | -1): number => s * Math.ceil(Math.max(...path.map((q) => s * q[k] + q.w)) + 2);
+  return { id, x0: reach('x', -1), x1: reach('x', 1), z0: reach('z', -1), z1: reach('z', 1), h, shape: { k: 'tunnel', path } };
+};
 
 /** [3] Gate to the Twilight Chasm: a hall of the dark elves behind a carved front, ending at a sealed gate. */
 const darkElfGate: Build = (p) => {
@@ -506,43 +518,67 @@ const darkElfGate: Build = (p) => {
   return { clear: 34, safe: 0, arrival: { x: 0, z: 18 } };
 };
 
-/** [16] The Wild Maze: trading post, spider nest, kobold mine, crypt, statue hall, treasury and the great cavern. */
+/**
+ * [16] The Wild Maze, a natural cave that climbs and dips: up to the trading post, down to the crossroads; the low slime
+ * hollow, the kobold mine half way up the hill, the sunken crypt, the hall of statues, the treasury near the top and the
+ * great cavern at the bottom, with a way back up through a small cave.
+ */
 const wildMaze: Build = (p) => {
   const L = 'maze';
   p.add({
-    k: 'cave', look: L, hill: true, dungeon: true, mound: { x: 0, z: -54, rx: 47, rz: 56, h: 17 }, mouths: [{ x0: -3, x1: 3, z: 0 }],
+    k: 'cave', look: L, hill: true, dungeon: true, mound: { x: 0, z: -54, rx: 47, rz: 56, h: 27 }, mouths: [{ x0: -3, x1: 3, z: 0 }],
     rooms: [
-      { ...room('cua', -3, 3, -7, 0, 5), safe: true }, { ...room('tram_buon', -9, 9, -21, -7, 6), safe: true },
-      room('loi_1', -3, 3, -28, -21, 5), room('nga_ba', -9, 9, -42, -28, 7),
-      room('loi_nhen', -16, -9, -38, -32, 5), room('to_nhen', -36, -16, -44, -26, 7),
-      room('loi_mo', 9, 16, -38, -32, 5), room('mo_kobold', 16, 36, -44, -26, 7),
-      room('loi_mo_2', 23, 29, -50, -44, 5), room('ham_mo', 16, 38, -68, -50, 7),
-      room('loi_2', -3, 3, -49, -42, 5), room('sanh_tuong', -11, 11, -69, -49, 9),
-      room('loi_mo_3', 11, 16, -62, -56, 5), room('loi_kho', -17, -11, -62, -56, 5),
-      room('kho_bau', -36, -17, -68, -50, 6),
-      room('loi_trum', -4, 4, -76, -69, 6), room('dai_dong', -17, 17, -100, -76, 11),
+      { ...tunnel('cua', 5, [0, 3, 3, 0], [0, -4, 3, 0.5], [3, -9, 2.6], [4, -14, 3]), safe: true },
+      { ...chamber('tram_buon', 3, -18, 11, 7.5, 2.8, 7, 0.03), safe: true },
+      tunnel('loi_1', 4.2, [-1, -21, 2.6], [-6, -26, 2], [-11, -28, 1.8], [-11, -33, 2.1], [-6, -36, 2.6]),
+      { ...chamber('nga_ba', -4, -38, 8.5, 6.5, 0.5, 6), dens: [{ monster: 'giant_rat', count: 4 }] },
+      // west: a squeeze over a hump into a wide, low hollow
+      tunnel('loi_nhot', 3.4, [-10, -39, 2], [-16, -43, 1.6, 2.6], [-21, -41, 1.6, 2.4], [-25, -36, 2.2]),
+      { ...chamber('hang_nhot', -28, -30, 12, 8, 0.9, 4.4, -0.05, 0.04), dens: [{ monster: 'slime', count: 5 }] },
+      tunnel('ngach_nhot', 3.2, [-31, -24, 1.9], [-33, -18, 1.5], [-28, -14, 1.7]), chamber('hoc_nhot', -23, -13.5, 5, 3.8, 3, 3.8),
+      // east: climbing to the mine
+      tunnel('loi_mo', 4.4, [2, -37, 2.4], [9, -33, 2.1], [13, -37, 2.2], [20, -36, 2.6]),
+      { ...chamber('mo_kobold', 28, -33, 10.5, 9.5, 4.6, 8.5, 0.05), dens: [{ monster: 'kobold', count: 5 }] },
+      tunnel('loi_mo_2', 4, [31, -40, 2.4], [35, -45, 1.8], [31, -49, 1.9], [31, -54, 2.4]),
+      {
+        ...chamber('ham_mo', 30, -62, 9, 10, 0.8, 5.6),
+        // the ghoul keeps to the far corner: strong enough to be a choice, not an ambush
+        dens: [{ monster: 'skeleton', count: 3 }, { monster: 'zombie', count: 2 }, { monster: 'ghoul', count: 1, at: { x: 33.5, z: -68.5 } }],
+      },
+      // north: a long bend up to the statues
+      tunnel('loi_2', 4.4, [-5, -42, 2.6], [-11, -47, 2.1], [-11, -53, 2], [-5, -57, 2.6]),
+      { ...chamber('sanh_tuong', 2, -63, 10.5, 12, 5.4, 10.5, 0, -0.04), dens: [{ monster: 'gargoyle', count: 2 }] },
+      tunnel('loi_mo_3', 3.8, [24, -60, 2.2], [18.5, -56, 1.8], [15.5, -61, 1.9], [10, -62, 2.4]),
+      tunnel('loi_kho', 3.4, [-6, -66, 2.2], [-13, -70, 1.6], [-19, -67, 1.5], [-22, -61, 1.6], [-28, -59, 2]),
+      { ...chamber('kho_bau', -32, -58, 7, 6.5, 8.4, 5), dens: [{ monster: 'mimic', count: 2 }] },
+      // down a wide ramp to the bottom
+      tunnel('loi_trum', 6, [5, -72, 3.2], [13, -76, 2.8], [21, -81, 2.8], [17, -89, 3.6]),
+      { ...chamber('dai_dong', 0, -92.5, 19, 12, 1.1, 13, 0.05, 0.03), dens: [{ monster: 'giant_spider', count: 5 }] }, // the queen's brood
+      // the back way, from the cavern up to the treasury
+      tunnel('loi_tat', 3.2, [-16, -92, 2.2], [-24, -92, 1.6], [-29, -87, 1.5], [-28, -81, 1.8]), chamber('hoc_toi', -29, -78, 5.2, 4.4, 4.2, 4.2),
+      tunnel('loi_tat_2', 3.2, [-31, -75, 1.7], [-37, -71, 1.5], [-37, -65, 1.5], [-34, -61, 1.9]),
     ],
+    pillars: [{ x: -8, z: -87, r: 2.1 }, { x: 7, z: -98, r: 1.6 }, { x: -7, z: -99, r: 1.2 }, { x: 26, z: -36, r: 1.3 }, { x: -31, z: -32, r: 1.2 }],
   });
   p.decor('front', 0, 0, { look: L, r: 3, h: 5 });
   // trading post
-  p.prop('stall', -5.6, -12, 1.7, 2.4, { ry: HALF, s: 2 }).prop('stall', 5.6, -16, 1.7, 2.4, { ry: -HALF, s: 5 }).prop('cargo', 6, -9.4, 1.4, 2, { s: 3 });
-  // crossroads
-  p.add({ k: 'column', x: -5, z: -31.5, r: 0.8, h: 7, look: L }, { k: 'column', x: 5, z: -31.5, r: 0.8, h: 7, look: L }, { k: 'column', x: -5, z: -38.5, r: 0.8, h: 7, look: L }, { k: 'column', x: 5, z: -38.5, r: 0.8, h: 7, look: L });
-  // spider nest
-  for (const [i, [x, z]] of [[-32, -40], [-33, -30], [-21, -29], [-27, -42]].entries()) p.prop('eggs', x, z, 1.1, 1.6, { s: i });
-  p.decor('webs', -26, -35, { r: 10, h: 7 });
+  p.prop('stall', -3.6, -17, 1.7, 2.4, { ry: HALF, s: 2 }).prop('stall', 9.6, -20, 1.7, 2.4, { ry: -HALF, s: 5 }).prop('cargo', 9, -14.6, 1.4, 2, { s: 3 });
+  // slime hollow, next to the crossroads: only easy monsters for whoever takes the wrong turn
+  for (const [i, [x, z, r]] of [[-34, -34, 1.9], [-35, -27, 1.5], [-21, -26, 1.3], [-22.5, -13, 1.2]].entries()) p.prop('ooze', x, z, r * 0.7, 1.1, { s: i });
+  for (const [i, [x, z, r]] of [[-26, -31, 2.4], [-20, -31.5, 1.4], [-31, -27.5, 1.3]].entries()) p.decor('puddle', x, z, { r, s: i });
+  p.decor('drips', -27, -30, { r: 7, h: 4.3 });
   // mine
-  p.prop('orecart', 21, -40, 1.1, 1.5, { ry: 0.2 }).prop('orepile', 32, -30, 1.8, 1.8).prop('orepile', 33.5, -40, 1.4, 1.4).decor('rails', 26, -35, { r: 9 });
-  for (const x of [22, 30]) for (const z of [-28.2, -41.8]) p.decor('mineprop', x, z, { h: 7 });
+  p.prop('orecart', 24, -29, 1.1, 1.5, { ry: 0.6 }).prop('orepile', 34.5, -30, 1.8, 1.8).prop('orepile', 33, -38, 1.4, 1.4);
+  for (const [x, z, ry] of [[24, -34, 0.3], [31, -29, -0.7]]) p.decor('mineprop', x, z, { h: 8.5, ry });
   // crypt
-  for (const x of [20, 27, 34]) for (const z of [-54, -64]) p.prop('coffin', x, z, 1.1, 1.1, { ry: 0 });
+  for (const [x, z, ry] of [[25, -57, 0.3], [34.5, -57, -0.2], [23.8, -64, 0.1], [36, -63.5, -0.1], [28, -69, 0.5]]) p.prop('coffin', x, z, 1.1, 1.1, { ry });
   // statue hall
-  for (const x of [-8, 8]) for (const z of [-53, -59, -65]) p.prop('gargoyle', x, z, 1.2, 4.4, { ry: x < 0 ? HALF : -HALF });
+  for (const [x, z] of [[-5.6, -61.5], [0, -53.6], [6.6, -54.6], [9, -67.5], [-3, -72.2]]) p.prop('gargoyle', x, z, 1.2, 4.4, { ry: Math.atan2(2 - x, -63 - z) });
   // treasury
-  p.prop('gold', -30, -61, 2.2, 1.5).prop('gold', -23, -53, 1.4, 1).prop('chest', -31, -54, 0.9, 1, { ry: 0.7 }).prop('chest', -24, -65, 0.9, 1, { ry: 2.8 });
+  p.prop('gold', -35, -57, 1.8, 1.4).prop('gold', -30, -55, 1.1, 0.9).prop('chest', -33, -54.6, 0.9, 1, { ry: 0.3 }).prop('chest', -29, -62, 0.9, 1, { ry: 2.8 });
+  p.prop('bones', -30, -78, 1.4, 0.9, { s: 4 });
   // great cavern
-  for (const [i, [x, z]] of [[-11, -82], [11, -82], [-11, -93], [11, -93]].entries()) p.add({ k: 'rock', x, z, r: 1.7, h: 11, seed: 90 + i, look: 'pillar' });
-  p.prop('eggs', -14, -97, 1.4, 2, { s: 7 }).prop('eggs', 14, -97, 1.4, 2, { s: 8 }).prop('bones', 0, -96, 2.2, 1.4, { s: 2 }).decor('webs', 0, -88, { r: 14, h: 11 });
+  p.prop('eggs', -13, -98, 1.4, 2, { s: 7 }).prop('eggs', 12, -99.5, 1.4, 2, { s: 8 }).prop('eggs', -14, -86, 1.1, 1.6, { s: 1 }).prop('eggs', 1, -102, 1.1, 1.6, { s: 3 }).prop('bones', 0, -94, 2.2, 1.4, { s: 2 }).decor('webs', 1, -92, { r: 15, h: 9 });
   return { clear: 36, safe: 0, arrival: { x: 0, z: 18 } };
 };
 
@@ -680,6 +716,7 @@ export function compiledStructure(s: StructureSite, seed: number): CompiledStruc
   if (compiledFor !== world) {
     compiled.clear();
     caveGrids.clear();
+    clearCaveFloors();
     compiledFor = world;
   }
   const hit = compiled.get(s.site.id);
@@ -688,6 +725,17 @@ export function compiledStructure(s: StructureSite, seed: number): CompiledStruc
   const pose: StructurePose = { x: s.site.x, y: getTerrainHeight(s.site.x, s.site.z, seed), z: s.site.z, ry: s.ry };
   const c = compileStructure(s.plan, pose, (x, z) => getTerrainHeight(x, z, seed));
   compiled.set(s.site.id, c);
+  for (const g of c.caves) {
+    if (!g.field) continue;
+    setCaveFloor(s.site.id, {
+      x: pose.x, z: pose.z, r: s.reach,
+      heightAt: (x, z) => {
+        const l = toLocal(pose, x, z);
+        const y = g.floorAt(l.x, l.z);
+        return y === null ? null : pose.y + y;
+      },
+    });
+  }
   return c;
 }
 
@@ -763,6 +811,12 @@ export function caveAt(x: number, z: number): CaveSpot | null {
   return null;
 }
 
+/** The region of the dungeon at a world point, null outside dungeons. */
+export function dungeonRegionAt(x: number, z: number): WorldSite['region'] | null {
+  const c = caveAt(x, z);
+  return c?.grid.cave.dungeon ? c.site.site.region : null;
+}
+
 /** Can something at A see B, as far as cave walls go? */
 export function caveSight(ax: number, az: number, bx: number, bz: number): boolean {
   const c = caveAt(ax, az) ?? caveAt(bx, bz);
@@ -779,7 +833,7 @@ export function cavePath(ax: number, az: number, bx: number, bz: number): { x: n
   const pose = c ? poseOf(c.site) : null;
   if (c && pose) {
     const b = toLocal(pose, bx, bz);
-    if (c.grid.sees(c.x, c.z, b.x, b.z)) return null;
+    if (c.grid.isOpen(c.x, c.z, b.x, b.z)) return null;
     const n = c.grid.next(c.x, c.z, b.x, b.z);
     return n ? toWorld(pose, n.x, n.z) : null;
   }
@@ -805,6 +859,36 @@ export function caveSpawnPoint(c: CaveSpot, rand: () => number): { x: number; z:
 export function caveFloorOk(x: number, z: number): boolean {
   const c = caveAt(x, z);
   return !!c && !c.room.safe && c.grid.isRoomy(c.x, c.z);
+}
+
+export interface CaveDen {
+  site: StructureSite;
+  room: CaveRoom;
+  monster: string;
+  at: { x: number; z: number } | null;
+}
+
+/** One entry for every monster that lives in a dungeon room. */
+export const CAVE_DENS: readonly CaveDen[] = CAVE_SITES.flatMap((site) =>
+  site.plan.modules.flatMap((m) =>
+    m.k === 'cave' && m.dungeon
+      ? m.rooms.flatMap((room) => (room.dens ?? []).flatMap((d) => Array.from({ length: d.count }, () => ({ site, room, monster: d.monster, at: d.at ?? null }))))
+      : [],
+  ),
+);
+
+/** World position of the middle of a den's room. */
+export function denCentre(d: CaveDen): { x: number; z: number } {
+  return toWorld(poseOf(d.site), (d.room.x0 + d.room.x1) / 2, (d.room.z0 + d.room.z1) / 2);
+}
+
+/** A world point in a den's room with room to stand; null when the random pick was no good or the terrain is not loaded yet. */
+export function denSpot(d: CaveDen, rand: () => number): { x: number; z: number } | null {
+  const grid = gridOf(d.site);
+  if (!grid) return null;
+  const { room } = d;
+  const p = d.at ?? { x: room.x0 + rand() * (room.x1 - room.x0), z: room.z0 + rand() * (room.z1 - room.z0) };
+  return grid.isRoomy(p.x, p.z) && grid.roomAt(p.x, p.z) === room ? toWorld(poseOf(d.site), p.x, p.z) : null;
 }
 
 /** World point in front of a site where travellers arrive, looking at it. */

@@ -124,7 +124,7 @@ function checkSite(s: StructureSite): void {
     const l = toLocal(c.pose, w.x, w.z);
     for (const g of c.caves) {
       const r = g.roomAt(l.x, l.z);
-      if (r && w.y < c.pose.y + 3) rooms.add(r.id);
+      if (r && w.y < c.pose.y + (g.floorAt(l.x, l.z) ?? 0) + 3) rooms.add(r.id);
     }
     s.plan.modules.forEach((m, i) => {
       if (m.k !== 'hall') return;

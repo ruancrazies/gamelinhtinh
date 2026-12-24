@@ -11,6 +11,7 @@ import { REGIONS } from '@shared/regions';
 import { getMacroTerrainHeight } from '@shared/terrainMath';
 import { getMacroRegionAt, SEA_LEVEL } from '@shared/worldTerrain';
 import { WORLD_ROADS } from '@shared/worldRoads';
+import { dungeonRegionAt } from '@shared/structurePlans';
 import { NATION_COLORS, nationAtMacro, nationName } from '@shared/worldTowns';
 
 const SIZE = 210;
@@ -492,7 +493,7 @@ export class MiniMap {
     this.labelTimer -= REDRAW_EVERY;
     if (this.labelTimer <= 0) {
       this.labelTimer = 0.5;
-      const region = getMacroRegionAt(v.x, v.z, this.seed);
+      const region = dungeonRegionAt(v.x, v.z) ?? getMacroRegionAt(v.x, v.z, this.seed);
       const nation = nationAtMacro(v.x, v.z, this.seed);
       const html =
         `<b>${region ? REGIONS[region].name : 'Biển cả'}</b>` +

@@ -7,6 +7,7 @@
 import { DEFAULT_SEED } from '@shared/constants';
 import { ELEMENT_LABEL, MANA_LABEL, NATIONS, REGIONS, REGION_LIST, type RegionId } from '@shared/regions';
 import { getMacroTerrainHeight } from '@shared/terrainMath';
+import { STRUCTURE_SITES } from '@shared/structurePlans';
 import { TERRAIN_BOUNDS, regionCenter } from '@shared/worldGrid';
 import { WORLD_SITES, type SiteIcon } from '@shared/worldSites';
 import { SEA_LEVEL, getMacroRegionAt } from '@shared/worldTerrain';
@@ -20,6 +21,9 @@ const RASTER_W = 420;
 const RASTER_H = Math.round((RASTER_W * SPAN_Z) / SPAN_X);
 const SCALE = 3; // canvas pixels per raster pixel
 const RASTER_BUDGET_MS = 7;
+/** How close (canvas pixels) to a dungeon icon the mouse must be to mean the dungeon. */
+const ICON_REACH = 16;
+const DUNGEON_SITES = STRUCTURE_SITES.filter((s) => s.plan.modules.some((m) => m.k === 'cave' && m.dungeon)).map((s) => s.site);
 
 export interface MapCallbacks {
   /** Fast travel to a region (prototype). */
@@ -122,7 +126,10 @@ export class WorldMapUI {
 
   private regionAtMouse(e: MouseEvent): RegionId | null {
     const p = this.toWorld(e);
-    return getMacroRegionAt(p.x, p.z, this.seed);
+    // the icon of a dungeon leads to its entrance, not to the region above it
+    const reach = (ICON_REACH * SPAN_X) / this.canvas.width;
+    const dungeon = DUNGEON_SITES.find((s) => Math.hypot(s.x - p.x, s.z - p.z) < reach);
+    return dungeon?.region ?? getMacroRegionAt(p.x, p.z, this.seed);
   }
 
   private px(x: number): number {

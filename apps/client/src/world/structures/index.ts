@@ -1,5 +1,6 @@
 /** Builds the visible part of a region structure from its shared plan. */
 import * as THREE from 'three';
+import { CaveField } from '@shared/caveField';
 import type { StructurePlan } from '@shared/structures';
 import { drawCave, type Ground } from './caves';
 import { Writer, type Layer, type StructureMaterials } from './kit';
@@ -17,12 +18,16 @@ export interface BuiltStructure {
 
 /**
  * Builds in small steps, so that a structure can appear while playing without a frozen frame: keep calling `next()`.
- * `ground(x, z)` = terrain height at a site-local point, relative to the site.
+ * `terrain(x, z)` = terrain height at a site-local point, relative to the site.
  */
-export function* buildStructure(plan: StructurePlan, ground: Ground, materials: StructureMaterials): Generator<void, BuiltStructure> {
+export function* buildStructure(plan: StructurePlan, terrain: Ground, materials: StructureMaterials): Generator<void, BuiltStructure> {
   const w = new Writer();
+  const cave = plan.modules.find((m) => m.k === 'cave');
+  const field = cave?.k === 'cave' && cave.rooms.some((r) => r.shape) ? new CaveField(cave, terrain) : null;
+  /** What modules stand on: the terrain, or the floor of a natural cave. */
+  const ground: Ground = (x, z) => field?.floorAt(x, z) ?? terrain(x, z);
   const rooms = plan.modules.flatMap((m) => (m.k === 'cave' ? m.rooms : []));
-  const inCave = (x: number, z: number): boolean => rooms.some((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
+  const inCave = (x: number, z: number): boolean => field ? field.open(x, z) > 0 : rooms.some((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
 
   let style: string | undefined;
   for (const m of plan.modules) if ('look' in m && m.look && m.look in LOOKS) { style = m.look; break; }
@@ -51,10 +56,10 @@ export function* buildStructure(plan: StructurePlan, ground: Ground, materials: 
       continue;
     }
     if (m.k === 'cave') {
-      yield* drawCave(w, m, ground);
+      yield* drawCave(w, m, terrain, field);
       continue;
     }
-    const y = (m.y ?? 0) + (m.ground ? ground(m.x, m.z) : 0);
+    const y = (m.y ?? 0) + (m.ground ? ground(m.x, m.z) : (field?.floorAt(m.x, m.z) ?? 0));
     const draw = (): void => {
       switch (m.k) {
         case 'tower': return drawTower(w, m, y);

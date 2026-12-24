@@ -1,5 +1,6 @@
 /** Draws caves: rooms (floor, walls, ceiling, torches) and the hill that covers them. */
 import * as THREE from 'three';
+import { CaveField } from '@shared/caveField';
 import { CaveGrid, moundRadius, type CaveModule } from '@shared/structures';
 import { TAU, hash, noise3, type Slot, type Writer } from './kit';
 import { lookOf } from './looks';
@@ -14,8 +15,115 @@ const HILL: Record<string, [number, number, Slot]> = {
   ogre: [0x857868, 0x9a8c72, 'earth'],
 };
 
-export function* drawCave(w: Writer, m: CaveModule, ground: Ground): Generator<void, void> {
-  const grid = new CaveGrid(m);
+/** Winding cave: floor and ceiling from the height field, walls along its outline. */
+function* drawNatural(w: Writer, m: CaveModule, f: CaveField): Generator<void, void> {
+  const look = lookOf(m.look);
+  /** One layer of the field as a mesh; it runs on under the walls. */
+  const sheet = (up: boolean, y: (x: number, z: number) => number, tint: (x: number, y: number, z: number) => number): void => {
+    const at = new Map<number, number>();
+    const pos: number[] = [];
+    const col: number[] = [];
+    const idx: number[] = [];
+    const node = (i: number, j: number): number => {
+      const k = j * f.nx + i;
+      let n = at.get(k);
+      if (n === undefined) {
+        at.set(k, (n = pos.length / 3));
+        const [x, z] = [f.x0 + i, f.z0 + j];
+        const h = y(x, z);
+        pos.push(x, h, z);
+        const t = tint(x, h, z);
+        col.push(t, t, t);
+      }
+      return n;
+    };
+    for (let j = 0; j < f.nz - 1; j++) {
+      for (let i = 0; i < f.nx - 1; i++) {
+        const [x, z] = [f.x0 + i, f.z0 + j];
+        const corners = [f.open(x, z), f.open(x + 1, z), f.open(x, z + 1), f.open(x + 1, z + 1)];
+        if (Math.max(...corners) < -0.6 || Math.min(...corners) < -1.6) continue;
+        const [a, b, c, d] = [node(i, j), node(i + 1, j), node(i, j + 1), node(i + 1, j + 1)];
+        if (up) idx.push(a, c, b, b, c, d);
+        else idx.push(a, b, c, b, d, c);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    w.on('inside', () => w.add(g, up ? 'earth' : 'rock', up ? look.floor : look.wall, 0, 0, 0, { dirt: 0, flat: !up }));
+  };
+  // darker towards the walls, as if dust and shade gather there
+  sheet(true, (x, z) => f.floorAt(x, z)! + 0.04, (x, _y, z) => (0.78 + 0.26 * noise3(x * 0.4, 3, z * 0.4)) * (0.72 + 0.28 * Math.min(1, Math.max(0, f.open(x, z) / 2.2))));
+  yield;
+  sheet(false, (x, z) => f.ceilingAt(x, z)! + 0.5 * noise3(x * 0.45, 4, z * 0.45), (x, _y, z) => 0.6 + 0.16 * noise3(x * 0.6, 9, z * 0.6));
+  const bend = (x: number, y: number, z: number): [number, number, number] => [x + 0.34 * noise3(x * 0.42 + 7, y * 0.42, z * 0.42), y, z + 0.34 * noise3(x * 0.42, y * 0.42, z * 0.42 + 53)];
+  for (const line of f.walls) {
+    const length = line.reduce((s, q) => s + Math.hypot(q.x1 - q.x0, q.z1 - q.z0), 0);
+    // the same number of rows all along, so that neighbouring pieces share their edges
+    const rows = Math.max(4, Math.ceil(Math.max(...line.map((q) => q.h - f.floorAt(q.x0, q.z0)!)) / 1.3));
+    let run = 0;
+    let torchAt = 5;
+    for (const [i, q] of line.entries()) {
+      if (i % 12 === 0) yield;
+      const len = Math.hypot(q.x1 - q.x0, q.z1 - q.z0);
+      const at = (u: number, v: number): [number, number, number] => {
+        const x = q.x0 + (q.x1 - q.x0) * u;
+        const z = q.z0 + (q.z1 - q.z0) * u;
+        const lo = f.floorAt(x, z)! - 0.5;
+        return [x, lo + (f.ceilingAt(x, z)! + 0.7 - lo) * v, z];
+      };
+      w.on('inside', () => {
+        w.surface(Math.max(1, Math.round(len / 1.3)), rows, (u, v) => bend(...at(u, v)), 'rock', look.wall, {
+          flat: true,
+          tint: (u, v) => { const [x, y, z] = at(u, v); return (0.86 + 0.2 * noise3(x * 0.7, y * 0.7, z * 0.7)) * (0.6 + 0.4 * Math.min(1, v * 3)) * (1 - 0.3 * Math.max(0, v - 0.5)); },
+        });
+        // torches at even distances along the wall, none on the columns
+        if (length > 18 && run + len > torchAt) {
+          const u = Math.max(0.1, Math.min(0.9, (torchAt - run) / len));
+          const [x, , z] = at(u, 0);
+          const y = f.floorAt(x, z)!;
+          w.at(x, y, z, Math.atan2(q.nx, q.nz), () => torch(w, 0, Math.min(3, (f.ceilingAt(x, z)! - y) * 0.62), 0.4, look.glow));
+          torchAt += 10.5;
+        }
+      });
+      run += len;
+    }
+  }
+  yield;
+  // stalactites, and rubble along the walls
+  w.on('inside', () => {
+    for (let j = 1; j < f.nz - 5; j++) {
+      for (let i = 1; i < f.nx - 1; i++) {
+        const n = j * 131 + i * 7;
+        const x = f.x0 + i + hash(n) - 0.5;
+        const z = f.z0 + j + hash(n + 1) - 0.5;
+        const open = f.open(x, z);
+        if (open < 0) continue;
+        const [lo, hi] = [f.floorAt(x, z)!, f.ceilingAt(x, z)!];
+        const pick = hash(n + 2);
+        if (pick < 0.075 && hi - lo > 3.4) {
+          const h = (0.1 + 0.2 * hash(n + 3)) * (hi - lo);
+          w.cone(0.14 + h * 0.13, h, 'rock', look.wall, x, hi + 0.35, z, 6, { rx: Math.PI });
+        } else if (pick > 0.8 && open < 0.55) {
+          const r = 0.22 + 0.42 * hash(n + 3);
+          if (pick > 0.95 && hi - lo > 3.4) w.cone(r * 0.8, r * 3.4, 'rock', look.wall, x, lo - 0.15, z, 6);
+          else w.rock(r, r * (0.9 + hash(n + 4)), 'rock', look.wall, x, lo - 0.1, z, n % 97, { detail: 1 });
+        }
+      }
+    }
+  });
+}
+
+/** `field` is set for natural caves. */
+export function* drawCave(w: Writer, m: CaveModule, ground: Ground, field: CaveField | null): Generator<void, void> {
+  if (field) {
+    yield* drawNatural(w, m, field);
+    if (m.hill) yield* hill(w, m, ground, field);
+    return;
+  }
+  const grid = new CaveGrid(m, ground);
   const look = lookOf(m.look);
   const rough = m.look === 'maze' || m.look === 'ogre';
   const amp = rough ? 0.55 : 0;
@@ -110,7 +218,7 @@ export function* drawCave(w: Writer, m: CaveModule, ground: Ground): Generator<v
       for (let z = r.z0; z < r.z1; z++) { step(r.x0, z + 0.5, 1, 0); step(r.x1, z + 0.5, -1, 0); }
     });
   }
-  if (m.hill) yield* hill(w, m, ground);
+  if (m.hill) yield* hill(w, m, ground, null);
 }
 
 /** Wall torch at height y, standing out along +z. */
@@ -120,7 +228,7 @@ export function torch(w: Writer, x: number, y: number, z: number, color: number)
   w.light(x, y + 0.7, z + 0.9, color);
 }
 
-function* hill(w: Writer, m: CaveModule, ground: Ground): Generator<void, void> {
+function* hill(w: Writer, m: CaveModule, ground: Ground, field: CaveField | null): Generator<void, void> {
   const { mound } = m;
   const [rock, top, topSlot] = HILL[m.look ?? ''] ?? HILL.maze;
   const mountain = m.look === 'dwarf';
@@ -141,7 +249,8 @@ function* hill(w: Writer, m: CaveModule, ground: Ground): Generator<void, void> 
     const a1 = angle(i + 1);
     const mid = edge((a0 + a1) / 2, 0);
     const door = m.mouths.find((q) => Math.abs(mid[1] - q.z) < 8 && mid[0] > q.x0 - 1.5 && mid[0] < q.x1 + 1.5);
-    const from = door ? Math.max(...m.rooms.filter((r) => r.z1 === door.z).map((r) => r.h)) + 1 : -99;
+    const doorTop = (): number => (field ? field.ceilingAt((door!.x0 + door!.x1) / 2, door!.z)! : Math.max(...m.rooms.filter((r) => r.z1 === door!.z).map((r) => r.h)));
+    const from = door ? doorTop() + 1 : -99;
     w.surface(1, rows, (u, v) => {
       const a = u ? a1 : a0;
       const h = lip(a);

@@ -72,11 +72,14 @@ Năm loài chỉ hoạt động ban đêm (Bộ xương, Thây ma, Nhện, Gargo
 
 ## 5. Hầm ngục
 
-Gò đất khoảng 100 × 80 m, cao 14 m. Hành lang rộng 5 m, phòng cao 6–9 m. Đi một vòng hết hầm khoảng 250–300 m.
+Gò đất khoảng 94 × 112 m, cao 27 m. Hầm là hang tự nhiên: đường hầm uốn cong rộng 3–7 m, buồng bầu dục rộng từ 8 m (ngách cụt) tới 38 m (Đại động), trần cao 2,5–13 m. Nền lên xuống từ 0 tới 8,5 m: Ngã ba, Hầm mộ và Đại động ở thấp, Mỏ Kobold lưng chừng, Kho báu gần đỉnh.
+
+Sơ đồ dưới đây chỉ cho thấy phòng nào nối với phòng nào:
 
 ```text
                      ┌──────────────────┐
-                     │ 7. Phòng trùm    │
+                     │ 7. Đại động      │
+                     │ Nhện, chỗ trùm   │
                      └────────┬─────────┘
    ┌───────────────┐   ┌──────┴───────┐   ┌───────────────┐
    │ 6. Kho báu    ├───┤ 5. Sảnh tượng├───┤ 4. Hầm mộ     │
@@ -84,8 +87,8 @@ Gò đất khoảng 100 × 80 m, cao 14 m. Hành lang rộng 5 m, phòng cao 6�
    └───────────────┘   └──────┬───────┘   │ Quỷ ăn xác    │
                               │           └───────┬───────┘
    ┌───────────────┐   ┌──────┴───────┐   ┌───────┴───────┐
-   │ 3. Tổ nhện    ├───┤ 2. Ngã ba    ├───┤ 3b. Mỏ Kobold │
-   │ Nhện, Nhờn    │   │ Chuột        │   │ Kobold        │
+   │ 3. Hang nhớt  ├───┤ 2. Ngã ba    ├───┤ 3b. Mỏ Kobold │
+   │ Chất nhờn     │   │ Chuột        │   │ Kobold        │
    └───────────────┘   └──────┬───────┘   └───────────────┘
                        ┌──────┴───────┐
                        │ 1. Trạm buôn │  an toàn, có Goblin
@@ -93,8 +96,8 @@ Gò đất khoảng 100 × 80 m, cao 14 m. Hành lang rộng 5 m, phòng cao 6�
                            Cửa hang
 ```
 
-- **Độ khó tăng dần:** phòng 1–3 cho cấp 1–3, phòng 4–6 cho cấp 3–5. Quỷ ăn xác cấp 8–13 chỉ có một con, ở góc sâu nhất của hầm mộ.
-- **Có đường vòng** qua mỏ Kobold và hầm mộ, nên người chơi không phải quay lại đúng đường cũ.
+- **Độ khó theo dữ liệu quái mới:** Ngã ba và Hang nhớt cấp 1–15, Mỏ Kobold 15–45, Hầm mộ 35–105, Đại động 55–95 (trước khi có trùm), Sảnh tượng 100–145, Kho báu 115–160. Quỷ ăn xác cấp 160–200 chỉ có một con, ở góc sâu nhất của hầm mộ.
+- **Hai đường vòng:** Ngã ba – Mỏ Kobold – Hầm mộ – Sảnh tượng, và Sảnh tượng – Đại động – Hốc tối – Kho báu. Hang nhớt có thêm một ngách cụt.
 - **Hồi quái** theo cột `respawnSeconds` có sẵn (60–120 giây), và không hồi khi còn người chơi trong phòng đó.
 - **Hầm dùng chung** cho mọi người trong shard, hợp với định hướng thế giới chung của GDD.
 - **Luật chết giữ nguyên:** chết trong hầm vẫn rơi đồ như ngoài thế giới.
@@ -139,6 +142,18 @@ Cỡ việc là so tương đối giữa các giai đoạn: S nhỏ, M vừa, L 
 - Lệnh kiểm tra mới `qa:dungeon`: đi được tới mọi phòng, không lọt tường, quái đuổi tới nơi từ mọi phòng kề, hai lượt chạy cho cùng kết quả.
 
 **Đạt khi:** `qa:dungeon`, `qa:server`, `qa:online` và `qa:world` đạt; hai người chơi online cùng vào hầm và thấy cùng một đàn quái. **Bạn đi thử và chốt sơ đồ** trước khi làm đẹp.
+
+**Tình trạng (24/12/2026): đã code xong, chờ bạn đi thử và chốt sơ đồ.**
+
+- Gò đất, tường, va chạm, tìm đường, camera và phần lớn trang trí đến từ nhánh công trình (PR 6). Giai đoạn này chỉ thêm phần còn thiếu.
+- Mỗi phòng khai báo quái của mình trong `dens` của `wildMaze` (`packages/shared/src/structurePlans.ts`): tổng 29 con trong 7 phòng. Muốn đổi loài hay số lượng thì sửa ở đó rồi chạy `npm run qa:dungeon`.
+- Quái hồi theo `respawnSeconds`, không hồi khi còn người trong phòng, và rời hầm rồi quay lại cũng không làm chúng hồi sớm.
+- Theo ý bạn, hầm được vẽ lại cho ngoằn ngoèo, có dốc và phòng to nhỏ khác nhau. Mỗi buồng khai báo bằng `chamber(...)`, mỗi đường hầm bằng `tunnel(...)`; `packages/shared/src/caveField.ts` ghép chúng thành nền, trần và vách dùng chung cho va chạm, tìm đường và hình vẽ. Nền chỉ có một lớp, nên hai đường hầm không thể chui qua nhau, và không thể thấp hơn mặt đất ngoài gò.
+- Theo ý bạn, tổ nhện cạnh Ngã ba đổi thành hang nhớt; toàn bộ nhện dồn về Đại động, chỗ của trùm. `qa:dungeon` giữ cho hai phòng cạnh Ngã ba không có quái quá cấp 50.
+- Quái trong mọi hang động đi vòng qua cột, quan tài và đống quặng thay vì đứng kẹt.
+- Trạm buôn có 6 Goblin (2 người bán, 2 lính gác, 2 dân). Họ chỉ đứng bán cho có cảnh, chưa mua bán được.
+- Bảng tên quái không còn hiện xuyên tường hang; bản đồ nhỏ và banner ghi đúng tên hầm.
+- `qa:server` có thêm ca hai người cùng vào hầm.
 
 ### Giai đoạn 4 — Làm đẹp hầm (L)
 

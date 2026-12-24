@@ -12,6 +12,17 @@ type Draw = (w: Writer, m: PropModule, look: Look, ground: Ground) => void;
 const BONE = 0xe4dac0;
 const IRON = 0x4c4a4c;
 const GOLD = 0xe0ae3e;
+const SLIME = 0x36b8a4;
+
+/** Shallow pool of slime: low domes, because the cave floor is not flat. */
+function slimePool(w: Writer, r: number, seed: number): void {
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2.5 + seed;
+    const d = i ? r * 0.55 : 0;
+    const k = r * (i ? 0.38 + 0.2 * hash(i + seed) : 0.72);
+    w.ball(k, 'ice', i % 2 ? 0x1f7f78 : 0x279a8c, Math.cos(a) * d, 0.03, Math.sin(a) * d, { sy: 0.2 / k }, 3);
+  }
+}
 
 function fire(w: Writer, x: number, y: number, z: number, s: number, color = 0xff8a22): void {
   for (let i = 0; i < 5; i++) {
@@ -672,6 +683,24 @@ const PROPS: Record<string, Draw> = {
     const s = m.s ?? 0;
     for (let i = 0; i < 9; i++) { const a = i * 2.4 + s; const r = m.r * Math.sqrt((i + 0.4) / 9); w.ball(0.36 + hash(i + s) * 0.24, 'plaster', i % 4 ? 0xe6e0d2 : 0xb8d0a0, Math.cos(a) * r, 0.3 + (i < 3 ? 0.45 : 0), Math.sin(a) * r, { sy: 1.3 }, 2); }
     w.on('detail', () => { for (let i = 0; i < 6; i++) { const a = i * 1.05; w.tube([[Math.cos(a) * m.r * 1.5, 0, Math.sin(a) * m.r * 1.5], [Math.cos(a) * 0.5, m.h * 0.5, Math.sin(a) * 0.5], [0, m.h * 1.6, 0]], 0.025, 'plaster', 0xf2f2ee, 5, 3); } });
+  },
+  /** Heap of slime with bubbles, as the slimes leave behind. */
+  ooze(w, m) {
+    const s = m.s ?? 0;
+    for (let i = 0; i < 7; i++) { const a = i * 2.4 + s; const r = m.r * Math.sqrt(i / 7); const k = m.r * (0.75 - 0.07 * i); w.ball(k, 'ice', i % 2 ? SLIME : 0x1f7f78, Math.cos(a) * r, k * 0.1, Math.sin(a) * r, { sy: (m.h / m.r) * 0.55 }, 2); }
+    w.on('detail', () => { for (let i = 0; i < 8; i++) { const a = i * 1.9 + s; w.ball(0.07 + hash(i + s) * 0.08, 'glow', 0x8affe0, Math.cos(a) * m.r * 0.7, m.h * (0.35 + 0.3 * hash(i * 3)), Math.sin(a) * m.r * 0.7, {}, 1); } });
+    slimePool(w, m.r * 1.7, s);
+    w.light(0, m.h + 0.8, 0, SLIME);
+  },
+  puddle(w, m) { slimePool(w, m.r, m.s ?? 0); },
+  /** Slime dripping from the ceiling over a circle of radius r. */
+  drips(w, m) {
+    for (let i = 0; i < 16; i++) {
+      const a = i * 2.4 + m.x;
+      const r = m.r * Math.sqrt((i + 0.5) / 16);
+      const len = 0.7 + hash(i) * 1.7;
+      w.lathe([[0.02, -len], [0.13, -len + 0.14], [0.05, -len * 0.6], [0.1, -len * 0.25], [0.42, 0.15]], 'ice', i % 3 ? SLIME : 0x1f7f78, Math.cos(a) * r, m.h, Math.sin(a) * r, 7);
+    }
   },
   webs(w, m) {
     for (let i = 0; i < 9; i++) {
