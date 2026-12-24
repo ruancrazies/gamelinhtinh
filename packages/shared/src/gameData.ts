@@ -1,8 +1,9 @@
 /**
- * Designer data imported from the Excel workbook (`npm run import:data` → data/game_data.json),
- * plus the rules that turn those rows into numbers the game uses. Pure TS: no 'three' / DOM.
+ * Designer data (data/game_data.json, the source of truth) plus the rules that turn those rows into
+ * numbers the game uses. Pure TS: no 'three' / DOM.
+ * The Excel workbook in docs/ is only a view of this data: refresh it with `npm run export:excel`.
  *
- * Every value here can change when the workbook changes, so the game must never assume a specific
+ * Every value here can change when the design changes, so the game must never assume a specific
  * monster, skill or item exists: look things up by ID and fall back gracefully.
  */
 import raw from '../../../data/game_data.json';
@@ -29,7 +30,6 @@ export interface LevelingConfig {
   atk: StatCurveDef;
   def: StatCurveDef;
   exp: { base: number; exponent: number };
-  monsterGrowth: { hp: number; atk: number; def: number; exp: number };
   damageReduction: { flat: number; levelFactor: number };
 }
 
@@ -100,6 +100,10 @@ export interface ItemDef {
   price: number;
   /** GDD Ch.1: some special items never drop when the player dies. */
   dropsOnDeath: boolean;
+  /** What it is for ('' = not decided yet). */
+  use: string;
+  /** Where players get it ('' = not decided yet). */
+  source: string;
   description: string;
 }
 
@@ -122,11 +126,11 @@ export interface SpawnEntry {
   packMax: number;
   density: string;
   activeTime: string;
+  /** Row used only inside the region's starter zone (starterZones.ts), and nowhere else. */
+  starterZone?: boolean;
 }
 
 export interface GameData {
-  source: string;
-  importedAt: string;
   tiers: TierDef[];
   leveling: LevelingConfig;
   regions: RegionTierRange[];
@@ -261,9 +265,12 @@ export function isActiveNow(activeTime: string, night: boolean): boolean {
   return true;
 }
 
-/** Spawn rows for a region that exist in the monster table and are active at this time of day. */
-export function spawnTable(region: string, night: boolean): SpawnEntry[] {
-  return GAME_DATA.spawns.filter((s) => s.region === region && s.weight > 0 && MONSTERS.has(s.monster) && isActiveNow(s.activeTime, night));
+/**
+ * Spawn rows for a region that exist in the monster table and are active at this time of day.
+ * `starterZone` picks the rows of the region's starter zone instead of the open region.
+ */
+export function spawnTable(region: string, night: boolean, starterZone = false): SpawnEntry[] {
+  return GAME_DATA.spawns.filter((s) => s.region === region && (s.starterZone ?? false) === starterZone && s.weight > 0 && MONSTERS.has(s.monster) && isActiveNow(s.activeTime, night));
 }
 
 export function pickWeighted<T extends { weight: number }>(list: T[], rand: () => number): T | null {
@@ -296,3 +303,5 @@ export function rollDrops(table: string, rand: () => number): LootRoll[] {
 
 /** Bosses (tier ≥ 6, "trùm vùng") are limited to one alive per region. */
 export const BOSS_TIER = 6;
+/** Highest tier that spawns. Tier 10 is reserved for world events that are not designed yet. */
+export const MAX_SPAWN_TIER = 9;

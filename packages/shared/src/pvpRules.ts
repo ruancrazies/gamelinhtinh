@@ -7,6 +7,7 @@
  */
 import { buildZonesData, queryZoneAt } from './zones.ts';
 import type { ZoneVolume } from './types.ts';
+import { isInSafeStructure } from './structurePlans.ts';
 import { getHubMask } from './worldTerrain.ts';
 import { isInTown } from './worldTowns.ts';
 
@@ -18,7 +19,7 @@ const ZONES = buildZonesData().zones;
 export function pvpModeAt(x: number, y: number, z: number): PvpMode {
   const zone = queryZoneAt(x, y, z, ZONES);
   if (zone) return zone.pvpMode;
-  return getHubMask(x, z) > 0.05 || isInTown(x, z, 1) ? 'none' : 'free';
+  return getHubMask(x, z) > 0.05 || isInTown(x, z, 1) || isInSafeStructure(x, z) ? 'none' : 'free';
 }
 
 export interface PvpPair {

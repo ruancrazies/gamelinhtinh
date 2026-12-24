@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import type { ColliderGrid } from '@shared/collision';
 import { meshLandmarks } from '@shared/meshLandmarks';
-import { supportHeight } from '@shared/walkPhysics';
+import { isWorldSolid, supportHeight } from '@shared/walkPhysics';
 import type { AimSolution } from '@shared/aiming';
 import { BASIC_COMBO, PLAYER_COMBAT, type Damageable, type DamageableKind, type DamageResult, type HitReaction } from '@shared/combat';
 import { type LevelUpResult, type PlayerProgress } from '@shared/leveling';
@@ -47,6 +47,7 @@ export class PlayerController implements NpcTarget, Damageable {
   readonly stats: PlayerStats = { kills: 0, totalDamage: 0, hits: 0 };
   readonly spells: SpellSystem;
   camDistance = 6.5;
+  private camReach = 6.5;
 
   /** Called once when the player dies (GDD Ch.1: the carried bag drops). */
   onDeath: ((x: number, y: number, z: number) => void) | null = null;
@@ -643,6 +644,20 @@ export class PlayerController implements NpcTarget, Damageable {
     this.spells.showAim(aim?.target ? new THREE.Vector3(aim.pointX, aim.pointY, aim.pointZ) : null, camera, performance.now() / 1000);
   }
 
+  /** How far (m) the camera can go from `target` along `off` before a building, rock or cave wall is in the way. */
+  private freeCameraDistance(target: THREE.Vector3, off: THREE.Vector3): number {
+    const STEP = 0.3;
+    for (let d = STEP * 2; d < this.camDistance + 0.4; d += STEP) {
+      const k = d / this.camDistance;
+      const x = target.x + off.x * k;
+      const y = target.y + off.y * k;
+      const z = target.z + off.z * k;
+      // the ground itself is handled below by lifting the camera
+      if (this.spells.colliderAt(x, y, z) || (y > supportHeight(x, z, y, this.seed) && isWorldSolid(x, y, z, this.seed))) return Math.max(0.7, d - STEP - 0.3);
+    }
+    return this.camDistance;
+  }
+
   /** Third-person follow camera. */
   updateCamera(camera: THREE.PerspectiveCamera): void {
     const target = new THREE.Vector3(this.position.x, this.position.y + 1.55, this.position.z);
@@ -652,7 +667,10 @@ export class PlayerController implements NpcTarget, Damageable {
       Math.sin(this.sim.camPitch) * this.camDistance,
       Math.cos(this.sim.camYaw) * cp * this.camDistance,
     );
-    camera.position.copy(target).add(off);
+    // walls between the player and the camera pull it in at once; it moves back out gently
+    const free = this.freeCameraDistance(target, off);
+    this.camReach = free < this.camReach ? free : Math.min(free, this.camReach + 0.16);
+    camera.position.copy(target).addScaledVector(off, this.camReach / this.camDistance);
     const g = supportHeight(camera.position.x, camera.position.z, camera.position.y, this.seed);
     if (camera.position.y < g + 0.5) camera.position.y = g + 0.5;
     const ceil = meshLandmarks.ceiling(camera.position.x, camera.position.z, this.position.y);

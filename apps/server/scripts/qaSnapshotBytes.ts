@@ -9,6 +9,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { generateCityLayout } from '@shared/cityGenerator';
 import { buildCollisionData, ColliderGrid } from '@shared/collision';
+import { buildWorldColliders } from '@shared/worldQueries';
 import { DEFAULT_SEED } from '@shared/constants';
 import { spawnTable } from '@shared/gameData';
 import type { MonsterSnapshot, PlayerSnapshot, SnapshotMessage } from '@shared/protocol';
@@ -23,7 +24,7 @@ loadServerTerrain();
 const landmarkColliders = loadServerLandmarks();
 const layout = generateCityLayout(DEFAULT_SEED);
 const collision = buildCollisionData(layout, DEFAULT_SEED);
-const grid = new ColliderGrid([...collision.colliders, ...landmarkColliders]);
+const grid = new ColliderGrid([...collision.colliders, ...landmarkColliders, ...buildWorldColliders(DEFAULT_SEED)]);
 
 function isValidPoint(x: number, z: number): boolean {
   if (getHubMask(x, z) > 0.05 || isInTown(x, z, 8)) return false;

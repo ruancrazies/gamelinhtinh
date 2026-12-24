@@ -8,14 +8,14 @@
 
 | Bậc | Player Lv | Quái tham chiếu | HP quái | Nhát kiếm | Đòn quái hiện tại | Tỷ lệ đòn quái/nhát kiếm | Mục tiêu | Sát thương chuẩn đề xuất | Hệ số hiện tại | Đòn sau đề xuất |
 |---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 Sơ cấp | 3 | Tiểu quỷ (imp) Lv.3 | 89 | 3 | 132 | 44.000× | 40 | 35 | 3.50× | 40 |
-| 2 Trung cấp | 11 | Quỷ ăn xác (ghoul) Lv.11 | 531 | 7 | 109 | 15.571× | 30 | 87 | 3.63× | 30 |
-| 3 Cao cấp | 23 | Gargoyle trưởng thành (gargoyle_2) Lv.23 | 3.125 | 67 | 102 | 1.522× | 22 | 254 | 4.62× | 22 |
-| 4 Thượng cấp | 43 | Kraken non (lesser_kraken) Lv.43 | 14.910 | 56 | 87 | 1.554× | 16 | 672 | 5.38× | 16 |
-| 5 Tinh thông | 71 | Cổ linh (ancient_spirit) Lv.71 | 78.848 | 357 | 85 | 0.238× | 12 | 1.981 | 7.08× | 12 |
-| 6 Đại sư | 106 | Titan (titan) Lv.115 | 464.800 | 1336 | 43 | 0.032× | 10 | 2.651 | 4.28× | 10 |
-| 7 Sử thi | 156 | Nidhoggr (nidhoggr) Lv.169 | 2.802.800 | 2145 | 33 | 0.015× | 8 | 5.773 | 4.12× | 8 |
-| 8 Huyền thoại | 223 | Tiamat (tiamat) Lv.240 | 17.356.800 | 8609 | 26 | 0.003× | 6 | 13.419 | 4.19× | 6 |
+| 1 Sơ cấp | 88 | Thây ma (zombie) Lv.85 | 2.969 | 4 | 30 | 7.500× | 40 | 27 | 0.77× | 39 |
+| 2 Trung cấp | 200 | Centaur chiến binh lưu vong (centaur_chien_binh) Lv.200 | 17.281 | 6 | 25 | 4.167× | 30 | 4.073 | 0.80× | 30 |
+| 3 Cao cấp | 295 | Xà vương (basilisk) Lv.293 | 62.228 | 12 | 22 | 1.833× | 22 | 12.856 | 0.99× | 22 |
+| 4 Thượng cấp | 420 | Đại hải xà (great_sea_serpent) Lv.418 | 165.546 | 17 | 17 | 1.000× | 16 | 35.673 | 1.02× | 16 |
+| 5 Tinh thông | 540 | Hydra trưởng thành (hydra_truong_thanh) Lv.538 | 488.222 | 30 | 14 | 0.467× | 12 | 86.075 | 1.16× | 12 |
+| 6 Đại sư | 635 | Titan (titan) Lv.640 | 820.093 | 99 | 10 | 0.101× | 10 | 117.434 | 0.94× | 10 |
+| 7 Sử thi | 745 | Typhon (typhon) Lv.755 | 1.964.836 | 87 | 9 | 0.103× | 8 | 214.315 | 1.06× | 8 |
+| 8 Huyền thoại | 875 | Hỗn mang nguyên thủy (primordial_chaos) Lv.875 | 12.205.928 | 476 | 7 | 0.015× | 6 | 424.388 | 1.03× | 6 |
 
 **Không có cảnh báo: Sát thương chuẩn đề xuất tăng dần qua cả 8 bậc.**
 

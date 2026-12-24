@@ -1,8 +1,8 @@
 /**
- * Headless QA for the imported designer data and the rules built on it.
- * Run: npm run qa:data   (after npm run import:data)
+ * Headless QA for the designer data (data/game_data.json) and the rules built on it.
+ * Run: npm run qa:data
  *
- * Tests check rules and data consistency, not specific numbers: the workbook is expected to change.
+ * Tests check rules and data consistency, not specific numbers: the design is expected to change.
  */
 import assert from 'node:assert/strict';
 import {
@@ -26,6 +26,10 @@ import {
 } from '../src/gameData.ts';
 import { MAX_VISUAL_HEIGHT, monsterBodyMetrics, type MonsterBodyPlan } from '../src/monsterMetrics.ts';
 import { REGIONS } from '../src/regions.ts';
+import { DEFAULT_SEED } from '../src/constants.ts';
+import { MonsterSim } from '../src/monsterSim.ts';
+import { loadBakedTerrainNode } from './terrainNodeLoader.ts';
+import { STARTER_ZONES, STARTER_ZONE_LEVELS, starterZoneAt, starterZoneLevelCap } from '../src/starterZones.ts';
 
 let passed = 0;
 function test(name: string, fn: () => void): void {
@@ -44,7 +48,7 @@ function rng(seed: number): () => number {
   };
 }
 
-console.log(`Game data QA (${GAME_DATA.source}, nhập lúc ${GAME_DATA.importedAt})`);
+console.log('Game data QA');
 
 test('Có dữ liệu: quái, kỹ năng, cấp bậc và cấu hình tiến trình', () => {
   assert.ok(GAME_DATA.monsters.length > 0);
@@ -63,6 +67,8 @@ test('Cấp bậc và loài có DEF cùng khoảng Level hợp lệ', () => {
   }
   for (const m of GAME_DATA.monsters) {
     assert.ok(m.levelMin >= 1 && m.levelMax >= m.levelMin, `${m.id}: level ${m.levelMin}-${m.levelMax}`);
+    const t = TIERS.get(m.tier);
+    assert.ok(t && m.levelMin >= t.levelMin && m.levelMax <= t.levelMax, `${m.id}: level ${m.levelMin}-${m.levelMax} ngoài khoảng của cấp ${m.tier}`);
   }
 });
 
@@ -120,6 +126,20 @@ test('Mọi kỹ năng có dạng mà game hiểu', () => {
   for (const s of GAME_DATA.skills) assert.ok(kinds.has(s.kind), `${s.id}: dạng "${s.kind}"`);
 });
 
+test('ID không trùng nhau', () => {
+  const unique = (what: string, keys: string[]) => {
+    const seen = new Set<string>();
+    for (const k of keys) {
+      assert.ok(!seen.has(k), `${what} trùng: ${k}`);
+      seen.add(k);
+    }
+  };
+  unique('quái', GAME_DATA.monsters.map((m) => m.id));
+  unique('kỹ năng', GAME_DATA.skills.map((s) => s.id));
+  unique('vật phẩm', GAME_DATA.items.map((i) => i.id));
+  unique('dòng rơi đồ', GAME_DATA.drops.map((d) => `${d.table}/${d.item}`));
+});
+
 test('Tham chiếu chéo: kỹ năng, bảng rơi đồ, vật phẩm, quái trong Sinh Quái', () => {
   const tables = new Set(GAME_DATA.drops.map((d) => d.table));
   for (const m of GAME_DATA.monsters) {
@@ -136,7 +156,64 @@ test('Sinh quái: vùng có trong bản đồ, quái nằm trong khoảng cấp 
     assert.ok(s.region in REGIONS, `vùng ${s.region} không có trong regions.ts`);
     const r = ranges.get(s.region);
     const m = MONSTERS.get(s.monster)!;
-    if (r) assert.ok(m.tier >= r.minTier && m.tier <= r.maxTier, `${m.id} cấp ${m.tier} ở vùng ${s.region} (${r.minTier}–${r.maxTier})`);
+    if (s.starterZone) assert.equal(m.tier, 1, `${m.id} cấp ${m.tier} trong khu tân thủ vùng ${s.region}`);
+    else if (r) assert.ok(m.tier >= r.minTier && m.tier <= r.maxTier, `${m.id} cấp ${m.tier} ở vùng ${s.region} (${r.minTier}–${r.maxTier})`);
+  }
+});
+
+test('Khu tân thủ: có quái Lv.1 cả ngày lẫn đêm, tách khỏi bảng quái của vùng', () => {
+  assert.deepEqual([...new Set(GAME_DATA.spawns.filter((s) => s.starterZone).map((s) => s.region))].sort(), STARTER_ZONES.map((z) => z.region).sort());
+  for (const [i, z] of STARTER_ZONES.entries()) {
+    assert.equal(starterZoneAt(z.x, z.z), z, `khu ${z.region} bị khu khác che`);
+    assert.equal(starterZoneLevelCap(z, z.x, z.z), STARTER_ZONE_LEVELS.inner);
+    assert.equal(starterZoneLevelCap(z, z.x + z.outer, z.z), STARTER_ZONE_LEVELS.outer);
+    for (const other of STARTER_ZONES.slice(i + 1)) assert.ok(Math.hypot(z.x - other.x, z.z - other.z) > z.outer + other.outer, `khu ${z.region} chồng lên khu ${other.region}`);
+    for (const night of [false, true]) {
+      const table = spawnTable(z.region, night, true);
+      assert.ok(table.some((s) => MONSTERS.get(s.monster)!.levelMin === 1), `khu ${z.region} (${night ? 'đêm' : 'ngày'}) không có quái Lv.1`);
+      assert.ok(spawnTable(z.region, night).every((s) => !s.starterZone), `vùng ${z.region} lẫn quái khu tân thủ`);
+    }
+  }
+});
+
+test('Khu tân thủ: quái sinh ra đúng bậc và mạnh dần khi ra xa', () => {
+  loadBakedTerrainNode();
+  const z = STARTER_ZONES.find((s) => s.region === '1')!;
+  const levelsAt = (distance: number): number[] => {
+    const levels: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      const player = { id: 'p', x: z.x + Math.sin(a) * distance, y: 0, z: z.z + Math.cos(a) * distance, radius: 0.4, alive: true, defense: 0, invulnerable: true };
+      const cap = starterZoneLevelCap(z, player.x, player.z);
+      const sim = new MonsterSim(DEFAULT_SEED + i, null);
+      for (let t = 0; t < 200; t++) {
+        for (const e of sim.step(0.1, t * 0.1, [player], t % 2 === 0)) {
+          if (e.type !== 'monsterSpawned') continue;
+          assert.equal(e.monster.def.tier, 1, `${e.monster.def.id} trong khu tân thủ`);
+          assert.ok(e.monster.level <= cap, `${e.monster.def.id} Lv.${e.monster.level} vượt trần Lv.${cap}`);
+          levels.push(e.monster.level);
+        }
+      }
+    }
+    return levels;
+  };
+  const near = levelsAt(z.inner);
+  const far = levelsAt(z.outer - 100);
+  assert.ok(near.length > 20 && far.length > 20, `quá ít quái: ${near.length} / ${far.length}`);
+  assert.ok(Math.max(...far) > Math.max(...near) + 20, 'rìa ngoài phải có quái mạnh hơn rìa trong');
+});
+
+test('Khu tân thủ: khu nào cũng thật sự sinh được quái quanh khu dân cư', () => {
+  loadBakedTerrainNode();
+  for (const z of STARTER_ZONES) {
+    let spawned = 0;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const player = { id: 'p', x: z.x + Math.sin(a) * z.inner, y: 0, z: z.z + Math.cos(a) * z.inner, radius: 0.4, alive: true, defense: 0, invulnerable: true };
+      const sim = new MonsterSim(DEFAULT_SEED + i, null);
+      for (let s = 0; s < 150; s++) spawned += sim.step(0.1, s * 0.1, [player], i % 2 === 0).filter((e) => e.type === 'monsterSpawned').length;
+    }
+    assert.ok(spawned >= 40, `khu ${z.region} chỉ sinh ${spawned} quái quanh 8 điểm`);
   }
 });
 

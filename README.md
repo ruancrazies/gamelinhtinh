@@ -44,7 +44,7 @@ Lần build Rust đầu tiên mất vài phút. Trên Windows app yêu cầu Web
 | `npm run dev:shards` | Chạy server nhiều người chơi trên máy (hai shard), rồi mở `http://localhost:5173/?server=localhost:8080` |
 | `npm run qa:server`, `qa:db`, `qa:online`, `qa:world-events`, `qa:shards` | Kiểm tra server; cách triển khai và vận hành ở [`docs/SERVER_RUNBOOK.md`](docs/SERVER_RUNBOOK.md) |
 | `npm run export:data` | Xuất `data/city_layout.json`, `data/collision.json`, `data/spawns.json` |
-| `npm run import:data` | Nhập dữ liệu Excel (tạo/cập nhật `data/game_data.json`) |
+| `npm run export:excel` | Cập nhật file Excel trong `docs/` theo `data/game_data.json` để xem cho dễ. Game không đọc Excel; muốn đổi số liệu thì sửa `data/game_data.json` rồi chạy lệnh này (`-- --check` để chỉ kiểm tra) |
 
 ## Điều khiển & Khám phá
 

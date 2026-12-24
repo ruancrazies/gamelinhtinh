@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { elementMultiplier, GAME_DATA, MONSTERS } from '../src/gameData.ts';
+import { elementMultiplier, GAME_DATA, MAX_SPAWN_TIER, MONSTERS, TIERS } from '../src/gameData.ts';
 import { BASIC_COMBO, computeDamage } from '../src/combat.ts';
 import { addExp, damageReduction, expLevelModifier, expToNext, levelUpRestore, MAX_LEVEL, monsterExpReward, monsterStatsAtLevel, scaleWeaponDamage, statsAtLevel, type PlayerProgress } from '../src/leveling.ts';
 import { parsePlayerProgress, serializePlayerProgress } from '../src/playerProgress.ts';
@@ -8,7 +8,7 @@ import { SPELL_BOOK, SPELL_POWER, spellDamage, spellDamageAtAttack } from '../sr
 let passed = 0;
 function test(name: string, fn: () => void): void { fn(); passed++; console.log(`  ok  ${name}`); }
 
-console.log(`Leveling QA (${GAME_DATA.source})`);
+console.log('Leveling QA');
 
 test('Player stat and EXP curves match workbook acceptance rows', () => {
   const expected = [
@@ -52,17 +52,44 @@ test('No player curve produces invalid or negative results from 1 to max level',
   }
 });
 
-test('Slime rewards apply level growth to tier EXP', () => {
-  const slime = MONSTERS.get('slime');
-  assert.ok(slime, 'slime species exists');
-  assert.equal(monsterStatsAtLevel('slime', 1)?.maxHp, 96);
-  assert.equal(monsterExpReward('slime', 1), 18);
-  assert.equal(monsterExpReward('slime', 3), 21);
+test('Monsters start from their tier baseline and grow with the player curves', () => {
+  for (const m of GAME_DATA.monsters) {
+    const tier = TIERS.get(m.tier)!;
+    const base = statsAtLevel(tier.levelMin);
+    for (const level of [m.levelMin, m.levelMax]) {
+      const s = monsterStatsAtLevel(m.id, level)!;
+      const player = statsAtLevel(level);
+      const near = (actual: number, wanted: number, what: string) =>
+        assert.ok(Math.abs(actual - wanted) <= 1 + wanted * 0.03, `${m.id} Lv.${level} ${what}: ${actual}, expected about ${wanted}`);
+      near(s.maxHp, (tier.hp * m.hpMult * player.atk) / base.atk, 'HP');
+      near(s.atk, (tier.damage * m.damageMult * player.maxHp) / base.maxHp, 'ATK');
+      near(s.def, (tier.def * player.atk) / base.atk, 'DEF');
+      near(monsterExpReward(m.id, level), (tier.exp * expToNext(level)) / expToNext(tier.levelMin), 'EXP');
+    }
+  }
+});
+
+test('Same-level fights: nobody is immune, and tiers get harder', () => {
+  const hitsToKill: number[] = [];
+  for (let t = 1; t <= MAX_SPAWN_TIER; t++) {
+    const tier = TIERS.get(t)!;
+    const hits: number[] = [];
+    for (const m of GAME_DATA.monsters.filter((x) => x.tier === t)) {
+      const s = monsterStatsAtLevel(m.id, m.levelMin)!;
+      const player = statsAtLevel(m.levelMin);
+      assert.ok(player.atk > s.def, `player cannot hurt ${m.id}`);
+      assert.ok(s.atk > player.def, `${m.id} cannot hurt a player`);
+      hits.push(s.maxHp / (player.atk - s.def));
+    }
+    assert.ok(hits.length > 0, `tier ${tier.tier} has no species`);
+    hitsToKill.push(hits.reduce((a, b) => a + b, 0) / hits.length);
+  }
+  for (let i = 1; i < hitsToKill.length; i++) assert.ok(hitsToKill[i] > hitsToKill[i - 1], `tier ${i + 1} is not harder than tier ${i}`);
 });
 
 test('All supported monster species and level ranges produce valid values', () => {
   for (const m of GAME_DATA.monsters) {
-    if (m.tier < 1 || m.tier > 8) {
+    if (m.tier < 1 || m.tier > MAX_SPAWN_TIER) {
       assert.equal(monsterStatsAtLevel(m.id, m.levelMin), null, `${m.id} unsupported tier`);
       continue;
     }
@@ -116,12 +143,7 @@ test('Progress save rejects corrupt or missing fields and clamps out-of-range va
 
 console.log('\nReference TTK: representative species per tier; monster level is clamped to the species range around player level.');
 console.log('Level | Tier | Monster | Monster HP | Sword hits | Fireball casts | Monster hits to down player');
-const referenceSpecies = new Map([[1, 'slime'], [2, 'ghoul'], [3, 'cockatrice'], [4, 'onryo']]);
-for (const level of [1, 10, 30, 55]) {
-  const tier = GAME_DATA.tiers.find((t) => level >= t.playerLevelMin && level <= t.playerLevelMax);
-  assert.ok(tier, `no recommended tier for player level ${level}`);
-  const speciesId = referenceSpecies.get(tier.tier);
-  assert.ok(speciesId, `no reference species for tier ${tier.tier}`);
+for (const [level, speciesId] of [[1, 'slime'], [10, 'slime'], [50, 'dire_wolf'], [180, 'ghoul'], [250, 'cockatrice'], [400, 'onryo']] as const) {
   const species = MONSTERS.get(speciesId);
   assert.ok(species, `missing reference species ${speciesId}`);
   const monsterLevel = Math.max(species.levelMin, Math.min(species.levelMax, level));
@@ -153,7 +175,7 @@ for (const level of [1, 10, 30, 55]) {
   const fireballCastsText = fireballDamage > 0 ? String(Math.ceil(monster.maxHp / fireballDamage)) : '∞';
   const takenPerHit = computeDamage({ base: monster.atk, targetDef: player.def }).amount;
   const monsterHitsText = takenPerHit > 0 ? String(Math.ceil(player.maxHp / takenPerHit)) : '∞';
-  console.log(`${level} | ${tier.tier} | ${species.nameVi} Lv.${monsterLevel} | ${monster.maxHp} | ${swordHitsText} | ${fireballCastsText} | ${monsterHitsText}`);
+  console.log(`${level} | ${species.tier} | ${species.nameVi} Lv.${monsterLevel} | ${monster.maxHp} | ${swordHitsText} | ${fireballCastsText} | ${monsterHitsText}`);
 }
 
 console.log(`\n${passed} tests passed.`);

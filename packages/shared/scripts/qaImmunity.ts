@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { BASIC_COMBO, computeDamage } from '../src/combat.ts';
 import { elementMultiplier, GAME_DATA, TIERS, type MonsterDef } from '../src/gameData.ts';
-import { monsterStatsAtLevel, statsAtLevel, TEMP_MONSTER_ATK_MULT, useTempMonsterTuning } from '../src/leveling.ts';
+import { monsterStatsAtLevel, statsAtLevel } from '../src/leveling.ts';
 
 interface PointEval {
   species: MonsterDef;
@@ -181,19 +181,14 @@ const skippedNote = skipped.length
   ? skipped.map((m) => `\`${m.id}\` (${m.nameVi}, Bậc ${m.tier})`).join(', ')
   : 'không có';
 
-const tempTuningNote = useTempMonsterTuning
-  ? `Bật (\`TEMP_MONSTER_ATK_MULT\` tạm theo bậc 1–8: ${Object.entries(TEMP_MONSTER_ATK_MULT).map(([t, m]) => `B${t} ×${m}`).join(', ')})`
-  : 'Tắt (dữ liệu gốc chưa nhân tạm)';
-
 const markdown = [
-  '# Báo cáo miễn nhiễm sát thương (Flat DEF vs dữ liệu hiện tại)',
+  '# Báo cáo miễn nhiễm sát thương (Flat DEF)',
   '',
   `- **Ngày chạy:** ${runDate}`,
-  `- **Nguồn dữ liệu:** \`data/game_data.json\` (${GAME_DATA.source})`,
+  `- **Nguồn dữ liệu:** \`data/game_data.json\``,
   `- **Công thức:** GDD Ch.4 (\`DAMAGE_MODEL = 'flatDef'\`, \`applyDefToMonsters = true\`, không có sàn sát thương).`,
-  `- **Hệ số tăng sức mạnh quái tạm:** ${tempTuningNote}.`,
   `- **Giả định người chơi:** ATK & DEF nền theo \`statsAtLevel(level)\` ở đúng cấp của quái, **không có cây thuộc tính hay trang bị** (\`critChance = 0\`, \`armorPenetration = 0\`). Đánh thường dùng 3 đòn \`BASIC_COMBO\` (×1.0 / ×1.1 / ×1.9), gồm hệ số khắc/kháng vật lý và \`reduction\` loài.`,
-  `- **Phạm vi:** ${evaluatedCount}/${totalMonsters} loài quái (Bậc 1–8) đánh giá tại cả \`levelMin\` và \`levelMax\`. Loài bỏ qua (ngoài bậc 1–8, chưa sinh trong game): ${skippedNote}.`,
+  `- **Phạm vi:** ${evaluatedCount}/${totalMonsters} loài quái (Bậc 1–9) đánh giá tại cả \`levelMin\` và \`levelMax\`. Loài bỏ qua (ngoài bậc 1–9, chưa sinh trong game): ${skippedNote}.`,
   '',
   '## Tóm tắt nhanh',
   '',
@@ -221,7 +216,7 @@ const markdown = [
       ].join('\n')
     : 'Không có loài nào có đòn 0 sát thương ở cả hai chiều.',
   '',
-  '> Lưu ý: Báo cáo này chỉ dùng để đo độ lệch giữa công thức trừ DEF theo số mới và bảng số liệu cũ trước khi cân bằng lại; script luôn thoát mã 0.',
+  '> Lưu ý: Báo cáo này chỉ dùng để đo độ lệch giữa công thức trừ DEF theo số và chỉ số quái; script luôn thoát mã 0.',
   '',
 ].join('\n');
 

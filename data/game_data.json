@@ -1,126 +1,124 @@
 {
- "source": "du_lieu_game_gamelinhtinh_hoan_thien.xlsx",
- "importedAt": "2026-12-15T18:35:30.919Z",
  "tiers": [
   {
    "tier": 1,
    "title": "Sơ cấp",
-   "hp": 120,
-   "damage": 10,
+   "hp": 96,
+   "damage": 35,
    "def": 5,
-   "exp": 18,
+   "exp": 10,
    "levelMin": 1,
-   "levelMax": 5,
+   "levelMax": 175,
    "playerLevelMin": 1,
-   "playerLevelMax": 5
+   "playerLevelMax": 175
   },
   {
    "tier": 2,
    "title": "Trung cấp",
-   "hp": 450,
-   "damage": 24,
-   "def": 14,
-   "exp": 85,
-   "levelMin": 6,
-   "levelMax": 15,
-   "playerLevelMin": 6,
-   "playerLevelMax": 15
+   "hp": 8810,
+   "damage": 5090,
+   "def": 311,
+   "exp": 32500,
+   "levelMin": 150,
+   "levelMax": 250,
+   "playerLevelMin": 150,
+   "playerLevelMax": 250
   },
   {
    "tier": 3,
    "title": "Cao cấp",
-   "hp": 1800,
-   "damage": 55,
-   "def": 32,
-   "exp": 380,
-   "levelMin": 16,
-   "levelMax": 30,
-   "playerLevelMin": 16,
-   "playerLevelMax": 30
+   "hp": 26900,
+   "damage": 13000,
+   "def": 708,
+   "exp": 56300,
+   "levelMin": 230,
+   "levelMax": 360,
+   "playerLevelMin": 230,
+   "playerLevelMax": 360
   },
   {
    "tier": 4,
    "title": "Thượng cấp",
-   "hp": 7500,
-   "damage": 125,
-   "def": 70,
-   "exp": 1600,
-   "levelMin": 31,
-   "levelMax": 55,
-   "playerLevelMin": 31,
-   "playerLevelMax": 55
+   "hp": 74500,
+   "damage": 35000,
+   "def": 1640,
+   "exp": 113000,
+   "levelMin": 350,
+   "levelMax": 490,
+   "playerLevelMin": 350,
+   "playerLevelMax": 490
   },
   {
    "tier": 5,
    "title": "Tinh thông",
-   "hp": 32000,
-   "damage": 280,
-   "def": 145,
-   "exp": 6500,
-   "levelMin": 56,
-   "levelMax": 85,
-   "playerLevelMin": 56,
-   "playerLevelMax": 85
+   "hp": 179000,
+   "damage": 74500,
+   "def": 3170,
+   "exp": 190000,
+   "levelMin": 480,
+   "levelMax": 600,
+   "playerLevelMin": 480,
+   "playerLevelMax": 600
   },
   {
    "tier": 6,
    "title": "Đại sư",
-   "hp": 140000,
-   "damage": 620,
-   "def": 290,
-   "exp": 25000,
-   "levelMin": 86,
-   "levelMax": 125,
-   "playerLevelMin": 86,
-   "playerLevelMax": 125
+   "hp": 329000,
+   "damage": 125000,
+   "def": 4690,
+   "exp": 294000,
+   "levelMin": 570,
+   "levelMax": 700,
+   "playerLevelMin": 570,
+   "playerLevelMax": 700
   },
   {
    "tier": 7,
    "title": "Sử thi",
-   "hp": 650000,
-   "damage": 1400,
-   "def": 580,
-   "exp": 95000,
-   "levelMin": 126,
-   "levelMax": 185,
-   "playerLevelMin": 126,
-   "playerLevelMax": 185
+   "hp": 670000,
+   "damage": 203000,
+   "def": 7010,
+   "exp": 472000,
+   "levelMin": 680,
+   "levelMax": 810,
+   "playerLevelMin": 680,
+   "playerLevelMax": 810
   },
   {
    "tier": 8,
    "title": "Huyền thoại",
-   "hp": 3200000,
-   "damage": 3200,
-   "def": 1150,
-   "exp": 350000,
-   "levelMin": 186,
-   "levelMax": 260,
-   "playerLevelMin": 186,
-   "playerLevelMax": 260
+   "hp": 3950000,
+   "damage": 414000,
+   "def": 10200,
+   "exp": 1030000,
+   "levelMin": 800,
+   "levelMax": 950,
+   "playerLevelMin": 800,
+   "playerLevelMax": 950
   },
   {
    "tier": 9,
    "title": "Thần thoại",
-   "hp": 18000000,
-   "damage": 7500,
-   "def": 2200,
-   "exp": 1500000,
-   "levelMin": 261,
-   "levelMax": 380,
-   "playerLevelMin": 261,
-   "playerLevelMax": 380
+   "hp": 16000000,
+   "damage": 767000,
+   "def": 15000,
+   "exp": 2050000,
+   "levelMin": 950,
+   "levelMax": 1000,
+   "playerLevelMin": 950,
+   "playerLevelMax": 1000
   },
   {
    "tier": 10,
    "title": "Siêu việt",
-   "hp": 100000000,
-   "damage": 18000,
-   "def": 4200,
-   "exp": 6000000,
-   "levelMin": 381,
-   "levelMax": 500,
-   "playerLevelMin": 381,
-   "playerLevelMax": 500
+   "hp": 55300000,
+   "damage": 1020000,
+   "def": 18400,
+   "exp": 8930000,
+   "levelMin": 1001,
+   "levelMax": 1200,
+   "playerLevelMin": 950,
+   "playerLevelMax": 1000
   }
  ],
  "leveling": {
@@ -148,12 +146,6 @@
   "exp": {
    "base": 100,
    "exponent": 1.65
-  },
-  "monsterGrowth": {
-   "hp": 0.06,
-   "atk": 0.05,
-   "def": 0.04,
-   "exp": 0.08
   },
   "damageReduction": {
    "flat": 466,
@@ -307,14 +299,22 @@
    "nameVi": "Chất nhờn",
    "tier": 1,
    "levelMin": 1,
-   "levelMax": 3,
+   "levelMax": 15,
    "category": "Nguyên tố quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
    "regions": [
     "16",
     "19",
-    "12"
+    "12",
+    "1",
+    "3",
+    "4",
+    "6",
+    "6b",
+    "8",
+    "13",
+    "14"
    ],
    "behavior": "Thụ động",
    "activeTime": "Cả hai",
@@ -343,14 +343,16 @@
    "name": "Imp",
    "nameVi": "Tiểu quỷ",
    "tier": 1,
-   "levelMin": 2,
-   "levelMax": 4,
+   "levelMin": 15,
+   "levelMax": 40,
    "category": "Ma quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Hỏa",
    "regions": [
     "19",
-    "11"
+    "11",
+    "10",
+    "14"
    ],
    "behavior": "Bỏ chạy",
    "activeTime": "Chỉ đêm",
@@ -379,14 +381,24 @@
    "name": "Kobold",
    "nameVi": "Kobold",
    "tier": 1,
-   "levelMin": 2,
-   "levelMax": 4,
+   "levelMin": 15,
+   "levelMax": 45,
    "category": "Á nhân hoang dã",
    "magicType": "",
    "element": "",
    "regions": [
     "16",
-    "12"
+    "12",
+    "1",
+    "3",
+    "4",
+    "5",
+    "6",
+    "8",
+    "10",
+    "13",
+    "14",
+    "17"
    ],
    "behavior": "Bầy đàn",
    "activeTime": "Cả hai",
@@ -413,15 +425,20 @@
    "name": "Skeleton",
    "nameVi": "Bộ xương",
    "tier": 1,
-   "levelMin": 2,
-   "levelMax": 4,
+   "levelMin": 35,
+   "levelMax": 70,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
    "regions": [
     "16",
     "12",
-    "19"
+    "19",
+    "3",
+    "4",
+    "10",
+    "13",
+    "17"
    ],
    "behavior": "Hung hăng",
    "activeTime": "Chỉ đêm",
@@ -452,14 +469,22 @@
    "nameVi": "Chuột khổng lồ",
    "tier": 1,
    "levelMin": 1,
-   "levelMax": 3,
+   "levelMax": 15,
    "category": "Thú quái",
    "magicType": "",
    "element": "",
    "regions": [
     "7",
     "15",
-    "16"
+    "16",
+    "3",
+    "4",
+    "5",
+    "6",
+    "9",
+    "10",
+    "14",
+    "17"
    ],
    "behavior": "Bầy đàn",
    "activeTime": "Cả hai",
@@ -486,15 +511,16 @@
    "name": "Zombie",
    "nameVi": "Thây ma",
    "tier": 1,
-   "levelMin": 3,
-   "levelMax": 5,
+   "levelMin": 65,
+   "levelMax": 105,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
    "regions": [
     "19",
     "11",
-    "16"
+    "16",
+    "15"
    ],
    "behavior": "Hung hăng",
    "activeTime": "Chỉ đêm",
@@ -524,15 +550,20 @@
    "name": "Bọ khổng lồ",
    "nameVi": "Bọ khổng lồ",
    "tier": 1,
-   "levelMin": 2,
-   "levelMax": 4,
+   "levelMin": 45,
+   "levelMax": 90,
    "category": "Trùng quái",
    "magicType": "",
    "element": "",
    "regions": [
     "7",
     "19",
-    "12"
+    "12",
+    "3",
+    "6",
+    "8",
+    "10",
+    "15"
    ],
    "behavior": "Thụ động",
    "activeTime": "Chỉ ngày",
@@ -560,14 +591,20 @@
    "name": "Minor Spirit",
    "nameVi": "Tiểu linh",
    "tier": 1,
-   "levelMin": 1,
-   "levelMax": 3,
+   "levelMin": 10,
+   "levelMax": 30,
    "category": "Nguyên tố quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Phong",
    "regions": [
     "7",
-    "15"
+    "15",
+    "2",
+    "5",
+    "6",
+    "6b",
+    "9",
+    "17"
    ],
    "behavior": "Thụ động",
    "activeTime": "Chỉ đêm",
@@ -596,13 +633,19 @@
    "nameVi": "Mandragora",
    "tier": 1,
    "levelMin": 1,
-   "levelMax": 3,
+   "levelMax": 18,
    "category": "Thực quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
    "regions": [
     "7",
-    "11"
+    "11",
+    "1",
+    "2",
+    "5",
+    "6b",
+    "8",
+    "13"
    ],
    "behavior": "Phục kích",
    "activeTime": "Cả hai",
@@ -631,14 +674,15 @@
    "name": "Mimic",
    "nameVi": "Rương bẫy",
    "tier": 1,
-   "levelMin": 3,
-   "levelMax": 5,
+   "levelMin": 115,
+   "levelMax": 160,
    "category": "Ma quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Biến Hình",
    "regions": [
     "16",
-    "12"
+    "12",
+    "15"
    ],
    "behavior": "Phục kích",
    "activeTime": "Cả hai",
@@ -665,15 +709,23 @@
    "name": "Dire Wolf",
    "nameVi": "Sói quỷ",
    "tier": 1,
-   "levelMin": 2,
-   "levelMax": 4,
+   "levelMin": 30,
+   "levelMax": 65,
    "category": "Thú quái",
    "magicType": "",
    "element": "",
    "regions": [
     "7",
     "11",
-    "19"
+    "19",
+    "1",
+    "2",
+    "4",
+    "5",
+    "9",
+    "13",
+    "14",
+    "17"
    ],
    "behavior": "Bầy đàn",
    "activeTime": "Cả hai",
@@ -701,8 +753,8 @@
    "name": "Giant Bear",
    "nameVi": "Gấu đá",
    "tier": 1,
-   "levelMin": 3,
-   "levelMax": 5,
+   "levelMin": 130,
+   "levelMax": 175,
    "category": "Thú quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -737,14 +789,15 @@
    "name": "Dire Wolf",
    "nameVi": "Sói quỷ (bầy đêm)",
    "tier": 1,
-   "levelMin": 2,
-   "levelMax": 4,
+   "levelMin": 95,
+   "levelMax": 150,
    "category": "Thú quái",
    "magicType": "",
    "element": "",
    "regions": [
     "11",
-    "19"
+    "19",
+    "15"
    ],
    "behavior": "Bầy đàn",
    "activeTime": "Chỉ đêm",
@@ -772,14 +825,15 @@
    "name": "Lợn rừng khổng lồ",
    "nameVi": "Lợn rừng khổng lồ",
    "tier": 1,
-   "levelMin": 3,
-   "levelMax": 5,
+   "levelMin": 90,
+   "levelMax": 150,
    "category": "Thú quái",
    "magicType": "",
    "element": "",
    "regions": [
     "7",
-    "11"
+    "11",
+    "15"
    ],
    "behavior": "Hung hăng",
    "activeTime": "Chỉ ngày",
@@ -805,14 +859,17 @@
    "name": "Satyr",
    "nameVi": "Thần dê",
    "tier": 1,
-   "levelMin": 2,
-   "levelMax": 4,
+   "levelMin": 25,
+   "levelMax": 55,
    "category": "Á nhân hoang dã",
    "magicType": "Ma pháp nguyên tố",
    "element": "Phong",
    "regions": [
     "7",
-    "15"
+    "15",
+    "2",
+    "6b",
+    "9"
    ],
    "behavior": "Bỏ chạy",
    "activeTime": "Cả hai",
@@ -839,8 +896,8 @@
    "name": "Gargoyle",
    "nameVi": "Gargoyle non",
    "tier": 1,
-   "levelMin": 2,
-   "levelMax": 4,
+   "levelMin": 100,
+   "levelMax": 145,
    "category": "Nguyên tố quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -876,15 +933,16 @@
    "name": "Nhện khổng lồ",
    "nameVi": "Nhện khổng lồ",
    "tier": 1,
-   "levelMin": 2,
-   "levelMax": 4,
+   "levelMin": 55,
+   "levelMax": 95,
    "category": "Trùng quái",
    "magicType": "",
    "element": "",
    "regions": [
     "16",
     "12",
-    "19"
+    "19",
+    "15"
    ],
    "behavior": "Phục kích",
    "activeTime": "Chỉ đêm",
@@ -913,14 +971,19 @@
    "name": "Killer Bee",
    "nameVi": "Ong sát thủ",
    "tier": 1,
-   "levelMin": 1,
-   "levelMax": 3,
+   "levelMin": 8,
+   "levelMax": 28,
    "category": "Trùng quái",
    "magicType": "",
    "element": "",
    "regions": [
     "7",
-    "19"
+    "19",
+    "1",
+    "2",
+    "6b",
+    "8",
+    "9"
    ],
    "behavior": "Bầy đàn",
    "activeTime": "Chỉ ngày",
@@ -944,12 +1007,80 @@
    "description": "Ong cỡ bàn tay, cả tổ cùng đuổi kẻ xâm phạm."
   },
   {
+   "id": "rock_crab",
+   "name": "Rock Crab",
+   "nameVi": "Cua đá",
+   "tier": 1,
+   "levelMin": 1,
+   "levelMax": 20,
+   "category": "Trùng quái",
+   "magicType": "",
+   "element": "",
+   "regions": [
+    "6",
+    "6b"
+   ],
+   "behavior": "Thụ động",
+   "activeTime": "Cả hai",
+   "height": 0.6,
+   "hpMult": 0.8,
+   "damageMult": 0.7,
+   "reduction": 0.1,
+   "speed": 3,
+   "detectRange": 8,
+   "resist": [],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "vuot"
+   ],
+   "dropTable": "drop_rock_crab",
+   "respawnSeconds": 60,
+   "description": "Cua to bằng con chó, lang thang trên bãi cát, chỉ kẹp khi bị chọc."
+  },
+  {
+   "id": "sea_eel",
+   "name": "Sea Eel",
+   "nameVi": "Cá chình biển",
+   "tier": 1,
+   "levelMin": 10,
+   "levelMax": 45,
+   "category": "Thủy quái",
+   "magicType": "Ma pháp nguyên tố",
+   "element": "Thủy",
+   "regions": [
+    "6",
+    "6b"
+   ],
+   "behavior": "Hung hăng",
+   "activeTime": "Cả hai",
+   "height": 1,
+   "hpMult": 0.7,
+   "damageMult": 0.9,
+   "reduction": 0,
+   "speed": 5,
+   "detectRange": 12,
+   "resist": [
+    "Thủy"
+   ],
+   "weak": [
+    "Lôi"
+   ],
+   "skills": [
+    "can_xe"
+   ],
+   "dropTable": "drop_sea_eel",
+   "respawnSeconds": 60,
+   "description": "Cá chình dài hơn sải tay, bơi sát bờ rình cắn người lội nước."
+  },
+  {
    "id": "ghoul",
    "name": "Ghoul",
    "nameVi": "Quỷ ăn xác",
    "tier": 2,
-   "levelMin": 8,
-   "levelMax": 13,
+   "levelMin": 160,
+   "levelMax": 200,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -986,8 +1117,8 @@
    "name": "Lesser Wraith",
    "nameVi": "Oan hồn nhỏ",
    "tier": 2,
-   "levelMin": 6,
-   "levelMax": 11,
+   "levelMin": 150,
+   "levelMax": 190,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -1023,8 +1154,8 @@
    "name": "Harpy",
    "nameVi": "Harpy hoang dã",
    "tier": 2,
-   "levelMin": 6,
-   "levelMax": 11,
+   "levelMin": 155,
+   "levelMax": 195,
    "category": "Á nhân hoang dã",
    "magicType": "Ma pháp nguyên tố",
    "element": "Phong",
@@ -1060,8 +1191,8 @@
    "name": "Ogre lưu vong",
    "nameVi": "Ogre lưu vong",
    "tier": 2,
-   "levelMin": 8,
-   "levelMax": 13,
+   "levelMin": 200,
+   "levelMax": 240,
    "category": "Á nhân hoang dã",
    "magicType": "",
    "element": "",
@@ -1094,8 +1225,8 @@
    "name": "Kappa",
    "nameVi": "Hà đồng",
    "tier": 2,
-   "levelMin": 6,
-   "levelMax": 11,
+   "levelMin": 155,
+   "levelMax": 195,
    "category": "Yêu quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -1130,8 +1261,8 @@
    "name": "Lesser Merfolk",
    "nameVi": "Người cá hoang",
    "tier": 2,
-   "levelMin": 6,
-   "levelMax": 11,
+   "levelMin": 155,
+   "levelMax": 195,
    "category": "Á nhân hoang dã",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -1166,8 +1297,8 @@
    "name": "Lesser Kitsune",
    "nameVi": "Hồ ly non",
    "tier": 2,
-   "levelMin": 6,
-   "levelMax": 11,
+   "levelMin": 150,
+   "levelMax": 190,
    "category": "Yêu quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Biến Hình",
@@ -1202,8 +1333,8 @@
    "name": "Lesser Tanuki",
    "nameVi": "Lửng chó tinh",
    "tier": 2,
-   "levelMin": 6,
-   "levelMax": 11,
+   "levelMin": 150,
+   "levelMax": 185,
    "category": "Yêu quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Biến Hình",
@@ -1236,8 +1367,8 @@
    "name": "Cyclops",
    "nameVi": "Cự nhân một mắt",
    "tier": 2,
-   "levelMin": 10,
-   "levelMax": 15,
+   "levelMin": 210,
+   "levelMax": 250,
    "category": "Cự thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -1272,8 +1403,8 @@
    "name": "Orc Chieftain",
    "nameVi": "Thủ lĩnh Orc phản loạn",
    "tier": 2,
-   "levelMin": 10,
-   "levelMax": 15,
+   "levelMin": 210,
+   "levelMax": 250,
    "category": "Á nhân hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Cường Hóa",
@@ -1307,8 +1438,8 @@
    "name": "Yamauba",
    "nameVi": "Sơn bà",
    "tier": 2,
-   "levelMin": 8,
-   "levelMax": 13,
+   "levelMin": 170,
+   "levelMax": 210,
    "category": "Yêu quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Biến Hình",
@@ -1341,8 +1472,8 @@
    "name": "Dire Beast",
    "nameVi": "Ác thú",
    "tier": 2,
-   "levelMin": 8,
-   "levelMax": 13,
+   "levelMin": 205,
+   "levelMax": 245,
    "category": "Thú quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Cường Hóa",
@@ -1377,8 +1508,8 @@
    "name": "Kỵ sĩ không đầu",
    "nameVi": "Kỵ sĩ không đầu",
    "tier": 2,
-   "levelMin": 8,
-   "levelMax": 13,
+   "levelMin": 195,
+   "levelMax": 235,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -1415,8 +1546,8 @@
    "name": "Greater Imp",
    "nameVi": "Đại tiểu quỷ",
    "tier": 2,
-   "levelMin": 8,
-   "levelMax": 13,
+   "levelMin": 160,
+   "levelMax": 200,
    "category": "Ma quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Hỏa",
@@ -1452,8 +1583,8 @@
    "name": "Lesser Devil",
    "nameVi": "Tiểu ác ma hoang",
    "tier": 2,
-   "levelMin": 8,
-   "levelMax": 13,
+   "levelMin": 190,
+   "levelMax": 230,
    "category": "Ma quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -1490,8 +1621,8 @@
    "name": "Centaur chiến binh",
    "nameVi": "Centaur chiến binh lưu vong",
    "tier": 2,
-   "levelMin": 8,
-   "levelMax": 13,
+   "levelMin": 180,
+   "levelMax": 220,
    "category": "Á nhân hoang dã",
    "magicType": "",
    "element": "",
@@ -1524,8 +1655,8 @@
    "name": "Gargoyle",
    "nameVi": "Gargoyle trưởng thành",
    "tier": 3,
-   "levelMin": 19,
-   "levelMax": 27,
+   "levelMin": 315,
+   "levelMax": 360,
    "category": "Nguyên tố quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -1563,8 +1694,8 @@
    "name": "Chimera",
    "nameVi": "Chimera",
    "tier": 3,
-   "levelMin": 19,
-   "levelMax": 27,
+   "levelMin": 285,
+   "levelMax": 330,
    "category": "Thú quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Hỏa",
@@ -1601,8 +1732,8 @@
    "name": "Manticore",
    "nameVi": "Manticore",
    "tier": 3,
-   "levelMin": 19,
-   "levelMax": 27,
+   "levelMin": 260,
+   "levelMax": 305,
    "category": "Thú quái",
    "magicType": "",
    "element": "",
@@ -1639,8 +1770,8 @@
    "name": "Griffin",
    "nameVi": "Sư thứu",
    "tier": 3,
-   "levelMin": 19,
-   "levelMax": 27,
+   "levelMin": 250,
+   "levelMax": 295,
    "category": "Thú quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Phong",
@@ -1676,8 +1807,8 @@
    "name": "Basilisk",
    "nameVi": "Xà vương",
    "tier": 3,
-   "levelMin": 19,
-   "levelMax": 27,
+   "levelMin": 270,
+   "levelMax": 315,
    "category": "Thú quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Biến Hình",
@@ -1712,8 +1843,8 @@
    "name": "Cockatrice",
    "nameVi": "Gà quỷ",
    "tier": 3,
-   "levelMin": 16,
-   "levelMax": 24,
+   "levelMin": 230,
+   "levelMax": 275,
    "category": "Thú quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Biến Hình",
@@ -1749,8 +1880,8 @@
    "name": "Cerberus",
    "nameVi": "Chó ba đầu",
    "tier": 3,
-   "levelMin": 19,
-   "levelMax": 27,
+   "levelMin": 305,
+   "levelMax": 350,
    "category": "Thú quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Hỏa",
@@ -1786,8 +1917,8 @@
    "name": "Hellhound",
    "nameVi": "Chó địa ngục",
    "tier": 3,
-   "levelMin": 19,
-   "levelMax": 27,
+   "levelMin": 240,
+   "levelMax": 285,
    "category": "Thú quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Hỏa",
@@ -1824,8 +1955,8 @@
    "name": "Giant Squid",
    "nameVi": "Mực khổng lồ",
    "tier": 3,
-   "levelMin": 19,
-   "levelMax": 27,
+   "levelMin": 295,
+   "levelMax": 340,
    "category": "Thủy quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -1860,8 +1991,8 @@
    "name": "Lesser Kraken",
    "nameVi": "Kraken non",
    "tier": 4,
-   "levelMin": 36,
-   "levelMax": 50,
+   "levelMin": 365,
+   "levelMax": 410,
    "category": "Thủy quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -1897,8 +2028,8 @@
    "name": "Lesser Lich",
    "nameVi": "Tiểu vu yêu",
    "tier": 4,
-   "levelMin": 36,
-   "levelMax": 50,
+   "levelMin": 350,
+   "levelMax": 395,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -1937,8 +2068,8 @@
    "name": "Tengu cấp cao",
    "nameVi": "Thiên cẩu cấp cao",
    "tier": 4,
-   "levelMin": 36,
-   "levelMax": 50,
+   "levelMin": 375,
+   "levelMax": 420,
    "category": "Yêu quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Phong",
@@ -1975,8 +2106,8 @@
    "name": "Onryō",
    "nameVi": "Oán linh",
    "tier": 4,
-   "levelMin": 36,
-   "levelMax": 50,
+   "levelMin": 360,
+   "levelMax": 405,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -2013,8 +2144,8 @@
    "name": "Kraken",
    "nameVi": "Kraken",
    "tier": 4,
-   "levelMin": 42,
-   "levelMax": 55,
+   "levelMin": 410,
+   "levelMax": 455,
    "category": "Thủy quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -2050,8 +2181,8 @@
    "name": "Great Sea Serpent",
    "nameVi": "Đại hải xà",
    "tier": 4,
-   "levelMin": 36,
-   "levelMax": 50,
+   "levelMin": 395,
+   "levelMax": 440,
    "category": "Thủy quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -2088,8 +2219,8 @@
    "name": "Giant King",
    "nameVi": "Vua khổng lồ sa đọa",
    "tier": 4,
-   "levelMin": 42,
-   "levelMax": 55,
+   "levelMin": 435,
+   "levelMax": 480,
    "category": "Cự thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Lôi",
@@ -2125,8 +2256,8 @@
    "name": "Mountain Giant",
    "nameVi": "Khổng lồ núi",
    "tier": 4,
-   "levelMin": 42,
-   "levelMax": 55,
+   "levelMin": 430,
+   "levelMax": 475,
    "category": "Cự thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -2163,8 +2294,8 @@
    "name": "Lich",
    "nameVi": "Vu yêu",
    "tier": 4,
-   "levelMin": 36,
-   "levelMax": 50,
+   "levelMin": 385,
+   "levelMax": 430,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -2202,8 +2333,8 @@
    "name": "Death Knight Lord",
    "nameVi": "Lãnh chúa hắc kỵ sĩ",
    "tier": 4,
-   "levelMin": 42,
-   "levelMax": 55,
+   "levelMin": 445,
+   "levelMax": 490,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -2240,8 +2371,8 @@
    "name": "Archdemon",
    "nameVi": "Đại ác ma hoang",
    "tier": 4,
-   "levelMin": 42,
-   "levelMax": 55,
+   "levelMin": 420,
+   "levelMax": 465,
    "category": "Ma quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Hỏa",
@@ -2279,8 +2410,8 @@
    "name": "Đại Tengu",
    "nameVi": "Đại Thiên cẩu",
    "tier": 4,
-   "levelMin": 42,
-   "levelMax": 55,
+   "levelMin": 400,
+   "levelMax": 445,
    "category": "Yêu quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Phong",
@@ -2317,8 +2448,8 @@
    "name": "Ancient Treant",
    "nameVi": "Thụ nhân cổ",
    "tier": 5,
-   "levelMin": 69,
-   "levelMax": 85,
+   "levelMin": 505,
+   "levelMax": 550,
    "category": "Thực quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -2356,8 +2487,8 @@
    "name": "Worldroot Beast",
    "nameVi": "Thú rễ Thế Giới Thụ",
    "tier": 5,
-   "levelMin": 69,
-   "levelMax": 85,
+   "levelMin": 530,
+   "levelMax": 575,
    "category": "Thực quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -2392,8 +2523,8 @@
    "name": "Hydra trưởng thành",
    "nameVi": "Hydra trưởng thành",
    "tier": 5,
-   "levelMin": 69,
-   "levelMax": 85,
+   "levelMin": 515,
+   "levelMax": 560,
    "category": "Long thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -2430,8 +2561,8 @@
    "name": "Roc khổng lồ",
    "nameVi": "Đại bàng Roc",
    "tier": 5,
-   "levelMin": 69,
-   "levelMax": 85,
+   "levelMin": 500,
+   "levelMax": 545,
    "category": "Thú quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Phong",
@@ -2468,8 +2599,8 @@
    "name": "Archdevil",
    "nameVi": "Ác ma công tước lưu vong",
    "tier": 5,
-   "levelMin": 69,
-   "levelMax": 85,
+   "levelMin": 540,
+   "levelMax": 585,
    "category": "Ma quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -2507,8 +2638,8 @@
    "name": "True Vampire",
    "nameVi": "Ma cà rồng chân tổ",
    "tier": 5,
-   "levelMin": 69,
-   "levelMax": 85,
+   "levelMin": 520,
+   "levelMax": 565,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -2546,8 +2677,8 @@
    "name": "Ancient Lich",
    "nameVi": "Vu yêu cổ đại",
    "tier": 5,
-   "levelMin": 69,
-   "levelMax": 85,
+   "levelMin": 550,
+   "levelMax": 595,
    "category": "Bất tử hoang dã",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -2584,8 +2715,8 @@
    "name": "Cửu Vĩ Hồ",
    "nameVi": "Cửu Vĩ Hồ",
    "tier": 5,
-   "levelMin": 69,
-   "levelMax": 85,
+   "levelMin": 495,
+   "levelMax": 540,
    "category": "Yêu quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Biến Hình",
@@ -2623,8 +2754,8 @@
    "name": "Behemoth",
    "nameVi": "Behemoth",
    "tier": 5,
-   "levelMin": 69,
-   "levelMax": 85,
+   "levelMin": 555,
+   "levelMax": 600,
    "category": "Cự thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -2661,8 +2792,8 @@
    "name": "Phượng hoàng cổ",
    "nameVi": "Phượng hoàng cổ",
    "tier": 5,
-   "levelMin": 69,
-   "levelMax": 85,
+   "levelMin": 485,
+   "levelMax": 530,
    "category": "Thú quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Hỏa",
@@ -2698,8 +2829,8 @@
    "name": "High Elemental",
    "nameVi": "Đại nguyên tố",
    "tier": 5,
-   "levelMin": 69,
-   "levelMax": 85,
+   "levelMin": 535,
+   "levelMax": 580,
    "category": "Nguyên tố quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Lôi",
@@ -2736,8 +2867,8 @@
    "name": "Ancient Spirit",
    "nameVi": "Cổ linh",
    "tier": 5,
-   "levelMin": 62,
-   "levelMax": 79,
+   "levelMin": 480,
+   "levelMax": 525,
    "category": "Nguyên tố quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Trị liệu",
@@ -2773,8 +2904,8 @@
    "name": "Titan",
    "nameVi": "Titan",
    "tier": 6,
-   "levelMin": 104,
-   "levelMax": 125,
+   "levelMin": 615,
+   "levelMax": 665,
    "category": "Cự thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Lôi",
@@ -2811,8 +2942,8 @@
    "name": "Colossus",
    "nameVi": "Cự tượng",
    "tier": 6,
-   "levelMin": 104,
-   "levelMax": 125,
+   "levelMin": 625,
+   "levelMax": 675,
    "category": "Nguyên tố quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -2849,8 +2980,8 @@
    "name": "World Behemoth",
    "nameVi": "Behemoth thế giới",
    "tier": 6,
-   "levelMin": 104,
-   "levelMax": 125,
+   "levelMin": 650,
+   "levelMax": 700,
    "category": "Cự thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -2886,8 +3017,8 @@
    "name": "Calamity Phoenix",
    "nameVi": "Phượng hoàng tai ương",
    "tier": 6,
-   "levelMin": 104,
-   "levelMax": 125,
+   "levelMin": 570,
+   "levelMax": 620,
    "category": "Thú quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Hỏa",
@@ -2923,8 +3054,8 @@
    "name": "Great Leviathan",
    "nameVi": "Đại Leviathan",
    "tier": 6,
-   "levelMin": 104,
-   "levelMax": 125,
+   "levelMin": 595,
+   "levelMax": 645,
    "category": "Thủy quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -2960,8 +3091,8 @@
    "name": "Ten-Tails",
    "nameVi": "Thập Vĩ",
    "tier": 6,
-   "levelMin": 104,
-   "levelMax": 125,
+   "levelMin": 640,
+   "levelMax": 690,
    "category": "Cự thú",
    "magicType": "Ma pháp dị nguyên",
    "element": "Không gian",
@@ -2997,8 +3128,8 @@
    "name": "Jörmungandr",
    "nameVi": "Xà thế giới",
    "tier": 6,
-   "levelMin": 104,
-   "levelMax": 125,
+   "levelMin": 605,
+   "levelMax": 655,
    "category": "Long thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -3035,8 +3166,8 @@
    "name": "Leviathan",
    "nameVi": "Leviathan",
    "tier": 6,
-   "levelMin": 104,
-   "levelMax": 125,
+   "levelMin": 580,
+   "levelMax": 630,
    "category": "Thủy quái",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -3073,8 +3204,8 @@
    "name": "Níðhöggr",
    "nameVi": "Nidhoggr",
    "tier": 7,
-   "levelMin": 153,
-   "levelMax": 185,
+   "levelMin": 680,
+   "levelMax": 730,
    "category": "Long thú",
    "magicType": "Ma pháp dị nguyên",
    "element": "Tử Linh",
@@ -3112,8 +3243,8 @@
    "name": "Apophis",
    "nameVi": "Apophis",
    "tier": 7,
-   "levelMin": 153,
-   "levelMax": 185,
+   "levelMin": 695,
+   "levelMax": 745,
    "category": "Long thú",
    "magicType": "Ma pháp dị nguyên",
    "element": "Không gian",
@@ -3149,8 +3280,8 @@
    "name": "Typhon",
    "nameVi": "Typhon",
    "tier": 7,
-   "levelMin": 153,
-   "levelMax": 185,
+   "levelMin": 730,
+   "levelMax": 780,
    "category": "Cự thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Phong",
@@ -3186,8 +3317,8 @@
    "name": "Fenrir",
    "nameVi": "Fenrir",
    "tier": 7,
-   "levelMin": 153,
-   "levelMax": 185,
+   "levelMin": 710,
+   "levelMax": 760,
    "category": "Thú quái",
    "magicType": "Ma pháp dị nguyên",
    "element": "Cường Hóa",
@@ -3225,8 +3356,8 @@
    "name": "Jörmungandr",
    "nameVi": "Jörmungandr",
    "tier": 7,
-   "levelMin": 153,
-   "levelMax": 185,
+   "levelMin": 745,
+   "levelMax": 795,
    "category": "Long thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -3263,8 +3394,8 @@
    "name": "Surtr",
    "nameVi": "Surtr",
    "tier": 7,
-   "levelMin": 153,
-   "levelMax": 185,
+   "levelMin": 760,
+   "levelMax": 810,
    "category": "Cự thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Hỏa",
@@ -3299,8 +3430,8 @@
    "name": "Tiamat",
    "nameVi": "Tiamat",
    "tier": 8,
-   "levelMin": 219,
-   "levelMax": 260,
+   "levelMin": 800,
+   "levelMax": 870,
    "category": "Long thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thủy",
@@ -3339,8 +3470,8 @@
    "name": "Primordial Chaos",
    "nameVi": "Hỗn mang nguyên thủy",
    "tier": 8,
-   "levelMin": 219,
-   "levelMax": 260,
+   "levelMin": 840,
+   "levelMax": 910,
    "category": "Cự thú",
    "magicType": "Ma pháp dị nguyên",
    "element": "Không gian",
@@ -3375,8 +3506,8 @@
    "name": "Thao Thiết",
    "nameVi": "Thao Thiết",
    "tier": 8,
-   "levelMin": 219,
-   "levelMax": 260,
+   "levelMin": 880,
+   "levelMax": 950,
    "category": "Cự thú",
    "magicType": "Ma pháp nguyên tố",
    "element": "Thổ",
@@ -3412,8 +3543,8 @@
    "name": "Hundun",
    "nameVi": "Hỗn Độn",
    "tier": 9,
-   "levelMin": 219,
-   "levelMax": 260,
+   "levelMin": 950,
+   "levelMax": 1000,
    "category": "Cự thú",
    "magicType": "Ma pháp dị nguyên",
    "element": "Không gian",
@@ -4316,1189 +4447,693 @@
  ],
  "items": [
   {
+   "id": "pha_le_tim",
+   "name": "Pha Lê Tím",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 50,
+   "price": 150,
+   "dropsOnDeath": true,
+   "use": "Nguyên liệu chế tác trang thiết bị bậc Hiếm / Sử thi.",
+   "source": "Khai thác mạch pha lê; rơi từ quái cấp 2–5.",
+   "description": ""
+  },
+  {
+   "id": "da_xanh",
+   "name": "Đá Xanh",
+   "type": "Nguyên liệu",
+   "rarity": "Khá",
+   "maxStack": 99,
+   "price": 25,
+   "dropsOnDeath": true,
+   "use": "Nguyên liệu rèn đúc / chế tác trang thiết bị.",
+   "source": "Khai thác mỏ đá; rơi từ quái cấp 1–5.",
+   "description": ""
+  },
+  {
+   "id": "ma_nao_do",
+   "name": "Mã Não Đỏ",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 50,
+   "price": 120,
+   "dropsOnDeath": true,
+   "use": "Nguyên liệu chế tác trang thiết bị và phụ kiện.",
+   "source": "Khai thác mỏ đá quý; rơi từ quái cấp 2–5.",
+   "description": ""
+  },
+  {
+   "id": "ngoc_trai_bac",
+   "name": "Ngọc Trai Bạc",
+   "type": "Nguyên liệu",
+   "rarity": "Khá",
+   "maxStack": 50,
+   "price": 30,
+   "dropsOnDeath": true,
+   "use": "Nguyên liệu chế tác trang thiết bị và phụ kiện.",
+   "source": "Lặn mò ven biển; rơi từ quái cấp 2–5.",
+   "description": ""
+  },
+  {
+   "id": "thien_thach",
+   "name": "Thiên Thạch",
+   "type": "Nguyên liệu",
+   "rarity": "Sử thi",
+   "maxStack": 20,
+   "price": 1500,
+   "dropsOnDeath": true,
+   "use": "Nguyên liệu quý để rèn vũ khí bậc Sử thi / Huyền thoại.",
+   "source": "Mảnh sao rơi (sự kiện); rơi từ quái cấp 4–9.",
+   "description": ""
+  },
+  {
+   "id": "sat",
+   "name": "Sắt",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 5,
+   "dropsOnDeath": true,
+   "use": "Nguyên liệu cơ bản để rèn vũ khí và giáp.",
+   "source": "Khai thác mỏ; rơi từ quái cấp 1–6.",
+   "description": ""
+  },
+  {
+   "id": "dong",
+   "name": "Đồng",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 5,
+   "dropsOnDeath": true,
+   "use": "Nguyên liệu cơ bản để rèn vũ khí và phụ kiện.",
+   "source": "Khai thác mỏ; rơi từ quái cấp 1.",
+   "description": ""
+  },
+  {
+   "id": "go",
+   "name": "Gỗ",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 4,
+   "dropsOnDeath": true,
+   "use": "Nguyên liệu cơ bản để chế tác cung, trượng, khiên và cán vũ khí.",
+   "source": "Đốn cây; rơi từ quái cấp 1–5.",
+   "description": ""
+  },
+  {
+   "id": "xuong_dong_vat",
+   "name": "Xương Động Vật",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 5,
+   "dropsOnDeath": true,
+   "use": "Nguyên liệu chế tác vũ khí và trang bị.",
+   "source": "Rơi từ quái cấp 1–6.",
+   "description": ""
+  },
+  {
+   "id": "da_thuoc",
+   "name": "Da Thuộc",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 8,
+   "dropsOnDeath": true,
+   "use": "Nguyên liệu may giáp nhẹ, giày và găng tay.",
+   "source": "Rơi từ quái cấp 1–9.",
+   "description": ""
+  },
+  {
+   "id": "long_vu",
+   "name": "Lông Vũ",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
+   "maxStack": 99,
+   "price": 6,
+   "dropsOnDeath": true,
+   "use": "Nguyên liệu chế tác cung, áo choàng và mũ nhẹ.",
+   "source": "Rơi từ quái cấp 2–6.",
+   "description": ""
+  },
+  {
+   "id": "da_thuc_tinh",
+   "name": "Đá Thức Tỉnh",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
+   "maxStack": 20,
+   "price": 0,
+   "dropsOnDeath": false,
+   "use": "Dùng để thức tỉnh nhân vật tại các mốc giới hạn cấp độ (nếu chưa thức tỉnh sẽ không thể lên cấp tiếp theo dù tăng EXP).",
+   "source": "Rơi từ quái cấp 5–9.",
+   "description": "Viên đá khai mở giới hạn bản thân. Ở một số mốc cấp độ nhất định, nhân vật bắt buộc phải thức tỉnh bằng Đá Thức Tỉnh mới có thể tiếp tục lên cấp."
+  },
+  {
+   "id": "co_ngu",
+   "name": "Cổ ngữ",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
+   "maxStack": 20,
+   "price": 10000,
+   "dropsOnDeath": true,
+   "use": "Vật phẩm đặc biệt dùng để tinh luyện trang bị bậc cao / Thần Thoại.",
+   "source": "Rơi từ quái cấp 6–9.",
+   "description": ""
+  },
+  {
+   "id": "pha_le_mau",
+   "name": "Pha Lê Máu",
+   "type": "Nguyên liệu",
+   "rarity": "Sử thi",
+   "maxStack": 50,
+   "price": 800,
+   "dropsOnDeath": true,
+   "use": "Nguyên liệu chế tác Chiến Giáp Huyết Nguyệt, Nhẫn Pha Lê Máu.",
+   "source": "Rơi từ quái cấp 4–8.",
+   "description": ""
+  },
+  {
+   "id": "cuon_dich_chuyen",
+   "name": "Cuộn Dịch Chuyển",
+   "type": "Tiêu hao",
+   "rarity": "Khá",
+   "maxStack": 20,
+   "price": 100,
+   "dropsOnDeath": true,
+   "use": "Dịch chuyển nhanh về điểm neo / thành phố đã mở khóa.",
+   "source": "Cửa hàng ở các thành phố.",
+   "description": ""
+  },
+  {
+   "id": "pha_le_nguyen_thuy",
+   "name": "Pha Lê Nguyên Thủy",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
+   "maxStack": 20,
+   "price": 10000,
+   "dropsOnDeath": true,
+   "use": "Vật phẩm đặc biệt dùng để tinh luyện trang bị bậc cao / Thần Thoại.",
+   "source": "Rơi từ quái cấp 6–8.",
+   "description": ""
+  },
+  {
+   "id": "huy_hieu_ngoc_bich",
+   "name": "Huy Hiệu Ngọc Bích",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 20,
+   "price": 0,
+   "dropsOnDeath": true,
+   "use": "",
+   "source": "",
+   "description": ""
+  },
+  {
+   "id": "pha_le_linh_hon",
+   "name": "Pha Lê Linh Hồn",
+   "type": "Nguyên liệu",
+   "rarity": "Sử thi",
+   "maxStack": 50,
+   "price": 800,
+   "dropsOnDeath": true,
+   "use": "Nguyên liệu chế tác trang bị hệ Tử Linh và Trị liệu.",
+   "source": "Rơi từ quái cấp 4–8.",
+   "description": ""
+  },
+  {
+   "id": "kim_cuong",
+   "name": "Kim Cương",
+   "type": "Nguyên liệu",
+   "rarity": "Sử thi",
+   "maxStack": 50,
+   "price": 1000,
+   "dropsOnDeath": true,
+   "use": "Đá quý dùng trong chế tác trang bị bậc cao.",
+   "source": "Khai thác mỏ sâu; rơi từ quái cấp 4–8.",
+   "description": ""
+  },
+  {
+   "id": "pha_le_do",
+   "name": "Pha Lê Đỏ",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
+   "maxStack": 50,
+   "price": 120,
+   "dropsOnDeath": true,
+   "use": "Nguyên liệu chế tác trang bị hệ Hỏa.",
+   "source": "Khai thác mạch pha lê vùng nóng; rơi từ quái cấp 2–5.",
+   "description": ""
+  },
+  {
+   "id": "xu_hien_te",
+   "name": "Xu Hiến Tế",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
+   "maxStack": 50,
+   "price": 0,
+   "dropsOnDeath": true,
+   "use": "",
+   "source": "",
+   "description": ""
+  },
+  {
    "id": "loi_ma_cap_1",
-   "name": "L?i ma c?p 1",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
+   "name": "Lõi Ma Cấp 1",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
    "maxStack": 50,
    "price": 20,
    "dropsOnDeath": true,
-   "description": "Tinh th? ma l?c k?t t? trong c? th? qu?i v?t c?p 1."
+   "use": "Bán lấy vàng; nguyên liệu nâng cấp trang bị.",
+   "source": "Rơi từ quái cấp 1.",
+   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 1."
   },
   {
    "id": "loi_ma_cap_2",
-   "name": "L?i ma c?p 2",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
+   "name": "Lõi Ma Cấp 2",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
    "maxStack": 50,
    "price": 60,
    "dropsOnDeath": true,
-   "description": "Tinh th? ma l?c k?t t? trong c? th? qu?i v?t c?p 2."
+   "use": "Bán lấy vàng; nguyên liệu nâng cấp trang bị.",
+   "source": "Rơi từ quái cấp 2.",
+   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 2."
   },
   {
    "id": "loi_ma_cap_3",
-   "name": "L?i ma c?p 3",
-   "type": "Nguy?n li?u",
-   "rarity": "Kh?",
+   "name": "Lõi Ma Cấp 3",
+   "type": "Nguyên liệu",
+   "rarity": "Khá",
    "maxStack": 50,
    "price": 200,
    "dropsOnDeath": true,
-   "description": "Tinh th? ma l?c k?t t? trong c? th? qu?i v?t c?p 3."
+   "use": "Bán lấy vàng; nguyên liệu nâng cấp trang bị.",
+   "source": "Rơi từ quái cấp 3.",
+   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 3."
   },
   {
    "id": "loi_ma_cap_4",
-   "name": "L?i ma c?p 4",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
+   "name": "Lõi Ma Cấp 4",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
    "maxStack": 50,
    "price": 800,
    "dropsOnDeath": true,
-   "description": "Tinh th? ma l?c k?t t? trong c? th? qu?i v?t c?p 4."
+   "use": "Bán lấy vàng; nguyên liệu nâng cấp trang bị.",
+   "source": "Rơi từ quái cấp 4.",
+   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 4."
   },
   {
    "id": "loi_ma_cap_5",
-   "name": "L?i ma c?p 5",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
+   "name": "Lõi Ma Cấp 5",
+   "type": "Nguyên liệu",
+   "rarity": "Hiếm",
    "maxStack": 50,
    "price": 3200,
    "dropsOnDeath": true,
-   "description": "Tinh th? ma l?c k?t t? trong c? th? qu?i v?t c?p 5."
+   "use": "Bán lấy vàng; nguyên liệu nâng cấp trang bị.",
+   "source": "Rơi từ quái cấp 5.",
+   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 5."
   },
   {
    "id": "loi_ma_cap_6",
-   "name": "L?i ma c?p 6",
-   "type": "Nguy?n li?u",
-   "rarity": "S? thi",
+   "name": "Lõi Ma Cấp 6",
+   "type": "Nguyên liệu",
+   "rarity": "Sử thi",
    "maxStack": 50,
    "price": 12000,
    "dropsOnDeath": true,
-   "description": "Tinh th? ma l?c k?t t? trong c? th? qu?i v?t c?p 6."
+   "use": "Bán lấy vàng; nguyên liệu nâng cấp trang bị.",
+   "source": "Rơi từ quái cấp 6.",
+   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 6."
   },
   {
    "id": "loi_ma_cap_7",
-   "name": "L?i ma c?p 7",
-   "type": "Nguy?n li?u",
-   "rarity": "S? thi",
+   "name": "Lõi Ma Cấp 7",
+   "type": "Nguyên liệu",
+   "rarity": "Sử thi",
    "maxStack": 50,
    "price": 48000,
    "dropsOnDeath": true,
-   "description": "Tinh th? ma l?c k?t t? trong c? th? qu?i v?t c?p 7."
+   "use": "Bán lấy vàng; nguyên liệu nâng cấp trang bị.",
+   "source": "Rơi từ quái cấp 7.",
+   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 7."
   },
   {
    "id": "loi_ma_cap_8",
-   "name": "L?i ma c?p 8",
-   "type": "Nguy?n li?u",
-   "rarity": "Huy?n tho?i",
+   "name": "Lõi Ma Cấp 8",
+   "type": "Nguyên liệu",
+   "rarity": "Huyền thoại",
    "maxStack": 50,
    "price": 200000,
    "dropsOnDeath": true,
-   "description": "Tinh th? ma l?c k?t t? trong c? th? qu?i v?t c?p 8."
+   "use": "Bán lấy vàng; nguyên liệu nâng cấp trang bị.",
+   "source": "Rơi từ quái cấp 8–9.",
+   "description": "Tinh thể ma lực kết tụ trong cơ thể quái vật cấp 8."
   },
   {
    "id": "gel_chat_nhon",
-   "name": "Gel ch?t nh?n",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
+   "name": "Gel Chất Nhờn",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
    "maxStack": 99,
    "price": 5,
    "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Ch?t nh?n."
+   "use": "Nguyên liệu bào chế thuốc.",
+   "source": "Rơi từ quái cấp 1–4.",
+   "description": "Chất dịch dẻo của chất nhờn, mực và kraken."
   },
   {
-   "id": "sung_tieu_quy",
-   "name": "S?ng ti?u qu?",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
+   "id": "nanh_vuot",
+   "name": "Nanh Vuốt",
+   "type": "Nguyên liệu",
+   "rarity": "Thường",
    "maxStack": 99,
-   "price": 5,
+   "price": 7,
    "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Ti?u qu?."
+   "use": "Nguyên liệu chế tác đoản đao, găng tay và phụ kiện.",
+   "source": "Rơi từ quái cấp 1–7.",
+   "description": "Nanh và móng của thú săn mồi."
   },
   {
-   "id": "vay_kobold",
-   "name": "V?y kobold",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
+   "id": "vay_cung",
+   "name": "Vảy và Vỏ Cứng",
+   "type": "Nguyên liệu",
+   "rarity": "Khá",
    "maxStack": 99,
-   "price": 5,
+   "price": 12,
    "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Kobold."
+   "use": "Nguyên liệu chế tác giáp vừa, giáp nặng và khiên.",
+   "source": "Rơi từ quái cấp 1–8.",
+   "description": "Vảy rắn, vảy cá, mai và vỏ côn trùng cứng."
   },
   {
-   "id": "xuong_muc",
-   "name": "X??ng m?c",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
+   "id": "tuyen_doc",
+   "name": "Túi Nọc Độc",
+   "type": "Nguyên liệu",
+   "rarity": "Khá",
    "maxStack": 99,
-   "price": 5,
+   "price": 14,
    "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? B? x??ng."
+   "use": "Nguyên liệu bào chế độc và thuốc giải.",
+   "source": "Rơi từ quái cấp 1–8.",
+   "description": "Túi nọc còn nguyên của trùng quái, rắn và thú độc."
   },
   {
-   "id": "duoi_chuot_khong_lo",
-   "name": "?u?i chu?t kh?ng l?",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
+   "id": "re_ma_thuat",
+   "name": "Rễ Ma Thuật",
+   "type": "Nguyên liệu",
+   "rarity": "Khá",
    "maxStack": 99,
-   "price": 5,
+   "price": 12,
    "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Chu?t kh?ng l?."
+   "use": "Nguyên liệu bào chế thuốc hồi phục và chế tác trượng.",
+   "source": "Rơi từ quái cấp 1–5.",
+   "description": "Rễ thấm ma lực của các loài thực quái."
   },
   {
-   "id": "thit_thoi",
-   "name": "Th?t th?i",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
+   "id": "bui_linh_hon",
+   "name": "Bụi Linh Hồn",
+   "type": "Nguyên liệu",
+   "rarity": "Khá",
    "maxStack": 99,
-   "price": 5,
+   "price": 14,
    "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Th?y ma."
+   "use": "Nguyên liệu chế tác trượng, sách và đồ hệ Tử Linh.",
+   "source": "Rơi từ quái cấp 1–9.",
+   "description": "Tàn dư phát sáng của linh thể và bất tử."
   },
   {
-   "id": "vo_giap_bo",
-   "name": "V? gi?p b?",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
+   "id": "manh_da_ma",
+   "name": "Mảnh Đá Ma",
+   "type": "Nguyên liệu",
+   "rarity": "Khá",
    "maxStack": 99,
-   "price": 5,
+   "price": 12,
    "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? B? kh?ng l?."
+   "use": "Nguyên liệu rèn chùy, khiên và giáp nặng.",
+   "source": "Rơi từ quái cấp 1–8.",
+   "description": "Đá thấm ma lực từ gargoyle, cự tượng và khổng lồ."
   },
   {
-   "id": "bui_linh_quang",
-   "name": "B?i linh quang",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
+   "id": "sung_quy",
+   "name": "Sừng Quỷ",
+   "type": "Nguyên liệu",
+   "rarity": "Khá",
    "maxStack": 99,
-   "price": 5,
+   "price": 14,
    "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Ti?u linh."
+   "use": "Nguyên liệu chế tác trang bị hệ Hỏa.",
+   "source": "Rơi từ quái cấp 1–7.",
+   "description": "Sừng của tiểu quỷ, ác ma và cự thú có sừng."
   },
   {
-   "id": "re_mandragora",
-   "name": "R? mandragora",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
+   "id": "yeu_luc",
+   "name": "Yêu Lực Kết Tinh",
+   "type": "Nguyên liệu",
+   "rarity": "Khá",
    "maxStack": 99,
-   "price": 5,
+   "price": 14,
    "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Mandragora."
-  },
-  {
-   "id": "luoi_ruong_bay",
-   "name": "L??i r??ng b?y",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 5,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? R??ng b?y."
-  },
-  {
-   "id": "da_soi_quy",
-   "name": "Da s?i qu?",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 5,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? S?i qu?."
-  },
-  {
-   "id": "da_gau_da",
-   "name": "Da g?u ??",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 5,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? G?u ??."
-  },
-  {
-   "id": "nanh_lon_rung",
-   "name": "Nanh l?n r?ng",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 5,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? L?n r?ng kh?ng l?."
-  },
-  {
-   "id": "sao_xuong_than_de",
-   "name": "S?o x??ng th?n d?",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 5,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Th?n d?."
-  },
-  {
-   "id": "manh_da_gargoyle",
-   "name": "M?nh ?? gargoyle",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 5,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Gargoyle non."
-  },
-  {
-   "id": "to_nhen_khong_lo",
-   "name": "T? nh?n kh?ng l?",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 5,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Nh?n kh?ng l?."
-  },
-  {
-   "id": "ngoi_ong_sat_thu",
-   "name": "Ng?i ong s?t th?",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 5,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Ong s?t th?."
-  },
-  {
-   "id": "mong_quy_an_xac",
-   "name": "M?ng qu? ?n x?c",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 15,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Qu? ?n x?c."
-  },
-  {
-   "id": "tro_oan_hon",
-   "name": "Tro oan h?n",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 15,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Oan h?n nh?."
-  },
-  {
-   "id": "long_harpy",
-   "name": "L?ng harpy",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 15,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Harpy hoang d?."
-  },
-  {
-   "id": "rang_ogre",
-   "name": "R?ng ogre",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 15,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Ogre l?u vong."
-  },
-  {
-   "id": "mai_ha_dong",
-   "name": "Mai h? ??ng",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 15,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? H? ??ng."
-  },
-  {
-   "id": "vay_nguoi_ca",
-   "name": "V?y ng??i c?",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 15,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Ng??i c? hoang."
-  },
-  {
-   "id": "duoi_ho_ly",
-   "name": "?u?i h? ly",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 15,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? H? ly non."
-  },
-  {
-   "id": "la_bien_hinh",
-   "name": "L? bi?n h?nh",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 15,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? L?ng ch? tinh."
-  },
-  {
-   "id": "mat_cu_nhan",
-   "name": "M?t c? nh?n",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 15,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? C? nh?n m?t m?t."
-  },
-  {
-   "id": "huy_hieu_toc_truong",
-   "name": "Huy hi?u t?c tr??ng",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 15,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Th? l?nh Orc ph?n lo?n."
-  },
-  {
-   "id": "toc_son_ba",
-   "name": "T?c s?n b?",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 15,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? S?n b?."
-  },
-  {
-   "id": "nanh_ac_thu",
-   "name": "Nanh ?c th?",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 15,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? ?c th?."
-  },
-  {
-   "id": "giap_ky_si_khong_dau",
-   "name": "Gi?p k? s? kh?ng ??u",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 15,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? K? s? kh?ng ??u."
-  },
-  {
-   "id": "mau_ac_ma",
-   "name": "M?u ?c ma",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 15,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Ti?u ?c ma hoang."
-  },
-  {
-   "id": "cung_go_centaur",
-   "name": "Cung g? centaur",
-   "type": "Nguy?n li?u",
-   "rarity": "Th??ng",
-   "maxStack": 99,
-   "price": 15,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Centaur chi?n binh l?u vong."
-  },
-  {
-   "id": "duoi_ran_chimera",
-   "name": "?u?i r?n chimera",
-   "type": "Nguy?n li?u",
-   "rarity": "Kh?",
-   "maxStack": 99,
-   "price": 50,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Chimera."
-  },
-  {
-   "id": "gai_duoi_manticore",
-   "name": "Gai ?u?i manticore",
-   "type": "Nguy?n li?u",
-   "rarity": "Kh?",
-   "maxStack": 99,
-   "price": 50,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Manticore."
-  },
-  {
-   "id": "long_su_thuu",
-   "name": "L?ng s? th?u",
-   "type": "Nguy?n li?u",
-   "rarity": "Kh?",
-   "maxStack": 99,
-   "price": 50,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? S? th?u."
-  },
-  {
-   "id": "vay_xa_vuong",
-   "name": "V?y x? v??ng",
-   "type": "Nguy?n li?u",
-   "rarity": "Kh?",
-   "maxStack": 99,
-   "price": 50,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? X? v??ng."
-  },
-  {
-   "id": "long_ga_quy",
-   "name": "L?ng g? qu?",
-   "type": "Nguy?n li?u",
-   "rarity": "Kh?",
-   "maxStack": 99,
-   "price": 50,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? G? qu?."
-  },
-  {
-   "id": "dau_cho_ba_dau",
-   "name": "??u ch? ba ??u",
-   "type": "Nguy?n li?u",
-   "rarity": "Kh?",
-   "maxStack": 99,
-   "price": 50,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Ch? ba ??u."
-  },
-  {
-   "id": "long_cho_dia_nguc",
-   "name": "L?ng ch? ??a ng?c",
-   "type": "Nguy?n li?u",
-   "rarity": "Kh?",
-   "maxStack": 99,
-   "price": 50,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Ch? ??a ng?c."
-  },
-  {
-   "id": "xuc_tu_muc",
-   "name": "X?c tu m?c",
-   "type": "Nguy?n li?u",
-   "rarity": "Kh?",
-   "maxStack": 99,
-   "price": 50,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? M?c kh?ng l?."
-  },
-  {
-   "id": "xuc_tu_kraken",
-   "name": "X?c tu kraken",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 200,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Kraken non."
-  },
-  {
-   "id": "hop_hon_vo",
-   "name": "H?p h?n v?",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 200,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Ti?u vu y?u."
-  },
-  {
-   "id": "quat_long_thien_cau",
-   "name": "Qu?t l?ng thi?n c?u",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 200,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Thi?n c?u c?p cao."
-  },
-  {
-   "id": "toc_oan_linh",
-   "name": "T?c o?n linh",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 200,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? O?n linh."
-  },
-  {
-   "id": "vay_hai_xa",
-   "name": "V?y h?i x?",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 200,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? ??i h?i x?."
-  },
-  {
-   "id": "vuong_mien_da",
-   "name": "V??ng mi?n ??",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 200,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Vua kh?ng l? sa ??a."
-  },
-  {
-   "id": "da_tim_nui",
-   "name": "?? tim n?i",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 200,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Kh?ng l? n?i."
-  },
-  {
-   "id": "hop_hon",
-   "name": "H?p h?n",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 200,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Vu y?u."
-  },
-  {
-   "id": "giap_hac_ky_si",
-   "name": "Gi?p h?c k? s?",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 200,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? L?nh ch?a h?c k? s?."
-  },
-  {
-   "id": "sung_dai_ac_ma",
-   "name": "S?ng ??i ?c ma",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 200,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? ??i ?c ma hoang."
-  },
-  {
-   "id": "loi_go_co_thu",
-   "name": "L?i g? c? th?",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 800,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Th? nh?n c?."
-  },
-  {
-   "id": "tinh_hoa_ancient_treant",
-   "name": "Tinh hoa Th? nh?n c?",
-   "type": "??c bi?t",
-   "rarity": "S? thi",
-   "maxStack": 1,
-   "price": 8000,
-   "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a Th? nh?n c?. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "re_the_gioi_thu",
-   "name": "R? Th? Gi?i Th?",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 800,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Th? r? Th? Gi?i Th?."
-  },
-  {
-   "id": "tinh_hoa_worldroot_beast",
-   "name": "Tinh hoa Th? r? Th? Gi?i Th?",
-   "type": "??c bi?t",
-   "rarity": "S? thi",
-   "maxStack": 1,
-   "price": 8000,
-   "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a Th? r? Th? Gi?i Th?. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "vay_hydra",
-   "name": "V?y hydra",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 800,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Hydra tr??ng th?nh."
-  },
-  {
-   "id": "tinh_hoa_hydra_truong_thanh",
-   "name": "Tinh hoa Hydra tr??ng th?nh",
-   "type": "??c bi?t",
-   "rarity": "S? thi",
-   "maxStack": 1,
-   "price": 8000,
-   "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a Hydra tr??ng th?nh. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "long_roc",
-   "name": "L?ng roc",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 800,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? ??i b?ng Roc."
-  },
-  {
-   "id": "tinh_hoa_roc_khong_lo",
-   "name": "Tinh hoa ??i b?ng Roc",
-   "type": "??c bi?t",
-   "rarity": "S? thi",
-   "maxStack": 1,
-   "price": 8000,
-   "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a ??i b?ng Roc. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "an_khe_uoc",
-   "name": "?n kh? ??c",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 800,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? ?c ma c?ng t??c l?u vong."
-  },
-  {
-   "id": "tinh_hoa_archdevil",
-   "name": "Tinh hoa ?c ma c?ng t??c l?u vong",
-   "type": "??c bi?t",
-   "rarity": "S? thi",
-   "maxStack": 1,
-   "price": 8000,
-   "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a ?c ma c?ng t??c l?u vong. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "nanh_ma_ca_rong",
-   "name": "Nanh ma c? r?ng",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 800,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Ma c? r?ng ch?n t?."
-  },
-  {
-   "id": "tinh_hoa_true_vampire",
-   "name": "Tinh hoa Ma c? r?ng ch?n t?",
-   "type": "??c bi?t",
-   "rarity": "S? thi",
-   "maxStack": 1,
-   "price": 8000,
-   "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a Ma c? r?ng ch?n t?. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "hop_hon_co",
-   "name": "H?p h?n c?",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 800,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Vu y?u c? ??i."
-  },
-  {
-   "id": "tinh_hoa_ancient_lich",
-   "name": "Tinh hoa Vu y?u c? ??i",
-   "type": "??c bi?t",
-   "rarity": "S? thi",
-   "maxStack": 1,
-   "price": 8000,
-   "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a Vu y?u c? ??i. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "duoi_cuu_vi",
-   "name": "?u?i c?u v?",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 800,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? C?u V? H?."
-  },
-  {
-   "id": "tinh_hoa_cuu_vi_ho",
-   "name": "Tinh hoa C?u V? H?",
-   "type": "??c bi?t",
-   "rarity": "S? thi",
-   "maxStack": 1,
-   "price": 8000,
-   "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a C?u V? H?. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "sung_behemoth",
-   "name": "S?ng behemoth",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 800,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Behemoth."
-  },
-  {
-   "id": "tinh_hoa_behemoth",
-   "name": "Tinh hoa Behemoth",
-   "type": "??c bi?t",
-   "rarity": "S? thi",
-   "maxStack": 1,
-   "price": 8000,
-   "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a Behemoth. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "long_phuong_hoang",
-   "name": "L?ng ph??ng ho?ng",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 800,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Ph??ng ho?ng c?."
-  },
-  {
-   "id": "tinh_hoa_ancient_phoenix",
-   "name": "Tinh hoa Ph??ng ho?ng c?",
-   "type": "??c bi?t",
-   "rarity": "S? thi",
-   "maxStack": 1,
-   "price": 8000,
-   "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a Ph??ng ho?ng c?. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "tinh_the_nguyen_to",
-   "name": "Tinh th? nguy?n t?",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 800,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? ??i nguy?n t?."
-  },
-  {
-   "id": "tinh_hoa_high_elemental",
-   "name": "Tinh hoa ??i nguy?n t?",
-   "type": "??c bi?t",
-   "rarity": "S? thi",
-   "maxStack": 1,
-   "price": 8000,
-   "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a ??i nguy?n t?. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "bui_co_linh",
-   "name": "B?i c? linh",
-   "type": "Nguy?n li?u",
-   "rarity": "Hi?m",
-   "maxStack": 99,
-   "price": 800,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? C? linh."
-  },
-  {
-   "id": "tinh_hoa_ancient_spirit",
-   "name": "Tinh hoa C? linh",
-   "type": "??c bi?t",
-   "rarity": "S? thi",
-   "maxStack": 1,
-   "price": 8000,
-   "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a C? linh. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "tim_titan",
-   "name": "Tim titan",
-   "type": "Nguy?n li?u",
-   "rarity": "S? thi",
-   "maxStack": 99,
-   "price": 3000,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Titan."
+   "use": "Nguyên liệu chế tác bùa và phụ kiện.",
+   "source": "Rơi từ quái cấp 2–6.",
+   "description": "Yêu lực đông lại thành hạt khi yêu quái ngã xuống."
   },
   {
    "id": "tinh_hoa_titan",
-   "name": "Tinh hoa Titan",
-   "type": "??c bi?t",
-   "rarity": "S? thi",
+   "name": "Tinh Hoa Titan",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
    "maxStack": 1,
    "price": 30000,
    "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a Titan. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "loi_cu_tuong",
-   "name": "L?i c? t??ng",
-   "type": "Nguy?n li?u",
-   "rarity": "S? thi",
-   "maxStack": 99,
-   "price": 3000,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? C? t??ng."
+   "use": "Nguyên liệu chế tác trang bị mang sức mạnh của trùm.",
+   "source": "Rơi từ Titan (trùm cấp 6), chỉ cho người gây sát thương nhiều nhất.",
+   "description": "Phần ma lực tinh túy nhất của Titan."
   },
   {
    "id": "tinh_hoa_colossus",
-   "name": "Tinh hoa C? t??ng",
-   "type": "??c bi?t",
-   "rarity": "S? thi",
+   "name": "Tinh Hoa Cự tượng",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
    "maxStack": 1,
    "price": 30000,
    "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a C? t??ng. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "sung_behemoth_co",
-   "name": "S?ng behemoth c?",
-   "type": "Nguy?n li?u",
-   "rarity": "S? thi",
-   "maxStack": 99,
-   "price": 3000,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Behemoth th? gi?i."
+   "use": "Nguyên liệu chế tác trang bị mang sức mạnh của trùm.",
+   "source": "Rơi từ Cự tượng (trùm cấp 6), chỉ cho người gây sát thương nhiều nhất.",
+   "description": "Phần ma lực tinh túy nhất của Cự tượng."
   },
   {
    "id": "tinh_hoa_world_behemoth",
-   "name": "Tinh hoa Behemoth th? gi?i",
-   "type": "??c bi?t",
-   "rarity": "S? thi",
+   "name": "Tinh Hoa Behemoth thế giới",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
    "maxStack": 1,
    "price": 30000,
    "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a Behemoth th? gi?i. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "long_phuong_tai_uong",
-   "name": "L?ng ph??ng tai ??ng",
-   "type": "Nguy?n li?u",
-   "rarity": "S? thi",
-   "maxStack": 99,
-   "price": 3000,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Ph??ng ho?ng tai ??ng."
+   "use": "Nguyên liệu chế tác trang bị mang sức mạnh của trùm.",
+   "source": "Rơi từ Behemoth thế giới (trùm cấp 6), chỉ cho người gây sát thương nhiều nhất.",
+   "description": "Phần ma lực tinh túy nhất của Behemoth thế giới."
   },
   {
    "id": "tinh_hoa_calamity_phoenix",
-   "name": "Tinh hoa Ph??ng ho?ng tai ??ng",
-   "type": "??c bi?t",
-   "rarity": "S? thi",
+   "name": "Tinh Hoa Phượng hoàng tai ương",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
    "maxStack": 1,
    "price": 30000,
    "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a Ph??ng ho?ng tai ??ng. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "vay_leviathan",
-   "name": "V?y leviathan",
-   "type": "Nguy?n li?u",
-   "rarity": "S? thi",
-   "maxStack": 99,
-   "price": 3000,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? ??i Leviathan."
+   "use": "Nguyên liệu chế tác trang bị mang sức mạnh của trùm.",
+   "source": "Rơi từ Phượng hoàng tai ương (trùm cấp 6), chỉ cho người gây sát thương nhiều nhất.",
+   "description": "Phần ma lực tinh túy nhất của Phượng hoàng tai ương."
   },
   {
    "id": "tinh_hoa_great_leviathan",
-   "name": "Tinh hoa ??i Leviathan",
-   "type": "??c bi?t",
-   "rarity": "S? thi",
+   "name": "Tinh Hoa Đại Leviathan",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
    "maxStack": 1,
    "price": 30000,
    "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a ??i Leviathan. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "duoi_thap_vi",
-   "name": "?u?i th?p v?",
-   "type": "Nguy?n li?u",
-   "rarity": "S? thi",
-   "maxStack": 99,
-   "price": 3000,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Th?p V?."
+   "use": "Nguyên liệu chế tác trang bị mang sức mạnh của trùm.",
+   "source": "Rơi từ Đại Leviathan (trùm cấp 6), chỉ cho người gây sát thương nhiều nhất.",
+   "description": "Phần ma lực tinh túy nhất của Đại Leviathan."
   },
   {
    "id": "tinh_hoa_ten_tails",
-   "name": "Tinh hoa Th?p V?",
-   "type": "??c bi?t",
-   "rarity": "S? thi",
+   "name": "Tinh Hoa Thập Vĩ",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
    "maxStack": 1,
    "price": 30000,
    "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a Th?p V?. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "vay_xa_the_gioi",
-   "name": "V?y x? th? gi?i",
-   "type": "Nguy?n li?u",
-   "rarity": "S? thi",
-   "maxStack": 99,
-   "price": 3000,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? X? th? gi?i."
+   "use": "Nguyên liệu chế tác trang bị mang sức mạnh của trùm.",
+   "source": "Rơi từ Thập Vĩ (trùm cấp 6), chỉ cho người gây sát thương nhiều nhất.",
+   "description": "Phần ma lực tinh túy nhất của Thập Vĩ."
   },
   {
    "id": "tinh_hoa_jormungandr",
-   "name": "Tinh hoa X? th? gi?i",
-   "type": "??c bi?t",
-   "rarity": "S? thi",
+   "name": "Tinh Hoa Xà thế giới",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
    "maxStack": 1,
    "price": 30000,
    "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a X? th? gi?i. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
+   "use": "Nguyên liệu chế tác trang bị mang sức mạnh của trùm.",
+   "source": "Rơi từ Xà thế giới (trùm cấp 6), chỉ cho người gây sát thương nhiều nhất.",
+   "description": "Phần ma lực tinh túy nhất của Xà thế giới."
   },
   {
    "id": "tinh_hoa_leviathan",
-   "name": "Tinh hoa Leviathan",
-   "type": "??c bi?t",
-   "rarity": "S? thi",
+   "name": "Tinh Hoa Leviathan",
+   "type": "Đặc biệt",
+   "rarity": "Sử thi",
    "maxStack": 1,
    "price": 30000,
    "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a Leviathan. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "vay_nidhoggr",
-   "name": "V?y Nidhoggr",
-   "type": "Nguy?n li?u",
-   "rarity": "S? thi",
-   "maxStack": 99,
-   "price": 12000,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Nidhoggr."
+   "use": "Nguyên liệu chế tác trang bị mang sức mạnh của trùm.",
+   "source": "Rơi từ Leviathan (trùm cấp 6), chỉ cho người gây sát thương nhiều nhất.",
+   "description": "Phần ma lực tinh túy nhất của Leviathan."
   },
   {
    "id": "tinh_hoa_nidhoggr",
-   "name": "Tinh hoa Nidhoggr",
-   "type": "??c bi?t",
-   "rarity": "Huy?n tho?i",
+   "name": "Tinh Hoa Nidhoggr",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
    "maxStack": 1,
    "price": 120000,
    "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a Nidhoggr. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "vay_apophis",
-   "name": "V?y Apophis",
-   "type": "Nguy?n li?u",
-   "rarity": "S? thi",
-   "maxStack": 99,
-   "price": 12000,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Apophis."
+   "use": "Nguyên liệu chế tác trang bị mang sức mạnh của trùm.",
+   "source": "Rơi từ Nidhoggr (trùm cấp 7), chỉ cho người gây sát thương nhiều nhất.",
+   "description": "Phần ma lực tinh túy nhất của Nidhoggr."
   },
   {
    "id": "tinh_hoa_apophis",
-   "name": "Tinh hoa Apophis",
-   "type": "??c bi?t",
-   "rarity": "Huy?n tho?i",
+   "name": "Tinh Hoa Apophis",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
    "maxStack": 1,
    "price": 120000,
    "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a Apophis. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "mat_bao_typhon",
-   "name": "M?t b?o typhon",
-   "type": "Nguy?n li?u",
-   "rarity": "S? thi",
-   "maxStack": 99,
-   "price": 12000,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Typhon."
+   "use": "Nguyên liệu chế tác trang bị mang sức mạnh của trùm.",
+   "source": "Rơi từ Apophis (trùm cấp 7), chỉ cho người gây sát thương nhiều nhất.",
+   "description": "Phần ma lực tinh túy nhất của Apophis."
   },
   {
    "id": "tinh_hoa_typhon",
-   "name": "Tinh hoa Typhon",
-   "type": "??c bi?t",
-   "rarity": "Huy?n tho?i",
+   "name": "Tinh Hoa Typhon",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
    "maxStack": 1,
    "price": 120000,
    "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a Typhon. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "nanh_fenrir",
-   "name": "Nanh Fenrir",
-   "type": "Nguy?n li?u",
-   "rarity": "S? thi",
-   "maxStack": 99,
-   "price": 12000,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Fenrir."
+   "use": "Nguyên liệu chế tác trang bị mang sức mạnh của trùm.",
+   "source": "Rơi từ Typhon (trùm cấp 7), chỉ cho người gây sát thương nhiều nhất.",
+   "description": "Phần ma lực tinh túy nhất của Typhon."
   },
   {
    "id": "tinh_hoa_fenrir",
-   "name": "Tinh hoa Fenrir",
-   "type": "??c bi?t",
-   "rarity": "Huy?n tho?i",
+   "name": "Tinh Hoa Fenrir",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
    "maxStack": 1,
    "price": 120000,
    "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a Fenrir. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
+   "use": "Nguyên liệu chế tác trang bị mang sức mạnh của trùm.",
+   "source": "Rơi từ Fenrir (trùm cấp 7), chỉ cho người gây sát thương nhiều nhất.",
+   "description": "Phần ma lực tinh túy nhất của Fenrir."
   },
   {
    "id": "tinh_hoa_jormungandr_2",
-   "name": "Tinh hoa J?rmungandr",
-   "type": "??c bi?t",
-   "rarity": "Huy?n tho?i",
+   "name": "Tinh Hoa Jörmungandr",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
    "maxStack": 1,
    "price": 120000,
    "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a J?rmungandr. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "manh_kiem_lua",
-   "name": "M?nh ki?m l?a",
-   "type": "Nguy?n li?u",
-   "rarity": "S? thi",
-   "maxStack": 99,
-   "price": 12000,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Surtr."
+   "use": "Nguyên liệu chế tác trang bị mang sức mạnh của trùm.",
+   "source": "Rơi từ Jörmungandr (trùm cấp 7), chỉ cho người gây sát thương nhiều nhất.",
+   "description": "Phần ma lực tinh túy nhất của Jörmungandr."
   },
   {
    "id": "tinh_hoa_surtr",
-   "name": "Tinh hoa Surtr",
-   "type": "??c bi?t",
-   "rarity": "Huy?n tho?i",
+   "name": "Tinh Hoa Surtr",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
    "maxStack": 1,
    "price": 120000,
    "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a Surtr. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "vay_tiamat",
-   "name": "V?y Tiamat",
-   "type": "Nguy?n li?u",
-   "rarity": "Huy?n tho?i",
-   "maxStack": 99,
-   "price": 50000,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? Tiamat."
+   "use": "Nguyên liệu chế tác trang bị mang sức mạnh của trùm.",
+   "source": "Rơi từ Surtr (trùm cấp 7), chỉ cho người gây sát thương nhiều nhất.",
+   "description": "Phần ma lực tinh túy nhất của Surtr."
   },
   {
    "id": "tinh_hoa_tiamat",
-   "name": "Tinh hoa Tiamat",
-   "type": "??c bi?t",
-   "rarity": "Huy?n tho?i",
+   "name": "Tinh Hoa Tiamat",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
    "maxStack": 1,
    "price": 500000,
    "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a Tiamat. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "manh_hon_mang",
-   "name": "M?nh h?n mang",
-   "type": "Nguy?n li?u",
-   "rarity": "Huy?n tho?i",
-   "maxStack": 99,
-   "price": 50000,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? H?n mang nguy?n th?y."
+   "use": "Nguyên liệu chế tác trang bị mang sức mạnh của trùm.",
+   "source": "Rơi từ Tiamat (trùm cấp 8), chỉ cho người gây sát thương nhiều nhất.",
+   "description": "Phần ma lực tinh túy nhất của Tiamat."
   },
   {
    "id": "tinh_hoa_primordial_chaos",
-   "name": "Tinh hoa H?n mang nguy?n th?y",
-   "type": "??c bi?t",
-   "rarity": "Huy?n tho?i",
+   "name": "Tinh Hoa Hỗn mang nguyên thủy",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
    "maxStack": 1,
    "price": 500000,
    "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a H?n mang nguy?n th?y. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "riu_da_ban_co",
-   "name": "R?u ?? B?n C?",
-   "type": "Nguy?n li?u",
-   "rarity": "Huy?n tho?i",
-   "maxStack": 99,
-   "price": 50000,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? B?n C?."
+   "use": "Nguyên liệu chế tác trang bị mang sức mạnh của trùm.",
+   "source": "Rơi từ Hỗn mang nguyên thủy (trùm cấp 8), chỉ cho người gây sát thương nhiều nhất.",
+   "description": "Phần ma lực tinh túy nhất của Hỗn mang nguyên thủy."
   },
   {
    "id": "tinh_hoa_pangu",
-   "name": "Tinh hoa B?n C?",
-   "type": "??c bi?t",
-   "rarity": "Huy?n tho?i",
+   "name": "Tinh Hoa Thao Thiết",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
    "maxStack": 1,
    "price": 500000,
    "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a B?n C?. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
-  },
-  {
-   "id": "manh_hon_don",
-   "name": "M?nh h?n ??n",
-   "type": "Nguy?n li?u",
-   "rarity": "Huy?n tho?i",
-   "maxStack": 99,
-   "price": 50000,
-   "dropsOnDeath": true,
-   "description": "Nguy?n li?u l?y t? H?n ??n."
+   "use": "Nguyên liệu chế tác trang bị mang sức mạnh của trùm.",
+   "source": "Rơi từ Thao Thiết (trùm cấp 8), chỉ cho người gây sát thương nhiều nhất.",
+   "description": "Phần ma lực tinh túy nhất của Thao Thiết."
   },
   {
    "id": "tinh_hoa_hundun",
-   "name": "Tinh hoa H?n ??n",
-   "type": "??c bi?t",
-   "rarity": "Huy?n tho?i",
+   "name": "Tinh Hoa Hỗn Độn",
+   "type": "Đặc biệt",
+   "rarity": "Huyền thoại",
    "maxStack": 1,
    "price": 500000,
    "dropsOnDeath": false,
-   "description": "Ph?n ma l?c tinh t?y nh?t c?a H?n ??n. Kh?ng r?i khi ch?t (GDD Ch.1: m?t s? m?n ??c bi?t kh?ng th? r?i)."
+   "use": "Nguyên liệu chế tác trang bị mang sức mạnh của trùm.",
+   "source": "Rơi từ Hỗn Độn (trùm cấp 9), chỉ cho người gây sát thương nhiều nhất.",
+   "description": "Phần ma lực tinh túy nhất của Hỗn Độn."
   }
  ],
  "drops": [
   {
    "table": "drop_slime",
-   "item": "gel_chat_nhon",
-   "rate": 0.7,
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
    "min": 1,
-   "max": 3,
+   "max": 1,
    "condition": ""
   },
   {
    "table": "drop_slime",
-   "item": "loi_ma_cap_1",
-   "rate": 0.15,
-   "min": 1,
-   "max": 1,
-   "condition": ""
-  },
-  {
-   "table": "drop_imp",
-   "item": "sung_tieu_quy",
+   "item": "gel_chat_nhon",
    "rate": 0.7,
    "min": 1,
-   "max": 3,
+   "max": 2,
    "condition": ""
   },
   {
@@ -5510,15 +5145,39 @@
    "condition": ""
   },
   {
-   "table": "drop_kobold",
-   "item": "vay_kobold",
+   "table": "drop_imp",
+   "item": "sung_quy",
    "rate": 0.7,
    "min": 1,
-   "max": 3,
+   "max": 2,
    "condition": ""
   },
   {
    "table": "drop_kobold",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_kobold",
+   "item": "nanh_vuot",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_kobold",
+   "item": "dong",
+   "rate": 0.35,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_skeleton",
    "item": "loi_ma_cap_1",
    "rate": 0.15,
    "min": 1,
@@ -5527,14 +5186,22 @@
   },
   {
    "table": "drop_skeleton",
-   "item": "xuong_muc",
+   "item": "xuong_dong_vat",
    "rate": 0.7,
    "min": 1,
-   "max": 3,
+   "max": 2,
    "condition": ""
   },
   {
    "table": "drop_skeleton",
+   "item": "sat",
+   "rate": 0.35,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_rat",
    "item": "loi_ma_cap_1",
    "rate": 0.15,
    "min": 1,
@@ -5543,14 +5210,22 @@
   },
   {
    "table": "drop_giant_rat",
-   "item": "duoi_chuot_khong_lo",
+   "item": "nanh_vuot",
    "rate": 0.7,
    "min": 1,
-   "max": 3,
+   "max": 2,
    "condition": ""
   },
   {
    "table": "drop_giant_rat",
+   "item": "da_thuoc",
+   "rate": 0.35,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_zombie",
    "item": "loi_ma_cap_1",
    "rate": 0.15,
    "min": 1,
@@ -5559,14 +5234,22 @@
   },
   {
    "table": "drop_zombie",
-   "item": "thit_thoi",
+   "item": "xuong_dong_vat",
    "rate": 0.7,
    "min": 1,
-   "max": 3,
+   "max": 2,
    "condition": ""
   },
   {
    "table": "drop_zombie",
+   "item": "da_thuoc",
+   "rate": 0.35,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_insect",
    "item": "loi_ma_cap_1",
    "rate": 0.15,
    "min": 1,
@@ -5575,26 +5258,10 @@
   },
   {
    "table": "drop_giant_insect",
-   "item": "vo_giap_bo",
+   "item": "vay_cung",
    "rate": 0.7,
    "min": 1,
-   "max": 3,
-   "condition": ""
-  },
-  {
-   "table": "drop_giant_insect",
-   "item": "loi_ma_cap_1",
-   "rate": 0.15,
-   "min": 1,
-   "max": 1,
-   "condition": ""
-  },
-  {
-   "table": "drop_minor_spirit",
-   "item": "bui_linh_quang",
-   "rate": 0.7,
-   "min": 1,
-   "max": 3,
+   "max": 2,
    "condition": ""
   },
   {
@@ -5606,15 +5273,31 @@
    "condition": ""
   },
   {
-   "table": "drop_mandragora",
-   "item": "re_mandragora",
+   "table": "drop_minor_spirit",
+   "item": "bui_linh_hon",
    "rate": 0.7,
    "min": 1,
-   "max": 3,
+   "max": 2,
    "condition": ""
   },
   {
    "table": "drop_mandragora",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_mandragora",
+   "item": "re_ma_thuat",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_mimic",
    "item": "loi_ma_cap_1",
    "rate": 0.15,
    "min": 1,
@@ -5623,14 +5306,22 @@
   },
   {
    "table": "drop_mimic",
-   "item": "luoi_ruong_bay",
+   "item": "nanh_vuot",
    "rate": 0.7,
    "min": 1,
-   "max": 3,
+   "max": 2,
    "condition": ""
   },
   {
    "table": "drop_mimic",
+   "item": "dong",
+   "rate": 0.35,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_dire_wolf",
    "item": "loi_ma_cap_1",
    "rate": 0.15,
    "min": 1,
@@ -5639,14 +5330,22 @@
   },
   {
    "table": "drop_dire_wolf",
-   "item": "da_soi_quy",
+   "item": "da_thuoc",
    "rate": 0.7,
    "min": 1,
-   "max": 3,
+   "max": 2,
    "condition": ""
   },
   {
    "table": "drop_dire_wolf",
+   "item": "nanh_vuot",
+   "rate": 0.35,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_bear",
    "item": "loi_ma_cap_1",
    "rate": 0.15,
    "min": 1,
@@ -5655,14 +5354,30 @@
   },
   {
    "table": "drop_giant_bear",
-   "item": "da_gau_da",
+   "item": "da_thuoc",
    "rate": 0.7,
    "min": 1,
-   "max": 3,
+   "max": 2,
    "condition": ""
   },
   {
    "table": "drop_giant_bear",
+   "item": "nanh_vuot",
+   "rate": 0.35,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_bear",
+   "item": "da_xanh",
+   "rate": 0.05,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_dire_wolf_2",
    "item": "loi_ma_cap_1",
    "rate": 0.15,
    "min": 1,
@@ -5671,14 +5386,22 @@
   },
   {
    "table": "drop_dire_wolf_2",
-   "item": "da_soi_quy",
+   "item": "da_thuoc",
    "rate": 0.7,
    "min": 1,
-   "max": 3,
+   "max": 2,
    "condition": ""
   },
   {
    "table": "drop_dire_wolf_2",
+   "item": "nanh_vuot",
+   "rate": 0.35,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_boar",
    "item": "loi_ma_cap_1",
    "rate": 0.15,
    "min": 1,
@@ -5687,14 +5410,22 @@
   },
   {
    "table": "drop_giant_boar",
-   "item": "nanh_lon_rung",
+   "item": "da_thuoc",
    "rate": 0.7,
    "min": 1,
-   "max": 3,
+   "max": 2,
    "condition": ""
   },
   {
    "table": "drop_giant_boar",
+   "item": "nanh_vuot",
+   "rate": 0.35,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_satyr",
    "item": "loi_ma_cap_1",
    "rate": 0.15,
    "min": 1,
@@ -5703,14 +5434,22 @@
   },
   {
    "table": "drop_satyr",
-   "item": "sao_xuong_than_de",
+   "item": "da_thuoc",
    "rate": 0.7,
    "min": 1,
-   "max": 3,
+   "max": 2,
    "condition": ""
   },
   {
    "table": "drop_satyr",
+   "item": "go",
+   "rate": 0.35,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_gargoyle",
    "item": "loi_ma_cap_1",
    "rate": 0.15,
    "min": 1,
@@ -5719,14 +5458,22 @@
   },
   {
    "table": "drop_gargoyle",
-   "item": "manh_da_gargoyle",
+   "item": "manh_da_ma",
    "rate": 0.7,
    "min": 1,
-   "max": 3,
+   "max": 2,
    "condition": ""
   },
   {
    "table": "drop_gargoyle",
+   "item": "da_xanh",
+   "rate": 0.05,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_spider",
    "item": "loi_ma_cap_1",
    "rate": 0.15,
    "min": 1,
@@ -5735,14 +5482,22 @@
   },
   {
    "table": "drop_giant_spider",
-   "item": "to_nhen_khong_lo",
+   "item": "tuyen_doc",
    "rate": 0.7,
    "min": 1,
-   "max": 3,
+   "max": 2,
    "condition": ""
   },
   {
    "table": "drop_giant_spider",
+   "item": "vay_cung",
+   "rate": 0.35,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_killer_bee",
    "item": "loi_ma_cap_1",
    "rate": 0.15,
    "min": 1,
@@ -5751,14 +5506,14 @@
   },
   {
    "table": "drop_killer_bee",
-   "item": "ngoi_ong_sat_thu",
+   "item": "tuyen_doc",
    "rate": 0.7,
    "min": 1,
-   "max": 3,
+   "max": 2,
    "condition": ""
   },
   {
-   "table": "drop_killer_bee",
+   "table": "drop_rock_crab",
    "item": "loi_ma_cap_1",
    "rate": 0.15,
    "min": 1,
@@ -5766,8 +5521,40 @@
    "condition": ""
   },
   {
+   "table": "drop_rock_crab",
+   "item": "vay_cung",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_sea_eel",
+   "item": "loi_ma_cap_1",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_sea_eel",
+   "item": "da_thuoc",
+   "rate": 0.7,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
    "table": "drop_ghoul",
-   "item": "mong_quy_an_xac",
+   "item": "loi_ma_cap_2",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_ghoul",
+   "item": "xuong_dong_vat",
    "rate": 0.7,
    "min": 1,
    "max": 3,
@@ -5775,6 +5562,22 @@
   },
   {
    "table": "drop_ghoul",
+   "item": "nanh_vuot",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_ghoul",
+   "item": "ma_nao_do",
+   "rate": 0.06,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_wraith",
    "item": "loi_ma_cap_2",
    "rate": 0.15,
    "min": 1,
@@ -5783,7 +5586,7 @@
   },
   {
    "table": "drop_lesser_wraith",
-   "item": "tro_oan_hon",
+   "item": "bui_linh_hon",
    "rate": 0.7,
    "min": 1,
    "max": 3,
@@ -5791,6 +5594,14 @@
   },
   {
    "table": "drop_lesser_wraith",
+   "item": "pha_le_tim",
+   "rate": 0.06,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_harpy",
    "item": "loi_ma_cap_2",
    "rate": 0.15,
    "min": 1,
@@ -5799,7 +5610,7 @@
   },
   {
    "table": "drop_harpy",
-   "item": "long_harpy",
+   "item": "long_vu",
    "rate": 0.7,
    "min": 1,
    "max": 3,
@@ -5807,6 +5618,22 @@
   },
   {
    "table": "drop_harpy",
+   "item": "nanh_vuot",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_harpy",
+   "item": "pha_le_tim",
+   "rate": 0.06,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_ogre",
    "item": "loi_ma_cap_2",
    "rate": 0.15,
    "min": 1,
@@ -5815,7 +5642,7 @@
   },
   {
    "table": "drop_lesser_ogre",
-   "item": "rang_ogre",
+   "item": "da_thuoc",
    "rate": 0.7,
    "min": 1,
    "max": 3,
@@ -5823,6 +5650,22 @@
   },
   {
    "table": "drop_lesser_ogre",
+   "item": "sat",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_ogre",
+   "item": "ma_nao_do",
+   "rate": 0.06,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_kappa",
    "item": "loi_ma_cap_2",
    "rate": 0.15,
    "min": 1,
@@ -5831,7 +5674,7 @@
   },
   {
    "table": "drop_kappa",
-   "item": "mai_ha_dong",
+   "item": "vay_cung",
    "rate": 0.7,
    "min": 1,
    "max": 3,
@@ -5839,6 +5682,22 @@
   },
   {
    "table": "drop_kappa",
+   "item": "yeu_luc",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_kappa",
+   "item": "ngoc_trai_bac",
+   "rate": 0.06,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_merfolk",
    "item": "loi_ma_cap_2",
    "rate": 0.15,
    "min": 1,
@@ -5847,7 +5706,7 @@
   },
   {
    "table": "drop_lesser_merfolk",
-   "item": "vay_nguoi_ca",
+   "item": "vay_cung",
    "rate": 0.7,
    "min": 1,
    "max": 3,
@@ -5855,6 +5714,22 @@
   },
   {
    "table": "drop_lesser_merfolk",
+   "item": "sat",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_merfolk",
+   "item": "ngoc_trai_bac",
+   "rate": 0.06,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_kitsune",
    "item": "loi_ma_cap_2",
    "rate": 0.15,
    "min": 1,
@@ -5863,7 +5738,7 @@
   },
   {
    "table": "drop_lesser_kitsune",
-   "item": "duoi_ho_ly",
+   "item": "yeu_luc",
    "rate": 0.7,
    "min": 1,
    "max": 3,
@@ -5871,6 +5746,22 @@
   },
   {
    "table": "drop_lesser_kitsune",
+   "item": "da_thuoc",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_kitsune",
+   "item": "pha_le_tim",
+   "rate": 0.06,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_tanuki",
    "item": "loi_ma_cap_2",
    "rate": 0.15,
    "min": 1,
@@ -5879,7 +5770,7 @@
   },
   {
    "table": "drop_lesser_tanuki",
-   "item": "la_bien_hinh",
+   "item": "yeu_luc",
    "rate": 0.7,
    "min": 1,
    "max": 3,
@@ -5887,6 +5778,22 @@
   },
   {
    "table": "drop_lesser_tanuki",
+   "item": "da_thuoc",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_tanuki",
+   "item": "da_xanh",
+   "rate": 0.06,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_cyclops",
    "item": "loi_ma_cap_2",
    "rate": 0.15,
    "min": 1,
@@ -5895,7 +5802,7 @@
   },
   {
    "table": "drop_cyclops",
-   "item": "mat_cu_nhan",
+   "item": "manh_da_ma",
    "rate": 0.7,
    "min": 1,
    "max": 3,
@@ -5903,6 +5810,22 @@
   },
   {
    "table": "drop_cyclops",
+   "item": "da_thuoc",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_cyclops",
+   "item": "da_xanh",
+   "rate": 0.06,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_orc_chieftain",
    "item": "loi_ma_cap_2",
    "rate": 0.15,
    "min": 1,
@@ -5911,7 +5834,7 @@
   },
   {
    "table": "drop_orc_chieftain",
-   "item": "huy_hieu_toc_truong",
+   "item": "da_thuoc",
    "rate": 0.7,
    "min": 1,
    "max": 3,
@@ -5919,6 +5842,22 @@
   },
   {
    "table": "drop_orc_chieftain",
+   "item": "sat",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_orc_chieftain",
+   "item": "ma_nao_do",
+   "rate": 0.06,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_yamauba",
    "item": "loi_ma_cap_2",
    "rate": 0.15,
    "min": 1,
@@ -5927,7 +5866,7 @@
   },
   {
    "table": "drop_yamauba",
-   "item": "toc_son_ba",
+   "item": "yeu_luc",
    "rate": 0.7,
    "min": 1,
    "max": 3,
@@ -5935,6 +5874,22 @@
   },
   {
    "table": "drop_yamauba",
+   "item": "bui_linh_hon",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_yamauba",
+   "item": "pha_le_tim",
+   "rate": 0.06,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_dire_beast",
    "item": "loi_ma_cap_2",
    "rate": 0.15,
    "min": 1,
@@ -5943,7 +5898,7 @@
   },
   {
    "table": "drop_dire_beast",
-   "item": "nanh_ac_thu",
+   "item": "da_thuoc",
    "rate": 0.7,
    "min": 1,
    "max": 3,
@@ -5951,6 +5906,22 @@
   },
   {
    "table": "drop_dire_beast",
+   "item": "nanh_vuot",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_dire_beast",
+   "item": "ma_nao_do",
+   "rate": 0.06,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_dullahan",
    "item": "loi_ma_cap_2",
    "rate": 0.15,
    "min": 1,
@@ -5959,7 +5930,7 @@
   },
   {
    "table": "drop_dullahan",
-   "item": "giap_ky_si_khong_dau",
+   "item": "xuong_dong_vat",
    "rate": 0.7,
    "min": 1,
    "max": 3,
@@ -5967,6 +5938,22 @@
   },
   {
    "table": "drop_dullahan",
+   "item": "sat",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_dullahan",
+   "item": "ma_nao_do",
+   "rate": 0.06,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_greater_imp",
    "item": "loi_ma_cap_2",
    "rate": 0.15,
    "min": 1,
@@ -5975,7 +5962,7 @@
   },
   {
    "table": "drop_greater_imp",
-   "item": "sung_tieu_quy",
+   "item": "sung_quy",
    "rate": 0.7,
    "min": 1,
    "max": 3,
@@ -5983,6 +5970,14 @@
   },
   {
    "table": "drop_greater_imp",
+   "item": "pha_le_do",
+   "rate": 0.06,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_devil",
    "item": "loi_ma_cap_2",
    "rate": 0.15,
    "min": 1,
@@ -5991,7 +5986,7 @@
   },
   {
    "table": "drop_lesser_devil",
-   "item": "mau_ac_ma",
+   "item": "sung_quy",
    "rate": 0.7,
    "min": 1,
    "max": 3,
@@ -5999,6 +5994,22 @@
   },
   {
    "table": "drop_lesser_devil",
+   "item": "bui_linh_hon",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_devil",
+   "item": "pha_le_do",
+   "rate": 0.06,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_centaur_chien_binh",
    "item": "loi_ma_cap_2",
    "rate": 0.15,
    "min": 1,
@@ -6007,7 +6018,7 @@
   },
   {
    "table": "drop_centaur_chien_binh",
-   "item": "cung_go_centaur",
+   "item": "da_thuoc",
    "rate": 0.7,
    "min": 1,
    "max": 3,
@@ -6015,7 +6026,23 @@
   },
   {
    "table": "drop_centaur_chien_binh",
-   "item": "loi_ma_cap_2",
+   "item": "go",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_centaur_chien_binh",
+   "item": "ma_nao_do",
+   "rate": 0.06,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_gargoyle_2",
+   "item": "loi_ma_cap_3",
    "rate": 0.15,
    "min": 1,
    "max": 1,
@@ -6023,14 +6050,22 @@
   },
   {
    "table": "drop_gargoyle_2",
-   "item": "manh_da_gargoyle",
+   "item": "manh_da_ma",
    "rate": 0.7,
-   "min": 1,
-   "max": 3,
+   "min": 2,
+   "max": 4,
    "condition": ""
   },
   {
    "table": "drop_gargoyle_2",
+   "item": "da_xanh",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_chimera",
    "item": "loi_ma_cap_3",
    "rate": 0.15,
    "min": 1,
@@ -6039,14 +6074,30 @@
   },
   {
    "table": "drop_chimera",
-   "item": "duoi_ran_chimera",
+   "item": "da_thuoc",
    "rate": 0.7,
-   "min": 1,
-   "max": 3,
+   "min": 2,
+   "max": 4,
    "condition": ""
   },
   {
    "table": "drop_chimera",
+   "item": "tuyen_doc",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_chimera",
+   "item": "pha_le_do",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_manticore",
    "item": "loi_ma_cap_3",
    "rate": 0.15,
    "min": 1,
@@ -6055,14 +6106,30 @@
   },
   {
    "table": "drop_manticore",
-   "item": "gai_duoi_manticore",
+   "item": "da_thuoc",
    "rate": 0.7,
-   "min": 1,
-   "max": 3,
+   "min": 2,
+   "max": 4,
    "condition": ""
   },
   {
    "table": "drop_manticore",
+   "item": "tuyen_doc",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_manticore",
+   "item": "ma_nao_do",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_griffin",
    "item": "loi_ma_cap_3",
    "rate": 0.15,
    "min": 1,
@@ -6071,14 +6138,30 @@
   },
   {
    "table": "drop_griffin",
-   "item": "long_su_thuu",
+   "item": "long_vu",
    "rate": 0.7,
-   "min": 1,
-   "max": 3,
+   "min": 2,
+   "max": 4,
    "condition": ""
   },
   {
    "table": "drop_griffin",
+   "item": "nanh_vuot",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_griffin",
+   "item": "pha_le_tim",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_basilisk",
    "item": "loi_ma_cap_3",
    "rate": 0.15,
    "min": 1,
@@ -6087,14 +6170,30 @@
   },
   {
    "table": "drop_basilisk",
-   "item": "vay_xa_vuong",
+   "item": "vay_cung",
    "rate": 0.7,
-   "min": 1,
-   "max": 3,
+   "min": 2,
+   "max": 4,
    "condition": ""
   },
   {
    "table": "drop_basilisk",
+   "item": "tuyen_doc",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_basilisk",
+   "item": "ma_nao_do",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_cockatrice",
    "item": "loi_ma_cap_3",
    "rate": 0.15,
    "min": 1,
@@ -6103,14 +6202,30 @@
   },
   {
    "table": "drop_cockatrice",
-   "item": "long_ga_quy",
+   "item": "long_vu",
    "rate": 0.7,
-   "min": 1,
-   "max": 3,
+   "min": 2,
+   "max": 4,
    "condition": ""
   },
   {
    "table": "drop_cockatrice",
+   "item": "tuyen_doc",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_cockatrice",
+   "item": "pha_le_tim",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_cerberus",
    "item": "loi_ma_cap_3",
    "rate": 0.15,
    "min": 1,
@@ -6119,14 +6234,30 @@
   },
   {
    "table": "drop_cerberus",
-   "item": "dau_cho_ba_dau",
+   "item": "da_thuoc",
    "rate": 0.7,
-   "min": 1,
-   "max": 3,
+   "min": 2,
+   "max": 4,
    "condition": ""
   },
   {
    "table": "drop_cerberus",
+   "item": "nanh_vuot",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_cerberus",
+   "item": "pha_le_do",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_hellhound",
    "item": "loi_ma_cap_3",
    "rate": 0.15,
    "min": 1,
@@ -6135,14 +6266,30 @@
   },
   {
    "table": "drop_hellhound",
-   "item": "long_cho_dia_nguc",
+   "item": "da_thuoc",
    "rate": 0.7,
-   "min": 1,
-   "max": 3,
+   "min": 2,
+   "max": 4,
    "condition": ""
   },
   {
    "table": "drop_hellhound",
+   "item": "nanh_vuot",
+   "rate": 0.35,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_hellhound",
+   "item": "pha_le_do",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_squid",
    "item": "loi_ma_cap_3",
    "rate": 0.15,
    "min": 1,
@@ -6151,42 +6298,58 @@
   },
   {
    "table": "drop_giant_squid",
-   "item": "xuc_tu_muc",
+   "item": "gel_chat_nhon",
    "rate": 0.7,
+   "min": 2,
+   "max": 4,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_squid",
+   "item": "ngoc_trai_bac",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_kraken",
+   "item": "loi_ma_cap_4",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_kraken",
+   "item": "gel_chat_nhon",
+   "rate": 0.7,
+   "min": 2,
+   "max": 5,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_kraken",
+   "item": "vay_cung",
+   "rate": 0.35,
    "min": 1,
    "max": 3,
    "condition": ""
   },
   {
-   "table": "drop_giant_squid",
-   "item": "loi_ma_cap_3",
-   "rate": 0.15,
+   "table": "drop_lesser_kraken",
+   "item": "ngoc_trai_bac",
+   "rate": 0.12,
    "min": 1,
    "max": 1,
    "condition": ""
   },
   {
    "table": "drop_lesser_kraken",
-   "item": "xuc_tu_kraken",
-   "rate": 0.7,
-   "min": 1,
-   "max": 2,
-   "condition": ""
-  },
-  {
-   "table": "drop_lesser_kraken",
-   "item": "loi_ma_cap_4",
-   "rate": 0.3,
+   "item": "kim_cuong",
+   "rate": 0.03,
    "min": 1,
    "max": 1,
-   "condition": ""
-  },
-  {
-   "table": "drop_lesser_lich",
-   "item": "hop_hon_vo",
-   "rate": 0.7,
-   "min": 1,
-   "max": 2,
    "condition": ""
   },
   {
@@ -6198,15 +6361,79 @@
    "condition": ""
   },
   {
-   "table": "drop_tengu_cap_cao",
-   "item": "quat_long_thien_cau",
+   "table": "drop_lesser_lich",
+   "item": "bui_linh_hon",
    "rate": 0.7,
+   "min": 2,
+   "max": 5,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_lich",
+   "item": "xuong_dong_vat",
+   "rate": 0.35,
    "min": 1,
-   "max": 2,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_lich",
+   "item": "pha_le_tim",
+   "rate": 0.12,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_lesser_lich",
+   "item": "pha_le_linh_hon",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
    "condition": ""
   },
   {
    "table": "drop_tengu_cap_cao",
+   "item": "loi_ma_cap_4",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_tengu_cap_cao",
+   "item": "yeu_luc",
+   "rate": 0.7,
+   "min": 2,
+   "max": 5,
+   "condition": ""
+  },
+  {
+   "table": "drop_tengu_cap_cao",
+   "item": "long_vu",
+   "rate": 0.35,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_tengu_cap_cao",
+   "item": "pha_le_tim",
+   "rate": 0.12,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_tengu_cap_cao",
+   "item": "thien_thach",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_onryo",
    "item": "loi_ma_cap_4",
    "rate": 0.3,
    "min": 1,
@@ -6215,14 +6442,38 @@
   },
   {
    "table": "drop_onryo",
-   "item": "toc_oan_linh",
+   "item": "bui_linh_hon",
    "rate": 0.7,
-   "min": 1,
-   "max": 2,
+   "min": 2,
+   "max": 5,
    "condition": ""
   },
   {
    "table": "drop_onryo",
+   "item": "yeu_luc",
+   "rate": 0.35,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_onryo",
+   "item": "pha_le_tim",
+   "rate": 0.12,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_onryo",
+   "item": "pha_le_linh_hon",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_kraken",
    "item": "loi_ma_cap_4",
    "rate": 0.3,
    "min": 1,
@@ -6231,14 +6482,38 @@
   },
   {
    "table": "drop_kraken",
-   "item": "xuc_tu_kraken",
+   "item": "gel_chat_nhon",
    "rate": 0.7,
-   "min": 1,
-   "max": 2,
+   "min": 2,
+   "max": 5,
    "condition": ""
   },
   {
    "table": "drop_kraken",
+   "item": "vay_cung",
+   "rate": 0.35,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_kraken",
+   "item": "ngoc_trai_bac",
+   "rate": 0.12,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_kraken",
+   "item": "kim_cuong",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_great_sea_serpent",
    "item": "loi_ma_cap_4",
    "rate": 0.3,
    "min": 1,
@@ -6247,14 +6522,38 @@
   },
   {
    "table": "drop_great_sea_serpent",
-   "item": "vay_hai_xa",
+   "item": "vay_cung",
    "rate": 0.7,
-   "min": 1,
-   "max": 2,
+   "min": 2,
+   "max": 5,
    "condition": ""
   },
   {
    "table": "drop_great_sea_serpent",
+   "item": "nanh_vuot",
+   "rate": 0.35,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_great_sea_serpent",
+   "item": "ngoc_trai_bac",
+   "rate": 0.12,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_great_sea_serpent",
+   "item": "kim_cuong",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_king",
    "item": "loi_ma_cap_4",
    "rate": 0.3,
    "min": 1,
@@ -6263,14 +6562,38 @@
   },
   {
    "table": "drop_giant_king",
-   "item": "vuong_mien_da",
+   "item": "manh_da_ma",
    "rate": 0.7,
-   "min": 1,
-   "max": 2,
+   "min": 2,
+   "max": 5,
    "condition": ""
   },
   {
    "table": "drop_giant_king",
+   "item": "da_thuoc",
+   "rate": 0.35,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_king",
+   "item": "pha_le_tim",
+   "rate": 0.12,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_giant_king",
+   "item": "thien_thach",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_mountain_giant",
    "item": "loi_ma_cap_4",
    "rate": 0.3,
    "min": 1,
@@ -6279,14 +6602,30 @@
   },
   {
    "table": "drop_mountain_giant",
-   "item": "da_tim_nui",
+   "item": "manh_da_ma",
    "rate": 0.7,
-   "min": 1,
-   "max": 2,
+   "min": 2,
+   "max": 5,
    "condition": ""
   },
   {
    "table": "drop_mountain_giant",
+   "item": "da_xanh",
+   "rate": 0.12,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_mountain_giant",
+   "item": "kim_cuong",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_lich",
    "item": "loi_ma_cap_4",
    "rate": 0.3,
    "min": 1,
@@ -6295,14 +6634,38 @@
   },
   {
    "table": "drop_lich",
-   "item": "hop_hon",
+   "item": "bui_linh_hon",
    "rate": 0.7,
-   "min": 1,
-   "max": 2,
+   "min": 2,
+   "max": 5,
    "condition": ""
   },
   {
    "table": "drop_lich",
+   "item": "xuong_dong_vat",
+   "rate": 0.35,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_lich",
+   "item": "pha_le_tim",
+   "rate": 0.12,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_lich",
+   "item": "pha_le_linh_hon",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_death_knight_lord",
    "item": "loi_ma_cap_4",
    "rate": 0.3,
    "min": 1,
@@ -6311,14 +6674,38 @@
   },
   {
    "table": "drop_death_knight_lord",
-   "item": "giap_hac_ky_si",
+   "item": "xuong_dong_vat",
    "rate": 0.7,
-   "min": 1,
-   "max": 2,
+   "min": 2,
+   "max": 5,
    "condition": ""
   },
   {
    "table": "drop_death_knight_lord",
+   "item": "sat",
+   "rate": 0.35,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_death_knight_lord",
+   "item": "ma_nao_do",
+   "rate": 0.12,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_death_knight_lord",
+   "item": "pha_le_linh_hon",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_archdemon",
    "item": "loi_ma_cap_4",
    "rate": 0.3,
    "min": 1,
@@ -6327,14 +6714,38 @@
   },
   {
    "table": "drop_archdemon",
-   "item": "sung_dai_ac_ma",
+   "item": "sung_quy",
    "rate": 0.7,
-   "min": 1,
-   "max": 2,
+   "min": 2,
+   "max": 5,
    "condition": ""
   },
   {
    "table": "drop_archdemon",
+   "item": "bui_linh_hon",
+   "rate": 0.35,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_archdemon",
+   "item": "pha_le_do",
+   "rate": 0.12,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_archdemon",
+   "item": "pha_le_mau",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_dai_tengu",
    "item": "loi_ma_cap_4",
    "rate": 0.3,
    "min": 1,
@@ -6343,15 +6754,39 @@
   },
   {
    "table": "drop_dai_tengu",
-   "item": "quat_long_thien_cau",
+   "item": "yeu_luc",
    "rate": 0.7,
-   "min": 1,
-   "max": 2,
+   "min": 2,
+   "max": 5,
    "condition": ""
   },
   {
    "table": "drop_dai_tengu",
-   "item": "loi_ma_cap_4",
+   "item": "long_vu",
+   "rate": 0.35,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_dai_tengu",
+   "item": "pha_le_tim",
+   "rate": 0.12,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_dai_tengu",
+   "item": "thien_thach",
+   "rate": 0.03,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_ancient_treant",
+   "item": "loi_ma_cap_5",
    "rate": 0.3,
    "min": 1,
    "max": 1,
@@ -6359,34 +6794,42 @@
   },
   {
    "table": "drop_ancient_treant",
-   "item": "loi_go_co_thu",
+   "item": "re_ma_thuat",
    "rate": 0.7,
-   "min": 1,
-   "max": 2,
+   "min": 3,
+   "max": 6,
    "condition": ""
   },
   {
    "table": "drop_ancient_treant",
-   "item": "loi_ma_cap_5",
-   "rate": 0.3,
+   "item": "go",
+   "rate": 0.35,
+   "min": 2,
+   "max": 4,
+   "condition": ""
+  },
+  {
+   "table": "drop_ancient_treant",
+   "item": "da_xanh",
+   "rate": 0.2,
    "min": 1,
    "max": 1,
    "condition": ""
   },
   {
    "table": "drop_ancient_treant",
-   "item": "tinh_hoa_ancient_treant",
-   "rate": 0.03,
+   "item": "kim_cuong",
+   "rate": 0.08,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
+   "condition": ""
   },
   {
-   "table": "drop_worldroot_beast",
-   "item": "re_the_gioi_thu",
-   "rate": 0.7,
+   "table": "drop_ancient_treant",
+   "item": "da_thuc_tinh",
+   "rate": 0.02,
    "min": 1,
-   "max": 2,
+   "max": 1,
    "condition": ""
   },
   {
@@ -6399,22 +6842,46 @@
   },
   {
    "table": "drop_worldroot_beast",
-   "item": "tinh_hoa_worldroot_beast",
-   "rate": 0.03,
+   "item": "re_ma_thuat",
+   "rate": 0.7,
+   "min": 3,
+   "max": 6,
+   "condition": ""
+  },
+  {
+   "table": "drop_worldroot_beast",
+   "item": "go",
+   "rate": 0.35,
+   "min": 2,
+   "max": 4,
+   "condition": ""
+  },
+  {
+   "table": "drop_worldroot_beast",
+   "item": "da_xanh",
+   "rate": 0.2,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
+   "condition": ""
+  },
+  {
+   "table": "drop_worldroot_beast",
+   "item": "kim_cuong",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_worldroot_beast",
+   "item": "da_thuc_tinh",
+   "rate": 0.02,
+   "min": 1,
+   "max": 1,
+   "condition": ""
   },
   {
    "table": "drop_hydra_truong_thanh",
-   "item": "vay_hydra",
-   "rate": 0.7,
-   "min": 1,
-   "max": 2,
-   "condition": ""
-  },
-  {
-   "table": "drop_hydra_truong_thanh",
    "item": "loi_ma_cap_5",
    "rate": 0.3,
    "min": 1,
@@ -6423,22 +6890,46 @@
   },
   {
    "table": "drop_hydra_truong_thanh",
-   "item": "tinh_hoa_hydra_truong_thanh",
-   "rate": 0.03,
+   "item": "vay_cung",
+   "rate": 0.7,
+   "min": 3,
+   "max": 6,
+   "condition": ""
+  },
+  {
+   "table": "drop_hydra_truong_thanh",
+   "item": "tuyen_doc",
+   "rate": 0.35,
+   "min": 2,
+   "max": 4,
+   "condition": ""
+  },
+  {
+   "table": "drop_hydra_truong_thanh",
+   "item": "ngoc_trai_bac",
+   "rate": 0.2,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
+   "condition": ""
+  },
+  {
+   "table": "drop_hydra_truong_thanh",
+   "item": "kim_cuong",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_hydra_truong_thanh",
+   "item": "da_thuc_tinh",
+   "rate": 0.02,
+   "min": 1,
+   "max": 1,
+   "condition": ""
   },
   {
    "table": "drop_roc_khong_lo",
-   "item": "long_roc",
-   "rate": 0.7,
-   "min": 1,
-   "max": 2,
-   "condition": ""
-  },
-  {
-   "table": "drop_roc_khong_lo",
    "item": "loi_ma_cap_5",
    "rate": 0.3,
    "min": 1,
@@ -6447,22 +6938,46 @@
   },
   {
    "table": "drop_roc_khong_lo",
-   "item": "tinh_hoa_roc_khong_lo",
-   "rate": 0.03,
+   "item": "long_vu",
+   "rate": 0.7,
+   "min": 3,
+   "max": 6,
+   "condition": ""
+  },
+  {
+   "table": "drop_roc_khong_lo",
+   "item": "nanh_vuot",
+   "rate": 0.35,
+   "min": 2,
+   "max": 4,
+   "condition": ""
+  },
+  {
+   "table": "drop_roc_khong_lo",
+   "item": "pha_le_tim",
+   "rate": 0.2,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
+   "condition": ""
+  },
+  {
+   "table": "drop_roc_khong_lo",
+   "item": "thien_thach",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_roc_khong_lo",
+   "item": "da_thuc_tinh",
+   "rate": 0.02,
+   "min": 1,
+   "max": 1,
+   "condition": ""
   },
   {
    "table": "drop_archdevil",
-   "item": "an_khe_uoc",
-   "rate": 0.7,
-   "min": 1,
-   "max": 2,
-   "condition": ""
-  },
-  {
-   "table": "drop_archdevil",
    "item": "loi_ma_cap_5",
    "rate": 0.3,
    "min": 1,
@@ -6471,22 +6986,46 @@
   },
   {
    "table": "drop_archdevil",
-   "item": "tinh_hoa_archdevil",
-   "rate": 0.03,
+   "item": "sung_quy",
+   "rate": 0.7,
+   "min": 3,
+   "max": 6,
+   "condition": ""
+  },
+  {
+   "table": "drop_archdevil",
+   "item": "bui_linh_hon",
+   "rate": 0.35,
+   "min": 2,
+   "max": 4,
+   "condition": ""
+  },
+  {
+   "table": "drop_archdevil",
+   "item": "pha_le_do",
+   "rate": 0.2,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
+   "condition": ""
+  },
+  {
+   "table": "drop_archdevil",
+   "item": "pha_le_mau",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_archdevil",
+   "item": "da_thuc_tinh",
+   "rate": 0.02,
+   "min": 1,
+   "max": 1,
+   "condition": ""
   },
   {
    "table": "drop_true_vampire",
-   "item": "nanh_ma_ca_rong",
-   "rate": 0.7,
-   "min": 1,
-   "max": 2,
-   "condition": ""
-  },
-  {
-   "table": "drop_true_vampire",
    "item": "loi_ma_cap_5",
    "rate": 0.3,
    "min": 1,
@@ -6495,22 +7034,46 @@
   },
   {
    "table": "drop_true_vampire",
-   "item": "tinh_hoa_true_vampire",
-   "rate": 0.03,
+   "item": "nanh_vuot",
+   "rate": 0.7,
+   "min": 3,
+   "max": 6,
+   "condition": ""
+  },
+  {
+   "table": "drop_true_vampire",
+   "item": "bui_linh_hon",
+   "rate": 0.35,
+   "min": 2,
+   "max": 4,
+   "condition": ""
+  },
+  {
+   "table": "drop_true_vampire",
+   "item": "ma_nao_do",
+   "rate": 0.2,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
+   "condition": ""
+  },
+  {
+   "table": "drop_true_vampire",
+   "item": "pha_le_mau",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_true_vampire",
+   "item": "da_thuc_tinh",
+   "rate": 0.02,
+   "min": 1,
+   "max": 1,
+   "condition": ""
   },
   {
    "table": "drop_ancient_lich",
-   "item": "hop_hon_co",
-   "rate": 0.7,
-   "min": 1,
-   "max": 2,
-   "condition": ""
-  },
-  {
-   "table": "drop_ancient_lich",
    "item": "loi_ma_cap_5",
    "rate": 0.3,
    "min": 1,
@@ -6519,22 +7082,46 @@
   },
   {
    "table": "drop_ancient_lich",
-   "item": "tinh_hoa_ancient_lich",
-   "rate": 0.03,
+   "item": "bui_linh_hon",
+   "rate": 0.7,
+   "min": 3,
+   "max": 6,
+   "condition": ""
+  },
+  {
+   "table": "drop_ancient_lich",
+   "item": "xuong_dong_vat",
+   "rate": 0.35,
+   "min": 2,
+   "max": 4,
+   "condition": ""
+  },
+  {
+   "table": "drop_ancient_lich",
+   "item": "pha_le_tim",
+   "rate": 0.2,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
+   "condition": ""
+  },
+  {
+   "table": "drop_ancient_lich",
+   "item": "pha_le_linh_hon",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_ancient_lich",
+   "item": "da_thuc_tinh",
+   "rate": 0.02,
+   "min": 1,
+   "max": 1,
+   "condition": ""
   },
   {
    "table": "drop_cuu_vi_ho",
-   "item": "duoi_cuu_vi",
-   "rate": 0.7,
-   "min": 1,
-   "max": 2,
-   "condition": ""
-  },
-  {
-   "table": "drop_cuu_vi_ho",
    "item": "loi_ma_cap_5",
    "rate": 0.3,
    "min": 1,
@@ -6543,22 +7130,46 @@
   },
   {
    "table": "drop_cuu_vi_ho",
-   "item": "tinh_hoa_cuu_vi_ho",
-   "rate": 0.03,
+   "item": "yeu_luc",
+   "rate": 0.7,
+   "min": 3,
+   "max": 6,
+   "condition": ""
+  },
+  {
+   "table": "drop_cuu_vi_ho",
+   "item": "da_thuoc",
+   "rate": 0.35,
+   "min": 2,
+   "max": 4,
+   "condition": ""
+  },
+  {
+   "table": "drop_cuu_vi_ho",
+   "item": "pha_le_tim",
+   "rate": 0.2,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
+   "condition": ""
+  },
+  {
+   "table": "drop_cuu_vi_ho",
+   "item": "pha_le_linh_hon",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_cuu_vi_ho",
+   "item": "da_thuc_tinh",
+   "rate": 0.02,
+   "min": 1,
+   "max": 1,
+   "condition": ""
   },
   {
    "table": "drop_behemoth",
-   "item": "sung_behemoth",
-   "rate": 0.7,
-   "min": 1,
-   "max": 2,
-   "condition": ""
-  },
-  {
-   "table": "drop_behemoth",
    "item": "loi_ma_cap_5",
    "rate": 0.3,
    "min": 1,
@@ -6567,18 +7178,42 @@
   },
   {
    "table": "drop_behemoth",
-   "item": "tinh_hoa_behemoth",
-   "rate": 0.03,
-   "min": 1,
-   "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
+   "item": "da_thuoc",
+   "rate": 0.7,
+   "min": 3,
+   "max": 6,
+   "condition": ""
   },
   {
-   "table": "drop_ancient_phoenix",
-   "item": "long_phuong_hoang",
-   "rate": 0.7,
+   "table": "drop_behemoth",
+   "item": "sung_quy",
+   "rate": 0.35,
+   "min": 2,
+   "max": 4,
+   "condition": ""
+  },
+  {
+   "table": "drop_behemoth",
+   "item": "da_xanh",
+   "rate": 0.2,
    "min": 1,
-   "max": 2,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_behemoth",
+   "item": "kim_cuong",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_behemoth",
+   "item": "da_thuc_tinh",
+   "rate": 0.02,
+   "min": 1,
+   "max": 1,
    "condition": ""
   },
   {
@@ -6591,18 +7226,34 @@
   },
   {
    "table": "drop_ancient_phoenix",
-   "item": "tinh_hoa_ancient_phoenix",
-   "rate": 0.03,
-   "min": 1,
-   "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
+   "item": "long_vu",
+   "rate": 0.7,
+   "min": 3,
+   "max": 6,
+   "condition": ""
   },
   {
-   "table": "drop_high_elemental",
-   "item": "tinh_the_nguyen_to",
-   "rate": 0.7,
+   "table": "drop_ancient_phoenix",
+   "item": "pha_le_do",
+   "rate": 0.2,
    "min": 1,
-   "max": 2,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_ancient_phoenix",
+   "item": "pha_le_mau",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_ancient_phoenix",
+   "item": "da_thuc_tinh",
+   "rate": 0.02,
+   "min": 1,
+   "max": 1,
    "condition": ""
   },
   {
@@ -6615,18 +7266,42 @@
   },
   {
    "table": "drop_high_elemental",
-   "item": "tinh_hoa_high_elemental",
-   "rate": 0.03,
-   "min": 1,
-   "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
+   "item": "manh_da_ma",
+   "rate": 0.7,
+   "min": 3,
+   "max": 6,
+   "condition": ""
   },
   {
-   "table": "drop_ancient_spirit",
-   "item": "bui_co_linh",
-   "rate": 0.7,
+   "table": "drop_high_elemental",
+   "item": "bui_linh_hon",
+   "rate": 0.35,
+   "min": 2,
+   "max": 4,
+   "condition": ""
+  },
+  {
+   "table": "drop_high_elemental",
+   "item": "pha_le_tim",
+   "rate": 0.2,
    "min": 1,
-   "max": 2,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_high_elemental",
+   "item": "thien_thach",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_high_elemental",
+   "item": "da_thuc_tinh",
+   "rate": 0.02,
+   "min": 1,
+   "max": 1,
    "condition": ""
   },
   {
@@ -6639,24 +7314,88 @@
   },
   {
    "table": "drop_ancient_spirit",
-   "item": "tinh_hoa_ancient_spirit",
-   "rate": 0.03,
-   "min": 1,
-   "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
+   "item": "bui_linh_hon",
+   "rate": 0.7,
+   "min": 3,
+   "max": 6,
+   "condition": ""
   },
   {
-   "table": "drop_titan",
-   "item": "tim_titan",
-   "rate": 1,
+   "table": "drop_ancient_spirit",
+   "item": "re_ma_thuat",
+   "rate": 0.35,
+   "min": 2,
+   "max": 4,
+   "condition": ""
+  },
+  {
+   "table": "drop_ancient_spirit",
+   "item": "pha_le_tim",
+   "rate": 0.2,
    "min": 1,
-   "max": 2,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_ancient_spirit",
+   "item": "pha_le_linh_hon",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_ancient_spirit",
+   "item": "da_thuc_tinh",
+   "rate": 0.02,
+   "min": 1,
+   "max": 1,
    "condition": ""
   },
   {
    "table": "drop_titan",
    "item": "loi_ma_cap_6",
    "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_titan",
+   "item": "manh_da_ma",
+   "rate": 1,
+   "min": 8,
+   "max": 12,
+   "condition": ""
+  },
+  {
+   "table": "drop_titan",
+   "item": "xuong_dong_vat",
+   "rate": 1,
+   "min": 4,
+   "max": 8,
+   "condition": ""
+  },
+  {
+   "table": "drop_titan",
+   "item": "thien_thach",
+   "rate": 0.6,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_titan",
+   "item": "pha_le_nguyen_thuy",
+   "rate": 0.05,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_titan",
+   "item": "da_thuc_tinh",
+   "rate": 0.1,
    "min": 1,
    "max": 1,
    "condition": ""
@@ -6667,20 +7406,52 @@
    "rate": 0.08,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
+   "condition": "Chỉ người gây sát thương nhiều nhất"
   },
   {
    "table": "drop_colossus",
-   "item": "loi_cu_tuong",
+   "item": "loi_ma_cap_6",
    "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_colossus",
+   "item": "manh_da_ma",
+   "rate": 1,
+   "min": 8,
+   "max": 12,
+   "condition": ""
+  },
+  {
+   "table": "drop_colossus",
+   "item": "sat",
+   "rate": 1,
+   "min": 4,
+   "max": 8,
+   "condition": ""
+  },
+  {
+   "table": "drop_colossus",
+   "item": "kim_cuong",
+   "rate": 0.6,
    "min": 1,
    "max": 2,
    "condition": ""
   },
   {
    "table": "drop_colossus",
-   "item": "loi_ma_cap_6",
-   "rate": 1,
+   "item": "co_ngu",
+   "rate": 0.05,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_colossus",
+   "item": "da_thuc_tinh",
+   "rate": 0.1,
    "min": 1,
    "max": 1,
    "condition": ""
@@ -6691,20 +7462,52 @@
    "rate": 0.08,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
+   "condition": "Chỉ người gây sát thương nhiều nhất"
   },
   {
    "table": "drop_world_behemoth",
-   "item": "sung_behemoth_co",
+   "item": "loi_ma_cap_6",
    "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_world_behemoth",
+   "item": "da_thuoc",
+   "rate": 1,
+   "min": 8,
+   "max": 12,
+   "condition": ""
+  },
+  {
+   "table": "drop_world_behemoth",
+   "item": "sung_quy",
+   "rate": 1,
+   "min": 4,
+   "max": 8,
+   "condition": ""
+  },
+  {
+   "table": "drop_world_behemoth",
+   "item": "kim_cuong",
+   "rate": 0.6,
    "min": 1,
    "max": 2,
    "condition": ""
   },
   {
    "table": "drop_world_behemoth",
-   "item": "loi_ma_cap_6",
-   "rate": 1,
+   "item": "pha_le_nguyen_thuy",
+   "rate": 0.05,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_world_behemoth",
+   "item": "da_thuc_tinh",
+   "rate": 0.1,
    "min": 1,
    "max": 1,
    "condition": ""
@@ -6715,20 +7518,52 @@
    "rate": 0.08,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
+   "condition": "Chỉ người gây sát thương nhiều nhất"
   },
   {
    "table": "drop_calamity_phoenix",
-   "item": "long_phuong_tai_uong",
+   "item": "loi_ma_cap_6",
    "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_calamity_phoenix",
+   "item": "long_vu",
+   "rate": 1,
+   "min": 8,
+   "max": 12,
+   "condition": ""
+  },
+  {
+   "table": "drop_calamity_phoenix",
+   "item": "bui_linh_hon",
+   "rate": 1,
+   "min": 4,
+   "max": 8,
+   "condition": ""
+  },
+  {
+   "table": "drop_calamity_phoenix",
+   "item": "pha_le_mau",
+   "rate": 0.6,
    "min": 1,
    "max": 2,
    "condition": ""
   },
   {
    "table": "drop_calamity_phoenix",
-   "item": "loi_ma_cap_6",
-   "rate": 1,
+   "item": "pha_le_nguyen_thuy",
+   "rate": 0.05,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_calamity_phoenix",
+   "item": "da_thuc_tinh",
+   "rate": 0.1,
    "min": 1,
    "max": 1,
    "condition": ""
@@ -6739,20 +7574,52 @@
    "rate": 0.08,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
+   "condition": "Chỉ người gây sát thương nhiều nhất"
   },
   {
    "table": "drop_great_leviathan",
-   "item": "vay_leviathan",
+   "item": "loi_ma_cap_6",
    "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_great_leviathan",
+   "item": "vay_cung",
+   "rate": 1,
+   "min": 8,
+   "max": 12,
+   "condition": ""
+  },
+  {
+   "table": "drop_great_leviathan",
+   "item": "nanh_vuot",
+   "rate": 1,
+   "min": 4,
+   "max": 8,
+   "condition": ""
+  },
+  {
+   "table": "drop_great_leviathan",
+   "item": "kim_cuong",
+   "rate": 0.6,
    "min": 1,
    "max": 2,
    "condition": ""
   },
   {
    "table": "drop_great_leviathan",
-   "item": "loi_ma_cap_6",
-   "rate": 1,
+   "item": "pha_le_nguyen_thuy",
+   "rate": 0.05,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_great_leviathan",
+   "item": "da_thuc_tinh",
+   "rate": 0.1,
    "min": 1,
    "max": 1,
    "condition": ""
@@ -6763,20 +7630,52 @@
    "rate": 0.08,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
+   "condition": "Chỉ người gây sát thương nhiều nhất"
   },
   {
    "table": "drop_ten_tails",
-   "item": "duoi_thap_vi",
+   "item": "loi_ma_cap_6",
    "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_ten_tails",
+   "item": "yeu_luc",
+   "rate": 1,
+   "min": 8,
+   "max": 12,
+   "condition": ""
+  },
+  {
+   "table": "drop_ten_tails",
+   "item": "da_thuoc",
+   "rate": 1,
+   "min": 4,
+   "max": 8,
+   "condition": ""
+  },
+  {
+   "table": "drop_ten_tails",
+   "item": "pha_le_linh_hon",
+   "rate": 0.6,
    "min": 1,
    "max": 2,
    "condition": ""
   },
   {
    "table": "drop_ten_tails",
-   "item": "loi_ma_cap_6",
-   "rate": 1,
+   "item": "co_ngu",
+   "rate": 0.05,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_ten_tails",
+   "item": "da_thuc_tinh",
+   "rate": 0.1,
    "min": 1,
    "max": 1,
    "condition": ""
@@ -6787,20 +7686,52 @@
    "rate": 0.08,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
+   "condition": "Chỉ người gây sát thương nhiều nhất"
   },
   {
    "table": "drop_jormungandr",
-   "item": "vay_xa_the_gioi",
+   "item": "loi_ma_cap_6",
    "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_jormungandr",
+   "item": "vay_cung",
+   "rate": 1,
+   "min": 8,
+   "max": 12,
+   "condition": ""
+  },
+  {
+   "table": "drop_jormungandr",
+   "item": "tuyen_doc",
+   "rate": 1,
+   "min": 4,
+   "max": 8,
+   "condition": ""
+  },
+  {
+   "table": "drop_jormungandr",
+   "item": "kim_cuong",
+   "rate": 0.6,
    "min": 1,
    "max": 2,
    "condition": ""
   },
   {
    "table": "drop_jormungandr",
-   "item": "loi_ma_cap_6",
-   "rate": 1,
+   "item": "pha_le_nguyen_thuy",
+   "rate": 0.05,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_jormungandr",
+   "item": "da_thuc_tinh",
+   "rate": 0.1,
    "min": 1,
    "max": 1,
    "condition": ""
@@ -6811,15 +7742,7 @@
    "rate": 0.08,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
-  },
-  {
-   "table": "drop_leviathan",
-   "item": "vay_leviathan",
-   "rate": 1,
-   "min": 1,
-   "max": 2,
-   "condition": ""
+   "condition": "Chỉ người gây sát thương nhiều nhất"
   },
   {
    "table": "drop_leviathan",
@@ -6831,24 +7754,96 @@
   },
   {
    "table": "drop_leviathan",
-   "item": "tinh_hoa_leviathan",
-   "rate": 0.08,
-   "min": 1,
-   "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
+   "item": "vay_cung",
+   "rate": 1,
+   "min": 8,
+   "max": 12,
+   "condition": ""
   },
   {
-   "table": "drop_nidhoggr",
-   "item": "vay_nidhoggr",
+   "table": "drop_leviathan",
+   "item": "nanh_vuot",
    "rate": 1,
+   "min": 4,
+   "max": 8,
+   "condition": ""
+  },
+  {
+   "table": "drop_leviathan",
+   "item": "kim_cuong",
+   "rate": 0.6,
    "min": 1,
    "max": 2,
    "condition": ""
   },
   {
+   "table": "drop_leviathan",
+   "item": "pha_le_nguyen_thuy",
+   "rate": 0.05,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_leviathan",
+   "item": "da_thuc_tinh",
+   "rate": 0.1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_leviathan",
+   "item": "tinh_hoa_leviathan",
+   "rate": 0.08,
+   "min": 1,
+   "max": 1,
+   "condition": "Chỉ người gây sát thương nhiều nhất"
+  },
+  {
    "table": "drop_nidhoggr",
    "item": "loi_ma_cap_7",
    "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_nidhoggr",
+   "item": "vay_cung",
+   "rate": 1,
+   "min": 12,
+   "max": 20,
+   "condition": ""
+  },
+  {
+   "table": "drop_nidhoggr",
+   "item": "tuyen_doc",
+   "rate": 1,
+   "min": 6,
+   "max": 12,
+   "condition": ""
+  },
+  {
+   "table": "drop_nidhoggr",
+   "item": "pha_le_linh_hon",
+   "rate": 1,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_nidhoggr",
+   "item": "co_ngu",
+   "rate": 0.25,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_nidhoggr",
+   "item": "da_thuc_tinh",
+   "rate": 0.3,
    "min": 1,
    "max": 1,
    "condition": ""
@@ -6859,20 +7854,52 @@
    "rate": 0.15,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
-  },
-  {
-   "table": "drop_apophis",
-   "item": "vay_apophis",
-   "rate": 1,
-   "min": 1,
-   "max": 2,
-   "condition": ""
+   "condition": "Chỉ người gây sát thương nhiều nhất"
   },
   {
    "table": "drop_apophis",
    "item": "loi_ma_cap_7",
    "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_apophis",
+   "item": "vay_cung",
+   "rate": 1,
+   "min": 12,
+   "max": 20,
+   "condition": ""
+  },
+  {
+   "table": "drop_apophis",
+   "item": "tuyen_doc",
+   "rate": 1,
+   "min": 6,
+   "max": 12,
+   "condition": ""
+  },
+  {
+   "table": "drop_apophis",
+   "item": "pha_le_linh_hon",
+   "rate": 1,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_apophis",
+   "item": "co_ngu",
+   "rate": 0.25,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_apophis",
+   "item": "da_thuc_tinh",
+   "rate": 0.3,
    "min": 1,
    "max": 1,
    "condition": ""
@@ -6883,20 +7910,52 @@
    "rate": 0.15,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
-  },
-  {
-   "table": "drop_typhon",
-   "item": "mat_bao_typhon",
-   "rate": 1,
-   "min": 1,
-   "max": 2,
-   "condition": ""
+   "condition": "Chỉ người gây sát thương nhiều nhất"
   },
   {
    "table": "drop_typhon",
    "item": "loi_ma_cap_7",
    "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_typhon",
+   "item": "vay_cung",
+   "rate": 1,
+   "min": 12,
+   "max": 20,
+   "condition": ""
+  },
+  {
+   "table": "drop_typhon",
+   "item": "tuyen_doc",
+   "rate": 1,
+   "min": 6,
+   "max": 12,
+   "condition": ""
+  },
+  {
+   "table": "drop_typhon",
+   "item": "thien_thach",
+   "rate": 1,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_typhon",
+   "item": "pha_le_nguyen_thuy",
+   "rate": 0.25,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_typhon",
+   "item": "da_thuc_tinh",
+   "rate": 0.3,
    "min": 1,
    "max": 1,
    "condition": ""
@@ -6907,20 +7966,52 @@
    "rate": 0.15,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
-  },
-  {
-   "table": "drop_fenrir",
-   "item": "nanh_fenrir",
-   "rate": 1,
-   "min": 1,
-   "max": 2,
-   "condition": ""
+   "condition": "Chỉ người gây sát thương nhiều nhất"
   },
   {
    "table": "drop_fenrir",
    "item": "loi_ma_cap_7",
    "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_fenrir",
+   "item": "da_thuoc",
+   "rate": 1,
+   "min": 12,
+   "max": 20,
+   "condition": ""
+  },
+  {
+   "table": "drop_fenrir",
+   "item": "nanh_vuot",
+   "rate": 1,
+   "min": 6,
+   "max": 12,
+   "condition": ""
+  },
+  {
+   "table": "drop_fenrir",
+   "item": "pha_le_mau",
+   "rate": 1,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_fenrir",
+   "item": "pha_le_nguyen_thuy",
+   "rate": 0.25,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_fenrir",
+   "item": "da_thuc_tinh",
+   "rate": 0.3,
    "min": 1,
    "max": 1,
    "condition": ""
@@ -6931,20 +8022,52 @@
    "rate": 0.15,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
-  },
-  {
-   "table": "drop_jormungandr_2",
-   "item": "vay_xa_the_gioi",
-   "rate": 1,
-   "min": 1,
-   "max": 2,
-   "condition": ""
+   "condition": "Chỉ người gây sát thương nhiều nhất"
   },
   {
    "table": "drop_jormungandr_2",
    "item": "loi_ma_cap_7",
    "rate": 1,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_jormungandr_2",
+   "item": "vay_cung",
+   "rate": 1,
+   "min": 12,
+   "max": 20,
+   "condition": ""
+  },
+  {
+   "table": "drop_jormungandr_2",
+   "item": "tuyen_doc",
+   "rate": 1,
+   "min": 6,
+   "max": 12,
+   "condition": ""
+  },
+  {
+   "table": "drop_jormungandr_2",
+   "item": "kim_cuong",
+   "rate": 1,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_jormungandr_2",
+   "item": "pha_le_nguyen_thuy",
+   "rate": 0.25,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_jormungandr_2",
+   "item": "da_thuc_tinh",
+   "rate": 0.3,
    "min": 1,
    "max": 1,
    "condition": ""
@@ -6955,15 +8078,7 @@
    "rate": 0.15,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
-  },
-  {
-   "table": "drop_surtr",
-   "item": "manh_kiem_lua",
-   "rate": 1,
-   "min": 1,
-   "max": 2,
-   "condition": ""
+   "condition": "Chỉ người gây sát thương nhiều nhất"
   },
   {
    "table": "drop_surtr",
@@ -6975,19 +8090,51 @@
   },
   {
    "table": "drop_surtr",
+   "item": "manh_da_ma",
+   "rate": 1,
+   "min": 12,
+   "max": 20,
+   "condition": ""
+  },
+  {
+   "table": "drop_surtr",
+   "item": "sung_quy",
+   "rate": 1,
+   "min": 6,
+   "max": 12,
+   "condition": ""
+  },
+  {
+   "table": "drop_surtr",
+   "item": "pha_le_mau",
+   "rate": 1,
+   "min": 1,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_surtr",
+   "item": "pha_le_nguyen_thuy",
+   "rate": 0.25,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_surtr",
+   "item": "da_thuc_tinh",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_surtr",
    "item": "tinh_hoa_surtr",
    "rate": 0.15,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
-  },
-  {
-   "table": "drop_tiamat",
-   "item": "vay_tiamat",
-   "rate": 1,
-   "min": 1,
-   "max": 2,
-   "condition": ""
+   "condition": "Chỉ người gây sát thương nhiều nhất"
   },
   {
    "table": "drop_tiamat",
@@ -6995,6 +8142,46 @@
    "rate": 1,
    "min": 1,
    "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_tiamat",
+   "item": "vay_cung",
+   "rate": 1,
+   "min": 20,
+   "max": 30,
+   "condition": ""
+  },
+  {
+   "table": "drop_tiamat",
+   "item": "tuyen_doc",
+   "rate": 1,
+   "min": 10,
+   "max": 20,
+   "condition": ""
+  },
+  {
+   "table": "drop_tiamat",
+   "item": "pha_le_mau",
+   "rate": 1,
+   "min": 3,
+   "max": 5,
+   "condition": ""
+  },
+  {
+   "table": "drop_tiamat",
+   "item": "co_ngu",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_tiamat",
+   "item": "da_thuc_tinh",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
    "condition": ""
   },
   {
@@ -7003,15 +8190,7 @@
    "rate": 0.25,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
-  },
-  {
-   "table": "drop_primordial_chaos",
-   "item": "manh_hon_mang",
-   "rate": 1,
-   "min": 1,
-   "max": 2,
-   "condition": ""
+   "condition": "Chỉ người gây sát thương nhiều nhất"
   },
   {
    "table": "drop_primordial_chaos",
@@ -7019,6 +8198,46 @@
    "rate": 1,
    "min": 1,
    "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_primordial_chaos",
+   "item": "bui_linh_hon",
+   "rate": 1,
+   "min": 20,
+   "max": 30,
+   "condition": ""
+  },
+  {
+   "table": "drop_primordial_chaos",
+   "item": "manh_da_ma",
+   "rate": 1,
+   "min": 10,
+   "max": 20,
+   "condition": ""
+  },
+  {
+   "table": "drop_primordial_chaos",
+   "item": "pha_le_linh_hon",
+   "rate": 1,
+   "min": 3,
+   "max": 5,
+   "condition": ""
+  },
+  {
+   "table": "drop_primordial_chaos",
+   "item": "co_ngu",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_primordial_chaos",
+   "item": "da_thuc_tinh",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
    "condition": ""
   },
   {
@@ -7027,15 +8246,7 @@
    "rate": 0.25,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
-  },
-  {
-   "table": "drop_pangu",
-   "item": "riu_da_ban_co",
-   "rate": 1,
-   "min": 1,
-   "max": 2,
-   "condition": ""
+   "condition": "Chỉ người gây sát thương nhiều nhất"
   },
   {
    "table": "drop_pangu",
@@ -7043,6 +8254,46 @@
    "rate": 1,
    "min": 1,
    "max": 1,
+   "condition": ""
+  },
+  {
+   "table": "drop_pangu",
+   "item": "manh_da_ma",
+   "rate": 1,
+   "min": 20,
+   "max": 30,
+   "condition": ""
+  },
+  {
+   "table": "drop_pangu",
+   "item": "da_thuoc",
+   "rate": 1,
+   "min": 10,
+   "max": 20,
+   "condition": ""
+  },
+  {
+   "table": "drop_pangu",
+   "item": "kim_cuong",
+   "rate": 1,
+   "min": 3,
+   "max": 5,
+   "condition": ""
+  },
+  {
+   "table": "drop_pangu",
+   "item": "pha_le_nguyen_thuy",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": ""
+  },
+  {
+   "table": "drop_pangu",
+   "item": "da_thuc_tinh",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
    "condition": ""
   },
   {
@@ -7051,22 +8302,54 @@
    "rate": 0.25,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
-  },
-  {
-   "table": "drop_hundun",
-   "item": "manh_hon_don",
-   "rate": 1,
-   "min": 1,
-   "max": 2,
-   "condition": ""
+   "condition": "Chỉ người gây sát thương nhiều nhất"
   },
   {
    "table": "drop_hundun",
    "item": "loi_ma_cap_8",
    "rate": 1,
-   "min": 1,
-   "max": 1,
+   "min": 2,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_hundun",
+   "item": "da_thuoc",
+   "rate": 1,
+   "min": 30,
+   "max": 50,
+   "condition": ""
+  },
+  {
+   "table": "drop_hundun",
+   "item": "bui_linh_hon",
+   "rate": 1,
+   "min": 15,
+   "max": 30,
+   "condition": ""
+  },
+  {
+   "table": "drop_hundun",
+   "item": "thien_thach",
+   "rate": 1,
+   "min": 5,
+   "max": 8,
+   "condition": ""
+  },
+  {
+   "table": "drop_hundun",
+   "item": "co_ngu",
+   "rate": 1,
+   "min": 2,
+   "max": 3,
+   "condition": ""
+  },
+  {
+   "table": "drop_hundun",
+   "item": "da_thuc_tinh",
+   "rate": 1,
+   "min": 2,
+   "max": 4,
    "condition": ""
   },
   {
@@ -7075,7 +8358,7 @@
    "rate": 0.25,
    "min": 1,
    "max": 1,
-   "condition": "Ch? ng??i g?y s?t th??ng nhi?u nh?t"
+   "condition": "Chỉ người gây sát thương nhiều nhất"
   }
  ],
  "spawns": [
@@ -8997,6 +10280,825 @@
    "packMin": 1,
    "packMax": 1,
    "density": "Thưa",
+   "activeTime": "Cả hai"
+  },
+  {
+   "region": "1",
+   "monster": "slime",
+   "area": "Khu tân thủ: Đồng lúa và rừng thưa ngoài Hub City",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "1",
+   "monster": "mandragora",
+   "area": "Khu tân thủ: Đồng lúa và rừng thưa ngoài Hub City",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "1",
+   "monster": "killer_bee",
+   "area": "Khu tân thủ: Đồng lúa và rừng thưa ngoài Hub City",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày",
+   "starterZone": true
+  },
+  {
+   "region": "1",
+   "monster": "kobold",
+   "area": "Khu tân thủ: Đồng lúa và rừng thưa ngoài Hub City",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "1",
+   "monster": "dire_wolf",
+   "area": "Khu tân thủ: Đồng lúa và rừng thưa ngoài Hub City",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "2",
+   "monster": "mandragora",
+   "area": "Khu tân thủ: Bìa rừng dưới chân Elarion",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "2",
+   "monster": "killer_bee",
+   "area": "Khu tân thủ: Bìa rừng dưới chân Elarion",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày",
+   "starterZone": true
+  },
+  {
+   "region": "2",
+   "monster": "minor_spirit",
+   "area": "Khu tân thủ: Bìa rừng dưới chân Elarion",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm",
+   "starterZone": true
+  },
+  {
+   "region": "2",
+   "monster": "satyr",
+   "area": "Khu tân thủ: Bìa rừng dưới chân Elarion",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "2",
+   "monster": "dire_wolf",
+   "area": "Khu tân thủ: Bìa rừng dưới chân Elarion",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "3",
+   "monster": "slime",
+   "area": "Khu tân thủ: Hang tầng trên quanh thành ngầm",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "3",
+   "monster": "giant_rat",
+   "area": "Khu tân thủ: Hang tầng trên quanh thành ngầm",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "3",
+   "monster": "kobold",
+   "area": "Khu tân thủ: Hang tầng trên quanh thành ngầm",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "3",
+   "monster": "skeleton",
+   "area": "Khu tân thủ: Hang tầng trên quanh thành ngầm",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm",
+   "starterZone": true
+  },
+  {
+   "region": "3",
+   "monster": "giant_insect",
+   "area": "Khu tân thủ: Hang tầng trên quanh thành ngầm",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày",
+   "starterZone": true
+  },
+  {
+   "region": "4",
+   "monster": "slime",
+   "area": "Khu tân thủ: Mỏ cạn và sườn núi ngoài Khazdur",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "4",
+   "monster": "giant_rat",
+   "area": "Khu tân thủ: Mỏ cạn và sườn núi ngoài Khazdur",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "4",
+   "monster": "kobold",
+   "area": "Khu tân thủ: Mỏ cạn và sườn núi ngoài Khazdur",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "4",
+   "monster": "dire_wolf",
+   "area": "Khu tân thủ: Mỏ cạn và sườn núi ngoài Khazdur",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "4",
+   "monster": "skeleton",
+   "area": "Khu tân thủ: Mỏ cạn và sườn núi ngoài Khazdur",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm",
+   "starterZone": true
+  },
+  {
+   "region": "5",
+   "monster": "giant_rat",
+   "area": "Khu tân thủ: Sườn núi thấp quanh tiền đồn Thiết Sơn",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "5",
+   "monster": "mandragora",
+   "area": "Khu tân thủ: Sườn núi thấp quanh tiền đồn Thiết Sơn",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "5",
+   "monster": "minor_spirit",
+   "area": "Khu tân thủ: Sườn núi thấp quanh tiền đồn Thiết Sơn",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm",
+   "starterZone": true
+  },
+  {
+   "region": "5",
+   "monster": "kobold",
+   "area": "Khu tân thủ: Sườn núi thấp quanh tiền đồn Thiết Sơn",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "5",
+   "monster": "dire_wolf",
+   "area": "Khu tân thủ: Sườn núi thấp quanh tiền đồn Thiết Sơn",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "6",
+   "monster": "slime",
+   "area": "Khu tân thủ: Bãi biển nhìn ra Thalassa",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "6",
+   "monster": "giant_rat",
+   "area": "Khu tân thủ: Bãi biển nhìn ra Thalassa",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "6",
+   "monster": "minor_spirit",
+   "area": "Khu tân thủ: Bãi biển nhìn ra Thalassa",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm",
+   "starterZone": true
+  },
+  {
+   "region": "6",
+   "monster": "kobold",
+   "area": "Khu tân thủ: Bãi biển nhìn ra Thalassa",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "6",
+   "monster": "giant_insect",
+   "area": "Khu tân thủ: Bãi biển nhìn ra Thalassa",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày",
+   "starterZone": true
+  },
+  {
+   "region": "6",
+   "monster": "rock_crab",
+   "area": "Khu tân thủ: Bãi biển nhìn ra Thalassa",
+   "weight": 15,
+   "packMin": 1,
+   "packMax": 3,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "6",
+   "monster": "sea_eel",
+   "area": "Khu tân thủ: Bãi biển nhìn ra Thalassa",
+   "weight": 15,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "6b",
+   "monster": "slime",
+   "area": "Khu tân thủ: Bờ cát Đảo Ca Khúc",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "6b",
+   "monster": "mandragora",
+   "area": "Khu tân thủ: Bờ cát Đảo Ca Khúc",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "6b",
+   "monster": "killer_bee",
+   "area": "Khu tân thủ: Bờ cát Đảo Ca Khúc",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày",
+   "starterZone": true
+  },
+  {
+   "region": "6b",
+   "monster": "minor_spirit",
+   "area": "Khu tân thủ: Bờ cát Đảo Ca Khúc",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm",
+   "starterZone": true
+  },
+  {
+   "region": "6b",
+   "monster": "satyr",
+   "area": "Khu tân thủ: Bờ cát Đảo Ca Khúc",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "6b",
+   "monster": "rock_crab",
+   "area": "Khu tân thủ: Bờ cát Đảo Ca Khúc",
+   "weight": 15,
+   "packMin": 1,
+   "packMax": 3,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "6b",
+   "monster": "sea_eel",
+   "area": "Khu tân thủ: Bờ cát Đảo Ca Khúc",
+   "weight": 15,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "8",
+   "monster": "slime",
+   "area": "Khu tân thủ: Các đảo quanh đền thờ giữa đầm",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "8",
+   "monster": "mandragora",
+   "area": "Khu tân thủ: Các đảo quanh đền thờ giữa đầm",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "8",
+   "monster": "killer_bee",
+   "area": "Khu tân thủ: Các đảo quanh đền thờ giữa đầm",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày",
+   "starterZone": true
+  },
+  {
+   "region": "8",
+   "monster": "kobold",
+   "area": "Khu tân thủ: Các đảo quanh đền thờ giữa đầm",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "8",
+   "monster": "giant_insect",
+   "area": "Khu tân thủ: Các đảo quanh đền thờ giữa đầm",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày",
+   "starterZone": true
+  },
+  {
+   "region": "9",
+   "monster": "giant_rat",
+   "area": "Khu tân thủ: Đồng cỏ dưới chân Tổ thành",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "9",
+   "monster": "killer_bee",
+   "area": "Khu tân thủ: Đồng cỏ dưới chân Tổ thành",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày",
+   "starterZone": true
+  },
+  {
+   "region": "9",
+   "monster": "minor_spirit",
+   "area": "Khu tân thủ: Đồng cỏ dưới chân Tổ thành",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm",
+   "starterZone": true
+  },
+  {
+   "region": "9",
+   "monster": "satyr",
+   "area": "Khu tân thủ: Đồng cỏ dưới chân Tổ thành",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "9",
+   "monster": "dire_wolf",
+   "area": "Khu tân thủ: Đồng cỏ dưới chân Tổ thành",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "10",
+   "monster": "giant_rat",
+   "area": "Khu tân thủ: Vành đai ngoài Hắc điện Ashkar",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "10",
+   "monster": "imp",
+   "area": "Khu tân thủ: Vành đai ngoài Hắc điện Ashkar",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm",
+   "starterZone": true
+  },
+  {
+   "region": "10",
+   "monster": "kobold",
+   "area": "Khu tân thủ: Vành đai ngoài Hắc điện Ashkar",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "10",
+   "monster": "skeleton",
+   "area": "Khu tân thủ: Vành đai ngoài Hắc điện Ashkar",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm",
+   "starterZone": true
+  },
+  {
+   "region": "10",
+   "monster": "giant_insect",
+   "area": "Khu tân thủ: Vành đai ngoài Hắc điện Ashkar",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày",
+   "starterZone": true
+  },
+  {
+   "region": "13",
+   "monster": "slime",
+   "area": "Khu tân thủ: Ven đường quanh các trạm cầu Troll",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "13",
+   "monster": "mandragora",
+   "area": "Khu tân thủ: Ven đường quanh các trạm cầu Troll",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "13",
+   "monster": "kobold",
+   "area": "Khu tân thủ: Ven đường quanh các trạm cầu Troll",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "13",
+   "monster": "dire_wolf",
+   "area": "Khu tân thủ: Ven đường quanh các trạm cầu Troll",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "13",
+   "monster": "skeleton",
+   "area": "Khu tân thủ: Ven đường quanh các trạm cầu Troll",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm",
+   "starterZone": true
+  },
+  {
+   "region": "14",
+   "monster": "slime",
+   "area": "Khu tân thủ: Làng chài dưới Thành võ sĩ Oni",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "14",
+   "monster": "giant_rat",
+   "area": "Khu tân thủ: Làng chài dưới Thành võ sĩ Oni",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "14",
+   "monster": "imp",
+   "area": "Khu tân thủ: Làng chài dưới Thành võ sĩ Oni",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm",
+   "starterZone": true
+  },
+  {
+   "region": "14",
+   "monster": "kobold",
+   "area": "Khu tân thủ: Làng chài dưới Thành võ sĩ Oni",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "14",
+   "monster": "dire_wolf",
+   "area": "Khu tân thủ: Làng chài dưới Thành võ sĩ Oni",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "17",
+   "monster": "giant_rat",
+   "area": "Khu tân thủ: Quanh Trại du mục Băng Hà",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "17",
+   "monster": "minor_spirit",
+   "area": "Khu tân thủ: Quanh Trại du mục Băng Hà",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm",
+   "starterZone": true
+  },
+  {
+   "region": "17",
+   "monster": "kobold",
+   "area": "Khu tân thủ: Quanh Trại du mục Băng Hà",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "17",
+   "monster": "dire_wolf",
+   "area": "Khu tân thủ: Quanh Trại du mục Băng Hà",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Cả hai",
+   "starterZone": true
+  },
+  {
+   "region": "17",
+   "monster": "skeleton",
+   "area": "Khu tân thủ: Quanh Trại du mục Băng Hà",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm",
+   "starterZone": true
+  },
+  {
+   "region": "15",
+   "monster": "giant_insect",
+   "area": "Bãi cát, bờ đá",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "15",
+   "monster": "giant_spider",
+   "area": "Hang đá ven biển",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "15",
+   "monster": "zombie",
+   "area": "Xác tàu đắm, bãi cạn",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "15",
+   "monster": "giant_boar",
+   "area": "Bìa rừng sau cảng",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
+   "activeTime": "Chỉ ngày"
+  },
+  {
+   "region": "15",
+   "monster": "dire_wolf_2",
+   "area": "Bìa rừng sau cảng",
+   "weight": 10,
+   "packMin": 3,
+   "packMax": 6,
+   "density": "Dày",
+   "activeTime": "Chỉ đêm"
+  },
+  {
+   "region": "15",
+   "monster": "mimic",
+   "area": "Kho hàng bỏ hoang, xác tàu",
+   "weight": 10,
+   "packMin": 1,
+   "packMax": 2,
+   "density": "Dày",
    "activeTime": "Cả hai"
   }
  ]

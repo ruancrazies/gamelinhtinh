@@ -52,7 +52,7 @@ Tài liệu thiết kế kiến trúc cho quá trình xây dựng lại (ground-
 | `client/main.ts` | **REFACTOR** | Hiện dài >900 dòng, gom chung khởi tạo renderer, camera, HUD, gameplay và loop. Tách gọn phần render sang `RenderPipeline`, `WorldStreamer`, `QualityManager` nhưng **giữ nguyên** giao diện QA `window.__HUB_CITY__` và cơ chế URL param. |
 | `client/qa/shotBookmarks.ts`, `client/qa/perfProbe.ts`, `apps/client/scripts/qaShots.ts` | **KEEP** | Thiết kế độc lập hoàn toàn với nội bộ renderer, dùng xuyên suốt Pha 0–10. |
 | `packages/shared/scripts/qaWorldMap.ts` | **REFACTOR** | Đã sửa đường dẫn đa nền tảng ở Pha 0; Pha 1 bổ sung bộ đo tỷ lệ đoạn biên giới song song trục X/Z (`< 15%`) và diện tích từng vùng. |
-| `packages/shared/scripts/qaWorldWalk.ts`, `qaWorldChunks.ts`, `qaWorldLandmarks.ts`, `qaSpellTest.ts`, `qaGameData.ts`, `buildRoads.ts`, `exportData.ts`, `importGameData.ts` | **KEEP** | Bộ QA nền tảng; Pha 1 thêm `packages/shared/scripts/buildTerrain.ts`, Pha 6 thêm ca kiểm thử đa tầng trong `qaWorldWalk.ts`, Pha 10 thêm `export:unreal` / `export:unity`. |
+| `packages/shared/scripts/qaWorldWalk.ts`, `qaWorldChunks.ts`, `qaWorldLandmarks.ts`, `qaSpellTest.ts`, `qaGameData.ts`, `buildRoads.ts`, `exportData.ts`, `exportExcel.ts` | **KEEP** | Bộ QA nền tảng; Pha 1 thêm `packages/shared/scripts/buildTerrain.ts`, Pha 6 thêm ca kiểm thử đa tầng trong `qaWorldWalk.ts`, Pha 10 thêm `export:unreal` / `export:unity`. |
 
 ---
 
