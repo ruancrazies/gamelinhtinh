@@ -506,7 +506,7 @@ const darkElfGate: Build = (p) => {
   return { clear: 34, safe: 0, arrival: { x: 0, z: 18 } };
 };
 
-/** [16] The Wild Maze: trading post, spider nest, kobold mine, crypt, statue hall, treasury and the great cavern. */
+/** [16] The Wild Maze: trading post, slime hollow, kobold mine, crypt, statue hall, treasury and the great cavern. */
 const wildMaze: Build = (p) => {
   const L = 'maze';
   p.add({
@@ -514,7 +514,7 @@ const wildMaze: Build = (p) => {
     rooms: [
       { ...room('cua', -3, 3, -7, 0, 5), safe: true }, { ...room('tram_buon', -9, 9, -21, -7, 6), safe: true },
       room('loi_1', -3, 3, -28, -21, 5), { ...room('nga_ba', -9, 9, -42, -28, 7), dens: [{ monster: 'giant_rat', count: 4 }] },
-      room('loi_nhen', -16, -9, -38, -32, 5), { ...room('to_nhen', -36, -16, -44, -26, 7), dens: [{ monster: 'giant_spider', count: 2 }, { monster: 'slime', count: 2 }] },
+      room('loi_nhot', -16, -9, -38, -32, 5), { ...room('hang_nhot', -36, -16, -44, -26, 7), dens: [{ monster: 'slime', count: 5 }] },
       room('loi_mo', 9, 16, -38, -32, 5), { ...room('mo_kobold', 16, 36, -44, -26, 7), dens: [{ monster: 'kobold', count: 5 }] },
       room('loi_mo_2', 23, 29, -50, -44, 5), {
         ...room('ham_mo', 16, 38, -68, -50, 7),
@@ -524,7 +524,7 @@ const wildMaze: Build = (p) => {
       room('loi_2', -3, 3, -49, -42, 5), { ...room('sanh_tuong', -11, 11, -69, -49, 9), dens: [{ monster: 'gargoyle', count: 2 }] },
       room('loi_mo_3', 11, 16, -62, -56, 5), room('loi_kho', -17, -11, -62, -56, 5),
       { ...room('kho_bau', -36, -17, -68, -50, 6), dens: [{ monster: 'mimic', count: 2 }] },
-      room('loi_trum', -4, 4, -76, -69, 6), { ...room('dai_dong', -17, 17, -100, -76, 11), dens: [{ monster: 'giant_spider', count: 3 }] }, // the queen's brood
+      room('loi_trum', -4, 4, -76, -69, 6), { ...room('dai_dong', -17, 17, -100, -76, 11), dens: [{ monster: 'giant_spider', count: 5 }] }, // the queen's brood
     ],
   });
   p.decor('front', 0, 0, { look: L, r: 3, h: 5 });
@@ -532,9 +532,10 @@ const wildMaze: Build = (p) => {
   p.prop('stall', -5.6, -12, 1.7, 2.4, { ry: HALF, s: 2 }).prop('stall', 5.6, -16, 1.7, 2.4, { ry: -HALF, s: 5 }).prop('cargo', 6, -9.4, 1.4, 2, { s: 3 });
   // crossroads
   p.add({ k: 'column', x: -5, z: -31.5, r: 0.8, h: 7, look: L }, { k: 'column', x: 5, z: -31.5, r: 0.8, h: 7, look: L }, { k: 'column', x: -5, z: -38.5, r: 0.8, h: 7, look: L }, { k: 'column', x: 5, z: -38.5, r: 0.8, h: 7, look: L });
-  // spider nest
-  for (const [i, [x, z]] of [[-32, -40], [-33, -30], [-21, -29], [-27, -42]].entries()) p.prop('eggs', x, z, 1.1, 1.6, { s: i });
-  p.decor('webs', -26, -35, { r: 10, h: 7 });
+  // slime hollow, next to the crossroads: only easy monsters for whoever takes the wrong turn
+  for (const [i, [x, z, r]] of [[-32, -40, 1.9], [-33, -30, 1.5], [-21, -29, 1.3], [-27, -42, 1.4]].entries()) p.prop('ooze', x, z, r * 0.7, 1.1, { s: i });
+  for (const [i, [x, z, r]] of [[-26, -35, 2.6], [-20, -40, 1.6], [-30, -34.5, 1.3]].entries()) p.decor('puddle', x, z, { r, s: i });
+  p.decor('drips', -26, -35, { r: 9, h: 7 });
   // mine
   p.prop('orecart', 21, -40, 1.1, 1.5, { ry: 0.2 }).prop('orepile', 32, -30, 1.8, 1.8).prop('orepile', 33.5, -40, 1.4, 1.4).decor('rails', 26, -35, { r: 9 });
   for (const x of [22, 30]) for (const z of [-28.2, -41.8]) p.decor('mineprop', x, z, { h: 7 });
@@ -546,7 +547,7 @@ const wildMaze: Build = (p) => {
   p.prop('gold', -30, -61, 2.2, 1.5).prop('gold', -23, -53, 1.4, 1).prop('chest', -31, -54, 0.9, 1, { ry: 0.7 }).prop('chest', -24, -65, 0.9, 1, { ry: 2.8 });
   // great cavern
   for (const [i, [x, z]] of [[-11, -82], [11, -82], [-11, -93], [11, -93]].entries()) p.add({ k: 'rock', x, z, r: 1.7, h: 11, seed: 90 + i, look: 'pillar' });
-  p.prop('eggs', -14, -97, 1.4, 2, { s: 7 }).prop('eggs', 14, -97, 1.4, 2, { s: 8 }).prop('bones', 0, -96, 2.2, 1.4, { s: 2 }).decor('webs', 0, -88, { r: 14, h: 11 });
+  p.prop('eggs', -14, -97, 1.4, 2, { s: 7 }).prop('eggs', 14, -97, 1.4, 2, { s: 8 }).prop('eggs', -15, -88, 1.1, 1.6, { s: 1 }).prop('eggs', 15, -88, 1.1, 1.6, { s: 3 }).prop('bones', 0, -96, 2.2, 1.4, { s: 2 }).decor('webs', 0, -88, { r: 14, h: 11 });
   return { clear: 36, safe: 0, arrival: { x: 0, z: 18 } };
 };
 

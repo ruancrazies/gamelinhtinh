@@ -78,6 +78,12 @@ test('Các ổ quái hợp với dữ liệu', () => {
   for (const id of listed) assert(CAVE_DENS.some((d) => d.monster === id), `${id} không có phòng nào`);
 });
 
+test('Rẽ nhầm ở ngã ba không gặp quái quá mạnh', () => {
+  for (const id of ['nga_ba', 'hang_nhot', 'mo_kobold']) for (const d of CAVE_DENS.filter((o) => o.room.id === id)) {
+    assert(MONSTERS.get(d.monster)!.levelMax <= 50, `${d.monster} ở ${id} tới cấp ${MONSTERS.get(d.monster)!.levelMax}`);
+  }
+});
+
 test('Mọi phòng đủ quái, không con nào kẹt tường', () => {
   const sim = new MonsterSim(seed, grid);
   run(sim, 5, [outside]);
@@ -131,11 +137,11 @@ test('Quái đuổi tới nơi từ mọi phòng kề', () => {
 });
 
 test('Tường che khuất người chơi', () => {
-  // in the passage to the treasury, a wall away from the spider nest
+  // in the passage to the treasury, a wall away from the slimes
   const sim = new MonsterSim(seed, grid);
   run(sim, 1, [outside]);
   const p = player(-14, -59);
-  const watched = dwellers(sim).filter((m) => CAVE_DENS[m.den].room.id === 'to_nhen');
+  const watched = dwellers(sim).filter((m) => CAVE_DENS[m.den].room.id === 'hang_nhot');
   run(sim, 20, [p], () => {
     for (const m of watched) assert(!m.aggro || caveSight(m.x, m.z, p.x, p.z), `${m.def.nameVi} thấy người xuyên tường`);
   });

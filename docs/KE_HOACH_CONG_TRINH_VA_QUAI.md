@@ -76,7 +76,8 @@ Gò đất khoảng 100 × 80 m, cao 14 m. Hành lang rộng 5 m, phòng cao 6�
 
 ```text
                      ┌──────────────────┐
-                     │ 7. Phòng trùm    │
+                     │ 7. Đại động      │
+                     │ Nhện, chỗ trùm   │
                      └────────┬─────────┘
    ┌───────────────┐   ┌──────┴───────┐   ┌───────────────┐
    │ 6. Kho báu    ├───┤ 5. Sảnh tượng├───┤ 4. Hầm mộ     │
@@ -84,8 +85,8 @@ Gò đất khoảng 100 × 80 m, cao 14 m. Hành lang rộng 5 m, phòng cao 6�
    └───────────────┘   └──────┬───────┘   │ Quỷ ăn xác    │
                               │           └───────┬───────┘
    ┌───────────────┐   ┌──────┴───────┐   ┌───────┴───────┐
-   │ 3. Tổ nhện    ├───┤ 2. Ngã ba    ├───┤ 3b. Mỏ Kobold │
-   │ Nhện, Nhờn    │   │ Chuột        │   │ Kobold        │
+   │ 3. Hang nhớt  ├───┤ 2. Ngã ba    ├───┤ 3b. Mỏ Kobold │
+   │ Chất nhờn     │   │ Chuột        │   │ Kobold        │
    └───────────────┘   └──────┬───────┘   └───────────────┘
                        ┌──────┴───────┐
                        │ 1. Trạm buôn │  an toàn, có Goblin
@@ -93,7 +94,7 @@ Gò đất khoảng 100 × 80 m, cao 14 m. Hành lang rộng 5 m, phòng cao 6�
                            Cửa hang
 ```
 
-- **Độ khó theo dữ liệu quái mới:** Ngã ba cấp 1–15, Mỏ Kobold 15–45, Tổ nhện 55–95 (riêng Chất nhờn 1–15), Hầm mộ 35–105, Sảnh tượng 100–145, Kho báu 115–160. Quỷ ăn xác cấp 160–200 chỉ có một con, ở góc sâu nhất của hầm mộ.
+- **Độ khó theo dữ liệu quái mới:** Ngã ba và Hang nhớt cấp 1–15, Mỏ Kobold 15–45, Hầm mộ 35–105, Đại động 55–95 (trước khi có trùm), Sảnh tượng 100–145, Kho báu 115–160. Quỷ ăn xác cấp 160–200 chỉ có một con, ở góc sâu nhất của hầm mộ.
 - **Có đường vòng** qua mỏ Kobold và hầm mộ, nên người chơi không phải quay lại đúng đường cũ.
 - **Hồi quái** theo cột `respawnSeconds` có sẵn (60–120 giây), và không hồi khi còn người chơi trong phòng đó.
 - **Hầm dùng chung** cho mọi người trong shard, hợp với định hướng thế giới chung của GDD.
@@ -143,8 +144,9 @@ Cỡ việc là so tương đối giữa các giai đoạn: S nhỏ, M vừa, L 
 **Tình trạng (24/12/2026): đã code xong, chờ bạn đi thử và chốt sơ đồ.**
 
 - Gò đất, tường, va chạm, tìm đường, camera và phần lớn trang trí đến từ nhánh công trình (PR 6). Giai đoạn này chỉ thêm phần còn thiếu.
-- Mỗi phòng khai báo quái của mình trong `dens` của `wildMaze` (`packages/shared/src/structurePlans.ts`): tổng 26 con trong 7 phòng. Muốn đổi loài hay số lượng thì sửa ở đó rồi chạy `npm run qa:dungeon`.
+- Mỗi phòng khai báo quái của mình trong `dens` của `wildMaze` (`packages/shared/src/structurePlans.ts`): tổng 29 con trong 7 phòng. Muốn đổi loài hay số lượng thì sửa ở đó rồi chạy `npm run qa:dungeon`.
 - Quái hồi theo `respawnSeconds`, không hồi khi còn người trong phòng, và rời hầm rồi quay lại cũng không làm chúng hồi sớm.
+- Theo ý bạn, tổ nhện cạnh Ngã ba đổi thành hang nhớt; toàn bộ nhện dồn về Đại động, chỗ của trùm. `qa:dungeon` giữ cho hai phòng cạnh Ngã ba không có quái quá cấp 50.
 - Quái trong mọi hang động đi vòng qua cột, quan tài và đống quặng thay vì đứng kẹt.
 - Trạm buôn có 6 Goblin (2 người bán, 2 lính gác, 2 dân). Họ chỉ đứng bán cho có cảnh, chưa mua bán được.
 - Bảng tên quái không còn hiện xuyên tường hang; bản đồ nhỏ và banner ghi đúng tên hầm.
