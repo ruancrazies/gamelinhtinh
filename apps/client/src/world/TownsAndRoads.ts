@@ -63,6 +63,11 @@ export class TownsAndRoads {
     return this.spillLights.length;
   }
 
+  /** Everything but the lamps, which also light caves. */
+  public get scenery(): THREE.Object3D[] {
+    return this.group.children.filter((o) => !(o as THREE.PointLight).isPointLight);
+  }
+
   constructor(
     private readonly seed: number,
     private readonly textures: TextureSet,

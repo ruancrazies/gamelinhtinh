@@ -1617,6 +1617,27 @@ function updateCaveAir(dt: number): void {
 }
 const NO_AIR = new THREE.Color(0);
 
+/**
+ * Renders a frame. Deep in a winding cave the outside world is neither drawn nor put in the shadow maps: rock hides all
+ * of it and keeps the sun out. Everything is put back right after, so nobody else has to know.
+ */
+function renderFrame(): void {
+  if (caveDark < 1 || !regionLandmarks.outOfDaylight(camera.position)) {
+    post.render();
+    return;
+  }
+  const hidden = [terrain.group, farHorizon.group, groundClutter.group, biomeProps.group, meshLandmarkStreamer.group, hubGroup, ...townsAndRoads.scenery].filter((o) => o.visible);
+  const suns = sunCascade.lights.map((l) => l.intensity);
+  const shadows = renderer.shadowMap.autoUpdate;
+  for (const o of hidden) o.visible = false;
+  for (const l of sunCascade.lights) l.intensity = 0;
+  renderer.shadowMap.autoUpdate = false;
+  post.render();
+  for (const o of hidden) o.visible = true;
+  sunCascade.lights.forEach((l, i) => (l.intensity = suns[i]));
+  renderer.shadowMap.autoUpdate = shadows;
+}
+
 function updateCamera(dt: number): void {
   const safeDt = Math.min(dt, 0.1);
 
@@ -2153,7 +2174,7 @@ function animate(): void {
     atmosphere.update(elapsed);
   }
   buildingKit.windowMaterial.emissiveIntensity = 0.08 + sky.nightFactor * 2.4;
-  post.render();
+  renderFrame();
 
   const modeTag = camMode === 'fly' ? `FLY (${Math.round(flySpeed)}m/s)` : camMode === 'play' ? 'PLAY' : 'ORBIT';
   const wireTag = wireframeEnabled ? ' | WIRE' : '';

@@ -191,6 +191,29 @@ export class RegionLandmarks {
     return Math.min(1, d / 9);
   }
 
+  /**
+   * Is a point so far round the bends of a natural cave that neither a mouth nor the daylight on the floor behind it
+   * can be seen? Generous: a sight line that only just clips a corner counts as open.
+   */
+  public outOfDaylight(p: { x: number; y: number; z: number }): boolean {
+    if (this.depthInCave(p) < 1) return false;
+    const c = caveAt(p.x, p.z)!;
+    const f = c.grid.field;
+    if (!f) return false;
+    for (const m of c.grid.cave.mouths) {
+      for (const u of [-0.1, 0.25, 0.5, 0.75, 1.1]) {
+        for (const inward of [0, 4, 8]) {
+          const [dx, dz] = [m.x0 + (m.x1 - m.x0) * u - c.x, m.z - inward - c.z];
+          const n = Math.ceil(Math.hypot(dx, dz) / 0.6);
+          let clear = true;
+          for (let i = 1; i < n && clear; i++) clear = f.open(c.x + (dx * i) / n, c.z + (dz * i) / n) > -1.2;
+          if (clear) return false;
+        }
+      }
+    }
+    return true;
+  }
+
   /** Colours of the air around a point in a natural cave, null anywhere else. */
   public moodInCave(p: { x: number; z: number }): Mood | null {
     const c = caveAt(p.x, p.z);
