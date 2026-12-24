@@ -410,6 +410,7 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
   uniform int uCloudLayers;
   uniform float uUnderwater;
   uniform vec3 uUnderwaterColor;
+  uniform float uSeaDay;
 
   varying vec3 vWorldDir;
 
@@ -592,8 +593,9 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
 
     // 5. Underwater extinction when camera is submerged below sea level (e.g. S3 at -58 m)
     if (uUnderwater > 0.5) {
-      float upGlow = smoothstep(0.15, 0.92, y) * 0.42;
-      skyCol = uUnderwaterColor * (0.95 + upGlow * 1.45) + vec3(0.04, 0.16, 0.24) * upGlow;
+      // same as seaScatter() in SceneMaterialPatcher: far things dissolve into exactly this
+      float up = smoothstep(-0.75, 1.0, y);
+      skyCol = uUnderwaterColor * mix(0.5, 2.1, up * up) + vec3(0.0, 0.03, 0.045) * uSeaDay * smoothstep(0.55, 1.0, y);
     }
 
     gl_FragColor = vec4(max(skyCol, vec3(0.0)), 1.0);
@@ -601,6 +603,9 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
     #include <colorspace_fragment>
   }
 `;
+
+const SEA_HEMI = new THREE.Color(0x4fb4e6);
+const SEA_GROUND = new THREE.Color(0x1c4a66);
 
 /** Hemisphere light deep in a cave with painted light. */
 const CAVE_HEMI = 1.5;
@@ -694,6 +699,7 @@ export class SkyAtmosphere {
       uCloudLayers: { value: layers },
       uUnderwater: { value: 0.0 },
       uUnderwaterColor: { value: new THREE.Color(0x0c344f) },
+      uSeaDay: { value: 1 },
     });
 
     this.skyUniforms = makeUniforms(1.0, this.layersFor(qualityManager.profile));
@@ -834,6 +840,8 @@ export class SkyAtmosphere {
     this.applyIndoor();
   }
 
+  private seaAmbient = 1;
+
   private applyIndoor(): void {
     const a = this.indoorAmbient;
     this.hemiLight.color.setHex(this.preset.hemiSkyColor);
@@ -845,7 +853,14 @@ export class SkyAtmosphere {
       this.hemiLight.color.lerp(a, this.indoor);
       this.hemiLight.groundColor.lerp(a, this.indoor * 0.8);
     }
-    this.scene.environmentIntensity = this.baseIblIntensity * (1 - 0.86 * this.indoor);
+    this.scene.environmentIntensity = this.baseIblIntensity * (1 - 0.86 * this.indoor) * this.seaAmbient;
+    if (this.seaAmbient < 1) {
+      // the light of the deep: little of it, and blue
+      const deep = Math.min(1, (1 - this.seaAmbient) * 1.4);
+      this.hemiLight.color.lerp(SEA_HEMI, deep);
+      this.hemiLight.groundColor.lerp(SEA_GROUND, deep);
+      this.hemiLight.intensity *= 0.45 + 0.55 * this.seaAmbient;
+    }
   }
 
   private bakeIBL(size: number): void {
@@ -891,7 +906,14 @@ export class SkyAtmosphere {
     this.fog.density = this.activeFogDensity;
   }
 
-  public setUnderwater(underwater: boolean, color?: THREE.Color): void {
+  /** `ambient` = share of sky light left at the depth of the camera, `day` = daylight at the surface. */
+  public setUnderwater(underwater: boolean, color?: THREE.Color, ambient = 1, day = 1): void {
+    this.skyUniforms.uSeaDay.value = day;
+    const k = underwater ? ambient : 1;
+    if (Math.abs(k - this.seaAmbient) > 0.004 || (k === 1 && this.seaAmbient !== 1)) {
+      this.seaAmbient = k;
+      this.applyIndoor();
+    }
     this.skyUniforms.uUnderwater.value = underwater ? 1.0 : 0.0;
     if (color) {
       (this.skyUniforms.uUnderwaterColor.value as THREE.Color).copy(color);

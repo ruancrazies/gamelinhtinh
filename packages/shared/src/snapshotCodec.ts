@@ -32,7 +32,7 @@ export const OP_ENTER = 1;
 export const OP_UPDATE = 2;
 export const OP_REMOVE = 3;
 
-const ACTIONS: readonly SimAction[] = ['idle', 'walk', 'run', 'dodge', 'attack', 'cast', 'flinch', 'stagger', 'death', 'rise', 'air'];
+const ACTIONS: readonly SimAction[] = ['idle', 'walk', 'run', 'dodge', 'attack', 'cast', 'flinch', 'stagger', 'death', 'rise', 'air', 'swim'];
 const AI_STATES: readonly MonsterAiState[] = ['idle', 'hidden', 'chase', 'windup', 'dash', 'recover', 'flee', 'return', 'flinch', 'knockdown', 'dead'];
 const NPC_ANIMS: readonly NpcAnim[] = ['idle', 'walk', 'run', 'windup', 'attack', 'hit', 'captive', 'dead'];
 
@@ -291,7 +291,7 @@ type CasterField = keyof SpellCasterStateSnapshot;
 
 // Written as records so that a field added to either interface fails to compile until it is listed here.
 const SELF_FIELDS = Object.keys({
-  spawned: 1, x: 1, y: 1, z: 1, yaw: 1, camYaw: 1, camPitch: 1, vy: 1, grounded: 1, ridingLandmarkId: 1, airVx: 1, airVz: 1,
+  spawned: 1, x: 1, y: 1, z: 1, yaw: 1, camYaw: 1, camPitch: 1, vy: 1, grounded: 1, swimming: 1, breath: 1, drowning: 1, ridingLandmarkId: 1, airVx: 1, airVz: 1,
   platformVx: 1, platformVy: 1, platformVz: 1, walkPhase: 1, walkAmount: 1, recoveryTime: 1, castAnim: 1, hp: 1, maxHp: 1,
   stamina: 1, staminaDelay: 1, sinceHit: 1, stagger: 1, staggerDuration: 1, invuln: 1, dodgeTime: 1, dodgeDirX: 1, dodgeDirZ: 1,
   dodgeBack: 1, kx: 1, kz: 1, dead: 1, deathTimer: 1, effects: 1, attackIdx: 1, attackTime: 1, hitResolved: 1, comboTimer: 1, nextIdx: 1,
@@ -357,6 +357,7 @@ function deriveSelfAction(s: PlayerSimStateSnapshot): SimAction {
   if (s.attackIdx >= 0) return 'attack';
   if (s.recoveryTime > 0) return 'rise';
   if (s.caster.held >= 0 || s.caster.castSlot >= 0 || s.castAnim > 0) return 'cast';
+  if (s.swimming) return 'swim';
   if (!s.grounded) return 'air';
   if (s.lastMoving) return s.lastSprinting ? 'run' : 'walk';
   return 'idle';

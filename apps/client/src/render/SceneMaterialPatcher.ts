@@ -64,6 +64,11 @@ export interface SharedAerialUniforms {
   uAerialUnderwater: { value: number };
   uAerialUnderwaterColor: { value: THREE.Color };
   uAerialUnderwaterDensity: { value: number };
+  /** x = local water level, y = time, z = caustics strength, w = sunlight reaching the surface (0..1). */
+  uSea: { value: THREE.Vector4 };
+  /** Air dome on the seabed: centre xyz, radius; its height in `uSeaDomeH`. */
+  uSeaDome: { value: THREE.Vector4 };
+  uSeaDomeH: { value: number };
   uRimEnabled: { value: number };
   uRimStrength: { value: number };
   uRimColor: { value: THREE.Color };
@@ -264,6 +269,9 @@ IncidentLight directLight;
 		}
 
 		directLight.color *= csmShadow;
+		#ifdef SEA_OPTICS
+			directLight.color *= seaSunlight( vAerialWorldPos );
+		#endif
 		RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 	#else
 		getDirectionalLightInfo( directionalLights[ 0 ], directLight );
@@ -284,6 +292,9 @@ IncidentLight directLight;
 			}
 		}
 		directLight.color *= farShadow;
+		#ifdef SEA_OPTICS
+			directLight.color *= seaSunlight( vAerialWorldPos );
+		#endif
 		RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 	#endif
 #endif
@@ -333,6 +344,7 @@ IncidentLight directLight;
 
 /** Shared GLSL helper used by standard patched materials, WaterSystem, and FarHorizonTerrain. */
 export const AERIAL_PERSPECTIVE_GLSL = /* glsl */ `
+#define SEA_OPTICS
 uniform float uAerialEnabled;
 uniform vec3 uAerialSunDir;
 uniform vec3 uAerialHorizonColor;
@@ -350,10 +362,57 @@ uniform float uAerialSkyExposure;
 uniform float uAerialUnderwater;
 uniform vec3 uAerialUnderwaterColor;
 uniform float uAerialUnderwaterDensity;
+uniform vec4 uSea;
+uniform vec4 uSeaDome;
+uniform float uSeaDomeH;
 uniform float uRimEnabled;
 uniform float uRimStrength;
 uniform vec3 uRimColor;
 uniform vec3 uRimDir;
+
+/** Light scattered towards the eye by open water in a direction: brighter upwards, dark below. */
+vec3 seaScatter(vec3 dir) {
+  float up = smoothstep(-0.75, 1.0, dir.y);
+  return uAerialUnderwaterColor * mix(0.5, 2.1, up * up) + vec3(0.0, 0.03, 0.045) * uSea.w * smoothstep(0.55, 1.0, dir.y);
+}
+
+/** Part of a ray (from the camera, length dist) that runs through the air dome on the seabed. */
+float domeAirLength(vec3 ro, vec3 rd, float dist) {
+  if (uSeaDome.w <= 0.0) return 0.0;
+  vec3 s = vec3(1.0 / uSeaDome.w, 1.0 / uSeaDomeH, 1.0 / uSeaDome.w);
+  vec3 o = (ro - uSeaDome.xyz) * s;
+  vec3 d = rd * s;
+  float a = dot(d, d);
+  float b = dot(o, d);
+  float h = b * b - a * (dot(o, o) - 1.0);
+  if (h <= 0.0) return 0.0;
+  h = sqrt(h);
+  return max(0.0, min(dist, (-b + h) / a) - clamp((-b - h) / a, 0.0, dist));
+}
+
+/** Net of light the waves throw on the seabed: two drifting layers of warped ridges. */
+float seaCaustics(vec2 p, float t) {
+  vec2 q = p * 0.34;
+  float c = 0.0;
+  for (int i = 0; i < 2; i++) {
+    q += vec2(sin(q.y * 1.7 + t * 0.9), cos(q.x * 1.5 - t * 0.8)) * 0.55;
+    vec2 w = abs(sin(q * 1.35 + t * vec2(0.35, -0.28) + float(i) * 1.7));
+    c += pow(max(1.0 - min(w.x, w.y) * 1.5, 0.0), 3.0);
+    q = mat2(0.8, 0.6, -0.6, 0.8) * q * 1.35;
+  }
+  return c;
+}
+
+/** What is left of direct sunlight at a point below the surface: reds go first, then the caustic net fades. */
+vec3 seaSunlight(vec3 worldPos) {
+  if (uAerialUnderwater < 0.5 || uAerialUnderwaterDensity < 0.0) return vec3(1.0);
+  float depth = uSea.x - worldPos.y;
+  if (depth <= 0.0) return vec3(1.0);
+  vec3 left = exp(-depth * vec3(0.052, 0.0125, 0.0092));
+  float net = uSea.z * exp(-depth * 0.035);
+  if (net > 0.02) left *= 1.0 + net * (seaCaustics(worldPos.xz + uAerialSunDir.xz * depth * 0.5, uSea.y) * 1.5 - 0.42);
+  return left;
+}
 
 vec3 applySkyRimLight(vec3 surfaceColor, vec3 worldPos, vec3 worldNormal, vec3 camPos) {
   if (uRimEnabled < 0.5 || uAerialUnderwater > 0.5) return surfaceColor;
@@ -382,8 +441,14 @@ vec3 applyAerialPerspective(vec3 surfaceColor, vec3 worldPos, vec3 camPos) {
 
   if (uAerialUnderwater > 0.5) {
     // negative: air of a cave, which must not swallow the daylight behind its mouth
-    float uwFactor = 1.0 - exp(-(uAerialUnderwaterDensity < 0.0 ? min(dist, 45.0) : dist) * abs(uAerialUnderwaterDensity));
-    return mix(surfaceColor, uAerialUnderwaterColor, clamp(uwFactor, 0.0, 0.985));
+    if (uAerialUnderwaterDensity < 0.0) {
+      float air = 1.0 - exp(-min(dist, 45.0) * -uAerialUnderwaterDensity);
+      return mix(surfaceColor, uAerialUnderwaterColor, clamp(air, 0.0, 0.985));
+    }
+    float through = dist - domeAirLength(camPos, dir, dist);
+    // water takes the reds first; the blues carry furthest
+    vec3 seen = exp(-through * uAerialUnderwaterDensity * vec3(3.6, 1.0, 0.78));
+    return surfaceColor * seen + seaScatter(dir) * (1.0 - seen);
   }
 
   // 1. Analytic integrated exponential height fog optical depth along ray (camPos.y -> worldPos.y)
@@ -474,6 +539,9 @@ export class SceneMaterialPatcher {
       uAerialUnderwater: { value: 0.0 },
       uAerialUnderwaterColor: { value: new THREE.Color(0x164a6c) },
       uAerialUnderwaterDensity: { value: 0.011 },
+      uSea: { value: new THREE.Vector4(-0.6, 0, 0, 1) },
+      uSeaDome: { value: new THREE.Vector4(0, 0, 0, 0) },
+      uSeaDomeH: { value: 1 },
       uRimEnabled: { value: 1.0 },
       uRimStrength: { value: 0.22 },
       uRimColor: { value: new THREE.Color(0xf49682) },
@@ -552,6 +620,9 @@ export class SceneMaterialPatcher {
       shader.uniforms.uAerialUnderwater = aerialUniforms.uAerialUnderwater;
       shader.uniforms.uAerialUnderwaterColor = aerialUniforms.uAerialUnderwaterColor;
       shader.uniforms.uAerialUnderwaterDensity = aerialUniforms.uAerialUnderwaterDensity;
+      shader.uniforms.uSea = aerialUniforms.uSea;
+      shader.uniforms.uSeaDome = aerialUniforms.uSeaDome;
+      shader.uniforms.uSeaDomeH = aerialUniforms.uSeaDomeH;
       shader.uniforms.uRimEnabled = aerialUniforms.uRimEnabled;
       shader.uniforms.uRimStrength = aerialUniforms.uRimStrength;
       shader.uniforms.uRimColor = aerialUniforms.uRimColor;

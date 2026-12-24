@@ -459,6 +459,7 @@ export function validateInputFrame(raw: unknown): { ok: true; input: InputFrame 
   if (typeof raw.sprint !== 'boolean' || typeof raw.jump !== 'boolean') {
     return { ok: false, error: 'sprint and jump must be booleans' };
   }
+  if (raw.dive !== undefined && typeof raw.dive !== 'boolean') return { ok: false, error: 'dive must be a boolean' };
   if (!isFiniteNum(raw.camYaw) || !isFiniteNum(raw.camPitch)) {
     return { ok: false, error: 'camYaw and camPitch must be finite numbers' };
   }
@@ -481,6 +482,7 @@ export function validateInputFrame(raw: unknown): { ok: true; input: InputFrame 
     moveZ: clamp(raw.moveZ, -1, 1),
     sprint: raw.sprint,
     jump: raw.jump,
+    dive: raw.dive === true,
     camYaw: Math.atan2(Math.sin(raw.camYaw), Math.cos(raw.camYaw)),
     camPitch: clamp(raw.camPitch, -1.5, 1.5),
     attackPressed: raw.attackPressed,

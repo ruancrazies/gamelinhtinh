@@ -75,7 +75,9 @@ import {
   type WalkerState,
 } from './walkPhysics.ts';
 import { TERRAIN_BOUNDS } from './worldGrid.ts';
-import { getWaterSurfaceHeight, isDeepWater } from './worldWater.ts';
+import { SWIM, swimBy, swimFloor, waterOver } from './swim.ts';
+import { atPearl, currentAt, GILLS_SECONDS, inBubbles } from './undersea.ts';
+import { getWaterSurfaceHeight } from './worldWater.ts';
 
 export const PLAYER_SIM_CONSTANTS = {
   walkSpeed: 4.2,
@@ -97,6 +99,8 @@ export interface InputFrame {
   sprint: boolean;
   /** Jump held (Space). */
   jump: boolean;
+  /** Swimming down held (C). */
+  dive?: boolean;
   /** Camera yaw (rad) used for camera-relative movement and aiming. */
   camYaw: number;
   /** Camera pitch (rad) used for 3D spell aiming. */
@@ -120,6 +124,7 @@ export function stripEdgeInputs(input: InputFrame): InputFrame {
     moveZ: input.moveZ,
     sprint: input.sprint,
     jump: input.jump,
+    dive: input.dive,
     camYaw: input.camYaw,
     camPitch: input.camPitch,
   };
@@ -161,6 +166,10 @@ export interface PlayerSimStateSnapshot {
   readonly camPitch: number;
   readonly vy: number;
   readonly grounded: boolean;
+  readonly swimming: boolean;
+  /** Seconds of breath left. */
+  readonly breath: number;
+  readonly drowning: number;
   readonly ridingLandmarkId: string | null;
   readonly airVx: number;
   readonly airVz: number;
@@ -299,7 +308,8 @@ export type SimAction =
   | 'stagger'
   | 'death'
   | 'rise'
-  | 'air';
+  | 'air'
+  | 'swim';
 
 export interface PlayerSimOptions {
   seed: number;
@@ -390,6 +400,13 @@ export class PlayerSim implements Damageable {
   lastSprinting = false;
 
   private aim: AimSolution | null = null;
+  /** Floating in water too deep to stand in. */
+  swimming = false;
+  breath: number = SWIM.breath;
+  /** Seconds since the last loss of HP for want of air. */
+  private drowning = 0;
+  private readonly flow = { x: 0, y: 0, z: 0 };
+  private waterColliders: HorizontalResolver | null = null;
   private readonly rng: SeededRNG;
 
   constructor(opts: PlayerSimOptions) {
@@ -488,6 +505,7 @@ export class PlayerSim implements Damageable {
     if (this.attackIdx >= 0) return 'attack';
     if (this.recoveryTime > 0) return 'rise';
     if (this.caster.activeSpell || this.castAnim > 0) return 'cast';
+    if (this.swimming) return 'swim';
     if (!this.grounded) return 'air';
     if (this.lastSprinting && this.lastMoving) return 'run';
     if (this.lastMoving) return 'walk';
@@ -600,6 +618,14 @@ export class PlayerSim implements Damageable {
     this.kx = this.kz = 0;
     this.endForm();
     clearEffects(this.effects);
+    this.breath = SWIM.breath;
+    this.drowning = 0;
+    // arriving over deep water: at the surface, not on the seabed
+    this.swimming = waterOver(x, this.y, z) > SWIM.float;
+    if (this.swimming) {
+      this.y = getWaterSurfaceHeight(x, z) - SWIM.float;
+      this.grounded = false;
+    }
     this.spawned = true;
   }
 
@@ -836,6 +862,7 @@ export class PlayerSim implements Damageable {
   step(input: InputFrame, dt: number, env: PlayerSimEnv): SimEvent[] {
     if (!this.spawned) return [];
     const events: SimEvent[] = [];
+    this.waterColliders = env.colliders;
 
     this.camYaw = input.camYaw;
     this.camPitch = input.camPitch;
@@ -867,6 +894,7 @@ export class PlayerSim implements Damageable {
     if (this.effects.formKind > 0 && this.effects.formLeft <= 0) this.endForm();
     if (this.effects.anchorTime > 0 && (this.effects.anchorTime -= dt) <= 0) this.returnToAnchor(events);
 
+    this.updateWater(dt, events);
     const hasMoveInput = input.moveX !== 0 || input.moveZ !== 0;
     const sprinting = input.sprint && hasMoveInput;
     this.lastMoving = hasMoveInput;
@@ -1020,7 +1048,9 @@ export class PlayerSim implements Damageable {
       const wx = ix * cos + iz * sin;
       const wz = -ix * sin + iz * cos;
       const moveBonus = 1 + curStats.moveSpeedBonus;
-      const speed = (input.sprint ? PLAYER_SIM_CONSTANTS.runSpeed : PLAYER_SIM_CONSTANTS.walkSpeed) * moveScale * moveBonus * effectSpeed(this.effects);
+      const speeds = this.swimming ? [SWIM.sprintSpeed * this.swimLevel(input), SWIM.speed * this.swimLevel(input)] : [PLAYER_SIM_CONSTANTS.runSpeed, PLAYER_SIM_CONSTANTS.walkSpeed];
+      const fast = input.sprint && (!this.swimming || this.stamina > 0);
+      const speed = (fast ? speeds[0] : speeds[1]) * moveScale * moveBonus * effectSpeed(this.effects);
       moveDx += wx * speed * dt;
       moveDz += wz * speed * dt;
       if (this.attackIdx < 0 && !this.isStreaming) {
@@ -1034,10 +1064,11 @@ export class PlayerSim implements Damageable {
     if (moveDx !== 0 || moveDz !== 0) {
       this.tryMove(moveDx, moveDz, env);
     }
-    this.walkAmount += ((hasMoveInput && this.grounded ? 1 : 0) - this.walkAmount) * Math.min(1, dt * 10);
+    if (this.swimming) this.swimVertical(input, dt, sprinting, moveScale * effectSpeed(this.effects));
+    this.walkAmount += ((hasMoveInput && (this.grounded || this.swimming) ? 1 : 0) - this.walkAmount) * Math.min(1, dt * 10);
 
     // --- jump / gravity ---
-    this.applyVerticalStep(dt, input.jump && this.attackIdx < 0 && this.effects.rootLeft <= 0 && this.effects.stoneLeft <= 0
+    if (!this.swimming) this.applyVerticalStep(dt, input.jump && this.attackIdx < 0 && this.effects.rootLeft <= 0 && this.effects.stoneLeft <= 0
       ? PLAYER_SIM_CONSTANTS.jumpSpeed * (this.effects.jumpLeft > 0 ? Math.sqrt(1 + this.effects.hastePower) : 1)
       : 0);
 
@@ -1312,6 +1343,7 @@ export class PlayerSim implements Damageable {
   }
 
   private applyVerticalStep(dt: number, jumpSpeed: number): void {
+    if (this.swimming) return;
     const w = this.walker();
     stepVertical(w, dt, this.seed, this.height, jumpSpeed);
     this.y = w.y;
@@ -1327,6 +1359,13 @@ export class PlayerSim implements Damageable {
 
   private tryMove(dx: number, dz: number, env: PlayerSimEnv): void {
     const w = this.walker();
+    if (this.swimming) {
+      swimBy(w, dx, 0, dz, this.radius, this.height, this.seed, env.colliders, (x, z) => this.canStand(x, z));
+      this.x = w.x;
+      this.y = w.y;
+      this.z = w.z;
+      return;
+    }
     moveHorizontal(w, dx, dz, this.radius, this.height, this.seed, env.colliders, (x, z) => this.canStand(x, z));
     this.x = w.x;
     this.z = w.z;
@@ -1336,9 +1375,74 @@ export class PlayerSim implements Damageable {
     const m = 40;
     if (x < TERRAIN_BOUNDS.minX + m || x > TERRAIN_BOUNDS.maxX - m) return false;
     if (z < TERRAIN_BOUNDS.minZ + m || z > TERRAIN_BOUNDS.maxZ - m) return false;
-    const surfY = supportHeight(x, z, this.y, this.seed);
-    if (!isDeepWater(x, z, this.seed, surfY)) return true;
-    return this.y > getWaterSurfaceHeight(x, z) + 1.0;
+    return true;
+  }
+
+  // --------------------------------------------------------------------------- water
+
+  /** Starts and ends swimming, and keeps track of breath. */
+  private updateWater(dt: number, events: SimEvent[]): void {
+    const over = waterOver(this.x, this.y, this.z);
+    if (!this.swimming) {
+      if (over > SWIM.float && !this.dead && getWaterSurfaceHeight(this.x, this.z) - swimFloor(this.x, this.z, this.y, this.seed) > SWIM.float) {
+        this.swimming = true;
+        this.grounded = false;
+        this.ridingLandmarkId = null;
+        this.vy *= 0.35;
+        this.airVx = this.airVz = 0;
+      }
+    } else {
+      const floor = swimFloor(this.x, this.z, this.y, this.seed);
+      if (over <= 0 || (this.y <= floor + 0.05 && over < SWIM.stand)) {
+        this.swimming = false;
+        this.grounded = this.y <= floor + 0.05;
+        this.vy = 0;
+      }
+    }
+    if (over > 0.5) this.effects.wetLeft = Math.max(this.effects.wetLeft, 1.5);
+    if (over > 0 && atPearl(this.x, this.y, this.z)) this.effects.gillsLeft = GILLS_SECONDS;
+    if (this.dead) return;
+    const submerged = over > SWIM.mouth;
+    if (!submerged || this.effects.gillsLeft > 0 || inBubbles(this.x, this.y, this.z)) {
+      this.breath = Math.min(SWIM.breath, this.breath + (SWIM.breath / SWIM.recover) * dt);
+      this.drowning = 0;
+      return;
+    }
+    this.breath = Math.max(0, this.breath - dt);
+    if (this.breath > 0) return;
+    this.drowning += dt;
+    if (this.drowning < 1) return;
+    this.drowning -= 1;
+    events.push(...this.receiveDot(this.vitals.maxHp * SWIM.drownPerSecond, 'Ngạt nước'));
+  }
+
+  /** Looking up or down steers the swimmer; at the surface only a clear look down dives. */
+  private swimPitch(): number {
+    const pitch = Math.max(-1.35, Math.min(1.35, -(this.camPitch - 0.28) * 1.15));
+    if (waterOver(this.x, this.y, this.z) < SWIM.float + 0.6) return pitch < -0.6 ? pitch : 0;
+    return Math.abs(pitch) < 0.12 ? 0 : pitch;
+  }
+
+  /** Share of the swimming speed left for moving level. */
+  private swimLevel(input: InputFrame): number {
+    return input.moveZ !== 0 ? Math.max(0.35, Math.cos(this.swimPitch())) : 1;
+  }
+
+  private swimVertical(input: InputFrame, dt: number, sprinting: boolean, scale: number): void {
+    let want = 0;
+    if (input.jump) want += SWIM.riseSpeed;
+    if (input.dive) want -= SWIM.riseSpeed;
+    if (input.moveZ !== 0) want += -Math.sign(input.moveZ) * Math.sin(this.swimPitch()) * (sprinting && this.stamina > 0 ? SWIM.sprintSpeed : SWIM.speed);
+    if (want === 0 && waterOver(this.x, this.y, this.z) < 4) want = SWIM.buoyancy;
+    this.vy += (want * scale - this.vy) * Math.min(1, dt * 6);
+    const flow = this.flow;
+    currentAt(this.x, this.y + this.height / 2, this.z, flow);
+    const w = this.walker();
+    swimBy(w, flow.x * dt, (this.vy + flow.y) * dt, flow.z * dt, this.radius, this.height, this.seed, this.waterColliders, (x, z) => this.canStand(x, z));
+    if (w.y === this.y) this.vy = 0;
+    this.x = w.x;
+    this.y = w.y;
+    this.z = w.z;
   }
 
   // --------------------------------------------------------------------------- snapshot export / restore
@@ -1355,6 +1459,9 @@ export class PlayerSim implements Damageable {
       camPitch: this.camPitch,
       vy: this.vy,
       grounded: this.grounded,
+      swimming: this.swimming,
+      breath: this.breath,
+      drowning: this.drowning,
       ridingLandmarkId: this.ridingLandmarkId,
       airVx: this.airVx,
       airVz: this.airVz,
@@ -1416,6 +1523,9 @@ export class PlayerSim implements Damageable {
     this.camPitch = s.camPitch;
     this.vy = s.vy;
     this.grounded = s.grounded;
+    this.swimming = s.swimming;
+    this.breath = s.breath;
+    this.drowning = s.drowning;
     this.ridingLandmarkId = s.ridingLandmarkId;
     this.airVx = s.airVx;
     this.airVz = s.airVz;
@@ -1481,6 +1591,8 @@ export class PlayerSim implements Damageable {
     mixNum(this.camPitch);
     mixNum(this.vy);
     mixNum(this.grounded ? 1 : 0);
+    mixNum(this.swimming ? 1 : 0);
+    mixNum(this.breath);
     mixStr(this.ridingLandmarkId ?? '');
     mixStr('|');
     mixNum(this.vitals.hp);

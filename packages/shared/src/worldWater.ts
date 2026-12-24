@@ -8,10 +8,11 @@
  *
  * Gameplay contract:
  *  - Water up to `MAX_WADE_DEPTH = 0.8 m` deep is WADEABLE (player, NPCs, land monsters, fords).
- *  - Water deeper than `0.8 m` BLOCKS land movement and land spawns; cross via bridges or fords.
+ *  - Water deeper than `0.8 m` BLOCKS NPCs, land monsters and land spawns. Players swim there (`swim.ts`).
  */
 import { getFountainLakeSignedDistance, getTerrainHeight, getWalkableSurfaceHeight } from './terrainMath.ts';
 import { getActiveRiverField, RIVER_SEA_LEVEL } from './worldRivers.ts';
+import { inAirDome } from './undersea.ts';
 import { getHubMask } from './worldTerrain.ts';
 
 export const HUB_FOUNTAIN_LAKE_LEVEL = -0.35;
@@ -63,6 +64,8 @@ export function getWaterDepthAtHeight(x: number, z: number, surfaceY: number): n
   if (ws.isRiver || ws.isElevated) {
     return Math.max(0, ws.waterY - surfaceY);
   }
+  // the palace on the seabed stands in a dome of air
+  if (surfaceY < -30 && inAirDome(x, surfaceY, z)) return 0;
   return Math.max(0, RIVER_SEA_LEVEL - surfaceY);
 }
 

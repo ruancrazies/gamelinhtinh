@@ -31,6 +31,7 @@
     "build:suisui-anims": "tsx apps/client/scripts/buildSuisuiAnims.ts",
     "qa:spells": "tsx packages/shared/scripts/qaSpellTest.ts",
     "qa:dungeon": "tsx packages/shared/scripts/qaDungeon.ts",
+    "qa:swim": "tsx packages/shared/scripts/qaSwim.ts",
     "qa:spell-catalog": "tsx apps/server/scripts/qaSpellCatalog.ts",
     "qa:monsters": "tsx apps/client/scripts/qaMonsters.ts",
     "qa:replay": "tsx apps/server/scripts/qaPlayerReplay.ts",

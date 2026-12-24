@@ -1,7 +1,7 @@
 import type { AttackDef } from '@shared/combat';
 import type { Humanoid } from './Humanoid';
 
-export type HumanoidAction = 'idle' | 'walk' | 'run' | 'dodge' | 'attack' | 'cast' | 'flinch' | 'stagger' | 'death' | 'rise' | 'air';
+export type HumanoidAction = 'idle' | 'walk' | 'run' | 'dodge' | 'attack' | 'cast' | 'flinch' | 'stagger' | 'death' | 'rise' | 'air' | 'swim';
 
 export interface HumanoidAnimationState {
   dt: number; time: number; speed: number; moving: boolean; grounded: boolean;
@@ -40,7 +40,7 @@ export class HumanoidAnimator {
     let headX = Math.sin(s.time * 0.7) * 0.035, headY = Math.sin(s.time * 0.43) * 0.11;
     let y = bob + Math.sin(s.time * 2.1) * 0.006;
 
-    if (!s.grounded && s.action !== 'dodge') { bodyX = -0.18; legL = legR = -0.25; kneeL = kneeR = 0.55; armL = armR = -0.8; }
+    if (!s.grounded && s.action !== 'dodge' && s.action !== 'swim') { bodyX = -0.18; legL = legR = -0.25; kneeL = kneeR = 0.55; armL = armR = -0.8; }
     if (s.action === 'attack' && s.attack) {
       const u = clamp01(s.actionTime / s.attack.duration);
       const hit = s.attack.hitTime / s.attack.duration;
@@ -73,6 +73,16 @@ export class HumanoidAnimator {
       const fall = smooth(u);
       bodyX = -1.35 * fall; bodyZ = (s.hitX ?? 0.3) * 0.12 * fall;
       kneeL = kneeR = 0.72 * fall; legL = legR = -0.42 * fall; armL = armR = -0.55 * fall;
+    }
+
+    else if (s.action === 'swim') {
+      const kick = Math.sin(s.time * (s.moving ? 7 : 3.4));
+      const pull = 0.5 + 0.5 * Math.sin(s.time * (s.moving ? 3.2 : 2.2));
+      bodyX = s.moving ? 1.35 : 0.12;
+      y = s.moving ? 0.85 : 0;
+      legL = 0.28 * kick; legR = -legL; kneeL = 0.25 + 0.2 * kick; kneeR = 0.25 - 0.2 * kick;
+      armL = armR = s.moving ? -2.9 + 1.9 * pull : -0.9 + 0.3 * pull; elbowL = elbowR = -0.3 - 0.6 * pull;
+      headX = s.moving ? -0.7 : 0;
     }
 
     h.body.position.y = y;

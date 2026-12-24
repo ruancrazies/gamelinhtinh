@@ -58,7 +58,10 @@ import { expLevelModifier } from '@shared/leveling';
 import { getSpellKeys, getSpellPresentation, SPELL_BAR_CONFIG, spellManaCostAtTier } from '@shared/spells';
 import { REGIONS, RACE_START_REGION, type RegionId } from '@shared/regions';
 import { regionCenter } from '@shared/worldGrid';
-import { SEA_LEVEL, getMacroRegionAt, getRegionAt } from '@shared/worldTerrain';
+import { getMacroRegionAt, getRegionAt } from '@shared/worldTerrain';
+import { SWIM, waterOver } from '@shared/swim';
+import { UnderwaterAudio } from './audio/UnderwaterAudio';
+import { UnderseaFx } from './world/UnderseaFx';
 import { terrainData } from '@shared/worldTerrainData';
 import { buildWorldColliders, findRegionSpawn } from '@shared/worldQueries';
 import { RegionLandmarks } from './world/RegionLandmarks';
@@ -207,6 +210,11 @@ qualityManager.onChange(() => syncExtraEffectToggles());
 
 const water = new WaterSystem(materialPatcher.aerialUniforms, waterGrab);
 water.setQualityTier(qualityManager.tier);
+const undersea = new UnderseaFx(materialPatcher.aerialUniforms, water);
+undersea.setQuality(qualityManager.tier);
+scene.add(undersea.group);
+const underwaterAudio = new UnderwaterAudio();
+aerialPerspective.caustics = qualityManager.tier === 'low' ? 0 : 1;
 
 // Streaming terrain for the whole continent (chunks + water + biome scatter around the camera)
 const terrain = new TerrainBuilder(seed, textures, water);
@@ -239,6 +247,8 @@ scene.add(biomeProps.group);
 qualityManager.onChange((p) => {
   pbrTerrain.setQualityTier(p.tier);
   water.setQualityTier(p.tier);
+  undersea.setQuality(p.tier);
+  aerialPerspective.caustics = p.tier === 'low' ? 0 : 1;
   groundClutter.setQualityTier(p.tier);
   groundClutter.forceRebuild(camera.position);
   biomeProps.setQualityTier(p.tier);
@@ -1008,6 +1018,9 @@ function makeBar(color: string): { fill: HTMLDivElement; label: HTMLSpanElement 
 const hpBar = makeBar('#d6453d');
 const stBar = makeBar('#4cae6a');
 const mpBar = makeBar('#3d7be0');
+const breathBar = makeBar('#5fd0e8');
+const breathWrap = breathBar.fill.parentElement!;
+breathWrap.style.display = 'none';
 appEl.appendChild(vitalsBox);
 
 // Configurable spell slots (GDD Ch.4 "Ô chiêu": 5 default, 7 supported via SPELL_BAR_CONFIG)
@@ -1156,7 +1169,8 @@ async function jumpToShot(
     // Snap region atmosphere immediately (dt=10 -> lerp factor k=1)
     updateRegionAtmosphere(10, qaFixedTime);
     sky.update(qaFixedTime, focusTarget, camera.position);
-    aerialPerspective.update(camera.position);
+    aerialPerspective.update(camera.position, qaFixedTime);
+    updateUndersea(0, qaFixedTime);
     updateOpticsUniforms(qaFixedTime);
     sunCascade.update();
     foliageAssets.windUniforms.uWindTime.value = qaFixedTime;
@@ -1886,10 +1900,35 @@ function updateHubVisibility(): void {
   }
 }
 
+const splashVeil = document.createElement('div');
+splashVeil.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:13;opacity:0;background:radial-gradient(ellipse at 50% 60%, rgba(190,236,246,0.25), rgba(120,205,228,0.75));';
+appEl.appendChild(splashVeil);
+let wasUnderwater = false;
+let splashLeft = 0;
+const mouthAt = new THREE.Vector3();
+function updateUndersea(dt: number, elapsed: number): void {
+  const { underwater, waterLevel } = aerialPerspective;
+  const playing = camMode === 'play' && player.alive;
+  const submerged = playing && player.swimming && waterOver(player.x, player.y, player.z) > SWIM.mouth;
+  if (submerged) mouthAt.set(player.x + Math.sin(player.yaw) * 0.5, player.y + 1.2, player.z + Math.cos(player.yaw) * 0.5);
+  undersea.update(dt, elapsed, camera, underwater, waterLevel, renderer.domElement.height, submerged ? mouthAt : null);
+  if (dt <= 0) return;
+  if (underwater !== wasUnderwater) {
+    wasUnderwater = underwater;
+    if (camMode === 'play' && !transition.active) splashLeft = 0.45;
+  }
+  if (splashLeft > 0) {
+    splashLeft = Math.max(0, splashLeft - dt);
+    splashVeil.style.opacity = String((splashLeft / 0.45) ** 2 * 0.85);
+  }
+  const ears = underwater ? waterLevel - camera.position.y : 0;
+  underwaterAudio.update(elapsed, camMode === 'play' ? ears : 0, underwater && waterOver(camera.position.x, camera.position.y, camera.position.z) <= 0);
+}
+
 const aoTintTmp = new THREE.Color();
 function updateOpticsUniforms(elapsed: number): void {
   const focusDist = camera.position.distanceTo(focusTarget);
-  const underwater = camera.position.y < SEA_LEVEL - 0.15;
+  const { underwater } = aerialPerspective;
   aoTintTmp.setHex(sky.nightFactor > 0.4 ? 0x16122c : 0x1d2438);
   post.updateOptics(elapsed, focusDist, underwater, aoTintTmp);
 }
@@ -2145,7 +2184,8 @@ function animate(): void {
     regionLandmarks.update(sky.nightFactor, qaFixedTime);
     updateRegionAtmosphere(10, qaFixedTime);
     sky.update(qaFixedTime, focusTarget, camera.position);
-    aerialPerspective.update(camera.position);
+    aerialPerspective.update(camera.position, qaFixedTime);
+    updateUndersea(0, qaFixedTime);
     updateOpticsUniforms(qaFixedTime);
     sunCascade.update();
     foliageAssets.windUniforms.uWindTime.value = qaFixedTime;
@@ -2244,7 +2284,8 @@ function animate(): void {
   worldMap.update();
   miniMap.update(safeDt);
   sky.update(elapsed, focusTarget, camera.position);
-  aerialPerspective.update(camera.position);
+  aerialPerspective.update(camera.position, elapsed);
+  updateUndersea(safeDt, elapsed);
   updateOpticsUniforms(elapsed);
   sunCascade.update();
   water.update(elapsed, sky, scene);
@@ -2283,6 +2324,15 @@ function animate(): void {
     hpBar.label.textContent = `HP ${Math.ceil(player.vitals.hp)} / ${player.vitals.maxHp}`;
     stBar.fill.style.width = `${(player.stamina / 100) * 100}%`;
     stBar.label.textContent = `Thể lực ${Math.floor(player.stamina)}`;
+    // breath shows while it matters: under water, until it is full again
+    const gills = playerSim.effects.gillsLeft;
+    const holding = player.breath < SWIM.breath || (player.swimming && waterOver(player.x, player.y, player.z) > SWIM.mouth);
+    breathWrap.style.display = holding ? 'block' : 'none';
+    if (holding) {
+      breathBar.fill.style.width = `${gills > 0 ? 100 : (player.breath / SWIM.breath) * 100}%`;
+      breathBar.fill.style.background = gills <= 0 && player.breath < 15 ? '#e8833a' : '#5fd0e8';
+      breathBar.label.textContent = gills > 0 ? `Thở dưới nước ${Math.floor(gills / 60)}:${String(Math.floor(gills % 60)).padStart(2, '0')}` : player.breath > 0 ? `Hơi thở ${Math.ceil(player.breath)}s` : 'Hết hơi!';
+    }
     const caster = player.caster;
     mpBar.fill.style.width = `${(caster.mana / caster.maxMana) * 100}%`;
     mpBar.label.textContent = `Ma năng ${Math.floor(caster.mana)} / ${caster.maxMana}`;
@@ -2313,7 +2363,7 @@ function animate(): void {
     }
     const locked = document.pointerLockElement === renderer.domElement;
     playHint.textContent = locked
-      ? `WASD: Di chuyển | Shift: Chạy | Space: Nhảy | Chuột trái / J: Đánh (3 đòn) | Chuột phải / K: Né | ${activeSpellKeyLabels}: Phép | B: Sách phép | Lăn chuột: Zoom | I: Túi đồ${onlineSession ? ' | X: Tương tác | Enter: Trò chuyện' : ''} | H: Debug | P: Thoát | Esc: Nhả chuột`
+      ? `${player.swimming ? 'WASD: Bơi theo hướng nhìn | Shift: Bơi nhanh | Space: Lên | C: Lặn xuống' : 'WASD: Di chuyển | Shift: Chạy | Space: Nhảy'} | Chuột trái / J: Đánh (3 đòn) | Chuột phải / K: Né | ${activeSpellKeyLabels}: Phép | B: Sách phép | Lăn chuột: Zoom | I: Túi đồ${onlineSession ? ' | X: Tương tác | Enter: Trò chuyện' : ''} | H: Debug | P: Thoát | Esc: Nhả chuột`
       : 'Click vào màn hình để khóa chuột và điều khiển camera | P: Thoát chế độ chơi';
   }
   hudStats.textContent =

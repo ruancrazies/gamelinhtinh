@@ -111,6 +111,8 @@ const FILM_OPTICS_FRAG = /* glsl */ `
   uniform float uTime;
   uniform float uGrainStrength;
   uniform float uVignetteStrength;
+  /** 0 in the air, 1 under water: the picture sways a little. */
+  uniform float uSway;
 
   varying vec2 vUv;
 
@@ -121,7 +123,15 @@ const FILM_OPTICS_FRAG = /* glsl */ `
   }
 
   void main() {
-    vec4 tex = texture2D(tDiffuse, vUv);
+    vec2 suv = vUv;
+    if (uSway > 0.0) {
+      vec2 edge = smoothstep(vec2(0.0), vec2(0.08), vUv) * smoothstep(vec2(0.0), vec2(0.08), 1.0 - vUv);
+      suv += uSway * edge.x * edge.y * vec2(
+        sin(vUv.y * 17.0 + uTime * 1.3) + 0.5 * sin(vUv.y * 41.0 - uTime * 2.1),
+        cos(vUv.x * 15.0 + uTime * 1.1) + 0.5 * cos(vUv.x * 37.0 + uTime * 1.9)
+      ) * 0.0011;
+    }
+    vec4 tex = texture2D(tDiffuse, suv);
     vec3 col = tex.rgb;
 
     // 1. Soft natural optical lens vignette (cos^4-inspired smooth edge falloff)
@@ -234,6 +244,7 @@ export class FilmOpticsPass extends Pass {
         uTime: { value: 0 },
         uGrainStrength: { value: 0.012 },
         uVignetteStrength: { value: 0.15 },
+        uSway: { value: 0 },
       },
       vertexShader: FULLSCREEN_VERT,
       fragmentShader: FILM_OPTICS_FRAG,
@@ -245,6 +256,10 @@ export class FilmOpticsPass extends Pass {
 
   public setTime(elapsed: number): void {
     this.mat.uniforms.uTime.value = elapsed;
+  }
+
+  public setSway(k: number): void {
+    this.mat.uniforms.uSway.value = k;
   }
 
   public setStrengths(grain: number, vignette: number): void {

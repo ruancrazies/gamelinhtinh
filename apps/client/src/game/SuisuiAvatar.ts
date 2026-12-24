@@ -149,6 +149,9 @@ export class SuisuiAvatar {
   private airTime = 0;
   private wasAirborne = false;
   private landTime = 0;
+  /** 0 on land, 1 swimming, and how far the body leans forward (rad). */
+  private swim = 0;
+  private swimTilt = 0;
   private hitSide = 0;
   private attackWeight = 0;
   private combatTime = 0;
@@ -311,6 +314,10 @@ export class SuisuiAvatar {
       case 'rise':
         if (entered) this.play('rise', 0.1, { once: true, force: true, rate: this.actions.get('rise')!.getClip().duration / Math.max(0.3, s.actionDuration) });
         break;
+      case 'swim':
+        this.play('walk', 0.3);
+        this.actions.get('walk')!.timeScale = s.moving ? 0.95 : 0.4;
+        break;
       case 'cast':
         if (x.castHold) this.play('castHold', 0.2);
         else if (entered || this.current !== 'cast') this.play('cast', 0.1, { once: true, force: entered, rate: 1.4, start: 0.15 });
@@ -328,13 +335,43 @@ export class SuisuiAvatar {
     this.attackWeight = target > this.attackWeight ? Math.min(1, this.attackWeight + dt / 0.08) : Math.max(0, this.attackWeight - dt / 0.2);
     const w = this.attackWeight * this.attackWeight * (3 - 2 * this.attackWeight);
     this.body.rotation.set(h.body.rotation.x * 0.5 * w, h.body.rotation.y * w, 0);
+    this.poseSwim(s, x.vy, dt, 1 - w);
     this.body.updateMatrixWorld(true);
     if (w > 0) this.overlayAttack(h, sword, w);
+    if (this.swim > 0.01) this.overlayStroke(s, this.swim * (1 - w));
 
     // --- sword: on the back, or drawn into the right hand ---
     const drawTarget = this.combatTime > 0 && s.action !== 'death' ? 1 : 0;
     this.drawn = drawTarget > this.drawn ? Math.min(1, this.drawn + dt / 0.15) : Math.max(0, this.drawn - dt / 0.35);
     this.placeSword(sword, w);
+  }
+
+  /** Lays the body along the way it swims, turning about the hips; upright while treading water. */
+  private poseSwim(s: HumanoidAnimationState, vy: number, dt: number, free: number): void {
+    const on = s.action === 'swim' ? 1 : 0;
+    this.swim += (on - this.swim) * Math.min(1, dt * 7);
+    const climb = Math.atan2(vy, Math.max(1.5, s.speed));
+    const want = s.moving ? 1.42 - climb : Math.abs(vy) > 1.4 ? (vy > 0 ? 0.1 : 2.7) : 0.16;
+    this.swimTilt += (want - this.swimTilt) * Math.min(1, dt * 5);
+    const a = this.swimTilt * this.swim * free;
+    const HIPS = 0.95;
+    this.body.rotation.x += a;
+    this.body.rotation.z += Math.sin(s.time * 1.9) * 0.05 * this.swim;
+    this.body.position.set(0, HIPS * (1 - Math.cos(a)) + Math.sin(s.time * 1.6) * 0.03 * this.swim, -HIPS * Math.sin(a));
+  }
+
+  /** Breaststroke: hands meet ahead, sweep out and back, and slip forward again; small circles while treading water. */
+  private overlayStroke(s: HumanoidAnimationState, w: number): void {
+    this.scene.getWorldQuaternion(_sceneInv).invert();
+    const t = (s.time * (s.moving ? 0.55 : 0.4)) % 1;
+    const glide = t < 0.28 ? 1 : t < 0.68 ? 1 - (t - 0.28) / 0.4 : (t - 0.68) / 0.32;
+    const g = glide * glide * (3 - 2 * glide);
+    this.blendModel(this.head, _q.setFromAxisAngle(X_AXIS, s.moving ? -0.75 : 0), w * 0.8);
+    for (const [arm, side] of [[this.armL, 1], [this.armR, -1]] as const) {
+      if (s.moving) _dir.set(side * (0.12 + 0.85 * (1 - g)), 0.98 * g - 0.55 * (1 - g), 0.3 * (1 - g) + 0.1);
+      else _dir.set(side * (0.75 + 0.15 * Math.cos(t * 6.28)), -0.5, 0.35 + 0.3 * Math.sin(t * 6.28));
+      this.aimArm(arm, _dir.normalize(), s.moving ? 0.15 + 0.7 * (1 - g) : 0.5, w);
+    }
   }
 
   /** Cross-fade to `key` unless it is already playing (`force` restarts it). */

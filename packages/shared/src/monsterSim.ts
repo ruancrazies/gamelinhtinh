@@ -119,8 +119,9 @@ export type MonsterAiState =
   | 'dead';
 
 /** Read-only player snapshot passed into `MonsterSim.step()`. */
-const notices = (m: { readonly x: number; readonly z: number }, p: MonsterPlayerTarget, range: number): boolean =>
-  p.detectMult === undefined || p.detectMult >= 1 || Math.hypot(p.x - m.x, p.z - m.z) < range * p.detectMult;
+const notices = (m: MonsterState, p: MonsterPlayerTarget, range: number): boolean =>
+  // something in the sea does not see a diver far below it, nor one far above
+  (!m.aquatic || Math.abs(p.y - m.y) < range + 6) && (p.detectMult === undefined || p.detectMult >= 1 || Math.hypot(p.x - m.x, p.z - m.z) < range * p.detectMult);
 
 export interface MonsterPlayerTarget {
   readonly id: string;
@@ -212,6 +213,8 @@ export class MonsterState implements Damageable {
   detourLeft = 0;
   /** Movement speed during the most recent tick (m/s, read by client walk animation). */
   moveSpeed = 0;
+  /** Sea monsters: metres below their usual place at the surface. */
+  dive = 0;
   /** Cached (x, z) of the last ground-height sync (NaN forces evaluation on first sync). */
   syncedGroundX = Number.NaN;
   syncedGroundZ = Number.NaN;
@@ -1054,6 +1057,12 @@ export class MonsterSim {
         if (this.groundOk(def, x + ox, z + oz) && (!cave || caveFloorOk(x + ox, z + oz))) {
           const spawned = this.spawnOne(def, x + ox, z + oz, pack, false, false, this.rollLevel(def, levelCap), events);
           if (spawned) {
+            if (spawned.aquatic) {
+              // around a diver, not at the surface far above
+              spawned.dive = Math.max(0, this.seaTop(spawned) - anchor.y - 4 + this.rand() * 8);
+              spawned.syncedGroundX = Number.NaN;
+              this.syncY(spawned);
+            }
             this.monsterGrid.insert(spawned, spawned.x, spawned.z);
             globalAlive++;
           }
@@ -1151,6 +1160,7 @@ export class MonsterSim {
       if (Math.abs(m.vx) + Math.abs(m.vz) < 0.05) m.vx = m.vz = 0;
     }
 
+    if (m.aquatic && m.alive) this.chaseDepth(m, dt, playerById);
     const st = m.status;
     st.wetLeft = Math.max(0, st.wetLeft - dt);
     st.slowLeft = Math.max(0, st.slowLeft - dt);
@@ -1940,12 +1950,27 @@ export class MonsterSim {
     }
   }
 
+  /** Where a sea monster swims when nothing draws it down. */
+  private seaTop(m: MonsterState): number {
+    return getWaterSurfaceHeight(m.x, m.z) - Math.min(1.5, m.height * 0.2);
+  }
+
+  /** Sea monsters come down (or up) to the swimmer they hunt. */
+  private chaseDepth(m: MonsterState, dt: number, playerById: ReadonlyMap<string, MonsterPlayerTarget>): void {
+    const t = m.aggro && m.targetPlayerId ? playerById.get(m.targetPlayerId) : undefined;
+    if (!t) return;
+    const want = Math.max(0, this.seaTop(m) - t.y);
+    const step = this.speedOf(m) * 0.7 * dt;
+    m.dive += Math.max(-step, Math.min(step, want - m.dive));
+    m.syncedGroundX = Number.NaN;
+  }
+
   private syncY(m: MonsterState): void {
     if (m.x === m.syncedGroundX && m.z === m.syncedGroundZ) return;
     m.syncedGroundX = m.x;
     m.syncedGroundZ = m.z;
     m.y = m.aquatic
-      ? getWaterSurfaceHeight(m.x, m.z) - Math.min(1.5, m.height * 0.2)
+      ? Math.max(this.seaTop(m) - m.dive, Math.min(this.seaTop(m), getWalkableSurfaceHeight(m.x, m.z, this.seed) + 0.3))
       : getWalkableSurfaceHeight(m.x, m.z, this.seed);
   }
 
