@@ -10,11 +10,11 @@ export type Ground = (lx: number, lz: number) => number;
 const HILL: Record<string, [number, number, Slot]> = {
   maze: [0x8e7656, 0x6f9040, 'earth'],
   drow: [0x5e566c, 0x4f6e52, 'earth'],
-  dwarf: [0x86827c, 0x9a9a98, 'rock'],
-  ogre: [0x8a7c68, 0x86904e, 'earth'],
+  dwarf: [0x6c625e, 0x7f726c, 'rock'],
+  ogre: [0x857868, 0x9a8c72, 'earth'],
 };
 
-export function drawCave(w: Writer, m: CaveModule, ground: Ground): void {
+export function* drawCave(w: Writer, m: CaveModule, ground: Ground): Generator<void, void> {
   const grid = new CaveGrid(m);
   const look = lookOf(m.look);
   const rough = m.look === 'maze' || m.look === 'ogre';
@@ -32,20 +32,22 @@ export function drawCave(w: Writer, m: CaveModule, ground: Ground): void {
   };
   const shade = (x: number, y: number, z: number, h: number): number => (0.86 + 0.2 * noise3(x * 0.7, y * 0.7, z * 0.7)) * (0.66 + 0.34 * Math.min(1, y / 1.6)) * (1 - 0.32 * Math.max(0, y / h - 0.5));
 
-  w.on('inside', () => {
-    for (const r of m.rooms) {
+  for (const [i, r] of m.rooms.entries()) {
+    yield;
+    w.on('inside', () => {
       const W = r.x1 - r.x0;
       const D = r.z1 - r.z0;
       const nx = Math.max(2, Math.ceil(W / 1.5));
       const nz = Math.max(2, Math.ceil(D / 1.5));
       const cx = (r.x0 + r.x1) / 2;
       const cz = (r.z0 + r.z1) / 2;
-      // the floor runs under the walls a little
+      // the floor runs under the walls (rough ones bend outwards); a hair of height difference keeps overlaps from flickering
+      const over = rough ? 3.4 : 2;
       w.surface(nx, nz, (u, v) => {
-        const x = cx + (u - 0.5) * (W + 1);
-        const z = cz + (0.5 - v) * (D + 1);
-        return [x, ground(x, z) + 0.05 + (rough ? 0.03 * noise3(x, 0, z) : 0), z];
-      }, rough ? 'earth' : 'stone', look.floor, { tint: (u, v) => 0.78 + 0.26 * noise3(u * W * 0.4 + r.x0, 3, v * D * 0.4 + r.z0) });
+        const x = cx + (u - 0.5) * (W + over);
+        const z = cz + (0.5 - v) * (D + over);
+        return [x, ground(x, z) + 0.075 + i * 0.002 + (rough ? 0.03 * noise3(x, 0, z) : 0), z];
+      }, rough ? 'earth' : 'stone', look.floor, { tint: (u, v) => 0.78 + 0.26 * noise3((cx + (u - 0.5) * (W + over)) * 0.4, 3, (cz + (0.5 - v) * (D + over)) * 0.4) });
       w.surface(nx, nz, (u, v) => bend(r.x0 + u * W, r.h, r.z0 + v * D), slot, look.wall, { flat: rough, tint: (u, v) => 0.6 + 0.16 * noise3(u * W * 0.6, 9, v * D * 0.6) });
       if (!rough) {
         // ceiling beams
@@ -63,8 +65,11 @@ export function drawCave(w: Writer, m: CaveModule, ground: Ground): void {
           w.cone(0.24 + h * 0.13, h, 'rock', look.wall, x, r.h + 0.3, z, 6, { rx: Math.PI });
         }
       }
-    }
-    for (const q of grid.walls) {
+    });
+  }
+  for (const q of grid.walls) {
+    yield;
+    w.on('inside', () => {
       const len = Math.hypot(q.x1 - q.x0, q.z1 - q.z0);
       // walk along the wall so that the room is on the left of the surface normal
       const flip = q.nx > 0 || q.nz < 0;
@@ -88,9 +93,12 @@ export function drawCave(w: Writer, m: CaveModule, ground: Ground): void {
         const u = (i + 0.5) / torches - 0.5;
         w.at(mx, 0, mz, ry, () => torch(w, u * len, Math.min(3, q.h * 0.5), 0.55, look.glow));
       }
-    }
-    // faces above a low passage where it meets a higher room
-    for (const r of m.rooms) {
+    });
+  }
+  // faces above a low passage where it meets a higher room
+  for (const r of m.rooms) {
+    yield;
+    w.on('inside', () => {
       const step = (x: number, z: number, nx: number, nz: number): void => {
         const out = grid.heightAt(x - nx * 0.5, z - nz * 0.5);
         if (!out || out >= r.h) return;
@@ -100,9 +108,9 @@ export function drawCave(w: Writer, m: CaveModule, ground: Ground): void {
       };
       for (let x = r.x0; x < r.x1; x++) { step(x + 0.5, r.z0, 0, 1); step(x + 0.5, r.z1, 0, -1); }
       for (let z = r.z0; z < r.z1; z++) { step(r.x0, z + 0.5, 1, 0); step(r.x1, z + 0.5, -1, 0); }
-    }
-  });
-  if (m.hill) hill(w, m, ground);
+    });
+  }
+  if (m.hill) yield* hill(w, m, ground);
 }
 
 /** Wall torch at height y, standing out along +z. */
@@ -112,22 +120,23 @@ export function torch(w: Writer, x: number, y: number, z: number, color: number)
   w.light(x, y + 0.7, z + 0.9, color);
 }
 
-function hill(w: Writer, m: CaveModule, ground: Ground): void {
+function* hill(w: Writer, m: CaveModule, ground: Ground): Generator<void, void> {
   const { mound } = m;
   const [rock, top, topSlot] = HILL[m.look ?? ''] ?? HILL.maze;
   const mountain = m.look === 'dwarf';
   const N = 120;
   const cliff = mountain ? 0.42 : 0.4;
-  const lip = (a: number): number => mound.h * cliff * (0.86 + 0.3 * noise3(Math.cos(a) * 3, 5, Math.sin(a) * 3));
+  const lip = (a: number): number => mound.h * cliff * (0.9 + 0.34 * noise3(Math.cos(a) * 4, 5, Math.sin(a) * 4) + 0.12 * noise3(Math.cos(a) * 19, 8, Math.sin(a) * 19));
   const edge = (a: number, t: number): [number, number] => {
     // the cliff leans in and has ledges
-    const r = moundRadius(mound, a) + 0.4 - t * 1.6 + 0.9 * noise3(Math.cos(a) * 9, t * 3, Math.sin(a) * 9) * Math.min(1, 0.4 + t);
+    const r = moundRadius(mound, a) + 0.4 - t * 1.6 + (0.9 * noise3(Math.cos(a) * 9, t * 3, Math.sin(a) * 9) + 0.7 * noise3(Math.cos(a) * 27, t * 5, Math.sin(a) * 27)) * Math.min(1, 0.4 + t);
     return [mound.x + Math.cos(a) * r, mound.z + Math.sin(a) * r];
   };
   // a runs clockwise seen from above so that the outside is the front face
   const angle = (i: number): number => -(i / N) * TAU;
   const rows = 5;
   for (let i = 0; i < N; i++) {
+    if (i % 10 === 0) yield;
     const a0 = angle(i);
     const a1 = angle(i + 1);
     const mid = edge((a0 + a1) / 2, 0);
@@ -141,6 +150,7 @@ function hill(w: Writer, m: CaveModule, ground: Ground): void {
       return [x, low + (h - low) * v, z];
     }, 'rock', rock, { flat: true, tint: (_u, v) => (0.72 + 0.3 * v) * (0.88 + 0.24 * hash(i * 1.3)) });
   }
+  yield;
   const R = 12;
   w.surface(N, R, (u, v) => {
     const a = -u * TAU;
@@ -150,20 +160,24 @@ function hill(w: Writer, m: CaveModule, ground: Ground): void {
     const z = mound.z + (ez - mound.z) * s;
     const h0 = lip(a);
     let y = h0 + (mound.h - h0) * (1 - s ** 3);
-    if (mountain) y += (1 - s ** 6) * (6 * Math.abs(noise3(x * 0.07, 2, z * 0.07)) + 3 * noise3(x * 0.2, 2, z * 0.2));
+    if (mountain) y += (1 - s ** 6) * (9 * Math.abs(noise3(x * 0.07, 2, z * 0.07)) + 5 * noise3(x * 0.17, 2, z * 0.17) + 2 * noise3(x * 0.45, 2, z * 0.45));
     else y += (1 - s ** 8) * 0.9 * noise3(x * 0.16, 2, z * 0.16);
     return [x, y, z];
   }, topSlot, top, { flat: mountain, tint: (u, v) => 0.84 + 0.26 * noise3(u * 40, 1, v * 9) });
   // boulders at the foot, tufts on top
-  for (let i = 0; i < 22; i++) {
-    const a = (i / 22) * TAU + hash(i) * 0.2;
-    const r = moundRadius(mound, a) + 0.6;
+  const stones = Math.round((mound.rx + mound.rz) * 0.7);
+  for (let i = 0; i < stones; i++) {
+    if (i % 6 === 0) yield;
+    const a = (i / stones) * TAU + hash(i) * 0.1;
+    const r = moundRadius(mound, a) - 0.2;
     const x = mound.x + Math.cos(a) * r;
     const z = mound.z + Math.sin(a) * r;
     if (m.mouths.some((q) => Math.abs(z - q.z) < 9 && x > q.x0 - 7 && x < q.x1 + 7)) continue;
     const k = 1.1 + hash(i * 7) * (mountain ? 3.4 : 1.6);
-    w.rock(k, k * 1.3, 'rock', rock, x, ground(x, z) - 0.4, z, i + 3, { detail: 2 });
+    // every third stone is a slab as tall as the cliff behind it
+    w.rock(k, i % 3 ? k * 1.3 : lip(a) * (0.7 + 0.45 * hash(i * 5)), 'rock', rock, x, ground(x, z) - 0.4, z, i + 3, { detail: 2 });
   }
+  yield;
   if (!mountain) {
     w.on('detail', () => {
       for (let i = 0; i < 26; i++) {
@@ -171,13 +185,14 @@ function hill(w: Writer, m: CaveModule, ground: Ground): void {
         const s = Math.sqrt((i + 0.5) / 26) * 0.86;
         const r = moundRadius(mound, a) * s;
         const h0 = lip(a);
-        w.crown(1 + hash(i) * 1.3, m.look === 'drow' ? 0x4a6a58 : 0x6f9a3e, mound.x + Math.cos(a) * r, h0 + (mound.h - h0) * (1 - s ** 3) + 0.7, mound.z + Math.sin(a) * r, 34, i, { flat: 0.8 });
+        w.crown(1 + hash(i) * 1.3, m.look === 'drow' ? 0x4a6a58 : m.look === 'ogre' ? 0x7a7a4c : 0x6f9a3e, mound.x + Math.cos(a) * r, h0 + (mound.h - h0) * (1 - s ** 3) + 0.7, mound.z + Math.sin(a) * r, 34, i, { flat: 0.8 });
       }
     });
   }
 }
 
-export function doorway(o: { w: number; h: number; W: number; H: number; pointed?: boolean }): THREE.Shape {
+/** Slab with an arched doorway; `rough` = natural rock instead of a straight-edged wall. */
+export function doorway(o: { w: number; h: number; W: number; H: number; pointed?: boolean; rough?: boolean }): THREE.Shape {
   const s = new THREE.Shape();
   const r = o.w / 2;
   const c = o.h - (o.pointed ? r * 1.5 : r);
@@ -190,8 +205,17 @@ export function doorway(o: { w: number; h: number; W: number; H: number; pointed
   } else s.absarc(0, c, r, Math.PI, 0, true);
   s.lineTo(r, -1);
   s.lineTo(o.W / 2, -1);
-  s.lineTo(o.W / 2, o.H);
-  s.lineTo(-o.W / 2, o.H);
+  if (o.rough) {
+    const n = 11;
+    for (let i = 0; i <= n; i++) {
+      const u = 1 - (2 * i) / n;
+      const drop = Math.max(0, Math.abs(u) - 0.45) ** 1.5 * o.H * 0.75;
+      s.lineTo((u * o.W) / 2, Math.max(Math.abs((u * o.W) / 2) < r + 0.8 ? o.h + 0.9 : 1, o.H - drop + (hash(i * 3.1 + o.W) - 0.4) * 1.3));
+    }
+  } else {
+    s.lineTo(o.W / 2, o.H);
+    s.lineTo(-o.W / 2, o.H);
+  }
   s.closePath();
   return s;
 }

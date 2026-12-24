@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { STRUCTURE_SITES, caveAt, compiledStructure, type StructureSite } from '@shared/structurePlans';
 import { getTerrainHeight } from '@shared/terrainMath';
-import { WORLD_BRIDGES, type WorldBridge } from '@shared/worldSites';
+import { WORLD_BRIDGES, bridgeDeckHeight, type WorldBridge } from '@shared/worldSites';
 import { terrainData } from '@shared/worldTerrainData';
 import type { TextureSet } from '../textures/PainterlyTextures';
 import { buildStructure, createStructureMaterials, type StructureMaterials } from './structures';
@@ -14,6 +14,8 @@ import { HALF, Writer } from './structures/kit';
 
 /** Beyond this distance (m) from the edge of a site its small parts are hidden. */
 const DETAIL_DIST = 420;
+/** Building time per frame while playing. */
+const BUILD_BUDGET_MS = 4;
 const INSIDE_DIST = 60;
 
 interface Entry {
@@ -39,7 +41,7 @@ function stoneBridge(w: Writer, b: WorldBridge): void {
   const STONE = 0x8d8676;
   const TRIM = 0xa29a86;
   const N = 20;
-  const top = (u: number): number => b.deckY + b.arch * (1 - u * u);
+  const top = (u: number): number => bridgeDeckHeight(b, u);
   const step = (b.halfLength * 2) / N;
   for (let i = 0; i < N; i++) {
     const u = -1 + (i + 0.5) * (2 / N);
@@ -103,6 +105,8 @@ export class RegionLandmarks {
   public readonly materialHolder = new THREE.Group();
   private readonly builtIds = new Set<string>();
   private queue = false;
+  /** Structure being built a few steps per frame. */
+  private current: Generator<void, void> | null = null;
   private readonly entries: Entry[] = [];
 
   constructor(private readonly seed: number, textures?: TextureSet) {
@@ -129,21 +133,22 @@ export class RegionLandmarks {
   /** Builds everything that can be built right now (loading screen, fast travel, screenshots). */
   public syncLoadedTiles(): void {
     this.queue = false;
-    for (const s of this.ready()) this.build(s);
+    this.current = null;
+    for (const s of this.ready()) for (const steps = this.build(s); !steps.next().done; );
   }
 
-  /** More terrain arrived while playing: build one structure per frame, nearest first, so no frame stalls for long. */
+  /** More terrain arrived while playing: build a few milliseconds per frame, nearest structure first. */
   public queueLoadedTiles(): void {
     this.queue = true;
   }
 
-  private build(s: StructureSite): void {
+  private *build(s: StructureSite): Generator<void, void> {
     compiledStructure(s, this.seed); // makes `caveAt` answer for this site
     const y = getTerrainHeight(s.site.x, s.site.z, this.seed);
     const c = Math.cos(s.ry);
     const n = Math.sin(s.ry);
     const ground = (lx: number, lz: number): number => getTerrainHeight(s.site.x + lx * c + lz * n, s.site.z - lx * n + lz * c, this.seed) - y;
-    const built = buildStructure(s.plan, ground, this.materials);
+    const built = yield* buildStructure(s.plan, ground, this.materials);
     this.builtIds.add(s.site.id);
     this.register(s.site.id, built.layers, built.lights, s.site.x, y, s.site.z, s.ry, s.reach);
   }
@@ -169,7 +174,16 @@ export class RegionLandmarks {
   /** Windows, lamps and runes glow at night; fires flicker. */
   public update(nightFactor: number, time: number): void {
     (this.materials.glow as THREE.MeshBasicMaterial).color.setScalar(0.42 + nightFactor * 1.5);
-    (this.materials.fire as THREE.MeshBasicMaterial).color.setScalar(1.5 + 0.18 * Math.sin(time * 11) + 0.14 * Math.sin(time * 17.3));
+    (this.materials.fire as THREE.MeshBasicMaterial).color.setScalar(2.4 + 0.25 * Math.sin(time * 11) + 0.2 * Math.sin(time * 17.3));
+  }
+
+  /** 0 outdoors and at the mouth of a cave, 1 from 9 m inside. */
+  public depthInCave(p: { x: number; y: number; z: number }): number {
+    const c = caveAt(p.x, p.z);
+    if (!c || p.y > getTerrainHeight(p.x, p.z, this.seed) + c.room.h + 1) return 0;
+    const mouths = c.site.plan.modules.flatMap((m) => (m.k === 'cave' ? m.mouths : []));
+    const d = Math.min(...mouths.map((m) => Math.hypot(c.x - (m.x0 + m.x1) / 2, c.z - m.z)));
+    return Math.min(1, d / 9);
   }
 
   /**
@@ -179,9 +193,13 @@ export class RegionLandmarks {
   public updateVisibility(cameraPos: THREE.Vector3, maxDist: number): void {
     if (this.queue) {
       const d = (s: StructureSite): number => Math.hypot(s.site.x - cameraPos.x, s.site.z - cameraPos.z);
-      const next = this.ready().sort((a, b) => d(a) - d(b))[0];
-      if (next) this.build(next);
-      else this.queue = false;
+      if (!this.current) {
+        const next = this.ready().sort((a, b) => d(a) - d(b))[0];
+        if (next) this.current = this.build(next);
+        else this.queue = false;
+      }
+      const end = performance.now() + BUILD_BUDGET_MS;
+      while (this.current && performance.now() < end) if (this.current.next().done) this.current = null;
     }
     const cave = caveAt(cameraPos.x, cameraPos.z);
     for (const e of this.entries) {

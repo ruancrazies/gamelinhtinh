@@ -10,7 +10,7 @@ import {
 } from './structures.ts';
 import { getTerrainHeight } from './terrainMath.ts';
 import { isNearRoad } from './worldRoads.ts';
-import { WORLD_SITES, type WorldSite } from './worldSites.ts';
+import { WORLD_BRIDGES, WORLD_SITES, type WorldSite } from './worldSites.ts';
 import { terrainData } from './worldTerrainData.ts';
 
 const TAU = Math.PI * 2;
@@ -68,6 +68,8 @@ class Plan {
       const p = at(a0);
       const q = at(a1);
       this.add({ k: 'tower', x: p.x, z: p.z, r: tower.r, h: tower.h, roof: tower.roof, look });
+      // a gallery around the corner tower joins the walks of the two walls
+      if (walk) this.add({ k: 'disc', x: p.x, z: p.z, ri: tower.r - 0.3, r: tower.r + 2, top: h, bottom: h - 0.7, look });
       if (gates.includes(i)) {
         const len = Math.hypot(q.x - p.x, q.z - p.z);
         const ux = (q.x - p.x) / len;
@@ -118,8 +120,8 @@ type Build = (p: Plan) => Omit<StructurePlan, 'siteId' | 'modules'>;
 const fangCity: Build = (p) => {
   const L = 'nanhvang';
   p.cityWall(16, 125, 10, 4, { r: 5.2, h: 17, roof: 'dome' }, [0, 4, 8], 11, L);
-  // stairs up to the wall walk, on both sides of the south gate and by the east gate
-  p.stairsTo(-19, 119.05, HALF, 3, 10, 17).stairsTo(19, 119.05, -HALF, 3, 10, 17).stairsTo(119.05, 19, Math.PI, 3, 10, 17);
+  // stairs up to the wall walk, beside the south and east gates (the gates split the walk in three)
+  p.stairsTo(-16.8, 120.6, 0, 3, 10, 17).stairsTo(16.8, 120.6, 0, 3, 10, 17).stairsTo(120.6, 16.8, HALF, 3, 10, 17).stairsTo(120.6, -16.8, HALF, 3, 10, 17);
   // palace on its terrace
   p.add({ k: 'deck', x: 0, z: -12, w: 64, d: 50, top: 3, bottom: 0, look: L, rail: true });
   p.stairsTo(0, 13, Math.PI, 16, 3, 7).stairsTo(32, -12, -HALF, 10, 3, 7).stairsTo(-32, -12, HALF, 10, 3, 7);
@@ -145,7 +147,7 @@ const fangCity: Build = (p) => {
     p.add({ k: 'wall', x0: -76 + Math.cos(a0) * 18, z0: 46 + Math.sin(a0) * 18, x1: -76 + Math.cos(a1) * 18, z1: 46 + Math.sin(a1) * 18, h: 4.5, th: 2.4, look: L });
   }
   p.houses([{ r: 62, n: 24 }, { r: 82, n: 32 }, { r: 102, n: 40 }], L, [1, 3], (x, z) =>
-    !(Math.abs(x) < 11 && z > 0) && !(Math.abs(z) < 11 && Math.abs(x) > 0) && !near(x, z, 0, 48, 27) && !near(x, z, -76, 46, 27) && !(Math.abs(x) < 44 && z < 20 && z > -44) && !(z > 104 && Math.abs(x) < 44) && !(x > 104 && Math.abs(z) < 44));
+    !(Math.abs(x) < 11 && z > 0) && !(Math.abs(z) < 11 && Math.abs(x) > 0) && !near(x, z, 0, 48, 27) && !near(x, z, -76, 46, 27) && !(Math.abs(x) < 44 && z < 20 && z > -44) && !(z > 92 && Math.abs(x) < 27) && !(x > 92 && Math.abs(z) < 27));
   for (let i = 0; i < 16; i++) {
     const a = ((i + 0.5) / 16) * TAU;
     p.decor('banner', Math.cos(a) * 45, 8 + Math.sin(a) * 45, { h: 9, look: L, ry: -a });
@@ -157,8 +159,8 @@ const fangCity: Build = (p) => {
 const ashkar: Build = (p) => {
   const L = 'ashkar';
   p.cityWall(8, 86, 14, 5, { r: 7, h: 40, roof: 'spike' }, [2], 13, L);
-  p.stairsTo(-22, 75.5, HALF, 3, 14, 24, 0).stairsTo(22, 75.5, -HALF, 3, 14, 24, 0);
-  p.decor('lava_ring', 0, 0, { r: 108, h: 98 });
+  p.stairsTo(-22, 77, 0, 3, 14, 24).stairsTo(22, 77, 0, 3, 14, 24);
+  for (let q = 0; q < 6; q++) p.decor('lava_ring', 0, 0, { r: 108, h: 98, s: q }); // six arcs
   p.add({ k: 'deck', x: 0, z: -10, w: 62, d: 62, top: 4, bottom: 0, look: L, rail: true });
   p.stairsTo(0, 21, Math.PI, 16, 4, 9);
   p.add({ k: 'hall', x: 0, z: -12, y: 4, w: 34, d: 46, h: 20, th: 2, doors: [door('s', 7, 11)], roof: 'spike', look: L });
@@ -239,6 +241,7 @@ const eastPort: Build = (p) => {
   for (const z of [30, 54, 78]) p.add({ k: 'hall', x: 2, z, w: 26, d: 16, h: 7, th: 0.7, doors: [door('e', 5, 5), door('w', 4, 4.6)], roof: 'gable', look: 'warehouse' });
   p.add({ k: 'tower', x: 34, z: -112, y: -1, r: 5, h: 34, roof: 'none', look: 'lighthouse' });
   p.add({ k: 'disc', x: 34, z: -112, r: 10, top: 0.4, bottom: -6, look: L });
+  p.add({ k: 'deck', x: 34, z: -99, w: 5, d: 10, top: 0.21, bottom: -6, look: L });
   for (const z of [-60, -22, 22, 60]) p.prop('crane', 42, z, 1.5, 9, { ry: 0 });
   for (let i = 0; i < 12; i++) {
     const x = -36 + (i % 4) * 7;
@@ -480,8 +483,8 @@ const oniShrine: Build = (p) => {
 /** [13] Hut of the troll who keeps the stone bridges. */
 const trollBridge: Build = (p) => {
   p.add({ k: 'hall', x: -15, z: -4, w: 12, d: 10, h: 6, th: 1, doors: [door('e', 3.6, 4.6)], roof: 'gable', look: 'troll' });
-  p.prop('cauldron', -3, -12, 1.4, 1.8).prop('tollsign', -5, 13, 0.4, 4, { ry: 0.3 }).prop('bones', -14, 6, 1.4, 1);
-  for (const [i, [x, z]] of [[10, 9], [-26, 8], [13, -16], [-22, -17], [-1, 22]].entries()) if (p.offRoad(x, z, 1.6)) p.add({ k: 'rock', x, z, r: 1.7, h: 4.6 + (i % 3), seed: 80 + i, look: 'menhir', ground: true });
+  p.prop('cauldron', -3, -12, 1.4, 1.8).prop('tollsign', -8.6, 1, 0.4, 4, { ry: Math.PI + 0.3 }).prop('bones', -14, 6, 1.4, 1);
+  for (const [i, [x, z]] of [[10, 9], [-26, 8], [13, -16], [-22, -17], [-9, 24]].entries()) if (p.offRoad(x, z, 1.6)) p.add({ k: 'rock', x, z, r: 1.7, h: 4.6 + (i % 3), seed: 80 + i, look: 'menhir', ground: true });
   return { clear: 30, safe: 0, arrival: { x: 2, z: -20 } };
 };
 
@@ -698,14 +701,28 @@ export function isInSafeStructure(x: number, z: number): boolean {
   return false;
 }
 
-/** Ground taken by a structure: no trees, rocks or bushes, and nobody arrives there by travelling. */
-export function isStructureGround(x: number, z: number, scale = 1): boolean {
+/** Ground taken by a structure (`margin` m wider for big things): no trees, rocks or bushes, and nobody arrives there by travelling. */
+export function isStructureGround(x: number, z: number, margin = 0): boolean {
+  for (const b of WORLD_BRIDGES) {
+    const [l, w] = b.axis === 'z' ? [z - b.z, x - b.x] : [x - b.x, z - b.z];
+    if (Math.abs(l) < b.halfLength + 4 + margin && Math.abs(w) < b.halfWidth + 2 + margin) return true;
+  }
   for (const s of STRUCTURE_SITES) {
     const d = Math.hypot(x - s.site.x, z - s.site.z);
-    if (d < s.plan.clear * scale) return true;
-    if (d > s.reach) continue;
+    if (d < s.plan.clear + margin) return true;
+    if (d > s.reach + margin) continue;
     const l = toLocal(poseOf(s), x, z);
-    for (const m of s.plan.modules) if (m.k === 'cave' && m.hill && moundDistance(m.mound, l.x, l.z) > -3) return true;
+    for (const m of s.plan.modules) if (m.k === 'cave' && m.hill && moundDistance(m.mound, l.x, l.z) > -3 - margin) return true;
+  }
+  return false;
+}
+
+/** Is this ground covered by the hill or building over a cave? (Roads and pebbles stop there.) */
+export function isUnderground(x: number, z: number): boolean {
+  for (const s of CAVE_SITES) {
+    if (Math.abs(x - s.site.x) > s.reach || Math.abs(z - s.site.z) > s.reach) continue;
+    const l = toLocal(poseOf(s), x, z);
+    if (s.plan.modules.some((m) => m.k === 'cave' && moundDistance(m.mound, l.x, l.z) > 1)) return true;
   }
   return false;
 }

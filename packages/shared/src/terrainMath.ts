@@ -12,7 +12,7 @@ import {
   getRegionalHeight,
   getVisualRegionalHeight,
 } from './worldTerrain.ts';
-import { WORLD_BRIDGES } from './worldSites.ts';
+import { WORLD_BRIDGES, bridgeDeckHeight } from './worldSites.ts';
 import { sampleRiverBridgeDeckHeight } from './worldRivers.ts';
 
 function clamp(v: number, min: number, max: number): number {
@@ -308,7 +308,7 @@ export function getWalkableSurfaceHeight(x: number, z: number, seed: number): nu
     const across = b.axis === 'z' ? x - b.x : z - b.z;
     if (Math.abs(along) <= b.halfLength && Math.abs(across) <= b.halfWidth) {
       const u = along / b.halfLength;
-      h = Math.max(h, b.deckY + b.arch * (1 - u * u));
+      h = Math.max(h, bridgeDeckHeight(b, u));
     }
   }
 

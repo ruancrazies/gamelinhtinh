@@ -75,7 +75,7 @@ export function createStructureMaterials(textures?: TextureSet): StructureMateri
       m.map.needsUpdate = true;
       // the vertex colour is the final colour: take the texture's own tint out, keep most of its contrast
       const [r, g, b] = averageColor(map);
-      m.color.setRGB(1 / Math.max(0.1, r), 1 / Math.max(0.1, g), 1 / Math.max(0.1, b), THREE.LinearSRGBColorSpace);
+      m.color.setRGB(1 / Math.max(0.02, r), 1 / Math.max(0.02, g), 1 / Math.max(0.02, b), THREE.LinearSRGBColorSpace);
     }
     if (bump) {
       m.bumpMap = bump.clone();
@@ -86,6 +86,8 @@ export function createStructureMaterials(textures?: TextureSet): StructureMateri
     return m;
   };
   const t = textures;
+  // hills and roofs of caves are open shells: both sides must stop the sun
+  const shell = (m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial => { m.shadowSide = THREE.DoubleSide; return m; };
   const leaf = std({ roughness: 0.85, side: THREE.DoubleSide });
   if (t) {
     leaf.map = leafTexture();
@@ -93,7 +95,7 @@ export function createStructureMaterials(textures?: TextureSet): StructureMateri
   }
   return {
     stone: std({ roughness: 0.92 }, t?.stoneWall, t?.stoneBump, 1.6),
-    rock: std({ roughness: 0.96 }, t?.plaster, t?.plasterBump, 2.4),
+    rock: shell(std({ roughness: 0.96 }, t?.plaster, t?.plasterBump, 2.4)),
     plaster: std({ roughness: 0.94 }, t?.plaster, t?.plasterBump, 0.8),
     wood: std({ roughness: 0.86 }, t?.wood, t?.woodBump, 1),
     roof: std({ roughness: 0.8 }, t?.roofTiles, t?.roofBump, 1.6),
@@ -104,7 +106,7 @@ export function createStructureMaterials(textures?: TextureSet): StructureMateri
     water: std({ roughness: 0.06, metalness: 0.1 }),
     glow: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
     fire: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
-    earth: std({ roughness: 1 }, t?.dirt),
+    earth: shell(std({ roughness: 1 }, t?.dirt)),
   };
 }
 
@@ -118,13 +120,27 @@ export function noise3(x: number, y: number, z: number): number {
   const xi = Math.floor(x);
   const yi = Math.floor(y);
   const zi = Math.floor(z);
-  const f = (t: number): number => t * t * (3 - 2 * t);
-  const u = f(x - xi);
-  const v = f(y - yi);
-  const w = f(z - zi);
-  const h = (i: number, j: number, k: number): number => hash((xi + i) * 1.0 + (yi + j) * 57.3 + (zi + k) * 113.9);
-  const l = THREE.MathUtils.lerp;
-  return l(l(l(h(0, 0, 0), h(1, 0, 0), u), l(h(0, 1, 0), h(1, 1, 0), u), v), l(l(h(0, 0, 1), h(1, 0, 1), u), l(h(0, 1, 1), h(1, 1, 1), u), v), w) * 2 - 1;
+  let u = x - xi;
+  let v = y - yi;
+  let w = z - zi;
+  u *= u * (3 - 2 * u);
+  v *= v * (3 - 2 * v);
+  w *= w * (3 - 2 * w);
+  // written out without helpers: this runs a million times while structures are built
+  const p00 = xi + yi * 57.3 + zi * 113.9;
+  const p10 = xi + (yi + 1) * 57.3 + zi * 113.9;
+  const p01 = xi + yi * 57.3 + (zi + 1) * 113.9;
+  const p11 = xi + (yi + 1) * 57.3 + (zi + 1) * 113.9;
+  let a = hash(p00);
+  const near0 = a + (hash(p00 + 1) - a) * u;
+  a = hash(p10);
+  const near1 = a + (hash(p10 + 1) - a) * u;
+  a = hash(p01);
+  const far0 = a + (hash(p01 + 1) - a) * u;
+  a = hash(p11);
+  const far1 = a + (hash(p11 + 1) - a) * u;
+  const n = near0 + (near1 - near0) * v;
+  return (n + (far0 + (far1 - far0) * v - n) * w) * 2 - 1;
 }
 
 class Buffer {

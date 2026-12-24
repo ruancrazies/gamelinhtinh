@@ -20,6 +20,7 @@ import { CHUNK_SIZE, TERRAIN_BOUNDS } from '@shared/worldGrid';
 import { SEA_LEVEL, dominantOf, getHubMask, getRegionBlend, weightOf } from '@shared/worldTerrain';
 import { terrainData } from '@shared/worldTerrainData';
 import { getWaterDepthAtHeight, getWaterSurfaceHeight } from '@shared/worldWater';
+import { isStructureGround } from '@shared/structurePlans';
 import { isNearRoad } from '@shared/worldRoads';
 import { WORLD_SITES } from '@shared/worldSites';
 import { isFarmland } from '@shared/worldTowns';
@@ -196,6 +197,7 @@ function scatterHash(ix: number, iz: number, k: number, seed: number): number {
 }
 
 function insideSitePad(x: number, z: number, marginScale = 1.0): boolean {
+  if (isStructureGround(x, z)) return true;
   for (let i = 0; i < WORLD_SITES.length; i++) {
     const s = WORLD_SITES[i];
     if (!s.flatRadius) continue;

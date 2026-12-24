@@ -77,7 +77,7 @@ function figure(w: Writer, h: number, o: FigureOptions): void {
   w.lathe([[0.86 * k * b, 0], [0.86 * k * b, 0.28 * k]], s, o.t, 0, hip, 0, 14, { sz: 0.72, ...flat });
   const sh = hip + 2.3 * k;
   const hy = hip + 3.45 * k;
-  for (const q of [-1, 1]) w.ball(0.52 * k * b, s, o.t, q * 1.18 * k * b, sh, 0, { sy: 0.8 }, 2);
+  for (const q of [-1, 1]) w.ball(0.4 * k * b, s, o.t, q * 1.16 * k * b, sh, 0, { sy: 0.85 }, 2);
   w.cyl(0.26 * k, 0.32 * k, 0.6 * k, s, o.c, 0, hip + 2.6 * k, 0, 10).ball(0.52 * k, s, o.c, 0, hy, 0.04 * k, { sy: 1.16, sx: 0.88 }, 2);
   w.box(0.12 * k, 0.26 * k, 0.16 * k, s, o.c, 0, hy - 0.16 * k, 0.5 * k).box(0.66 * k, 0.12 * k, 0.16 * k, s, o.t, 0, hy + 0.1 * k, 0.4 * k);
   if (o.eyes !== undefined) for (const q of [-1, 1]) w.ball(0.075 * k, 'glow', o.eyes, q * 0.19 * k, hy + 0.04 * k, 0.48 * k, {}, 1);
@@ -344,7 +344,8 @@ const PROPS: Record<string, Draw> = {
   lava_ring(w, m, _look, ground) {
     // a moat of lava behind a crust bank, open at the causeway (+z)
     const N = 60;
-    for (let i = 0; i < N; i++) {
+    const arc = m.s ?? 0;
+    for (let i = arc * 10; i < arc * 10 + 10; i++) {
       const a0 = (i / N) * TAU;
       const a1 = ((i + 1) / N) * TAU;
       const mid = (a0 + a1) / 2;
@@ -358,7 +359,7 @@ const PROPS: Record<string, Draw> = {
       if (hash(i * 7) < 0.6) { const q = p(mid + 0.03, m.h + (m.r - m.h) * (0.25 + hash(i) * 0.5), 0); w.rock(1 + hash(i) * 1.3, 0.5, 'rock', 0x3a2c2c, q[0], q[1] + 0.02, q[2], i, { detail: 1 }); }
       if (i % 12 === 5) { const q = p(mid, (m.h + m.r) / 2, 1.6); w.light(q[0], q[1], q[2], 0xff5a1e); }
     }
-    w.box(13, 0.5, m.r - m.h + 8, 'stone', 0x4a3e48, 0, -0.42, (m.r + m.h) / 2);
+    if (arc === 0) w.box(13, 0.5, m.r - m.h + 8, 'stone', 0x4a3e48, 0, -0.42, (m.r + m.h) / 2);
   },
   spike(w, m) {
     w.rock(1.3 + m.h * 0.08, m.h, 'rock', 0x3c3238, 0, -0.6, 0, (m.s ?? 0) + 200, { taper: 0.86, rough: 0.3 });
@@ -707,7 +708,7 @@ const PROPS: Record<string, Draw> = {
   },
   sarcophagus(w, m) {
     w.box(3.6, 0.5, 5.6, 'stone', 0xb87c4e).box(2.4, 1.1, 4.4, 'stone', 0xe8b478, 0, 0.5, 0);
-    w.at(0, 1.6, 0, 0, () => { w.lathe([[1.15, -2.1], [1, -1.5], [1.2, 0.8], [0.8, 1.5], [0.66, 2.1], [0.02, 2.3]], 'metal', GOLD, 0, 0, 0, 18, { rx: -HALF, sz: 0.5, dirt: 0 }).ball(0.5, 'metal', 0xf0c860, 0, 0.42, -1.5, { sy: 0.7 }); for (let i = 0; i < 6; i++) w.box(2.1, 0.06, 0.16, 'metal', i % 2 ? 0x2f6a8a : 0xa03a2a, 0, 0.5 - i * 0.02, -0.6 + i * 0.5); });
+    w.at(0, 1.6, 0, 0, () => { w.lathe([[1.15, -2.1], [1, -1.5], [1.2, 0.8], [0.8, 1.5], [0.66, 2.1], [0.02, 2.3]], 'metal', GOLD, 0, 0, 0, 18, { rx: -HALF, sz: 0.5, dirt: 0 }).ball(0.5, 'metal', 0xf0c860, 0, 0.42, -1.5, { sy: 0.7 }); for (let i = 0; i < 6; i++) w.torus(1.16 - i * 0.06, 0.07, 'metal', i % 2 ? 0x2f6a8a : 0xa03a2a, 0, 0, -0.6 + i * 0.4, { sy: 0.52 }); });
     w.light(0, m.h + 1.6, 1.6, 0xffd070);
   },
   dwarf_king(w, m) { w.box(m.r * 2, 3, m.r * 1.9, 'stone', 0x77726c, 0, -1, 0).box(m.r * 2.2, 0.5, m.r * 2.1, 'stone', 0xb98d46, 0, 1.7, 0).at(0, 2.2, 0, 0, () => figure(w, m.h - 2.4, { c: 0x9a958c, t: 0xb0aaa0, beard: 0xaaa49a, crown: true, weapon: 'hammer', bulk: 1.5, eyes: 0xffb04a })); },
@@ -723,7 +724,7 @@ const PROPS: Record<string, Draw> = {
   front(w, m, look) {
     const W = m.r * 2;
     const face = (o: { W: number; H: number; d: number; pointed?: boolean; slot?: Slot; color?: number }): void => {
-      w.shape(doorway({ w: W - 0.2, h: m.h, W: o.W, H: o.H, pointed: o.pointed }), o.d, o.slot ?? 'stone', o.color ?? look.wall);
+      w.shape(doorway({ w: W - 0.2, h: m.h, W: o.W, H: o.H, pointed: o.pointed, rough: o.slot === 'rock' }), o.d, o.slot ?? 'stone', o.color ?? look.wall);
     };
     if (m.look === 'maze') {
       face({ W: W + 11, H: m.h + 3.4, d: 3, slot: 'rock', color: 0x8e7656 });
@@ -773,7 +774,6 @@ const PROPS: Record<string, Draw> = {
       }
       // bronze doors stand open against the front
       w.at(q * 8.9, 0, 5, 0, () => { w.box(5, m.h - 1.4, 0.7, 'metal', 0x9a7238); for (let j = 0; j < 4; j++) w.box(4.2, 2.4, 0.3, 'metal', 0xc79a4a, 0, 0.6 + j * 3.1, 0.4).ball(0.3, 'metal', 0xe8c060, 0, 1.8 + j * 3.1, 0.6, {}, 1); });
-      w.box(1.2, 16, 0.4, 'fire', 0xff7a2c, q * 23, 24 - 8, 2.7);
     }
     // the seal: hammer and mountain
     w.at(0, 25, 2.8, 0, () => { w.cyl(6.2, 6.2, 0.8, 'metal', 0x8a6632, 0, 0, 0, 8, { rx: HALF }); w.torus(6, 0.5, 'metal', 0xd8a850, 0, 0, 0.8, { seg: 32 }); w.slab([[-4, -3], [-1.4, 2.6], [0, 0.6], [1.6, 3.4], [4, -3]], 0.5, 'stone', 0xb0aaa0, 0, 0, 0.9); w.box(0.8, 6, 0.6, 'metal', GOLD, 0, -3.6, 1.2).box(3.6, 1.8, 1, 'metal', GOLD, 0, 1.6, 1.3); });
@@ -783,20 +783,23 @@ const PROPS: Record<string, Draw> = {
     // stepped courses with a doorway notch on the front (+z), smooth cap
     const n = 26;
     const h = m.h;
-    const door = { w: 14, h: 12 };
+    const door = { w: 8.6, h: 12, top: 8.4 };
     for (let i = 0; i < n; i++) {
       const y = (i / n) * h * 0.92;
       const half = m.r * (1 - (i / n) * 0.92);
       const ch = (h * 0.92) / n;
       const c = new THREE.Color(look.wall).multiplyScalar(0.92 + 0.14 * hash(i)).getHex();
+      const low = i ? 0 : 1;
       if (y < door.h) {
         // four strips: the rooms inside stay free
         const t = 6 + i;
         const s = (half * 2 - door.w) / 2;
-        for (const q of [-1, 1]) w.box(s, ch + 0.02, t, 'stone', c, q * (door.w / 2 + s / 2), y - (i ? 0 : 1), half - t / 2, 0, { dirt: 0 }).box(t, ch + 0.02, half * 2 - t * 2, 'stone', c, q * (half - t / 2), y - (i ? 0 : 1), 0, 0, { dirt: 0 });
-        w.box(half * 2, ch + 0.02, t, 'stone', c, 0, y - (i ? 0 : 1), -half + t / 2, 0, { dirt: 0 });
+        for (const q of [-1, 1]) w.box(s, ch + low, t, 'stone', c, q * (door.w / 2 + s / 2), y - low, half - t / 2, 0, { dirt: 0 }).box(t, ch + low, half * 2 - t * 2, 'stone', c, q * (half - t / 2), y - low, 0, 0, { dirt: 0 });
+        w.box(half * 2, ch + low, t, 'stone', c, 0, y - low, -half + t / 2, 0, { dirt: 0 });
+        if (y > door.top) w.box(door.w, ch, t, 'stone', c, 0, y, half - t / 2, 0, { dirt: 0 });
       } else w.box(half * 2, ch + 0.02, half * 2, 'stone', c, 0, y, 0, 0, { dirt: 0 });
     }
+    w.box(door.w, 2, 12, 'stone', look.wall, 0, 7.3, m.r - 6.5, 0, { dirt: 0 }); // roof of the entrance passage
     w.add(new THREE.CylinderGeometry(0.001, Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0), 'metal', GOLD, 0, h * 0.92, 0, { sx: m.r * 0.18, sy: h * 0.11, sz: m.r * 0.18, flat: true, dirt: 0 });
     w.light(0, h * 0.94, 8, 0xffd070);
     // ruined casing stones at the corners
@@ -824,10 +827,11 @@ function coralBranch(w: Writer, x: number, y: number, z: number, h: number, colo
   });
 }
 
-export function drawProp(w: Writer, m: PropModule, y: number, ground: Ground): void {
+/** `style`: the people who built the site, for props that do not name a look themselves. */
+export function drawProp(w: Writer, m: PropModule, y: number, ground: Ground, style: string | undefined): void {
   const draw = PROPS[m.kind];
   if (!draw) throw new Error(`Unknown structure prop: ${m.kind}`);
-  w.at(m.x, y, m.z, m.ry ?? 0, () => draw(w, m, lookOf(m.look), (lx, lz) => {
+  w.at(m.x, y, m.z, m.ry ?? 0, () => draw(w, m, lookOf(m.look ?? style), (lx, lz) => {
     // ground below a point given in the prop's own coordinates, relative to the prop's base
     const c = Math.cos(m.ry ?? 0);
     const s = Math.sin(m.ry ?? 0);

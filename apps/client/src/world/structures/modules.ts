@@ -95,8 +95,11 @@ export function drawWall(w: Writer, m: WallModule): void {
     }
     // string course, corbelled parapet, merlons
     w.box(len, 0.4, m.th + 0.5, look.wallSlot, look.trim, 0, m.h * 0.72, 0);
+    // the parapet stands on the outer side only: stairs come up on the inner one
+    const inner = Math.sin(ry) * (m.x0 + m.x1) + Math.cos(ry) * (m.z0 + m.z1) > 0 ? -1 : 1;
     for (const s of [-1, 1]) {
       w.box(len, 0.6, 0.5, look.wallSlot, look.trim, 0, m.h - 0.5, s * (m.th / 2 + 0.1));
+      if (s === inner) continue;
       w.box(len, 0.55, 0.45, look.wallSlot, look.wall, 0, m.h + 0.08, s * (m.th / 2 + 0.05));
       const n = Math.max(2, Math.round(len / 2.4));
       for (let i = 0; i < n; i++) {
@@ -527,6 +530,9 @@ export function drawDisc(w: Writer, m: DiscModule, y: number, gaps: readonly Ope
       const b = Math.max(5, Math.round(m.r / 2));
       const inner = ri ? ri * 0.72 : 1.8;
       for (let i = 0; i < b; i++) w.at(0, 0, 0, (i / b) * TAU, () => w.tube([[0, m.top - m.r * 0.42 - 1, inner], [0, m.top - m.r * 0.18 - 0.6, inner + (m.r - inner) * 0.45], [0, m.top - t, m.r - 0.6]], [0.42, 0.2], 'wood', look.wood, 6, 6));
+    } else if (ri) {
+      // gallery around a tower: corbelled ring with a low kerb
+      w.lathe([[ri, m.top - 2.6], [m.r - 0.7, m.top - 0.9], [m.r, m.top - 0.7], [m.r, m.top + 0.22], [m.r - 0.3, m.top + 0.22], [m.r - 0.3, m.top + 0.01], [ri, m.top + 0.01]], look.wallSlot, look.trim, 0, 0, 0, seg, { flat: true });
     } else {
       const low = m.bottom - 0.5;
       w.lathe([[m.r + 0.4, low], [m.r + 0.4, m.top - 0.5], [m.r + 0.7, m.top - 0.4], [m.r + 0.7, m.top - 0.1], [m.r, m.top]], 'stone', look.wall, 0, 0, 0, seg);

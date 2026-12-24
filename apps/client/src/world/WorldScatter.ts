@@ -9,6 +9,7 @@ import type { RegionId } from '@shared/regions';
 import { getVisualTerrainHeight } from '@shared/terrainMath';
 import { CHUNK_SIZE, CONTINENT, WORLD_SCALE, unscaleHeight } from '@shared/worldGrid';
 import { WORLD_SITES } from '@shared/worldSites';
+import { isStructureGround } from '@shared/structurePlans';
 import { isNearRoad } from '@shared/worldRoads';
 import { isFarmland } from '@shared/worldTowns';
 import { isFarmyard } from '@shared/worldTownLife';
@@ -22,6 +23,12 @@ type KindId =
 // ---------------------------------------------------------------------------------------------
 // Per-region spawn tables (density per hectare)
 // ---------------------------------------------------------------------------------------------
+
+/** Half width (m) of one instance per unit of scale: big things keep that far from the region structures. */
+const SPREAD_M: Record<KindId, number> = {
+  broadleaf: 3, darkleaf: 3, swamptree: 3, conifer: 2, snowpine: 2, jungle: 3, palm: 2, deadtree: 1.5,
+  cactus: 1, rock: 1.8, spire: 4.5, icespire: 3, bush: 0.8, reed: 0.5, mushroom: 0.5, coral: 0,
+};
 
 interface Spawn {
   kind: KindId;
@@ -287,6 +294,7 @@ export function collectSpawns(cx: number, cz: number, seed: number): SpawnPlacem
           }
           const r1 = hash2D(i * 3 + k, j * 19 + si, salt + 8);
           const scale = sp.scale[0] + (sp.scale[1] - sp.scale[0]) * r1;
+          if (sp.kind !== 'coral' && isStructureGround(hx, hz, Math.min(26, scale * SPREAD_M[sp.kind]))) continue;
           const rot = hash2D(i * 13 + k, j * 29 + si, salt + 10) * Math.PI * 2;
           out.push({
             region: region as SpawnRegion,

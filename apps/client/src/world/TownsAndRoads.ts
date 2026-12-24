@@ -12,11 +12,12 @@ import { roadWidth, WORLD_ROAD_CROSSINGS, WORLD_ROADS } from '@shared/worldRoads
 import { BRIDGE_RAMP_EXTRA, evalRiverBridgeDeckProfile } from '@shared/worldRivers';
 import { getWaterSurfaceHeight } from '@shared/worldWater';
 import { getRegionBlend, weightOf } from '@shared/worldTerrain';
-import { caveAt } from '@shared/structurePlans';
+import { caveAt, isUnderground } from '@shared/structurePlans';
 import { terrainData } from '@shared/worldTerrainData';
 import { townLife } from '@shared/worldTownLife';
 import { buildProp, propMaterials, type PropMaterials } from './TownProps';
 
+const CAVE_LIGHT = new THREE.Color(0xffe6cc);
 const VIEW_DISTANCE = 1100;
 const UNLOAD_DISTANCE = 5000;
 const ROAD_STEP = 4;
@@ -352,6 +353,7 @@ export class TownsAndRoads {
         tz /= tl;
         if (i > 0) dist += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
         const r11W = weightOf(getRegionBlend(x, z, this.seed), '11');
+        const indoors = isUnderground(x, z);
         for (const [k, off, edgeW] of cols) {
           const vx = x - tz * off;
           const vz = z + tx * off;
@@ -368,7 +370,7 @@ export class TownsAndRoads {
           }
           col.push(tmpC.r, tmpC.g, tmpC.b);
           uv.push((off / 3.2) + 0.5, dist / 5.5);
-          edgeAttr.push(edgeW, r11W);
+          edgeAttr.push(indoors ? 0 : edgeW, r11W); // caves have their own floor
         }
         if (i > 0) {
           const a = (i - 1) * 5;
@@ -738,8 +740,10 @@ export class TownsAndRoads {
         const c = candidates[i];
         pl.visible = true;
         pl.position.set(c.x, c.y, c.z);
+        // light on a wall is much paler than the flame itself
         pl.color.setHex(c.color);
-        pl.intensity = c.inside ? 60 : spillIntensity;
+        if (c.inside) pl.color.lerp(CAVE_LIGHT, 0.5);
+        pl.intensity = c.inside ? 30 : spillIntensity;
       } else {
         pl.visible = false;
         pl.intensity = 0;

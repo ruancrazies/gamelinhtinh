@@ -4,6 +4,7 @@ import type { StructurePlan } from '@shared/structures';
 import { drawCave, type Ground } from './caves';
 import { Writer, type Layer, type StructureMaterials } from './kit';
 import { drawBlock, drawColumn, drawDeck, drawDisc, drawHall, drawHelix, drawHouse, drawRock, drawSpan, drawStairs, drawTower, drawTree, drawWall, type Opening } from './modules';
+import { LOOKS } from './looks';
 import { drawProp } from './props';
 
 export { createStructureMaterials, type StructureMaterials } from './kit';
@@ -14,11 +15,17 @@ export interface BuiltStructure {
   lights: Writer['lights'];
 }
 
-/** `ground(x, z)` = terrain height at a site-local point, relative to the site. */
-export function buildStructure(plan: StructurePlan, ground: Ground, materials: StructureMaterials): BuiltStructure {
+/**
+ * Builds in small steps, so that a structure can appear while playing without a frozen frame: keep calling `next()`.
+ * `ground(x, z)` = terrain height at a site-local point, relative to the site.
+ */
+export function* buildStructure(plan: StructurePlan, ground: Ground, materials: StructureMaterials): Generator<void, BuiltStructure> {
   const w = new Writer();
   const rooms = plan.modules.flatMap((m) => (m.k === 'cave' ? m.rooms : []));
   const inCave = (x: number, z: number): boolean => rooms.some((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
+
+  let style: string | undefined;
+  for (const m of plan.modules) if ('look' in m && m.look && m.look in LOOKS) { style = m.look; break; }
 
   // railings stay open where stairs and bridges arrive
   const gaps: Opening[] = [];
@@ -34,6 +41,7 @@ export function buildStructure(plan: StructurePlan, ground: Ground, materials: S
   const exits = plan.modules.flatMap((m) => (m.k === 'disc' ? [m.top] : []));
 
   for (const m of plan.modules) {
+    yield;
     if (m.k === 'wall') {
       drawWall(w, m);
       continue;
@@ -43,7 +51,7 @@ export function buildStructure(plan: StructurePlan, ground: Ground, materials: S
       continue;
     }
     if (m.k === 'cave') {
-      drawCave(w, m, ground);
+      yield* drawCave(w, m, ground);
       continue;
     }
     const y = (m.y ?? 0) + (m.ground ? ground(m.x, m.z) : 0);
@@ -60,11 +68,12 @@ export function buildStructure(plan: StructurePlan, ground: Ground, materials: S
         case 'helix': return drawHelix(w, m, y, exits);
         case 'rock': return drawRock(w, m, y);
         case 'tree': return drawTree(w, m, y);
-        case 'prop': return drawProp(w, m, y, ground);
+        case 'prop': return drawProp(w, m, y, ground, style);
       }
     };
     if (inCave(m.x, m.z) && !(m.k === 'prop' && (m.kind === 'pyramid' || m.kind === 'front'))) w.on('inside', draw);
     else draw();
   }
+  yield;
   return { layers: w.finish(materials), lights: w.lights };
 }

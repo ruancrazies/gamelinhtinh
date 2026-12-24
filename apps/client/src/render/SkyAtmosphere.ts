@@ -611,6 +611,9 @@ export class SkyAtmosphere {
   public readonly keyLightDir = new THREE.Vector3();
   public readonly fog: THREE.FogExp2;
 
+  private indoor = 0;
+  private baseHemiIntensity = 0.34;
+  private baseIblIntensity = 1;
   public currentToD: TimeOfDay = 'golden_hour';
   public nightFactor = 0;
 
@@ -790,7 +793,7 @@ export class SkyAtmosphere {
 
     this.hemiLight.color.setHex(p.hemiSkyColor);
     this.hemiLight.groundColor.setHex(p.hemiGroundColor);
-    this.hemiLight.intensity = p.hemiIntensity;
+    this.baseHemiIntensity = p.hemiIntensity;
 
     this.baseFogColor.setHex(p.fogColor);
     this.baseFogFarCoolColor.setHex(p.fogFarCoolColor);
@@ -811,10 +814,24 @@ export class SkyAtmosphere {
     this.fog.color.copy(this.activeFogColor);
     this.fog.density = this.activeFogDensity;
 
-    this.scene.environmentIntensity = p.iblIntensity;
+    this.baseIblIntensity = p.iblIntensity;
+    this.applyIndoor();
     this.bakeIBL(this.qualityManager.profile.iblSize);
 
     for (const fn of this.onToDListeners) fn(p);
+  }
+
+  /** 0 = under the open sky, 1 = deep in a cave, where only torches and a trace of sky light are left. */
+  public setIndoor(k: number): void {
+    if (Math.abs(k - this.indoor) < 0.002 && k !== 0 && k !== 1) return;
+    if (k === this.indoor) return;
+    this.indoor = k;
+    this.applyIndoor();
+  }
+
+  private applyIndoor(): void {
+    this.hemiLight.intensity = this.baseHemiIntensity * (1 - 0.78 * this.indoor);
+    this.scene.environmentIntensity = this.baseIblIntensity * (1 - 0.86 * this.indoor);
   }
 
   private bakeIBL(size: number): void {

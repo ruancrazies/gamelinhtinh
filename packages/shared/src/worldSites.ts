@@ -175,13 +175,13 @@ export function streamCenterZ(x: number): number {
 }
 
 const B_SCALE = HEIGHT_SCALE;
-const bridgeAt = (id: string, dx: number): WorldBridge => {
+const bridgeAt = (id: string, dx: number, halfLength: number): WorldBridge => {
   const w = fromDesign(dx, streamCenterDesignZ(dx));
   return {
     id,
     x: w.x,
     z: w.z,
-    halfLength: 24 * B_SCALE,
+    halfLength,
     halfWidth: 3.2 * Math.sqrt(B_SCALE),
     axis: 'z',
     deckY: scaleHeight(1.15),
@@ -189,10 +189,17 @@ const bridgeAt = (id: string, dx: number): WorldBridge => {
   };
 };
 
+/** Height of the walkway at `u` = -1..1 along the bridge; the ends of an arched bridge come down to the bank. */
+export function bridgeDeckHeight(b: WorldBridge, u: number): number {
+  if (b.arch === 0) return b.deckY;
+  const e = Math.max(0, (Math.abs(u) - 0.6) / 0.4);
+  return b.deckY + b.arch * (1 - u * u) - 1.4 * e * e;
+}
+
 /** Troll stone bridges over the Rừng Sương Mù stream, and the Bờ Đông pier. */
 export const WORLD_BRIDGES: readonly WorldBridge[] = [
-  bridgeAt('bridge_troll_1', 800),
-  bridgeAt('bridge_troll_2', 1260),
+  bridgeAt('bridge_troll_1', 800, 26), // the trail ends at its north head, by the troll's hut
+  bridgeAt('bridge_troll_2', 1260, 24 * B_SCALE),
   // placed relative to the port town (real-size), reaching ~75 m out over the bay
   { id: 'pier_east_port', x: 0, z: 0, halfLength: 70, halfWidth: 3.5, axis: 'x', deckY: 1.0, arch: 0 },
 ];
