@@ -112,6 +112,7 @@ function shoot(seconds: number, at: readonly [number, number, number], dist: num
   for (let t = 0; t < seconds; t += 1 / 60) advance(1 / 60);
   aim(at, dist, yaw, pitch);
   const box = new THREE.Box3();
+  body!.group.updateMatrixWorld(true);
   body!.group.traverse((o) => {
     const mesh = o as THREE.SkinnedMesh;
     if (!mesh.isMesh || !mesh.parent?.visible) return;
@@ -128,6 +129,13 @@ function shoot(seconds: number, at: readonly [number, number, number], dist: num
   renderer.shadowMap.enabled = true;
   draw();
   return { calls, triangles, box: [...box.min.toArray(), ...box.max.toArray()] };
+}
+
+/** Where a bone is now, or the middle of the body. */
+function bone(name: string): number[] {
+  const b = body!.group.getObjectByName(name);
+  body!.group.updateMatrixWorld(true);
+  return (b ? b.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(0, body!.height * 0.6, 0)).toArray();
 }
 
 const bar = document.getElementById('bar')!;
@@ -167,4 +175,4 @@ renderer.setAnimationLoop((ms: number) => {
 });
 
 const ready = show('giant_rat').then(() => aim([0, 0.27, 0], 3.8, 40, 12));
-Object.assign(window, { monsterViewer: { ready, show, shoot, species: Object.keys(CREATURES) } });
+Object.assign(window, { monsterViewer: { ready, show, shoot, bone, species: Object.keys(CREATURES) } });

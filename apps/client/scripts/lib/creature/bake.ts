@@ -13,6 +13,8 @@ export interface Texel {
   /** Fine relief, metres (turned into the normal map). */
   readonly h?: number;
   readonly metal?: number;
+  /** Shines by itself in the creature's `glow` colour, 0..1. */
+  readonly glow?: number;
 }
 
 export interface PaintPoint {
@@ -49,6 +51,10 @@ export interface CreatureSource {
   readonly occluders: readonly Field[];
   readonly aoReach: number;
   readonly textureSize?: number;
+  /** Pieces left out of the distant model. */
+  readonly nearOnly?: readonly string[];
+  /** Light of the texels with `glow`, linear RGB; may exceed 1. */
+  readonly glow?: V3;
 }
 
 const SW = 64; // swatch cell, texels
@@ -128,11 +134,12 @@ export async function bake(src: CreatureSource): Promise<BakeResult> {
 
   const color = Buffer.alloc(size * size * 3, 90);
   const orm = Buffer.alloc(size * size * 3, 200);
+  for (let i = 0; i < orm.length; i += 3) orm[i] = 255; // no glow
   const relief = new Float32Array(size * size);
   const owner = new Int32Array(size * size).fill(-1);
   const put = (i: number, t: Texel, shade: number): void => {
     for (let k = 0; k < 3; k++) color[i * 3 + k] = Math.round(clamp(t.c[k] * shade) * 255);
-    orm[i * 3] = 255;
+    orm[i * 3] = Math.round((1 - clamp(t.glow ?? 0)) * 255); // glow, inverted: plain white where nothing shines
     orm[i * 3 + 1] = Math.round(clamp(t.rough) * 255);
     orm[i * 3 + 2] = Math.round(clamp(t.metal ?? 0) * 255);
     relief[i] = t.h ?? 0;
@@ -302,7 +309,7 @@ export async function bake(src: CreatureSource): Promise<BakeResult> {
         const face = cross(sub(b.p, a.p), sub(d.p, a.p));
         if (dot(face, add(add(a.n, b.n), d.n)) < 0) tri.reverse();
         index.push(...tri.map((i) => i + base));
-        if (!c.swatch || name !== 'skin') solid.push(...tri.map((i) => i + base));
+        if ((!c.swatch || name !== 'skin') && !src.nearOnly?.includes(c.piece)) solid.push(...tri.map((i) => i + base));
       }
     }
     triangles += index.length / 3;
@@ -331,7 +338,9 @@ export async function bake(src: CreatureSource): Promise<BakeResult> {
     const material = materials.length - 1;
     const indices = (list: ArrayLike<number>): number => accessor(Buffer.from(Uint16Array.from(list).buffer), 5123, 'SCALAR', list.length, {}, { target: 34963 });
     if (src.far.includes(name)) {
-      const [less] = MeshoptSimplifier.simplify(new Uint32Array(solid), xyz, 3, Math.floor((solid.length * 0.28) / 3) * 3, 0.06);
+      const goal = Math.min(1600, Math.floor((solid.length * 0.28) / 3)) * 3;
+      let less: Uint32Array = new Uint32Array(solid);
+      for (let error = 0.06; error < 1 && less.length > goal * 1.05; error *= 1.6) [less] = MeshoptSimplifier.simplify(new Uint32Array(solid), xyz, 3, goal, error);
       farTriangles += less.length / 3;
       farPrimitives.push({ attributes, indices: indices(less), material });
     }
@@ -352,7 +361,7 @@ export async function bake(src: CreatureSource): Promise<BakeResult> {
   ];
   const height = maxY - Math.min(0, minY);
   const json = {
-    asset: { version: '2.0', generator: 'hub-city build:creatures', extras: { height: src.height } },
+    asset: { version: '2.0', generator: 'hub-city build:creatures', extras: { height: src.height, ...(src.glow ? { glow: src.glow } : {}) } },
     extensionsUsed: ['KHR_mesh_quantization', 'EXT_texture_webp'],
     extensionsRequired: ['KHR_mesh_quantization', 'EXT_texture_webp'],
     scene: 0,
