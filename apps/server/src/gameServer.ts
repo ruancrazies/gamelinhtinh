@@ -29,6 +29,8 @@ import {
   type ServerMessage,
   type ServerPlayerEvent,
 } from '@shared/protocol';
+import { toSpellFx } from '@shared/spellFx';
+import { DOT_HIT_MODES } from '@shared/spellSim';
 import { getWalkableSurfaceHeight } from '@shared/terrainMath';
 import type { HorizontalResolver } from '@shared/walkPhysics';
 import { worldTime } from '@shared/worldClock';
@@ -496,6 +498,10 @@ export class GameServer implements WorldEventHost, TravelHost {
   /** Carries out a player's request. Returns the reason to show them when it is refused. */
   private act(entry: PlayerEntry, a: ClientAction): string | null {
     switch (a.kind) {
+      case 'setLoadout':
+        if (!entry.sim.canChangeLoadout) return 'Chỉ đổi phép được khi đã ngoài giao tranh';
+        entry.sim.caster.setLoadout(a.spells);
+        return null;
       case 'pickup':
         return this.inventory.pickUp(entry, a.sackId);
       case 'moveItems':
@@ -774,7 +780,8 @@ export class GameServer implements WorldEventHost, TravelHost {
     }
     return {
       ...progress,
-      hp: round3(sim.vitals.hp),
+      // Forms are not saved, so neither is the extra HP they give.
+      hp: round3(sim.vitals.hp / (1 + sim.effects.formHealth)),
       mp: round3(sim.caster.mana),
       x: round3(sim.x),
       y: round3(sim.y),
@@ -999,6 +1006,11 @@ export class GameServer implements WorldEventHost, TravelHost {
             });
             break;
           }
+          case 'playerBlinked':
+            for (const [x, y, z] of [[ev.x, ev.y, ev.z], [ev.toX, ev.toY, ev.toZ]]) {
+              out.push({ kind: 'spellFx', fx: 'blink', spellId: 'chop_buoc', casterId: we.playerId, id: we.playerId, x: round3(x), y: round3(y), z: round3(z), dirX: 0, dirZ: 1, radius: 1, seconds: 0, tag: '', amount: 0 });
+            }
+            break;
           case 'playerDefeated':
             this.pvp.knockOut(we.playerId, 'defeated');
             break;
@@ -1029,7 +1041,7 @@ export class GameServer implements WorldEventHost, TravelHost {
             isCrit: ev.isCrit,
             blocked: ev.blocked,
             killed: we.damageResult?.killed ?? false,
-            isDot: ev.mode === 'burn' || ev.mode === 'stream_tick',
+            isDot: DOT_HIT_MODES.has(ev.mode),
             element: ev.element,
             ...this.positionOfEntity(ev.targetId),
           });
@@ -1044,6 +1056,9 @@ export class GameServer implements WorldEventHost, TravelHost {
             splashRadius: ev.splashRadius,
             hitAny: ev.hitAny,
           });
+        } else {
+          const fx = toSpellFx(ev, (id) => this.players.get(id)?.sim ?? this.world.monsters.getMonster(id));
+          if (fx) out.push({ kind: 'spellFx', ...fx, x: round3(fx.x), y: round3(fx.y), z: round3(fx.z), dirX: round3(fx.dirX), dirZ: round3(fx.dirZ), amount: Math.round(fx.amount) });
         }
       } else if (we.kind === 'monster') {
         const ev = we.event;
@@ -1203,6 +1218,7 @@ export class GameServer implements WorldEventHost, TravelHost {
           break;
         case 'attackSlash':
         case 'spellImpact':
+        case 'spellFx':
         case 'monsterSlash':
         case 'npcSlash':
           pushNear(ev);

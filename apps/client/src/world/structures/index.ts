@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CaveField } from '@shared/caveField';
 import type { StructurePlan } from '@shared/structures';
-import { drawCave, type Ground } from './caves';
+import { bakeCaveLight, drawCave, type Ground } from './caves';
 import { Writer, type Layer, type StructureMaterials } from './kit';
 import { drawBlock, drawColumn, drawDeck, drawDisc, drawHall, drawHelix, drawHouse, drawRock, drawSpan, drawStairs, drawTower, drawTree, drawWall, type Opening } from './modules';
 import { LOOKS } from './looks';
@@ -80,5 +80,6 @@ export function* buildStructure(plan: StructurePlan, terrain: Ground, materials:
     else draw();
   }
   yield;
+  if (field) yield* bakeCaveLight(w, field);
   return { layers: w.finish(materials), lights: w.lights };
 }

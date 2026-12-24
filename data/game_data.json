@@ -1501,7 +1501,7 @@
    ],
    "dropTable": "drop_dire_beast",
    "respawnSeconds": 120,
-   "description": "Thú săn mồi lớn bị ma lực ô nhiễm, nổi điên khi bị thương."
+   "description": "Thú săn mồi hấp thụ quá nhiều ma lực nên lớn bất thường, nổi điên khi bị thương."
   },
   {
    "id": "dullahan",
@@ -3047,7 +3047,7 @@
    ],
    "dropTable": "drop_calamity_phoenix",
    "respawnSeconds": 3600,
-   "description": "Phượng hoàng nhiễm ma lực ma thần; mỗi lần tái sinh lại đốt rụi một vùng."
+   "description": "Phượng hoàng hấp thụ ma lực quá mức chịu đựng; mỗi lần tái sinh lại đốt rụi một vùng."
   },
   {
    "id": "great_leviathan",
@@ -3121,7 +3121,7 @@
    ],
    "dropTable": "drop_ten_tails",
    "respawnSeconds": 3600,
-   "description": "Thú mười đuôi sinh ra từ ma lực ô nhiễm của Ma thần Hư Vô."
+   "description": "Cáo cổ đại nuốt ma lực của vô số sinh vật; cứ mỗi lần tiến hóa lại mọc thêm một đuôi."
   },
   {
    "id": "jormungandr",
@@ -3537,7 +3537,7 @@
    ],
    "dropTable": "drop_primordial_chaos",
    "respawnSeconds": 86400,
-   "description": "Khối ma lực hỗn mang còn sót lại từ Ma thần Hư Vô."
+   "description": "Khối ma lực đậm đặc tự tụ lại qua hàng nghìn năm, đến khi có ý thức hỗn loạn của riêng nó."
   },
   {
    "id": "pangu",

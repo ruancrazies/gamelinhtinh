@@ -9,6 +9,7 @@ import { getTerrainHeight, getWalkableSurfaceHeight } from '@shared/terrainMath'
 import { WORLD_BRIDGES, bridgeDeckHeight, type WorldBridge } from '@shared/worldSites';
 import { terrainData } from '@shared/worldTerrainData';
 import type { TextureSet } from '../textures/PainterlyTextures';
+import { CaveMoods, emptyMood, type Mood } from './structures/caveMoods';
 import { buildStructure, createStructureMaterials, type StructureMaterials } from './structures';
 import { HALF, Writer } from './structures/kit';
 
@@ -35,6 +36,8 @@ export interface StructureLight {
   /** In a cave: burns by day as well. */
   inside: boolean;
   color: number;
+  /** Already painted on the walls. */
+  baked?: boolean;
 }
 
 function stoneBridge(w: Writer, b: WorldBridge): void {
@@ -108,6 +111,8 @@ export class RegionLandmarks {
   /** Structure being built a few steps per frame. */
   private current: Generator<void, void> | null = null;
   private readonly entries: Entry[] = [];
+  private readonly moods = new Map<string, CaveMoods>();
+  private readonly mood = emptyMood();
 
   constructor(private readonly seed: number, textures?: TextureSet) {
     this.materials = createStructureMaterials(textures);
@@ -167,13 +172,13 @@ export class RegionLandmarks {
     const p = new THREE.Vector3();
     for (const l of lights) {
       p.set(l.x, l.y, l.z).applyMatrix4(group.matrixWorld);
-      this.lights.push({ x: p.x, y: p.y, z: p.z, inside: l.inside, color: l.color });
+      this.lights.push({ x: p.x, y: p.y, z: p.z, inside: l.inside, color: l.color, baked: l.baked });
     }
   }
 
-  /** Windows, lamps and runes glow at night; fires flicker. */
-  public update(nightFactor: number, time: number): void {
-    (this.materials.glow as THREE.MeshBasicMaterial).color.setScalar(0.42 + nightFactor * 1.5);
+  /** Windows, lamps and runes glow at night and, with the camera in a cave (`dark` = 1), at any time; fires flicker. */
+  public update(nightFactor: number, time: number, dark = 0): void {
+    (this.materials.glow as THREE.MeshBasicMaterial).color.setScalar(0.42 + Math.max(nightFactor * 1.5, dark * 1.1));
     (this.materials.fire as THREE.MeshBasicMaterial).color.setScalar(2.4 + 0.25 * Math.sin(time * 11) + 0.2 * Math.sin(time * 17.3));
   }
 
@@ -184,6 +189,38 @@ export class RegionLandmarks {
     const mouths = c.site.plan.modules.flatMap((m) => (m.k === 'cave' ? m.mouths : []));
     const d = Math.min(...mouths.map((m) => Math.hypot(c.x - (m.x0 + m.x1) / 2, c.z - m.z)));
     return Math.min(1, d / 9);
+  }
+
+  /**
+   * Is a point so far round the bends of a natural cave that neither a mouth nor the daylight on the floor behind it
+   * can be seen? Generous: a sight line that only just clips a corner counts as open.
+   */
+  public outOfDaylight(p: { x: number; y: number; z: number }): boolean {
+    if (this.depthInCave(p) < 1) return false;
+    const c = caveAt(p.x, p.z)!;
+    const f = c.grid.field;
+    if (!f) return false;
+    for (const m of c.grid.cave.mouths) {
+      for (const u of [-0.1, 0.25, 0.5, 0.75, 1.1]) {
+        for (const inward of [0, 4, 8]) {
+          const [dx, dz] = [m.x0 + (m.x1 - m.x0) * u - c.x, m.z - inward - c.z];
+          const n = Math.ceil(Math.hypot(dx, dz) / 0.6);
+          let clear = true;
+          for (let i = 1; i < n && clear; i++) clear = f.open(c.x + (dx * i) / n, c.z + (dz * i) / n) > -1.2;
+          if (clear) return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  /** Colours of the air around a point in a natural cave, null anywhere else. */
+  public moodInCave(p: { x: number; z: number }): Mood | null {
+    const c = caveAt(p.x, p.z);
+    if (!c?.grid.field) return null;
+    let moods = this.moods.get(c.site.site.id);
+    if (!moods) this.moods.set(c.site.site.id, (moods = new CaveMoods(c.grid.cave)));
+    return moods.at(c.x, c.z, this.mood);
   }
 
   /**

@@ -602,6 +602,9 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
+/** Hemisphere light deep in a cave with painted light. */
+const CAVE_HEMI = 1.5;
+
 export class SkyAtmosphere {
   public readonly skyMesh: THREE.Mesh;
   public readonly hemiLight: THREE.HemisphereLight;
@@ -612,6 +615,8 @@ export class SkyAtmosphere {
   public readonly fog: THREE.FogExp2;
 
   private indoor = 0;
+  /** Colour of the light in a cave whose lamps are painted on its walls. */
+  private indoorAmbient: THREE.Color | null = null;
   private baseHemiIntensity = 0.34;
   private baseIblIntensity = 1;
   public currentToD: TimeOfDay = 'golden_hour';
@@ -822,15 +827,24 @@ export class SkyAtmosphere {
   }
 
   /** 0 = under the open sky, 1 = deep in a cave, where only torches and a trace of sky light are left. */
-  public setIndoor(k: number): void {
-    if (Math.abs(k - this.indoor) < 0.002 && k !== 0 && k !== 1) return;
-    if (k === this.indoor) return;
+  public setIndoor(k: number, ambient: THREE.Color | null = null): void {
+    if (k === this.indoor && !ambient && !this.indoorAmbient) return;
     this.indoor = k;
+    this.indoorAmbient = ambient;
     this.applyIndoor();
   }
 
   private applyIndoor(): void {
-    this.hemiLight.intensity = this.baseHemiIntensity * (1 - 0.78 * this.indoor);
+    const a = this.indoorAmbient;
+    this.hemiLight.color.setHex(this.preset.hemiSkyColor);
+    this.hemiLight.groundColor.setHex(this.preset.hemiGroundColor);
+    // caves with painted light look the same at any time of day
+    const inside = a ? CAVE_HEMI : this.baseHemiIntensity * 0.22;
+    this.hemiLight.intensity = this.baseHemiIntensity + (inside - this.baseHemiIntensity) * this.indoor;
+    if (a) {
+      this.hemiLight.color.lerp(a, this.indoor);
+      this.hemiLight.groundColor.lerp(a, this.indoor * 0.8);
+    }
     this.scene.environmentIntensity = this.baseIblIntensity * (1 - 0.86 * this.indoor);
   }
 

@@ -16,6 +16,8 @@ import { SkyAtmosphere, type TimeOfDay } from './render/SkyAtmosphere';
 import { QualityManager, type QualityTier } from './core/QualityManager';
 import { RenderPipeline, type EffectOverrides, type ToneMappingMode } from './render/RenderPipeline';
 import { PointLightBudget } from './render/PointLightBudget';
+import { CaveDust } from './world/CaveDust';
+import { emptyMood, type Mood } from './world/structures/caveMoods';
 import { SceneMaterialPatcher } from './render/SceneMaterialPatcher';
 import { SunCascadeLight } from './render/SunCascadeLight';
 import { AerialPerspective } from './render/AerialPerspective';
@@ -41,7 +43,7 @@ import { MonsterManager, type Monster } from './game/MonsterManager';
 import { WorldSim, type WorldSimEvent, type WorldStepOptions } from '@shared/worldSim';
 import type { MonsterSimEvent } from '@shared/monsterSim';
 import type { SimEvent } from '@shared/playerSim';
-import type { SpellSimEvent } from '@shared/spellSim';
+import { DOT_HIT_MODES, type SpellSimEvent } from '@shared/spellSim';
 import type { DamageResult } from '@shared/combat';
 import { dungeonRegionAt } from '@shared/structurePlans';
 import { TownPopulation } from './game/TownPopulation';
@@ -76,6 +78,7 @@ import { pvpModeAt } from '@shared/pvpRules';
 import { isTyping } from './ui/dom';
 import { LoginPanel, type EntryChoice } from './ui/LoginPanel';
 import { OnlineHud } from './ui/OnlineHud';
+import { loadSavedLoadout, SpellBookPanel } from './ui/SpellBookPanel';
 import { OnlineItemsPanel } from './ui/OnlineItemsPanel';
 import { SHOT_BOOKMARKS, getShotBookmark, resolveShotPose, resolveShotXZ, type ShotBookmark } from './qa/shotBookmarks';
 import { getGpuInfo, measureFramePerformance } from './qa/perfProbe';
@@ -247,6 +250,8 @@ scene.add(regionLandmarks.group);
 // Towns, capitals and the roads between them (worldTowns.ts / worldRoads.ts)
 const townsAndRoads = new TownsAndRoads(seed, textures);
 townsAndRoads.extraLights = regionLandmarks.lights;
+const caveDust = new CaveDust();
+scene.add(caveDust.points);
 scene.add(townsAndRoads.group);
 
 // Hub City root group — distance-culled when viewer is far from (0,0) so S1/S2/S3 render zero Hub geometry or shadows
@@ -326,7 +331,11 @@ const combatFeel = new CombatFeel(appEl, combatFx, {
   enabled: urlFeelParam !== false,
   qualityTier: qualityManager.tier,
 });
-qualityManager.onChange((p) => combatFeel.setQualityTier(p.tier));
+combatFx.spellVfx.density = qualityManager.tier === 'low' ? 0.5 : 1;
+qualityManager.onChange((p) => {
+  combatFeel.setQualityTier(p.tier);
+  combatFx.spellVfx.density = p.tier === 'low' ? 0.5 : 1;
+});
 const npcs = new NpcManager(layout.waypoints, seed, colliderGrid, appEl);
 npcs.setFeel(combatFeel);
 hubGroup.add(npcs.group);
@@ -420,7 +429,7 @@ function dispatchWorldEvents(worldEvents: readonly WorldSimEvent[], now: number)
       spellEvs.push(we.event);
       if (we.damageResult) spellResults.set(we.event, we.damageResult);
       if (we.event.type === 'spellHit' && !we.event.blocked && (we.damageResult?.damage ?? 0) > 0) {
-        monsters.flashMonster(we.event.targetId, we.event.mode === 'burn' || we.event.mode === 'stream_tick' ? 0.5 : 1);
+        monsters.flashMonster(we.event.targetId, DOT_HIT_MODES.has(we.event.mode) ? 0.5 : 1);
       }
     }
   }
@@ -588,7 +597,10 @@ function setCameraMode(mode: CameraMode): void {
   if (mode !== 'play') castBarWrap.style.display = 'none';
   shotWrap.style.display = mode === 'play' ? 'none' : 'inline-flex';
   animPreview.style.display = mode === 'play' ? 'none' : 'inline-block';
-  if (mode !== 'play') player.releaseAllSpells();
+  if (mode !== 'play') {
+    player.releaseAllSpells();
+    spellBook.toggle(false);
+  }
 
   if (mode === 'play') {
     controls.enabled = false;
@@ -754,6 +766,14 @@ renderer.domElement.addEventListener(
 );
 
 const activeSpellKeys = getSpellKeys(SPELL_BAR_CONFIG.slotCount);
+const spellBook = new SpellBookPanel(appEl, playerSim, activeSpellKeys, (spells) => {
+  if (onlineSession) onlineSession.act({ kind: 'setLoadout', spells });
+  else playerSim.caster.setLoadout(spells);
+});
+if (!isOnlineMode) {
+  const saved = loadSavedLoadout();
+  if (saved) playerSim.caster.setLoadout(saved);
+}
 const activeSpellKeyLabels = activeSpellKeys.map((code) => code.replace('Key', '')).join(' ');
 
 // Quick bookmark switcher (1-9), Tab (Orbit <-> Fly), F1 (ToD), F2 (Wireframe), F3 (HUD), F4 (PNG)
@@ -779,6 +799,12 @@ window.addEventListener('keydown', (e) => {
   }
   if (camMode === 'play') {
     if (e.code === 'Space') e.preventDefault();
+    if (e.code === 'KeyB' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      spellBook.toggle();
+      if (spellBook.isOpen && document.pointerLockElement) document.exitPointerLock();
+      return;
+    }
     if (e.code === 'KeyJ' && !e.repeat) player.pressAttack();
     if (e.code === 'KeyK' && !e.repeat) player.pressDodge(keysDown);
     const spellSlot = activeSpellKeys.indexOf(e.code);
@@ -1281,9 +1307,10 @@ async function jumpToShot(
       monsters.spawnQaMonster(defId, x, z, yaw, hpOverride),
     clearMonsters: () => monsters.clear(),
     /** Advances one deterministic combat + camera + feel + fx + render frame (for QA shots & benchmarks). */
-    stepCombatFrame: (dtSec = 1 / 60) => {
+    stepCombatFrame: (dtSec = 1 / 60, draw = true) => {
       const now = clock.elapsedTime + dtSec;
       const isNight = sky.nightFactor > 0.5;
+      player.spells.lightScale = 0.3 + 0.7 * sky.nightFactor;
       npcs.update(dtSec, now, camera, player);
       townPeople.update(dtSec, now, camera, player, true, isNight);
       const worldEvs = worldSim.step(
@@ -1297,6 +1324,7 @@ async function jumpToShot(
       updateCamera(dtSec);
       combatFeel.update(dtSec, camera, camMode === 'play' && !qaFreeze && !transition.active);
       combatFx.update(dtSec * combatFeel.fxTimeScale, camera);
+      if (!draw) return;
       sunCascade.update();
       post.render();
     },
@@ -1336,7 +1364,7 @@ async function jumpToShot(
     updateHubVisibility();
     npcs.updateVisibility(camera.position);
     regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
-    sky.setIndoor((caveDark = regionLandmarks.depthInCave(camera.position)));
+    updateCaveAir(1e3);
     materialPatcher.patchObject(scene);
     sunCascade.updateFrustums();
     sunCascade.update();
@@ -1373,7 +1401,7 @@ async function jumpToShot(
     updateHubVisibility();
     npcs.updateVisibility(camera.position);
     regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
-    sky.setIndoor((caveDark = regionLandmarks.depthInCave(camera.position)));
+    updateCaveAir(1e3);
     materialPatcher.patchObject(scene);
     sunCascade.updateFrustums();
     sunCascade.update();
@@ -1409,7 +1437,7 @@ async function jumpToShot(
     updateHubVisibility();
     npcs.updateVisibility(camera.position);
     regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
-    sky.setIndoor((caveDark = regionLandmarks.depthInCave(camera.position)));
+    updateCaveAir(1e3);
     materialPatcher.patchObject(scene);
     sunCascade.updateFrustums();
     sunCascade.update();
@@ -1593,6 +1621,46 @@ let currentFps = 60;
 
 /** Eased darkness of the place the camera is in: 0 outdoors, 1 deep in a cave. */
 let caveDark = 0;
+/** Air of the natural cave the camera is or was last in; null while the camera is in any other place. */
+let caveMood: Mood | null = null;
+/** Light, haze and dust around a camera in a cave; a large `dt` skips the smoothing. */
+function updateCaveAir(dt: number): void {
+  const target = regionLandmarks.depthInCave(camera.position);
+  caveDark += (target - caveDark) * Math.min(1, dt * 3.5);
+  if (Math.abs(target - caveDark) < 0.004) caveDark = target;
+  const now = regionLandmarks.moodInCave(camera.position);
+  if (now) {
+    const k = caveMood ? Math.min(1, dt * 1.8) : 1;
+    caveMood ??= emptyMood();
+    for (const c of ['ambient', 'fog'] as const) caveMood[c].lerp(now[c], k);
+    caveMood.density += (now.density - caveMood.density) * k;
+  } else if (caveDark === 0 || target > 0) caveMood = null;
+  sky.setIndoor(caveDark, caveMood?.ambient ?? null);
+  aerialPerspective.setCave(caveMood ? caveDark : 0, caveMood?.fog ?? NO_AIR, caveMood?.density ?? 0);
+  caveDust.update(camera.position, caveMood ? caveDark : 0, caveMood?.ambient ?? NO_AIR, qaFreeze ? qaFixedTime : clock.elapsedTime);
+}
+const NO_AIR = new THREE.Color(0);
+
+/**
+ * Renders a frame. Deep in a winding cave the outside world is neither drawn nor put in the shadow maps: rock hides all
+ * of it and keeps the sun out. Everything is put back right after, so nobody else has to know.
+ */
+function renderFrame(): void {
+  if (caveDark < 1 || !regionLandmarks.outOfDaylight(camera.position)) {
+    post.render();
+    return;
+  }
+  const hidden = [terrain.group, farHorizon.group, groundClutter.group, biomeProps.group, meshLandmarkStreamer.group, hubGroup, ...townsAndRoads.scenery].filter((o) => o.visible);
+  const suns = sunCascade.lights.map((l) => l.intensity);
+  const shadows = renderer.shadowMap.autoUpdate;
+  for (const o of hidden) o.visible = false;
+  for (const l of sunCascade.lights) l.intensity = 0;
+  renderer.shadowMap.autoUpdate = false;
+  post.render();
+  for (const o of hidden) o.visible = true;
+  sunCascade.lights.forEach((l, i) => (l.intensity = suns[i]));
+  renderer.shadowMap.autoUpdate = shadows;
+}
 
 function updateCamera(dt: number): void {
   const safeDt = Math.min(dt, 0.1);
@@ -1905,7 +1973,10 @@ const onlineWorldView: OnlineWorldView | null = onlineState
       },
     })
   : null;
-if (onlineWorldView) scene.add(onlineWorldView.group);
+if (onlineWorldView) {
+  scene.add(onlineWorldView.group);
+  onlineWorldView.spells = player.spells;
+}
 
 let onlineSession: OnlineSession | null = null;
 let onlineHud: OnlineHud | null = null;
@@ -1940,6 +2011,8 @@ function startOnline(serverUrl: string, choice: EntryChoice): void {
     onFirstSelfSnapshot: (snap) => {
       const s = snap.selfState;
       if (!s) return;
+      const loadout = loadSavedLoadout();
+      if (loadout && loadout.join() !== s.caster.loadout.join()) onlineSession?.act({ kind: 'setLoadout', spells: loadout });
       loadAreaAroundPlayer(s.x, s.z, () => {
         player.showFromSim();
         setCameraMode('play');
@@ -2053,6 +2126,7 @@ function animate(): void {
     player.carryOnMovingLandmarks(safeDt);
   }
   const isNight = sky.nightFactor > 0.5;
+  player.spells.lightScale = 0.3 + 0.7 * sky.nightFactor;
   if (onlineSession) {
     // Online mode: NPCs are ambient scenery only (no combat); player runs 30 Hz prediction + reconciliation
     const dummyNpcTarget = {
@@ -2108,11 +2182,8 @@ function animate(): void {
   foliageAssets.windUniforms.uWindTime.value = elapsed;
   foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
   const builtTown = townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), elapsed);
-  regionLandmarks.update(sky.nightFactor, elapsed);
-  const indoorTarget = regionLandmarks.depthInCave(camera.position);
-  caveDark += (indoorTarget - caveDark) * Math.min(1, safeDt * 3.5);
-  if (Math.abs(indoorTarget - caveDark) < 0.004) caveDark = indoorTarget;
-  sky.setIndoor(caveDark);
+  regionLandmarks.update(sky.nightFactor, elapsed, caveDark);
+  updateCaveAir(safeDt);
   if (builtTown) {
     materialPatcher.patchObject(townsAndRoads.group);
   }
@@ -2133,7 +2204,7 @@ function animate(): void {
     atmosphere.update(elapsed);
   }
   buildingKit.windowMaterial.emissiveIntensity = 0.08 + sky.nightFactor * 2.4;
-  post.render();
+  renderFrame();
 
   const modeTag = camMode === 'fly' ? `FLY (${Math.round(flySpeed)}m/s)` : camMode === 'play' ? 'PLAY' : 'ORBIT';
   const wireTag = wireframeEnabled ? ' | WIRE' : '';
@@ -2164,9 +2235,12 @@ function animate(): void {
     const caster = player.caster;
     mpBar.fill.style.width = `${(caster.mana / caster.maxMana) * 100}%`;
     mpBar.label.textContent = `Ma năng ${Math.floor(caster.mana)} / ${caster.maxMana}`;
+    spellBook.refresh();
     slotEls.forEach((el, i) => {
       const sp = caster.slots[i];
-      const label = sp ? (getSpellPresentation(sp.id)?.name ?? sp.id) : '—';
+      const { form, effects } = player.sim;
+      const formLeft = sp?.shift?.kind === form ? ` ${Math.ceil(effects.formLeft)}s${form === 'scout' ? ' (bấm để hủy)' : ''}` : '';
+      const label = sp ? (getSpellPresentation(sp.id)?.name ?? sp.id) + formLeft : '—';
       if (el.name.textContent !== label) el.name.textContent = label;
       el.cd.style.height = `${caster.cooldownFraction(i) * 100}%`;
       const active = caster.castingSlot === i;
@@ -2188,7 +2262,7 @@ function animate(): void {
     }
     const locked = document.pointerLockElement === renderer.domElement;
     playHint.textContent = locked
-      ? `WASD: Di chuyển | Shift: Chạy | Space: Nhảy | Chuột trái / J: Đánh (3 đòn) | Chuột phải / K: Né | ${activeSpellKeyLabels}: Chiêu (giữ R phun, giữ T thắp lửa, giữ F niệm rồi thả) | Lăn chuột: Zoom | I: Túi đồ${onlineSession ? ' | X: Tương tác | Enter: Trò chuyện' : ''} | H: Debug | P: Thoát | Esc: Nhả chuột`
+      ? `WASD: Di chuyển | Shift: Chạy | Space: Nhảy | Chuột trái / J: Đánh (3 đòn) | Chuột phải / K: Né | ${activeSpellKeyLabels}: Phép | B: Sách phép | Lăn chuột: Zoom | I: Túi đồ${onlineSession ? ' | X: Tương tác | Enter: Trò chuyện' : ''} | H: Debug | P: Thoát | Esc: Nhả chuột`
       : 'Click vào màn hình để khóa chuột và điều khiển camera | P: Thoát chế độ chơi';
   }
   hudStats.textContent =
@@ -2231,7 +2305,7 @@ if (urlShotId) {
       npcs.updateVisibility(camera.position);
       vegAndProps.updateShadowCulling(camera.position);
       regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
-      sky.setIndoor((caveDark = regionLandmarks.depthInCave(camera.position)));
+      updateCaveAir(1e3);
       materialPatcher.patchObject(scene);
       sunCascade.updateFrustums();
       sunCascade.update();

@@ -10,9 +10,10 @@ import type { HitReaction } from './combat.ts';
 import type { LootRoll } from './gameData.ts';
 import type { MonsterAiState } from './monsterSim.ts';
 import type { InputFrame, PlayerSimStateSnapshot, SimAction } from './playerSim.ts';
-import { SPELL_BAR_CONFIG } from './spells.ts';
+import type { SpellFx } from './spellFx.ts';
+import { parseLoadout, SPELL_BAR_CONFIG } from './spells.ts';
 
-export const PROTOCOL_VERSION = 5 as const;
+export const PROTOCOL_VERSION = 7 as const;
 
 export const PROTOCOL_LIMITS = {
   /** Maximum UTF-8 byte length of a single client JSON frame. */
@@ -79,6 +80,8 @@ export type ChatChannel = 'near' | 'party' | 'world';
 
 /** Everything a player can ask for besides moving and fighting. The server decides whether it happens. */
 export type ClientAction =
+  /** Spell IDs per slot (`null` = empty). Only out of combat. */
+  | { readonly kind: 'setLoadout'; readonly spells: readonly (string | null)[] }
   | { readonly kind: 'pickup'; readonly sackId: string }
   | { readonly kind: 'moveItems'; readonly itemIds: readonly string[]; readonly to: 'bag' | 'stash' }
   | { readonly kind: 'chat'; readonly channel: ChatChannel; readonly text: string }
@@ -124,6 +127,10 @@ export interface PlayerSnapshot {
   readonly attackIdx: number;
   readonly castingSlot: number;
   readonly castProgress: number;
+  /** Index into `FORM_KINDS`. */
+  readonly form: number;
+  /** Species a disguise copies (`formLookMonster`), else 0. */
+  readonly formLook: number;
 }
 
 export interface MonsterSnapshot {
@@ -324,6 +331,7 @@ export type ServerGameEvent =
       readonly splashRadius: number;
       readonly hitAny: boolean;
     }
+  | ({ readonly kind: 'spellFx' } & SpellFx)
   | {
       readonly kind: 'monsterKilled';
       readonly monsterId: string;
@@ -483,6 +491,10 @@ function isIdList(v: unknown): v is string[] {
 export function validateAction(raw: unknown): ClientAction | null {
   if (!isRecord(raw)) return null;
   switch (raw.kind) {
+    case 'setLoadout': {
+      const spells = parseLoadout(raw.spells);
+      return spells && { kind: 'setLoadout', spells };
+    }
     case 'pickup':
       return isId(raw.sackId) ? { kind: 'pickup', sackId: raw.sackId } : null;
     case 'moveItems':
