@@ -10,13 +10,15 @@ import { BASIC_COMBO } from '@shared/combat';
 import { BOSS_TIER, MONSTERS } from '@shared/gameData';
 import type { MonsterAiState } from '@shared/monsterSim';
 import type { LootView, MonsterSnapshot, NpcAnim, NpcRole, NpcSnapshot, PlayerSnapshot, ProjectileSnapshot, ServerGameEvent } from '@shared/protocol';
-import { getSpellPresentation } from '@shared/spells';
+import { getSpellPresentation, SPELL_RULES, type SpellRule } from '@shared/spells';
 import type { CombatFeel } from '../game/CombatFeel';
 import type { CombatFx } from '../game/CombatFx';
 import { Humanoid, type HumanoidColors } from '../game/Humanoid';
 import { HumanoidAnimator, type HumanoidAction } from '../game/HumanoidAnimator';
 import { createSackMesh, lootLabel } from '../game/Inventory';
 import { MonsterBody } from '../game/MonsterBody';
+import type { SpellSystem } from '../game/SpellSystem';
+import type { SpellOrb } from '../game/SpellVfx';
 import type { MiniMapMarker } from '../ui/MiniMap';
 import type { OnlineSession, TimedSnapshot } from './OnlineSession';
 import type { OnlineState } from './OnlineState';
@@ -157,6 +159,12 @@ export class OnlineWorldView {
   private readonly sacks = new Map<string, { readonly mesh: THREE.Group; askedAt: number }>();
   private readonly remoteMonsters = new Map<string, RemoteMonsterView>();
   private readonly remoteProjectiles = new Map<string, RemoteProjectileView>();
+  private readonly spellProjectiles = new Map<
+    string,
+    { rule: SpellRule; orb: SpellOrb | null; acc: number; dir: THREE.Vector3 }
+  >();
+  /** Draws spells of other players with the same effects as the local ones. */
+  spells: SpellSystem | null = null;
   private readonly projGeo = new THREE.SphereGeometry(0.28, 10, 8);
   private readonly tmp = new THREE.Vector3();
 
@@ -205,7 +213,7 @@ export class OnlineWorldView {
       this.syncPeople(this.remotePlayers, ...lists('players'), pair.alpha, session.playerId, dt, now);
       this.syncPeople(this.npcs, ...lists('npcs'), pair.alpha, null, dt, now);
       this.syncRemoteMonsters(pair.a.snapshot.monsters, pair.b.snapshot.monsters, pair.alpha, dt, now);
-      this.syncRemoteProjectiles(pair.a.snapshot.projectiles, pair.b.snapshot.projectiles, pair.alpha);
+      this.syncRemoteProjectiles(pair.a.snapshot.projectiles, pair.b.snapshot.projectiles, pair.alpha, dt);
     }
 
     this.collectSacks(session, now);
@@ -444,6 +452,7 @@ export class OnlineWorldView {
     listA: readonly ProjectileSnapshot[],
     listB: readonly ProjectileSnapshot[],
     alpha: number,
+    dt: number,
   ): void {
     const mapA = new Map<string, ProjectileSnapshot>();
     for (const p of listA) mapA.set(p.id, p);
@@ -453,6 +462,22 @@ export class OnlineWorldView {
       seen.add(b.id);
       const a = mapA.get(b.id) ?? b;
       let view = this.remoteProjectiles.get(b.id);
+      const rule = b.owner === 'spell' ? SPELL_RULES[b.kind] : undefined;
+      const spells = this.spells;
+      if (rule && spells) {
+        const x = a.x + (b.x - a.x) * alpha;
+        const y = a.y + (b.y - a.y) * alpha;
+        const z = a.z + (b.z - a.z) * alpha;
+        let fly = this.spellProjectiles.get(b.id);
+        if (!fly) {
+          fly = { rule, orb: spells.makeOrb(rule), acc: 0, dir: new THREE.Vector3(0, 0, 1) };
+          this.spellProjectiles.set(b.id, fly);
+        }
+        this.tmp.set(b.x - a.x, b.y - a.y, b.z - a.z);
+        if (this.tmp.lengthSq() > 1e-6) fly.dir.copy(this.tmp).normalize();
+        fly.acc = spells.drawProjectile(rule, fly.orb, x, y, z, fly.dir.x, fly.dir.y, fly.dir.z, dt, fly.acc);
+        continue;
+      }
       if (!view) {
         const spellColor = b.owner === 'spell' ? getSpellPresentation(b.kind)?.color : undefined;
         const color = spellColor ?? ELEMENT_COLOR[b.element] ?? 0xffb347;
@@ -467,6 +492,13 @@ export class OnlineWorldView {
         a.y + (b.y - a.y) * alpha,
         a.z + (b.z - a.z) * alpha,
       );
+    }
+
+    // Impacts are drawn from the server's `spellImpact` event, not from the projectile disappearing.
+    for (const [id, fly] of this.spellProjectiles) {
+      if (seen.has(id)) continue;
+      fly.orb?.release();
+      this.spellProjectiles.delete(id);
     }
 
     for (const [id, view] of this.remoteProjectiles) {
@@ -523,6 +555,11 @@ export class OnlineWorldView {
           );
           break;
         case 'spellImpact': {
+          const rule = SPELL_RULES[ev.spellId];
+          if (rule && this.spells) {
+            this.spells.explode(ev.x, ev.y, ev.z, 0, -1, 0, ev.splashRadius, rule);
+            break;
+          }
           const color = getSpellPresentation(ev.spellId)?.color ?? 0xff8a2a;
           const r = ev.splashRadius > 0 ? ev.splashRadius : 0.9;
           this.fx.spawnSlash(new THREE.Vector3(ev.x, ev.y, ev.z), 0, r, Math.PI * 2, color);

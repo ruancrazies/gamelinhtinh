@@ -325,7 +325,11 @@ const combatFeel = new CombatFeel(appEl, combatFx, {
   enabled: urlFeelParam !== false,
   qualityTier: qualityManager.tier,
 });
-qualityManager.onChange((p) => combatFeel.setQualityTier(p.tier));
+combatFx.spellVfx.density = qualityManager.tier === 'low' ? 0.5 : 1;
+qualityManager.onChange((p) => {
+  combatFeel.setQualityTier(p.tier);
+  combatFx.spellVfx.density = p.tier === 'low' ? 0.5 : 1;
+});
 const npcs = new NpcManager(layout.waypoints, seed, colliderGrid, appEl);
 npcs.setFeel(combatFeel);
 hubGroup.add(npcs.group);
@@ -1283,6 +1287,7 @@ async function jumpToShot(
     stepCombatFrame: (dtSec = 1 / 60) => {
       const now = clock.elapsedTime + dtSec;
       const isNight = sky.nightFactor > 0.5;
+      player.spells.lightScale = 0.3 + 0.7 * sky.nightFactor;
       npcs.update(dtSec, now, camera, player);
       townPeople.update(dtSec, now, camera, player, true, isNight);
       const worldEvs = worldSim.step(
@@ -1902,7 +1907,10 @@ const onlineWorldView: OnlineWorldView | null = onlineState
       },
     })
   : null;
-if (onlineWorldView) scene.add(onlineWorldView.group);
+if (onlineWorldView) {
+  scene.add(onlineWorldView.group);
+  onlineWorldView.spells = player.spells;
+}
 
 let onlineSession: OnlineSession | null = null;
 let onlineHud: OnlineHud | null = null;
@@ -2050,6 +2058,7 @@ function animate(): void {
     player.carryOnMovingLandmarks(safeDt);
   }
   const isNight = sky.nightFactor > 0.5;
+  player.spells.lightScale = 0.3 + 0.7 * sky.nightFactor;
   if (onlineSession) {
     // Online mode: NPCs are ambient scenery only (no combat); player runs 30 Hz prediction + reconciliation
     const dummyNpcTarget = {

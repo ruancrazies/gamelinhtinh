@@ -572,7 +572,20 @@ export class PlayerController implements NpcTarget, Damageable {
   }
 
   private castContext(): CastContext {
-    return { x: this.sim.x, y: this.sim.y, z: this.sim.z, yaw: this.sim.yaw, pitch: this.sim.lookPitch, aim: null };
+    const caster = this.sim.caster;
+    // castingSlot also covers held spells (stream, hand flame); only a real chant has a duration
+    const active = caster.castingSlot >= 0 ? caster.slots[caster.castingSlot] : null;
+    const chanting = caster.castDuration > 0 ? active : null;
+    return {
+      x: this.sim.x,
+      y: this.sim.y,
+      z: this.sim.z,
+      yaw: this.sim.yaw,
+      pitch: this.sim.lookPitch,
+      aim: null,
+      charge: chanting ? { spell: chanting, progress: caster.castProgress } : null,
+      held: active?.activation === 'hold' ? active : null,
+    };
   }
 
   private buildSword(): void {

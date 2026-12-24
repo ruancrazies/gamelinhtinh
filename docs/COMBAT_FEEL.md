@@ -69,3 +69,12 @@ Toàn bộ hiệu ứng trúng đòn đều dùng object pool cấp phát sẵn 
 2. **Đòn `slash_3` dùng `finisher` thay vì `heavy`**: Trong `BASIC_COMBO`, đòn thứ 3 vừa là đòn cuối chuỗi vừa có `reaction = 'knockdown'`. Hiện `PlayerController` ưu tiên phân loại đòn cuối combo thành `finisher` (70 ms) và dành `heavy` (100 ms) cho các đòn nặng/knockdown riêng trong tương lai (như đòn giữ chuột bọc ma pháp ở GDD Chương 4).
 3. **Vật liệu nhân vật/quái chia sẻ về sau**: Hiện mỗi `MonsterBody` và `Humanoid` sở hữu mảng `MeshStandardMaterial` riêng nên chỉnh `emissive` không làm nhấp nháy quái cùng loài. Nếu sau này tối ưu sang chia sẻ material chung cho nhiều quái cùng loại (hoặc `InstancedMesh` cho quái), cần chuyển `setHitFlash` sang per-instance uniform/attribute hoặc `instanceColor`.
 4. **Chưa có âm thanh va chạm**: Mới có điểm gọi `onHitSound(kind)`, cảm giác đánh sẽ đầy đặn hơn rõ rệt khi ghép thêm âm thanh sắc nét đồng bộ với khung hit-stop.
+
+## Hiệu ứng phép (`SpellVfx.ts`)
+
+- `SpellVfx` giữ toàn bộ pool: 900 hạt billboard (lửa, khói, tia, quầng sáng) trong 1 draw call, vết trên mặt đất (sóng xung kích, vết cháy, vòng niệm chú) trong 1 draw call, mỗi quả cầu lửa thêm 1 draw call.
+- `SpellSystem` quyết định phép nào hiện gì. Chỉ là hình ảnh, không đụng luật chiến đấu.
+- Nhiễu của hạt lấy từ texture nướng sẵn. Đừng tính nhiễu trong shader hạt: hạt chồng nhau nhiều nên từng tốn khoảng 16 ms mỗi khung khi có 3 vụ nổ lớn liên tục.
+- Cả hệ phép dùng chung một `PointLight` (thêm đèn sẽ làm shader phải biên dịch lại). Độ sáng giảm vào ban ngày qua `lightScale`.
+- Mức Low giảm nửa số hạt qua `density`.
+- Online: đạn của mọi người vẽ từ snapshot, vụ nổ vẽ từ sự kiện `spellImpact`. Vòng niệm chú, Phun Lửa và Đốm Lửa của người chơi khác chưa hiện, vì snapshot chưa gửi trạng thái đó.

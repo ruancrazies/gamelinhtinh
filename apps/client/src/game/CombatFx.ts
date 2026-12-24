@@ -5,6 +5,7 @@
  * Zero per-hit geometry, material, Vector3, or DOM element allocations once constructed.
  */
 import * as THREE from 'three';
+import { SpellVfx } from './SpellVfx';
 
 interface FloatingText {
   el: HTMLDivElement;
@@ -84,6 +85,8 @@ export class CombatFx {
   private readonly xAxis = new THREE.Vector3(1, 0, 0);
 
   readonly group = new THREE.Group();
+  /** Shader effects of spells, shared by the local player and remote projectiles. */
+  readonly spellVfx = new SpellVfx();
 
   constructor(parent: HTMLElement) {
     this.layer = document.createElement('div');
@@ -167,6 +170,7 @@ export class CombatFx {
       this.sparkMesh.instanceColor.needsUpdate = true;
     }
     this.group.add(this.sparkMesh);
+    this.group.add(this.spellVfx.group);
   }
 
   private pickArcGeometry(arc: number): THREE.RingGeometry {
@@ -331,6 +335,7 @@ export class CombatFx {
   update(dt: number, camera: THREE.PerspectiveCamera): void {
     const winW = window.innerWidth;
     const winH = window.innerHeight;
+    this.spellVfx.update(dt);
 
     for (let i = 0; i < TEXT_POOL_SIZE; i++) {
       const t = this.texts[i];
