@@ -275,4 +275,35 @@ test('Thông số thân quái (dáng, chiều cao, bán kính, poise) khớp tuy
   }
 });
 
+test('Trùm to: dừng lại trước người chơi vẫn tung được từng chiêu tấn công, và chiêu vùng trúng người đứng yên', () => {
+  loadBakedTerrainNode();
+  const at = { x: -7700, z: 14700 };
+  for (const def of MONSTERS.values()) {
+    if (def.tier < BOSS_TIER) continue;
+    for (const id of def.skills) {
+      const skill = MONSTER_SKILLS.get(id)!;
+      if (!['Cận chiến', 'Lao tới', 'Phóng', 'Vùng'].includes(skill.kind) || skill.damageMult <= 0) continue;
+      const sim = new MonsterSim(DEFAULT_SEED, null);
+      const m = sim.spawnQaMonster(def.id, at.x, at.z, 0, 1e12).monster!;
+      // the spot where a chasing monster stops walking
+      const player = { id: 'p', x: at.x, y: m.y, z: at.z + m.radius + 0.9, radius: 0.4, alive: true, defense: 0 };
+      // gentle species only fight back
+      sim.applyHit(m, 1, 'flinch', 0, 1, 0, 0, player.id);
+      let used = false;
+      let hit = false;
+      for (let t = 0; t < 80 && !hit; t++) {
+        // every other attack is still cooling down
+        for (const other of def.skills) if (other !== id) m.cooldowns.set(other, 99);
+        const events = sim.step(0.05, t * 0.05, [player], false);
+        if (m.skill?.id === id) {
+          used = true;
+          hit = events.some((e) => e.type === 'monsterHitPlayer' && e.monsterId === m.id);
+        }
+      }
+      assert.ok(used, `${def.id} không bao giờ dùng ${id} khi đứng cách ${(m.radius + 0.9).toFixed(1)} m`);
+      if (skill.kind === 'Vùng') assert.ok(hit, `${def.id}: ${id} không trúng người đứng yên`);
+    }
+  }
+});
+
 console.log(`\n${passed} kiểm tra đạt.`);

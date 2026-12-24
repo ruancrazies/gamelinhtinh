@@ -1169,7 +1169,11 @@ export class MonsterSim {
       case 'Phóng':
         return Math.max(s.range, m.radius + 2);
       case 'Vùng':
-        return s.range > 0 ? s.range + (shape.radius ?? 0) : (shape.radius ?? 4) + m.radius * 0.5;
+        // It lands `m.radius` further out (see `execute`), so a giant may begin from where its own body stops it.
+        return Math.max(
+          s.range > 0 ? s.range + (shape.radius ?? 0) : (shape.radius ?? 4) + m.radius * 0.5,
+          m.radius + Math.min(2, s.range > 0 ? s.range : (shape.radius ?? 4)),
+        );
       default:
         return Infinity;
     }

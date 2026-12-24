@@ -169,7 +169,7 @@ export function skinFrom(shapes: readonly Shape[], p: V3, soft: number): SkinWei
 }
 
 /** Meshes a distance field with about `tris` triangles. */
-export function sculpt(shapes: readonly Shape[], opts: PieceOptions & { cell: number; tris: number; soft: number; bump?: Field }): Chart[] {
+export function sculpt(shapes: readonly Shape[], opts: PieceOptions & { cell: number; tris: number; soft: number; bump?: Field; sparse?: boolean }): Chart[] {
   const f = fieldOf(shapes, opts.bump);
   const solid = shapes.filter((s) => !s.carve);
   const pad = opts.cell * 3 + 0.02;
@@ -178,7 +178,19 @@ export function sculpt(shapes: readonly Shape[], opts: PieceOptions & { cell: nu
   const n = [0, 1, 2].map((i) => Math.ceil((hi[i] - lo[i]) / opts.cell) + 1);
   const idx = (i: number, j: number, k: number): number => i + n[0] * (j + n[1] * k);
   const val = new Float32Array(n[0] * n[1] * n[2]);
-  for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) val[idx(i, j, k)] = f(lo[0] + i * opts.cell, lo[1] + j * opts.cell, lo[2] + k * opts.cell);
+  // `sparse`: blocks well away from the surface are filled with one value, which makes fine grids affordable
+  const B = opts.sparse ? 6 : 1;
+  const blend = Math.max(...shapes.map((s) => s.k));
+  for (let k = 0; k < n[2]; k += B) for (let j = 0; j < n[1]; j += B) for (let i = 0; i < n[0]; i += B) {
+    if (B > 1) {
+      const d = f(lo[0] + (i + (B - 1) / 2) * opts.cell, lo[1] + (j + (B - 1) / 2) * opts.cell, lo[2] + (k + (B - 1) / 2) * opts.cell);
+      if (Math.abs(d) > B * opts.cell * 1.1 + blend * 0.5) {
+        for (let w = k; w < Math.min(k + B, n[2]); w++) for (let v = j; v < Math.min(j + B, n[1]); v++) for (let u = i; u < Math.min(i + B, n[0]); u++) val[idx(u, v, w)] = d;
+        continue;
+      }
+    }
+    for (let w = k; w < Math.min(k + B, n[2]); w++) for (let v = j; v < Math.min(j + B, n[1]); v++) for (let u = i; u < Math.min(i + B, n[0]); u++) val[idx(u, v, w)] = f(lo[0] + u * opts.cell, lo[1] + v * opts.cell, lo[2] + w * opts.cell);
+  }
 
   // Surface nets: one vertex per cell the surface crosses
   const cellVert = new Int32Array(val.length).fill(-1);

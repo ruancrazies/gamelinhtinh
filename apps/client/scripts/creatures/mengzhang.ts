@@ -1,161 +1,177 @@
 /**
- * Mạnh Chương, the Azure Dragon of the East: a long wingless body that swims through the air, jade mane and branching
- * antlers, a glowing pearl kept before the throat. Bound stretched out straight; sculpted about one metre to the antlers
+ * Mạnh Chương, the Azure Dragon of the East: a long wingless body that swims through the air. White mane, emerald
+ * antlers over a gilded brow, whiskers that end in vermilion ribbons, gold meanders down the throat and flanks, a fan of
+ * green and gold for a tail, and a glowing pearl kept before the throat. Bound stretched out straight; sculpted about one metre to the antlers
  * when coiled at rest.
  */
 import type { CreatureSource, Texel } from '../lib/creature/bake.ts';
-import { sweep } from '../lib/creature/face.ts';
-import { fin } from '../lib/creature/fins.ts';
-import { chain, eyeSwatch, hand, hornSwatch, pairBones, scaleTexel, SIDES } from '../lib/creature/kit.ts';
-import { beastHead, headTint, scaled } from '../lib/creature/quad.ts';
-import { add, ball, capsule, ellipsoid, fbm, fieldOf, mix3, mul, noise, rng, sculpt, smooth, spike, tube, type Chart, type Ring, type Shape, type SkinWeight, type V3 } from '../lib/creature/sculpt.ts';
+import { along, horn, lock, ramp } from '../lib/creature/dragon.ts';
+import { chain, hand, hornSwatch, pairBones, scaleTexel, SIDES } from '../lib/creature/kit.ts';
+import { scaled } from '../lib/creature/quad.ts';
+import {
+  ball, capsule, ellipsoid, fbm, fieldOf, mix3, mul, noise, rng, sculpt, smooth, tube,
+  type Chart, type Ring, type Shape, type SkinWeight, type V3,
+} from '../lib/creature/sculpt.ts';
+import { FACE, comb, glyph, mengzhangHead, rootTexel } from './mengzhangHead.ts';
 
 const JOINTS = 20;
 const LINK = 0.17;
-const NECK = 4;
-const NLINK = 0.1;
+const NECK = 8;
+const NLINK = 0.15;
 const Y = 0.5;
-const S = 0.27;
 const HEAD_Z = NECK * NLINK;
-const head = beastHead({ at: [0, Y + 0.022, HEAD_Z + 0.06], size: S, pitch: 0.12, long: 0.46, wide: 0.155, skull: 0.21, tall: 0.18, teeth: 0.13, molars: 5, snout: 0.95, eye: 0.042, eyeAt: [0.135, 0.075, 0.19], frown: 1.25 });
-
-// broad muzzle with flared nostrils, heavy cheeks
-for (const d of [1, -1]) {
-  head.head.push(ellipsoid('head', head.P(d * 0.082, 0.012, 0.62), [0.062 * S, 0.05 * S, 0.066 * S], 0.025 * S));
-  head.head.push(ellipsoid('head', head.P(d * 0.1, 0.012, 0.685), [0.022 * S, 0.02 * S, 0.026 * S], 0.008 * S, [0, 0, 0], true));
-  head.head.push(capsule('head', head.P(d * 0.06, 0.055, 0.56), head.P(d * 0.075, 0.075, 0.3), 0.026 * S, 0.034 * S, 0.03 * S));
-}
+const head = mengzhangHead([0, Y, HEAD_Z + 0.055]);
 
 /** Girth at `z`: slim neck, deepest behind the shoulders, long taper. */
 const girth = (z: number): number => {
-  if (z >= 0) return 0.074 - 0.016 * Math.min(1, z / HEAD_Z);
+  if (z >= 0) return 0.079 - 0.024 * smooth(0.0, 1, z / HEAD_Z);
   const t = -z / (JOINTS * LINK);
-  return t < 0.25 ? 0.074 + 0.012 * Math.sin((t / 0.25) * Math.PI * 0.5) : Math.max(0.01, 0.086 * (1 - ((t - 0.25) / 0.75) ** 1.7) + 0.011);
+  return t < 0.25 ? 0.079 + 0.007 * Math.sin((t / 0.25) * Math.PI * 0.5) : Math.max(0.01, 0.086 * (1 - ((t - 0.25) / 0.75) ** 1.7) + 0.011);
 };
 const bonesAlong: Array<{ name: string; z: number }> = [
   ...Array.from({ length: JOINTS }, (_, i) => ({ name: `seg${JOINTS - 1 - i}`, z: -(JOINTS - 1 - i + 0.5) * LINK })),
   ...Array.from({ length: NECK }, (_, i) => ({ name: `neck${i}`, z: (i + 0.5) * NLINK })),
 ];
-/** Smooth skinning along the body. */
+/** Smooth skinning along the body: three bones share every ring, so that tight bends stay round. */
 const skinAt = (z: number): SkinWeight => {
-  let i = bonesAlong.findIndex((b) => b.z > z);
-  if (i === 0) return [[bonesAlong[0].name, 1]];
-  if (i < 0) return [[`neck${NECK - 1}`, 1]];
-  const [a, b] = [bonesAlong[i - 1], bonesAlong[i]];
-  const f = (z - a.z) / (b.z - a.z);
-  return [[a.name, 1 - f], [b.name, f]];
+  const i = bonesAlong.findIndex((b, k) => k === bonesAlong.length - 1 || z < (b.z + bonesAlong[k + 1].z) / 2);
+  const [a, b, c] = [bonesAlong[i - 1], bonesAlong[i], bonesAlong[i + 1]];
+  if (!a || !c) return [[b.name, 1]];
+  const [from, to] = [(a.z + b.z) / 2, (b.z + c.z) / 2];
+  const f = (z - from) / (to - from);
+  return [[a.name, (1 - f) ** 2 / 2], [b.name, 0.5 + f - f * f], [c.name, f * f / 2]];
 };
 const rings: Ring[] = [];
-for (let i = JOINTS * 2; i >= -NECK * 2; i--) {
-  const z = i > 0 ? (-i / 2) * LINK : (-i / 2) * NLINK;
+for (let i = JOINTS * 3; i >= -NECK * 3; i--) {
+  const z = (-i / 3) * (i > 0 ? LINK : NLINK);
   rings.push({ at: [0, Y, z], r: girth(z), flat: 1.06, skin: skinAt(z) });
 }
 
 /** Legs: front pair just behind the shoulders, hind pair well down the body. */
 const LEGS = [{ tag: '', seg: 0, z: -0.07, k: 1 }, { tag: 'b', seg: 9, z: -9.45 * LINK, k: 0.94 }] as const;
 const charts: Chart[] = [
-  tube(rings, 18, { piece: 'body', density: 0.8 }),
-  ...sculpt(head.head, { piece: 'head', cell: 0.0052, tris: 1150, soft: 0.02, density: 1.7 }),
-  ...sculpt(head.jaw, { piece: 'jaw', cell: 0.0056, tris: 260, soft: 0.02, density: 1.4 }),
-  ...head.parts,
+  // the painted front is textured twice as finely as the tail
+  tube(rings.slice(0, (JOINTS - 9) * 3 + 1), 26, { piece: 'body', density: 0.85 }),
+  tube(rings.slice((JOINTS - 9) * 3), 26, { piece: 'body', density: 2 }),
+  ...head.charts,
 ];
 const legField: Shape[] = [];
 for (const L of LEGS) for (const [s, m] of SIDES) {
   const side = `${L.tag}${s}`;
   const at = (x: number, y: number, z: number): V3 => m([x * L.k, Y + y * L.k, L.z + z * L.k]);
   const shapes: Shape[] = [
-    ellipsoid(`seg${L.seg}`, at(0.062, -0.012, 0), mul([0.034, 0.052, 0.062], L.k), 0.02),
+    ellipsoid(`seg${L.seg}`, at(0.064, -0.014, 0), mul([0.04, 0.056, 0.066], L.k), 0.02),
+    ellipsoid(`arm${side}`, at(0.1, -0.052, -0.03), mul([0.036, 0.05, 0.048], L.k), 0.012),
     capsule(`arm${side}`, at(0.07, -0.03, 0), at(0.145, -0.09, -0.065), 0.036 * L.k, 0.025 * L.k, 0.02),
     capsule(`forearm${side}`, at(0.145, -0.09, -0.065), at(0.17, -0.185, 0.02), 0.025 * L.k, 0.0165 * L.k, 0.012),
     ellipsoid(`forearm${side}`, at(0.15, -0.115, -0.048), mul([0.024, 0.035, 0.025], L.k), 0.015),
   ];
   legField.push(...shapes);
-  charts.push(...sculpt(shapes, { piece: 'leg', cell: 0.0075, tris: 230, soft: 0.016 }));
-  charts.push(...hand(side, (p) => m(p), [0.17 * L.k, Y - 0.185 * L.k, L.z + 0.02 * L.k], { size: 0.105 * L.k, thick: 0.0115, curl: 0.4, claw: 0.034, tris: 150, piece: 'leg', dir: [0.05, -0.62, 0.78] }));
-  // tufts of mane at the elbow, streaming back
-  for (let i = 0; i < 5; i++) charts.push(spike(at(0.142, -0.085 - i * 0.008, -0.07), at(0.165 + (i % 3) * 0.02, -0.05 - i * 0.022, -0.2 - (i % 2) * 0.05), 0.011, [[`forearm${side}`, 1]], 'mane', { steps: 3, bend: m([0.01, 0.018, 0]), flat: 0.5, tint: i / 5 }));
+  charts.push(...sculpt(shapes, { piece: 'leg', cell: 0.005, tris: 850, soft: 0.012, sparse: true }));
+  charts.push(...hand(side, (p) => m(p), [0.17 * L.k, Y - 0.185 * L.k, L.z + 0.02 * L.k], { size: 0.13 * L.k, thick: 0.0135, curl: 0.12, claw: 0.05, tris: 750, piece: 'leg', dir: [0.05, -0.62, 0.78] }));
+  // ridges of plates down the shoulder and the outside of the arm
+  for (let i = 0; i < 7; i++) {
+    const t = i / 6;
+    const root = t < 0.5 ? [0.1 + 0.07 * t, -0.01 - 0.09 * t, -0.03 - 0.05 * t] : [0.135 + 0.05 * (t - 0.5), -0.055 - 0.19 * (t - 0.5), -0.055 + 0.1 * (t - 0.5)];
+    const bone = t < 0.5 ? `arm${side}` : `forearm${side}`;
+    const l = 0.05 - 0.02 * t;
+    charts.push(horn([at(root[0], root[1], root[2]), at(root[0] + l * 0.6, root[1] + l * 0.35, root[2] - l * 0.5), at(root[0] + l * 0.8, root[1] + l * 0.3, root[2] - l * 1.3)], [0.017 * L.k, 0.013 * L.k, 0.0005], [[bone, 1]], { piece: 'plate', steps: 3, sides: 6, flat: 0.6 }));
+  }
+  // leaf-green tufts at the elbow, streaming back
+  for (let i = 0; i < 6; i++) {
+    const f = (i % 3) - 1;
+    const l = 0.13 + 0.05 * ((i * 5) % 4) / 3;
+    charts.push(lock([at(0.142, -0.085 - i * 0.003, -0.075), at(0.15 + f * 0.018, -0.082 - i * 0.006, -0.075 - l * 0.45), at(0.152 + f * 0.04, -0.1 - i * 0.01, -0.08 - l)], [0.009, 0.018, 0.0005], [1, 0.2 * f, 0], [[`forearm${side}`, 1]], 'leaf', { steps: 5, tint: i / 6 }));
+  }
 }
 const r = rng(41);
-// crest of mane from the brow to the tail, swept back like grass in the wind
-const crest = 66;
+// ragged fins down the back in clumps, pale at the tips, with a lower row on either side
+const crest = 42;
 for (let i = 0; i < crest; i++) {
   const t = i / (crest - 1);
-  const z = HEAD_Z - 0.02 - t * (HEAD_Z + JOINTS * LINK - 0.1);
+  const z = HEAD_Z - 0.22 - t * (HEAD_Z + JOINTS * LINK - 0.75);
   const g = girth(z);
-  const size = (0.075 + 0.055 * Math.exp(-((t / 0.16) ** 2)) - 0.03 * smooth(0.3, 0.95, t)) * (0.85 + r() * 0.3);
-  const x = (r() - 0.5) * 0.014;
-  charts.push(spike([x, Y + g * 0.92, z], [x * 2.4, Y + g + size * 0.72, z - size * 1.35], 0.0155 - 0.006 * t, skinAt(z), 'mane', { sides: 4, flat: 0.4, steps: 3, bend: [0, size * 0.16, 0], tint: r() }));
+  const big = (i % 4 ? 0.05 : 0.085) * (1 - 0.6 * smooth(0.45, 1, t)) * smooth(-0.05, 0.12, t) * (0.85 + r() * 0.3);
+  for (const x of t < 0.62 ? [-1, 0, 1] : [0]) {
+    const size = big * (x ? 0.6 : 1);
+    const a = x * (0.34 + 0.1 * r());
+    const out = (h: number, dz: number): V3 => [Math.sin(a) * h, Y + Math.cos(a) * h * (x ? 1 : 1.04), z + dz];
+    charts.push(horn([out(g * 0.9, 0.018), out(g + size * 0.55, -size * 0.12), out(g + size * (0.9 + 0.15 * r()), -size * 0.95)], [size * 0.1, size * 0.085, 0.0004], skinAt(z), { piece: 'blade', steps: 3, sides: 6, flat: 4.2 }));
+  }
 }
-// mane around the back of the skull, in two layers
-for (let i = 0; i < 84; i++) {
-  const a = (((i * 0.618) % 1)) * 2 * Math.PI;
-  const [c, s] = [Math.cos(a), Math.sin(a)];
-  if (s < -0.93) continue;
-  const long = (0.17 + 0.1 * Math.max(0, s) + 0.06 * Math.abs(c)) * (0.8 + r() * 0.4);
-  const from = head.P(c * 0.185, 0.0 + s * 0.165, -0.03 - (i % 3) * 0.08);
-  charts.push(spike(from, add(from, [c * long * 0.55, s * long * 0.5, -long]), 0.0105, i % 3 ? [[`mane${c > 0 ? 'L' : 'R'}`, 1]] : [['head', 1]], 'mane', { sides: 4, flat: 0.4, steps: 3, bend: [c * long * 0.14, s * long * 0.14, 0], tint: r() }));
+// tail opens into a fan of long leaves, with golden streamers trailing out of it
+const END = -JOINTS * LINK;
+const LAST: SkinWeight = [[`seg${JOINTS - 1}`, 1]];
+for (let i = 0; i < 30; i++) {
+  const row = i % 3;
+  const a = ((Math.floor(i / 3) + row / 3) / 9.7 - 0.5) * 2.5;
+  const long = (0.46 - row * 0.09) * (0.8 + 0.35 * r()) * (0.68 + 0.32 * Math.cos(a));
+  const [z0, x0] = [END + 0.24 - 0.12 * Math.cos(a) + row * 0.05, Math.sin(a) * 0.016];
+  const lie = (row - 1) * 0.045 + (r() - 0.5) * 0.03;
+  const curl = Math.sin(a) * 0.03;
+  charts.push(lock([
+    [x0, Y + (row - 1) * 0.014, z0], [x0 + Math.sin(a) * long * 0.42 - curl, Y + (row - 1) * 0.03, z0 - 0.04 - Math.cos(a) * long * 0.36],
+    [x0 + Math.sin(a) * long * 0.8, Y + lie, z0 - 0.08 - Math.cos(a) * long * 0.75], [x0 + Math.sin(a) * long * 0.95 + curl, Y + lie * 1.6, z0 - 0.12 - Math.cos(a) * long * 1.1],
+  ], [0.02, 0.036, 0.03, 0.0008], [Math.cos(a), 0.25 * (r() - 0.5), -Math.sin(a)], LAST, 'leaf', { steps: 7, thick: 0.12, tint: r() }));
 }
-for (let i = 0; i < 9; i++) charts.push(spike(head.P(((i % 3) - 1) * 0.045, -0.215, 0.46 - i * 0.035), head.P(((i % 3) - 1) * 0.07, -0.42 - (i % 2) * 0.07, 0.24 - i * 0.03), 0.0095, [['jaw', 1]], 'mane', { steps: 3, bend: [0, -0.004, 0.012], flat: 0.5, tint: (i * 0.37) % 1 }));
-// tail ends in a flame of mane
-for (let i = 0; i < 22; i++) {
-  const a = i * 2.4;
-  const long = 0.2 + 0.24 * r();
-  const z = -JOINTS * LINK + 0.13 - i * 0.004;
-  charts.push(spike([0, Y, z], [Math.cos(a) * long * 0.3, Y + Math.sin(a) * long * 0.36 + 0.02, z - long], 0.017, [[`seg${JOINTS - 1}`, 1]], 'mane', { sides: 4, flat: 0.4, steps: 4, bend: [Math.cos(a) * 0.035, Math.sin(a) * 0.04, 0], tint: r() }));
+const STREAM = [0, 1, 2, 3].map((i): V3 => [0.05 + i * 0.1, Y + 0.01 * i, END + 0.05 - i * 0.24]);
+for (const [s, m] of SIDES) for (let k = 0; k < 3; k++) {
+  const path = Array.from({ length: 21 }, (_, i): V3 => {
+    const t = i / 20;
+    return [0.02 + (0.1 + 0.2 * k) * t ** 0.8 + 0.05 * Math.sin(t * 5 + k * 2), Y + (k - 1) * 0.13 * t + 0.05 * Math.sin(t * 6 + k), END + 0.08 - t * (1.0 - 0.1 * k)];
+  });
+  charts.push(tube(path.map((p, i): Ring => {
+    const at = (i / 20) * 4;
+    const j = Math.min(3, Math.floor(at));
+    const f = at - j;
+    return { at: m(p), r: 0.0066 - 0.0036 * (i / 20), skin: j === 0 ? [[LAST[0][0], 1 - f], [`stream0${s}`, f]] : j === 3 ? [[`stream2${s}`, 1]] : [[`stream${j - 1}${s}`, 1 - f], [`stream${j}${s}`, f]] };
+  }), 5, { piece: 'streamer', density: 0.25 }));
 }
 const WHISK: V3[] = [];
-for (const [s, m] of SIDES) {
+for (const [s] of SIDES) {
   const d = s === 'L' ? 1 : -1;
   const P = (x: number, y: number, z: number): V3 => head.P(d * x, y, z);
-  // antlers: one beam, three tines
-  const antler = (pts: readonly V3[], a: number, b: number): void => void charts.push(sweep(pts, a, b, 'head', 'antler', 6, 1.1));
-  antler([P(0.09, 0.14, 0.0), P(0.15, 0.31, -0.08), P(0.23, 0.46, -0.22), P(0.25, 0.62, -0.4), P(0.2, 0.8, -0.53)], 0.0125, 0.003);
-  antler([P(0.16, 0.33, -0.1), P(0.23, 0.42, 0.0), P(0.25, 0.54, 0.05)], 0.008, 0.002);
-  antler([P(0.23, 0.47, -0.23), P(0.36, 0.55, -0.25), P(0.43, 0.67, -0.29)], 0.0075, 0.002);
-  antler([P(0.25, 0.6, -0.38), P(0.33, 0.68, -0.52), P(0.35, 0.78, -0.66)], 0.006, 0.002);
-  // leaf-shaped ears, spines on the brow and cheek
-  charts.push(spike(P(0.17, 0.08, -0.06), P(0.42, 0.13, -0.32), 0.02, [['head', 1]], 'ear', { sides: 4, flat: 0.35, steps: 3, bend: [d * 0.01, 0.008, 0] }));
-  for (const [x, y, z, tx, ty, tz, w] of [[0.12, 0.12, 0.2, 0.2, 0.24, 0.06, 0.03], [0.19, -0.05, 0.08, 0.33, -0.1, -0.1, 0.034], [0.15, -0.13, 0.16, 0.26, -0.24, 0.02, 0.028]]) charts.push(spike(P(x, y, z), P(tx, ty, tz), w * S, [['head', 1]], 'antler1', { sides: 4, steps: 2, bend: [0, 0.004, 0] }));
-  // whiskers from the nose, three joints each
-  const w: V3[] = [P(0.12, -0.05, 0.6), P(0.34, 0.0, 0.62), P(0.52, -0.02, 0.3), P(0.62, -0.1, -0.2), P(0.66, -0.12, -0.8)];
+  // whiskers from the nose: a long stem, first out to the side, then up in a sweep that ends as a vermilion ribbon
+  const w: V3[] = [P(0.13, -0.01, 0.86), P(0.65, 0.02, 0.92), P(1.3, 0.18, 0.72), P(1.85, 0.5, 0.2), P(2.1, 1.0, -0.5), P(2.0, 1.5, -1.2), P(1.7, 1.85, -1.95)];
   if (d > 0) WHISK.push(...w);
-  charts.push(tube(w.flatMap((p, i): Ring[] => {
-    const skin = (j: number): SkinWeight => [[j < 1 ? 'head' : `whisk${j - 1}${s}`, 1]];
-    const out: Ring[] = [{ at: p, r: 0.0052 * (1 - i / 4.6), skin: i === 0 ? skin(0) : skin(Math.min(3, i)) }];
-    if (i < 4) out.push({ at: mix3(p, w[i + 1], 0.5), r: 0.0052 * (1 - (i + 0.5) / 4.6), skin: i === 0 ? skin(0) : skin(Math.min(3, i)) });
-    return out;
-  }), 5, { piece: 'whisker', density: 0.5 }));
-  void m;
+  const name = (k: number): string => (k < 1 ? 'head' : `whisk${k - 1}${s}`);
+  const n = 36;
+  charts.push(tube(Array.from({ length: n + 1 }, (_, i): Ring => {
+    const t = (i / n) * 6;
+    const j = Math.min(5, Math.floor(t));
+    const f = t - j;
+    const ribbon = smooth(3, 4.6, t);
+    return { at: along(w, t / 6), r: (ramp([0.0085, 0.0068, 0.0058, 0.0052, 0.005, 0.005, 0.004], t / 6) + 0.02 * ribbon) * (1 - 0.8 * smooth(5.6, 6, t)), flat: 1 - 0.86 * ribbon, skin: j === 5 ? [[name(5), 1]] : [[name(j), 1 - f], [name(j + 1), f]] };
+  }), 8, { piece: 'whisker', density: 0.6 }));
 }
-// low fins along the flanks of the tail
-for (const [, m] of SIDES) for (let k = 0; k < 3; k++) {
-  const z0 = -(13 + k * 2.1) * LINK;
-  const n = [0, 1, 2, 3];
-  charts.push(...fin(n.map((i) => m([girth(z0 - i * 0.045) * 0.92, Y, z0 - i * 0.045])), n.map((i) => m([girth(z0) + 0.05 + 0.025 * Math.sin(i), Y + 0.004, z0 - 0.06 - i * 0.055])), n.map((i) => skinAt(z0 - i * 0.045)), { piece: 'fin', swatch: 'antler1', r: 0.0042, thick: 0.003 }));
-}
-const PEARL: V3 = [0, Y - 0.135, HEAD_Z + 0.13];
+const PEARL: V3 = head.P(0, -1.15, 0.35);
 charts.push(ball(PEARL, 0.036, [0, 0.3, 1], [['pearl', 1]], 'pearl', { seg: 14, rings: 10 }));
 
 const jadeScales = (p: V3, size: number, belly: number, along: number): Texel => {
-  const t = scaleTexel(p, [0.09, 0.42, 0.5], [0.02, 0.12, 0.2], size);
+  const t = scaleTexel(p, [0.07, 0.5, 0.56], [0.015, 0.14, 0.23], size);
   const cloud = smooth(0.44, 0.62, fbm(p[0] * 7 + 5, p[1] * 7, p[2] * 5, 3));
-  const c = mix3(t.c, mul([0.1, 0.52, 0.42], 0.55 + 0.6 * (t.h ?? 0) / (size * 0.09)), cloud * 0.6);
+  const c = mix3(t.c, mul([0.1, 0.52, 0.42], 0.55 + 0.6 * (t.h ?? 0) / (size * 0.09)), cloud * 0.3);
   const groove = smooth(0.8, 1, Math.abs(((along / 0.03) % 1) - 0.5) * 2) * belly;
-  return { ...t, rough: 0.34 + belly * 0.15, metal: 0.25 * (1 - belly), c: mix3(c, mul([0.8, 0.74, 0.54], 1 - groove * 0.5), belly), h: (t.h ?? 0) * (1 - belly) - groove * 0.003 };
+  return { ...t, rough: 0.34 + belly * 0.15, metal: 0.25 * (1 - belly), c: mix3(c, mul([0.76, 0.72, 0.86], 1 - groove * 0.45), belly), h: (t.h ?? 0) * (1 - belly) - groove * 0.003 };
 };
 
+const gold: V3 = [0.96, 0.73, 0.14];
 export const mengzhang: CreatureSource = scaled({
   id: 'mengzhang',
   height: 40,
   far: ['skin'],
+  farTriangles: 12000,
+  farWhole: ['body', 'whisker'],
+  nearOnly: ['tooth', 'streamer', 'wisp'],
   textureSize: 2048,
   bones: [
     { name: 'root', parent: null, at: [0, 0, 0] }, { name: 'base', parent: 'root', at: [0, Y, 0] },
     ...chain('seg', 'base', Array.from({ length: JOINTS }, (_, i): V3 => [0, Y, -i * LINK])),
     ...chain('neck', 'base', Array.from({ length: NECK }, (_, i): V3 => [0, Y, i * NLINK])),
     { name: 'head', parent: `neck${NECK - 1}`, at: [0, Y, HEAD_Z] }, { name: 'jaw', parent: 'head', at: head.jawAt },
-    ...pairBones('mane', 'head', head.P(0.15, 0, -0.08)),
-    ...[1, 2, 3].flatMap((i) => pairBones(`whisk${i - 1}`, i === 1 ? 'head' : `whisk${i - 2}*`, WHISK[i])),
+    ...pairBones('mane', 'head', head.P(0.2, 0.05, -0.15)),
+    ...[1, 2, 3, 4, 5].flatMap((i) => pairBones(`whisk${i - 1}`, i === 1 ? 'head' : `whisk${i - 2}*`, WHISK[i])),
+    ...[1, 2, 3].flatMap((i) => pairBones(`stream${i - 1}`, i === 1 ? `seg${JOINTS - 1}` : `stream${i - 2}*`, STREAM[i])),
     ...LEGS.flatMap((L) => SIDES.flatMap(([s, m]) => {
       const at = (x: number, y: number, z: number): V3 => m([x * L.k, Y + y * L.k, L.z + z * L.k]);
       return [
@@ -166,36 +182,102 @@ export const mengzhang: CreatureSource = scaled({
     { name: 'pearl', parent: 'head', at: PEARL },
   ],
   charts,
-  occluders: [fieldOf(head.head), fieldOf(legField)],
+  occluders: [fieldOf(head.skull), fieldOf(legField)],
   aoReach: 0.05,
   glow: [0.75, 2.1, 1.7],
-  paint: ({ piece, p, n }) => {
+  paint: ({ piece, p, n, uv }) => {
+    if (piece === 'root') return rootTexel(uv, p);
+    if (piece === 'ivory') return { c: mul(mix3([0.72, 0.6, 0.4], [0.98, 0.95, 0.87], smooth(0, 0.03, uv[1])), 0.92 + 0.12 * noise(uv[0] * 300, uv[1] * 40, 1)), rough: 0.3 };
     if (piece === 'antler') {
-      const ring = noise(p[0] * 160, p[1] * 90, p[2] * 160);
-      return { c: mul(mix3([0.36, 0.26, 0.15], [0.86, 0.76, 0.52], smooth(Y + 0.06, Y + 0.2, p[1])), 0.75 + ring * 0.4), rough: 0.55, h: ring * 0.001, metal: 0.15 };
-    }
-    if (piece === 'whisker') return { c: [0.84, 0.72, 0.42], rough: 0.5 };
-    if (piece === 'fin') return { c: mul([0.24, 0.62, 0.52], 0.7 + 0.6 * fbm(p[0] * 30, p[1] * 30, p[2] * 30, 2)), rough: 0.5 };
-    if (piece === 'head' || piece === 'jaw') {
       const l = head.local(p);
-      const pale = piece === 'jaw' ? 0.7 : smooth(0.0, -0.09, l[1]) * smooth(0.15, 0.35, l[2]) * 0.55;
-      return headTint(head, jadeScales(p, 0.0085, pale, l[2] * S * 2), p, n, piece === 'jaw', [0.07, 0.3, 0.34], [0.5, 0.15, 0.17]).t;
+      const gem = fbm(p[0] * 26, p[1] * 26, p[2] * 26, 3);
+      // threads of gold wind along each branch
+      const wind = uv[0] / 0.085 + 0.55 * Math.sin(uv[1] * 13 + p[1] * 9) + 0.6 * gem;
+      const vein = smooth(0.075, 0.035, Math.abs((((wind % 1) + 1) % 1) - 0.5));
+      // gold climbs up from the roots and thins into veins
+      const gilt = smooth(-0.86, -0.6, l[2] + (gem - 0.5) * 0.5);
+      const green = mix3([0.01, 0.62, 0.36], [0.1, 0.95, 0.52], smooth(0.3, 0.6, gem * 0.7 + 0.3 * noise(p[0] * 70, p[1] * 70, p[2] * 70)));
+      return { c: mix3(mix3(green, [0.84, 0.72, 0.2], vein * 0.85), rootTexel(uv, p).c, gilt), rough: 0.3, h: gem * 0.001 + vein * 0.0008, metal: 0.06 + 0.2 * Math.max(gilt, vein) };
     }
+    if (piece === 'blade' || piece === 'plate') {
+      const f = fbm(uv[0] * 130, uv[1] * 60, p[2] * 40, 2);
+      const tip = smooth(0.02, 0.085, uv[1] + (f - 0.5) * 0.05);
+      return { c: mix3(mix3([0.01, 0.12, 0.2], [0.05, 0.42, 0.5], smooth(0.3, 0.65, f)), [0.62, 0.9, 0.88], tip * (piece === 'plate' ? 0.4 : 0.85)), rough: 0.42, h: f * 0.001 };
+    }
+    if (piece === 'whisker') {
+      const t = Math.hypot(Math.abs(p[0]) - WHISK[0][0], p[1] - WHISK[0][1], p[2] - WHISK[0][2]) / FACE;
+      const c = mix3(mix3([0.2, 0.68, 0.66], [0.72, 0.55, 0.42], smooth(1.9, 2.4, t)), [0.86, 0.27, 0.11], smooth(2.3, 2.9, t));
+      return { c: mul(c, 0.72 + 0.5 * noise(p[0] * 190, p[1] * 60, p[2] * 190)), rough: 0.5 };
+    }
+    if (piece === 'streamer') return { c: mix3([0.9, 0.62, 0.24], [0.62, 0.36, 0.18], smooth(END - 0.45, END - 0.95, p[2])), rough: 0.45, metal: 0.2 };
+    if (piece === 'head' || piece === 'jaw') return head.paint(p, n, piece === 'jaw', jadeScales(p, 0.0085, 0, 0));
     if (piece === 'leg') return jadeScales(p, 0.011, 0, 0);
-    const belly = smooth(0.5, 0.72, -n[1] + 0.1 * (noise(p[0] * 60, p[1] * 60, p[2] * 60) - 0.5));
+    // round the body: 0 under the belly, 1 along the back
+    const round = Math.acos(Math.max(-1, Math.min(1, -(p[1] - Y) / Math.hypot(p[0], p[1] - Y, 1e-6)))) / Math.PI;
+    const mottle = noise(p[0] * 60, p[1] * 60, p[2] * 60);
+    const cloud = (n: number, o: number): number => fbm(p[0] * n + o, p[1] * n, p[2] * n * 0.7, 2);
+    // how far back each kind of ornament reaches: gold to the middle of the body, jade a little further
+    const gilded = smooth(-7.6 * LINK, -5.4 * LINK, p[2]);
+    const jade = smooth(-11.5 * LINK, -8.5 * LINK, p[2]);
+    const breast = smooth(-4.6 * LINK, -3.2 * LINK, p[2]);
+    const wobble = 0.02 * (cloud(16, 2) - 0.5);
+    const lane = round + wobble;
+    const belly = smooth(0.225, 0.19, lane) * (1 - breast);
     const t = jadeScales(p, 0.0165, belly, p[2]);
-    // a line of light winds along each flank, like lightning under water
-    const y = (p[1] - Y) / girth(p[2]);
-    const line = smooth(0.1, 0.02, Math.abs(y - 0.1 - 0.24 * Math.sin(p[2] * 17) - 0.3 * (fbm(p[2] * 13, 3, p[0] > 0 ? 1 : 7, 3) - 0.5))) * smooth(0.36, 0.5, fbm(p[2] * 6, 5, 2, 2));
-    return { ...t, c: mix3(t.c, [0.5, 0.95, 0.82], line * 0.7), glow: line * 0.6 };
+    const arc = girth(p[2]) * Math.PI; // metres from belly to back
+    const lines = (at: number, w: number): number => smooth(w, w * 0.55, Math.abs(lane - at));
+    // hues of the painted breast: turquoise drifting into lilac, gold into orange
+    const pale = mix3(mix3([0.1, 0.62, 0.76], [0.36, 0.82, 0.88], mottle), [0.76, 0.7, 0.93], smooth(0.5, 0.62, cloud(11, 5)));
+    const warm = mix3(gold, [0.94, 0.52, 0.2], smooth(0.42, 0.6, cloud(7, 3)));
+    const dark: V3 = [0.02, 0.25, 0.33];
+
+    // middle of the breast: long stripes of orange, lilac and turquoise
+    const s1 = smooth(0.36, 0.26, Math.abs((((round * arc) / 0.019 + 0.5) % 1) - 0.5));
+    const middle = smooth(0.105, 0.09, lane) * breast;
+    // beside it panels of gold seal script on turquoise, each stroke edged in dark
+    const warp = 0.45 * (cloud(9, 8) - 0.5);
+    const [gu, gv] = [p[2] / 0.098 + warp, (lane - 0.105) / 0.225 + 0.25 * warp];
+    const goldLane = smooth(0.095, 0.107, lane) * smooth(0.342, 0.33, lane) * Math.max(breast, smooth(0.19, 0.225, lane)) * gilded;
+    const thick = 0.22 + 0.1 * cloud(14, 1);
+    const { line: g1, eye } = glyph(gu, gv, thick);
+    const g2 = Math.max(g1, glyph(gu, gv, thick + 0.12).line);
+    // above it narrower panels in jade on near black, which die away into the scales
+    const [ju, jv] = [p[2] / 0.026 + 2 * warp, (lane - 0.335) / 0.2];
+    const jadeLane = smooth(0.325, 0.337, lane) * smooth(0.57, 0.5, lane + 0.09 * (cloud(20, 4) - 0.5)) * jade;
+    const j1 = comb(ju, jv);
+    const rim = Math.max(lines(0.335, 0.011) * gilded, lines(0.1, 0.008) * breast);
+
+    // back: deep blue, combed with fibres, pale squiggles standing out of it
+    const back = smooth(0.52, 0.72, round) * (0.35 + 0.65 * jade);
+    const fibre = fbm(p[0] * 60, p[1] * 60, p[2] * 16, 3);
+    const curl = smooth(0.045, 0.012, Math.abs(fbm(p[0] * 17, p[1] * 17, p[2] * 12 + 7, 3) - 0.5));
+    const hide = mix3(mix3([0.01, 0.07, 0.2], [0.04, 0.45, 0.58], smooth(0.4, 0.6, fibre)), [0.45, 0.76, 0.8], curl * 0.7);
+
+    let c = mix3(t.c, mix3(hide, t.c, 0.25), back);
+    c = mix3(c, mix3(dark, mix3([0.05, 0.62, 0.72], [0.16, 0.86, 0.9], mottle), j1), jadeLane);
+    c = mix3(c, mix3(mix3(mix3(pale, [0.72, 0.68, 0.95], eye * 0.8), dark, (g2 - g1) * 0.7), warm, g1), goldLane);
+    c = mix3(c, mix3(pale, mix3(warm, [0.96, 0.62, 0.42], 0.4), s1), middle);
+    c = mix3(c, gold, rim);
+    const drawn = Math.max(g1 * goldLane, j1 * jadeLane, s1 * middle, rim);
+    const flat = Math.max(goldLane, jadeLane, middle);
+    return { c, rough: 0.38, metal: 0.1 * (1 - belly) + 0.12 * drawn, h: (t.h ?? 0) * (1 - 0.85 * flat) * (1 - 0.4 * back) + 0.0012 * drawn + (0.0014 * curl + 0.0012 * fibre) * back };
   },
   swatches: {
-    claw: hornSwatch([0.3, 0.24, 0.14], [0.92, 0.84, 0.6]),
+    claw: hornSwatch([0.48, 0.3, 0.08], [0.98, 0.78, 0.36]),
     tooth: hornSwatch([0.66, 0.56, 0.36], [0.97, 0.94, 0.84]),
-    antler1: hornSwatch([0.4, 0.32, 0.18], [0.9, 0.8, 0.55]),
-    mane: (u, v) => ({ c: mul(mix3([0.06, 0.4, 0.38], [0.88, 0.98, 0.9], smooth(0.1, 0.85, v)), 0.75 + u * 0.4), rough: 0.7 }),
-    ear: (_, v) => ({ c: mix3([0.1, 0.36, 0.4], [0.4, 0.75, 0.66], v), rough: 0.6 }),
+    brow: (u, v) => ({ c: mul(mix3([0.9, 0.48, 0.14], [1, 0.72, 0.34], smooth(0.05, 0.6, v)), 0.72 + 0.4 * noise(u * 26, v * 2, 5)), rough: 0.5, h: noise(u * 26, v * 2, 5) * 0.002 }),
+    // fine hairs, white with a breath of rose and lilac at the root and in the gaps
+    mane: (u, v) => {
+      const hair = noise(u * 60, v * 1.2, 3) * 0.65 + noise(u * 24, v * 2, 9) * 0.35;
+      return { c: mix3(mix3([0.7, 0.62, 0.7], [0.8, 0.78, 0.87], smooth(0, 0.5, v)), [1, 0.995, 0.985], smooth(0.3, 0.64, hair + 0.12 * smooth(0, 0.4, v))), rough: 0.75, h: hair * 0.002 };
+    },
+    // green blade veined with gold, brightest along the ragged edge
+    leaf: (u, v) => {
+      const edge = Math.abs(u - 0.5) * 2;
+      const vein = smooth(0.5, 0.62, noise(u * 9, v * 2, 7)) * smooth(0.05, 0.2, v) * smooth(1, 0.6, v);
+      return { c: mix3(mix3([0.05, 0.6, 0.5], [0.24, 0.95, 0.62], smooth(0.1, 0.75, v + edge * 0.3)), [0.98, 0.85, 0.38], Math.max(vein, smooth(0.3, 0, edge) * smooth(0.75, 0.3, v)) * 0.6), rough: 0.5 };
+    },
     pearl: (_, v) => ({ c: mix3([0.6, 0.95, 0.82], [0.12, 0.5, 0.45], v), rough: 0.1, glow: 0.42 - v * 0.2 }),
-    eye: eyeSwatch([0.06, 0.03, 0], [1, 0.78, 0.2], [0.35, 0.12, 0.03], 0.14, 0.45),
+    eye: (_, v) => ({ c: v < 0.11 ? [0.06, 0.02, 0] : mix3([1, 0.8, 0.2], [0.35, 0.1, 0.02], smooth(0.16, 0.34, v)), rough: 0.12 }),
   },
-}, 40);
+}, 27);

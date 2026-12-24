@@ -201,7 +201,7 @@ Làm lần lượt, mỗi vùng một PR. Sau giai đoạn này có 36 trong 85 
 
 Người dùng gửi một bộ mẫu để tham khảo hướng thiết kế: loại sinh vật, bảng màu, giáp và ánh sáng. Bộ mẫu không nằm trong repo; mọi mô hình vẫn dựng bằng code của dự án.
 
-- **Hai con rồng mới có mô hình riêng:** Tiamat và Mạnh Chương (`mengzhang`). Mạnh Chương là loài mới trong dữ liệu; **chỉ số và đồ rơi là bản nháp, chờ duyệt**.
+- **Hai con rồng mới có mô hình riêng:** Tiamat và Mạnh Chương (`mengzhang`). Mạnh Chương là loài mới trong dữ liệu; **chỉ số và đồ rơi là bản nháp, chờ duyệt**. Cả hai đã dựng lại sát mẫu hơn, mỗi con có khuôn mặt tạc riêng (`tiamatHead.ts`, `mengzhangHead.ts`): Tiamat bay đứng, trán giáp xanh ngọc, má xòe gai vàng, cánh rất rộng; Mạnh Chương có mặt phủ hoa văn, rễ vàng mọc gạc ngọc lục, bờm trắng nhiều lớp, thân vẽ ô triện vàng và xanh ngọc, cổ vòng cao rồi cúi đầu. Riêng hai con này có ngân sách tam giác bằng cỡ mẫu (46.090 và 53.358; nhìn từ xa khoảng 8.000 và 12.000), các trùm khác vẫn giữ mức 13.000. **Hình dáng mới đã được duyệt (24/12/2026)** và đã thử trong trận chơi một mình: mỗi con tốn thêm không quá 0,8 ms mỗi khung hình trên card NVIDIA T500.
 - **Đã chỉnh 20 loài:** Manticore, Chimera, Chó ba đầu, Nhện khổng lồ, Xà vương, Sói quỷ, Sói quỷ bầy đêm, Gấu đá, Mực khổng lồ, Centaur, Thần dê, Tiểu ác ma hoang, Tiểu quỷ, Đại tiểu quỷ, hai loài Gargoyle, Thây ma, Quỷ ăn xác, Bộ xương, Thủ lĩnh Orc.
 - **Giữ nguyên vì bộ mẫu không có con tương ứng rõ ràng:** các loài còn lại đã có mô hình.
 

@@ -51,6 +51,10 @@ export interface CreatureSource {
   readonly occluders: readonly Field[];
   readonly aoReach: number;
   readonly textureSize?: number;
+  /** Keeps claws, hair and horns in the distant model too, simplified to about this many triangles (bosses seen from afar). */
+  readonly farTriangles?: number;
+  /** Pieces the distant model keeps ring for ring: a body built straight but posed in bends would break if simplified. */
+  readonly farWhole?: readonly string[];
   /** Pieces left out of the distant model. */
   readonly nearOnly?: readonly string[];
   /** Light of the texels with `glow`, linear RGB; may exceed 1. */
@@ -270,6 +274,7 @@ export async function bake(src: CreatureSource): Promise<BakeResult> {
     const weights = Buffer.alloc(n * 4);
     const index: number[] = [];
     const solid: number[] = []; // without hair, claws and teeth
+    const whole: number[] = [];
     const xyz = new Float32Array(n * 3);
     const min = [Infinity, Infinity, Infinity];
     const max = [-Infinity, -Infinity, -Infinity];
@@ -309,7 +314,7 @@ export async function bake(src: CreatureSource): Promise<BakeResult> {
         const face = cross(sub(b.p, a.p), sub(d.p, a.p));
         if (dot(face, add(add(a.n, b.n), d.n)) < 0) tri.reverse();
         index.push(...tri.map((i) => i + base));
-        if ((!c.swatch || name !== 'skin') && !src.nearOnly?.includes(c.piece)) solid.push(...tri.map((i) => i + base));
+        if ((!c.swatch || name !== 'skin' || src.farTriangles) && !src.nearOnly?.includes(c.piece)) (src.farWhole?.includes(c.piece) ? whole : solid).push(...tri.map((i) => i + base));
       }
     }
     triangles += index.length / 3;
@@ -338,9 +343,10 @@ export async function bake(src: CreatureSource): Promise<BakeResult> {
     const material = materials.length - 1;
     const indices = (list: ArrayLike<number>): number => accessor(Buffer.from(Uint16Array.from(list).buffer), 5123, 'SCALAR', list.length, {}, { target: 34963 });
     if (src.far.includes(name)) {
-      const goal = Math.min(1600, Math.floor((solid.length * 0.28) / 3)) * 3;
+      const goal = (src.farTriangles ?? Math.min(1600, Math.floor((solid.length * 0.28) / 3))) * 3 - whole.length;
       let less: Uint32Array = new Uint32Array(solid);
       for (let error = 0.06; error < 1 && less.length > goal * 1.05; error *= 1.6) [less] = MeshoptSimplifier.simplify(new Uint32Array(solid), xyz, 3, goal, error);
+      if (whole.length) less = Uint32Array.from([...less, ...whole]);
       farTriangles += less.length / 3;
       farPrimitives.push({ attributes, indices: indices(less), material });
     }
