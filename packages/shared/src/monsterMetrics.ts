@@ -3,7 +3,7 @@
  * Pure TypeScript in `packages/shared/src` — derived purely from `MonsterDef` so headless server simulation
  * (`MonsterSim`) and Three.js rendering (`MonsterBody`) agree on exact dimensions for every species.
  */
-import { BOSS_TIER, type MonsterDef } from './gameData.ts';
+import { isBoss, type MonsterDef } from './gameData.ts';
 
 export type MonsterBodyPlan = 'beast' | 'insect' | 'plant' | 'humanoid' | 'elemental' | 'serpent';
 
@@ -41,13 +41,13 @@ export interface MonsterBodyMetrics {
  * `scale` is `0.6` for split copies and `1` for normal spawns.
  */
 export function monsterBodyMetrics(
-  def: Pick<MonsterDef, 'category' | 'height' | 'tier'>,
+  def: Pick<MonsterDef, 'category' | 'height' | 'tier' | 'boss'>,
   scale = 1,
 ): MonsterBodyMetrics {
   const plan = monsterBodyPlan(def.category);
   const height = Math.min(MAX_VISUAL_HEIGHT, Math.max(0.3, def.height)) * scale;
   const radius = Math.min(12, Math.max(0.3, height * (plan === 'humanoid' ? 0.22 : 0.4)));
   const poise: 0 | 1 | 2 =
-    def.tier >= BOSS_TIER || height > 8 ? 2 : def.tier >= 4 || height > 3.5 ? 1 : 0;
+    isBoss(def) || height > 8 ? 2 : def.tier >= 4 || height > 3.5 ? 1 : 0;
   return { plan, height, radius, poise };
 }

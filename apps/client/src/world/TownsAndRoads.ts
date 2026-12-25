@@ -1,16 +1,19 @@
 /**
- * Renders the generated towns (houses via BuildingKit, plaza, nation banners) and the road network.
+ * Renders the generated towns (houses via TownHouses, plaza, nation banners) and the road network.
  * Each town is its own group and is hidden beyond VIEW_DISTANCE so far-away houses cost nothing.
  */
 import * as THREE from 'three';
 import type { TextureSet } from '../textures/PainterlyTextures';
-import { BuildingKit } from './BuildingKit';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { TownHouses } from './TownHouses';
+import { mergeStaticSubtree } from './StaticMeshBatcher';
 import { getWalkableSurfaceHeight } from '@shared/terrainMath';
 import { getTerrainHeight } from '@shared/terrainMath';
 import { NATION_COLORS, roadsideBuildings, roadsideSites, TOWNS, townBuildings, townFarms, townStalls, townWalls, type Field } from '@shared/worldTowns';
 import { roadWidth, WORLD_ROAD_CROSSINGS, WORLD_ROADS } from '@shared/worldRoads';
 import { BRIDGE_RAMP_EXTRA, evalRiverBridgeDeckProfile } from '@shared/worldRivers';
 import { getWaterSurfaceHeight } from '@shared/worldWater';
+import { AIR_DOME, SEA_PALACE } from '@shared/undersea';
 import { getRegionBlend, weightOf } from '@shared/worldTerrain';
 import { caveAt, isUnderground } from '@shared/structurePlans';
 import { terrainData } from '@shared/worldTerrainData';
@@ -26,7 +29,7 @@ interface TownView {
   group: THREE.Group;
   x: number;
   z: number;
-  kit: BuildingKit | null;
+  kit: TownHouses | null;
   millHub: THREE.Object3D | null;
   built: boolean;
   id: string;
@@ -54,7 +57,7 @@ export class TownsAndRoads {
   private readonly bridgesGroup = new THREE.Group();
   private readonly builtRoadIds = new Set<string>();
   private readonly builtRoadsideIds = new Set<string>();
-  private readonly roadsideEntries: Array<{ id: string; x: number; z: number; obj: THREE.Object3D; windowMat?: THREE.MeshStandardMaterial }> = [];
+  private readonly roadsideEntries: Array<{ id: string; x: number; z: number; obj: THREE.Object3D; kit?: TownHouses }> = [];
   private readonly builtCrossingIds = new Set<string>();
   /** Up to 5 reusable warm PointLights positioned at the closest lit windows & street lamps across ALL visible towns. */
   private readonly spillLights: THREE.PointLight[] = [];
@@ -164,7 +167,7 @@ export class TownsAndRoads {
   private buildTown(v: TownView): void {
     const t = TOWNS.find((s) => s.id === v.id)!;
     const buildings = townBuildings(t, this.seed);
-    const kit = new BuildingKit(buildings, this.seed, this.textures);
+    const kit = new TownHouses(buildings, this.textures);
     v.group.add(kit.group);
     v.kit = kit;
     this.windowMats.push(kit.windowMaterial);
@@ -187,10 +190,8 @@ export class TownsAndRoads {
     const y = getWalkableSurfaceHeight(t.x, t.z, this.seed);
     const plazaR = info.size === 'capital' ? 22 : info.size === 'town' ? 16 : 10;
     const lampCount = info.size === 'capital' ? 6 : info.size === 'town' ? 4 : 3;
-    const poleGeo = new THREE.CylinderGeometry(0.08, 0.12, 3.6, 6);
-    poleGeo.translate(0, 1.8, 0);
-    const glassGeo = new THREE.BoxGeometry(0.42, 0.54, 0.42);
-    glassGeo.translate(0, 3.85, 0);
+    const poleGeo = lanternPost();
+    const glassGeo = new THREE.CylinderGeometry(0.2, 0.13, 0.46, 6).translate(0, 3.83, 0);
     const poleInst = new THREE.InstancedMesh(poleGeo, this.lampMetalMat, lampCount);
     const glassInst = new THREE.InstancedMesh(glassGeo, this.lampGlowMat, lampCount);
     const dummy = new THREE.Object3D();
@@ -253,6 +254,13 @@ export class TownsAndRoads {
       mill.rotation.y = m.rot;
       v.group.add(mill);
     }
+    // one mesh per material: the houses are merged already, the sails turn
+    const skip = new Set<THREE.Object3D>([kit.group]);
+    if (v.millHub) {
+      mergeStaticSubtree(v.millHub, new Set(), this.sharedMaterials);
+      skip.add(v.millHub);
+    }
+    mergeStaticSubtree(v.group, skip, this.sharedMaterials);
     v.built = true;
   }
 
@@ -501,30 +509,8 @@ export class TownsAndRoads {
   private buildWalls(t: (typeof TOWNS)[number], parent: THREE.Group): void {
     const w = townWalls(t);
     if (!w) return;
-    const segGeo = new THREE.BoxGeometry(1, 1, 1);
-    const merlonGeo = new THREE.BoxGeometry(1, 1, 1);
     const wallGroup = new THREE.Group();
-    for (const s of w.segments) {
-      const y = getTerrainHeight(s.x, s.z, this.seed);
-      const seg = new THREE.Mesh(segGeo, this.stoneMat);
-      // extend below ground so slopes never show a gap
-      seg.scale.set(s.length, w.height + 3, w.thickness);
-      seg.position.set(s.x, y + (w.height - 3) / 2, s.z);
-      // local X (length) along the wall tangent (cos a, −sin a) ⇒ rotation.y = a
-      seg.rotation.y = s.rot;
-      seg.castShadow = seg.receiveShadow = true;
-      wallGroup.add(seg);
-      // crenellations
-      for (const k of [-0.25, 0.25]) {
-        const m = new THREE.Mesh(merlonGeo, this.stoneMat);
-        m.scale.set(1.2, 1, w.thickness + 0.2);
-        const tx = Math.cos(s.rot) * k * s.length;
-        const tz = -Math.sin(s.rot) * k * s.length;
-        m.position.set(s.x + tx, y + w.height + 0.5, s.z + tz);
-        m.rotation.y = s.rot;
-        wallGroup.add(m);
-      }
-    }
+    wallGroup.add(this.townWall(t, w));
     for (const tw of w.towers) {
       const y = getTerrainHeight(tw.x, tw.z, this.seed);
       const body = new THREE.Mesh(new THREE.CylinderGeometry(tw.radius, tw.radius * 1.12, tw.height + 3, 14), this.stoneMat);
@@ -545,6 +531,71 @@ export class TownsAndRoads {
       wallGroup.add(arch);
     }
     parent.add(wallGroup);
+  }
+
+  /**
+   * The whole curtain wall as one mesh: faces run on from segment to segment with the masonry measured along the wall,
+   * so no joint shows, and the battlements ride on top. Open ends (gates) are closed.
+   */
+  private townWall(t: (typeof TOWNS)[number], w: NonNullable<ReturnType<typeof townWalls>>): THREE.Mesh {
+    const TILE = 4;
+    const pos: number[] = [];
+    const uv: number[] = [];
+    type P = [number, number, number];
+    const quad = (p: P, q: P, r: P, s: P, u0: number, u1: number, v0: number, v1: number): void => {
+      pos.push(...p, ...q, ...r, ...p, ...r, ...s);
+      uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+    };
+    const half = w.thickness / 2;
+    const n = w.segments.length;
+    // both ends of a segment on the circle around the town, shared with the neighbour when there is one
+    const R = Math.hypot(w.segments[0].x - t.x, w.segments[0].z - t.z);
+    const step = 2 * Math.asin(Math.min(1, (w.segments[0].length - 0.4) / (2 * R)));
+    const gap = (i: number, j: number): boolean => {
+      const d = w.segments[j].rot - w.segments[i].rot;
+      return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) > step * 1.5;
+    };
+    const corner = R / Math.cos(step / 2);
+    const at = (a: number, off: number, y: number): P => [t.x + Math.sin(a) * (corner + off), y, t.z + Math.cos(a) * (corner + off)];
+    const ground = (a: number): number => getTerrainHeight(t.x + Math.sin(a) * R, t.z + Math.cos(a) * R, this.seed);
+    let run = 0;
+    for (let i = 0; i < n; i++) {
+      const s = w.segments[i];
+      const [a0, a1] = [s.rot - step / 2, s.rot + step / 2];
+      const len = 2 * corner * Math.sin(step / 2);
+      const [g0, g1] = [ground(a0), ground(a1)];
+      const [u0, u1] = [run / TILE, (run + len) / TILE];
+      run += len;
+      const [b0, b1, t0, t1] = [g0 - 3, g1 - 3, g0 + w.height, g1 + w.height];
+      const vt = (w.height + 3) / TILE;
+      quad(at(a0, half, b0), at(a1, half, b1), at(a1, half, t1), at(a0, half, t0), u0, u1, 0, vt);
+      quad(at(a1, -half, b1), at(a0, -half, b0), at(a0, -half, t0), at(a1, -half, t1), u1, u0, 0, vt);
+      quad(at(a0, half, t0), at(a1, half, t1), at(a1, -half, t1), at(a0, -half, t0), u0, u1, 0, w.thickness / TILE);
+      if (n < 2 || gap((i + n - 1) % n, i)) quad(at(a0, -half, b0), at(a0, half, b0), at(a0, half, t0), at(a0, -half, t0), 0, w.thickness / TILE, 0, vt);
+      if (n < 2 || gap(i, (i + 1) % n)) quad(at(a1, half, b1), at(a1, -half, b1), at(a1, -half, t1), at(a1, half, t1), 0, w.thickness / TILE, 0, vt);
+      // battlements
+      for (const k of [0.25, 0.75]) {
+        const m = a0 + (a1 - a0) * k;
+        const y = g0 + (g1 - g0) * k + w.height - 0.1;
+        const d = 0.6 / corner;
+        const o = half + 0.1;
+        const top = y + 1.1;
+        const v = 1.1 / TILE;
+        const um = u0 + (u1 - u0) * k;
+        quad(at(m - d, o, y), at(m + d, o, y), at(m + d, o, top), at(m - d, o, top), um, um + 0.3, 0, v);
+        quad(at(m + d, -o, y), at(m - d, -o, y), at(m - d, -o, top), at(m + d, -o, top), um, um + 0.3, 0, v);
+        quad(at(m - d, -o, y), at(m - d, o, y), at(m - d, o, top), at(m - d, -o, top), um, um + 0.45, 0, v);
+        quad(at(m + d, o, y), at(m + d, -o, y), at(m + d, -o, top), at(m + d, o, top), um, um + 0.45, 0, v);
+        quad(at(m - d, o, top), at(m + d, o, top), at(m + d, -o, top), at(m - d, -o, top), um, um + 0.3, 0, 0.45);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, this.stoneMat);
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
   }
 
   private field(f: Field): THREE.Mesh {
@@ -608,11 +659,11 @@ export class TownsAndRoads {
   private syncRoadside(): void {
     const inns = roadsideBuildings(this.seed, true).filter((b) => !this.builtRoadsideIds.has(b.id));
     for (const b of inns) {
-      const kit = new BuildingKit([b], this.seed, this.textures);
+      const kit = new TownHouses([b], this.textures);
       this.windowMats.push(kit.windowMaterial);
       this.roadsideGroup.add(kit.group);
       this.builtRoadsideIds.add(b.id);
-      this.roadsideEntries.push({ id: b.id, x: b.x, z: b.z, obj: kit.group, windowMat: kit.windowMaterial });
+      this.roadsideEntries.push({ id: b.id, x: b.x, z: b.z, obj: kit.group, kit });
     }
     for (const s of roadsideSites(this.seed, true)) {
       if (s.kind !== 'watchtower' || this.builtRoadsideIds.has(s.id)) continue;
@@ -666,7 +717,10 @@ export class TownsAndRoads {
   }
 
   /** Lamps of the region structures share the light pool; those inside caves burn by day as well. */
-  public extraLights: ReadonlyArray<{ x: number; y: number; z: number; inside: boolean; color: number; baked?: boolean }> = [];
+  public extraLights: ReadonlyArray<{ x: number; y: number; z: number; inside: boolean; color: number; baked?: boolean; deep?: boolean }> = [];
+
+  /** How far timbers, window frames and yard clutter are drawn (m); set by the quality tier. */
+  public detailReach = 260;
 
   update(cameraPos: THREE.Vector3, nightFactor: number, maxSpillLights = 5, elapsed?: number): boolean {
     let builtAny = false;
@@ -676,21 +730,21 @@ export class TownsAndRoads {
     // forge embers flicker
     this.propMats.ember.emissiveIntensity = 1.3 + Math.sin(spin * 23) * 0.25 + Math.sin(spin * 57) * 0.15;
 
-    const candidates: Array<{ x: number; y: number; z: number; distSq: number; color: number; inside: boolean; baked?: boolean }> = [];
+    const candidates: Array<{ x: number; y: number; z: number; distSq: number; color: number; inside: boolean; baked?: boolean; deep?: boolean }> = [];
 
     // Unload distant roadside inns & watchtowers (> 5 km) so VRAM stays bounded across continent teleports
     for (let i = this.roadsideEntries.length - 1; i >= 0; i--) {
       const e = this.roadsideEntries[i];
       if (Math.hypot(e.x - cameraPos.x, e.z - cameraPos.z) > UNLOAD_DISTANCE) {
-        if (e.windowMat) {
-          const idx = this.windowMats.indexOf(e.windowMat);
+        if (e.kit) {
+          const idx = this.windowMats.indexOf(e.kit.windowMaterial);
           if (idx >= 0) this.windowMats.splice(idx, 1);
         }
         this.disposeSubtree(e.obj);
         this.roadsideGroup.remove(e.obj);
         this.builtRoadsideIds.delete(e.id);
         this.roadsideEntries.splice(i, 1);
-      }
+      } else e.kit?.setDetail(cameraPos, this.detailReach);
     }
 
     for (const v of this.towns) {
@@ -707,6 +761,7 @@ export class TownsAndRoads {
         }
       }
       v.group.visible = near && v.built;
+      if (v.group.visible) v.kit?.setDetail(cameraPos, this.detailReach);
       if (v.group.visible && dist < 520 && nightFactor > 0.22 && maxSpillLights > 0) {
         for (const a of v.spillAnchors) {
           const dx = a.x - cameraPos.x;
@@ -716,12 +771,21 @@ export class TownsAndRoads {
       }
     }
 
+    let outsideDome = false;
     if (maxSpillLights > 0) {
       const underground = caveAt(cameraPos.x, cameraPos.z) !== null;
       for (const a of this.extraLights) {
         const dx = a.x - cameraPos.x;
         const dz = a.z - cameraPos.z;
         const distSq = dx * dx + dz * dz;
+        if (a.deep) {
+          if (cameraPos.y > -20) continue;
+          // from outside the dome the lamps of the square in front of the palace are the ones to see
+          outsideDome = Math.hypot(SEA_PALACE.x - cameraPos.x, SEA_PALACE.z - cameraPos.z) > AIR_DOME.r + 4;
+          const rank = outsideDome ? (a.x - SEA_PALACE.x - 22) ** 2 + (a.z - SEA_PALACE.z) ** 2 : distSq;
+          if (distSq < 220 * 220) candidates.push({ x: a.x, y: a.y, z: a.z, distSq: rank, color: a.color, inside: false, deep: true });
+          continue;
+        }
         if (distSq > (a.inside ? 60 * 60 : 300 * 300) || (a.inside ? !underground && distSq > 40 * 40 : underground || nightFactor <= 0.22)) continue;
         candidates.push({ x: a.x, y: a.y, z: a.z, distSq, color: a.color, inside: a.inside, baked: a.baked });
       }
@@ -750,7 +814,7 @@ export class TownsAndRoads {
         // light on a wall is much paler than the flame itself
         pl.color.setHex(c.color);
         if (c.inside) pl.color.lerp(CAVE_LIGHT, 0.5);
-        pl.intensity = c.inside ? 30 : spillIntensity;
+        pl.intensity = c.deep ? (outsideDome ? 52 : 24) : c.inside ? 30 : spillIntensity;
         pl.distance = c.baked ? 13 : 56;
         if (c.baked) pl.intensity = 7 * Math.min(1, (cut - Math.sqrt(c.distSq)) / 4) * (1 + 0.1 * Math.sin((elapsed ?? 0) * 9 + c.x) * Math.sin((elapsed ?? 0) * 5.3 + c.z));
       } else {
@@ -764,6 +828,20 @@ export class TownsAndRoads {
 }
 
 /** A pole with a cloth banner in the nation's colour. */
+/** Street lantern: stepped foot, slender post with a collar, a cage under a pointed cap. */
+function lanternPost(): THREE.BufferGeometry {
+  const cyl = (r0: number, r1: number, h: number, y: number, n = 8): THREE.BufferGeometry => new THREE.CylinderGeometry(r0, r1, h, n).translate(0, y, 0);
+  const bars = Array.from({ length: 6 }, (_, i) => {
+    const a = (i / 6) * Math.PI * 2;
+    return new THREE.BoxGeometry(0.03, 0.5, 0.03).translate(Math.sin(a) * 0.19, 3.83, Math.cos(a) * 0.19);
+  });
+  return mergeGeometries([
+    cyl(0.2, 0.27, 0.28, 0.1), cyl(0.11, 0.17, 0.4, 0.42), cyl(0.055, 0.085, 2.9, 2.05), cyl(0.12, 0.12, 0.07, 2.9), cyl(0.12, 0.06, 0.14, 3.48),
+    cyl(0.24, 0.17, 0.06, 3.57, 6), cyl(0.27, 0.27, 0.05, 4.09, 6), cyl(0.05, 0.27, 0.26, 4.24, 6), new THREE.SphereGeometry(0.06, 8, 6).translate(0, 4.42, 0),
+    ...bars,
+  ]);
+}
+
 function banner(x: number, y: number, z: number, yaw: number, color: number, height: number): THREE.Group {
   const g = new THREE.Group();
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, height, 8), new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.8 }));

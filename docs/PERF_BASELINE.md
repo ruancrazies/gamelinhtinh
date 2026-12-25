@@ -159,3 +159,58 @@ Dữ liệu thô đầy đủ được lưu tại [`docs/baseline/baseline_metri
 - **Medium / High:** hồ `12.70` / `18.47`, Bờ Đông `10.65` / `13.57`, sông `15.17` / `23.11` (trước khi đổi nước đã `14.73` / `22.50`), đầm lầy `13.76` / `19.41`, Hub `9.39` / `11.74 ms`.
 - **VRAM:** cao nhất qua 20 vùng và Hub `587 MB`.
 - **Bài học:** lệnh `texture2D` có đạo hàm ngầm nằm trong vòng lặp khiến D3D chạy hết mọi bước phản chiếu, tốn thêm `4–6 ms`. Trong vòng lặp phải dùng `textureLod`.
+
+### Ghi nhận Giai đoạn 9 — tối ưu và đo tổng (25/12/2026, NVIDIA T500, `1920×1080`)
+
+GPU trung bình, 3 lượt × 16 khung mỗi điểm. Đo nhanh, không theo khoảng nghỉ làm mát của Mục 6.
+
+| Góc | Low | Medium | High |
+| :---: | --: | --: | --: |
+| `S1` | `4.4 ms` | `11.2 ms` | `15.6 ms` |
+| `S2` | `2.2 ms` | `7.1 ms` | `8.5 ms` |
+| `S3` | `4.2 ms` | `11.0 ms` | `12.8 ms` |
+| Ngân sách | `33.3 ms` | `16.7 ms` | `33.3 ms` |
+
+- **Gộp mesh thị trấn** (`mergeStaticSubtree` trong `TownsAndRoads.ts`), lệnh vẽ ở Medium:
+
+| Địa điểm | Trước | Sau |
+| --- | --: | --: |
+| Elarion | `688` | `217` |
+| Lumen | `860` | `309` |
+| Mercato | `1008` | `496` |
+| Valdor | `759` | `269` |
+| Thanh Kiếm Gãy (gần thị trấn) | `1032` | `454` |
+
+- **27 địa điểm ở Medium** (đo trước khi gộp): `9.5`–`16.7 ms`. Nặng nhất là Elarion `16.7 ms`, sau khi gộp còn `14.0 ms`.
+- **Bầu trời vẽ sau cùng, địa hình sau công trình; dưới biển sâu bỏ bóng đổ:** Medium dưới nước giảm từ `15–21 ms` xuống `9–12 ms`.
+- **Không chuyển việc dựng chunk sang worker:** chunk đã được dựng từng hàng trong ngân sách mỗi khung. Bay `60 m/s` qua ba vùng ở Medium: p95 `16.9 ms`, một lần khựng `52 ms`.
+- **Vượt ngân sách tam giác:** `S3` ở Low có `769k` tam giác (ngân sách `350k`), dù GPU chỉ tốn `4.2 ms` trên T500. Cần thử trên GPU tích hợp.
+- **Chưa đo:** GPU tích hợp và Apple M-series; VRAM sau các thay đổi này.
+
+### Bảng tier (`QualityManager.ts`)
+
+| | Low | Medium | High |
+| --- | :---: | :---: | :---: |
+| Tỷ lệ dựng hình | `0.85` | `1.0` | `1.0`, dpr tới `1.5` |
+| Tầng bóng / cỡ / tầm | `1` / `1024` / `180 m` | `2` / `1024` / `340 m` | `3` / `2048` / `750 m` |
+| GTAO, bloom, SMAA, viền trời | tắt | bật | bật, nhiều mẫu hơn |
+| DOF | tắt | tắt | bật |
+| Lưới sáng dưới nước | tắt | bật | bật |
+| Đèn hắt sáng | `0` | `3` | `5` |
+| Lớp mây | `1` | `2` | `3` |
+| Tầm nhìn núi xa | `9.5 km` | `15 km` | `21.5 km` |
+| Sinh vật và san hô | `35 %` | `70 %` | `100 %` |
+
+### Sau đợt nâng nhà làng, mặt đất và đáy biển (T500, `1920×1080`, đo nhanh)
+
+| Góc | Low | Medium | High |
+| :---: | --: | --: | --: |
+| `S1` | `4.0 ms` | `11.5 ms` | `15.8 ms` |
+| `S2` | `1.6 ms` | `6.7 ms` | `8.7 ms` |
+| `S3` | `4.4 ms` | `10.5 ms` | `13.3 ms` |
+
+- **Tam giác `S3`:** Low `596k` (trước `769k`, ngân sách `350k`: vẫn vượt), Medium `803k`, High `977k`. San hô xa hơn `55 m` dùng bản rút gọn.
+- **Nhà thị trấn** (`TownHouses.ts`): khung gỗ và đồ nhỏ chia ô `48 m`, chỉ vẽ trong `70 / 130 / 300 m` (Low / Medium / High). Bóng đổ từ một khối đơn giản: vẽ bóng cho từng hàng ngói tốn gần `3 ms` ở Elarion.
+- **Medium, nhìn từ ngoài tường:** Elarion `14.0 ms`; **Lumen `17.6 ms`, vượt `16.7 ms`**. Bỏ hết nhà thì Lumen vẫn `16.8 ms`, nên phần nặng là rừng quanh thành. Trong quảng trường Lumen `10.9 ms`, Elarion `10.3 ms` (đo trước khi đổi cách đổ bóng).
+- **Sương ở mức Low:** Low vẽ thẳng ra màn hình nên sương từng bị cộng sau bước đổi màu và tối hẳn đi (núi xa sẫm, đáy biển xa có vạch đen). Nay sương tính trước bước đổi màu (`SceneMaterialPatcher.ts`); thời gian GPU ở Low gần như không đổi.
+- **Đi trên thảo nguyên đỏ `30 m/s` ở Medium:** p99 `17.0 ms`, không có lần khựng nào; đá cuội được nhớ theo ô thay vì tính lại.

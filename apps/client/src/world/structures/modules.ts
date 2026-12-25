@@ -293,7 +293,7 @@ export function drawHall(w: Writer, m: HallModule, y: number): void {
           w.on('detail', () => {
             for (const s of [-1, 1]) {
               const x = c + s * ((d.to - d.from) / 2 + 1.1);
-              w.at(x, Math.min(3, d.h * 0.6), th / 2 + 0.2, 0, () => { w.box(0.12, 0.7, 0.12, 'metal', 0x3a3232).cyl(0.22, 0.1, 0.35, 'metal', 0x3a3232, 0, 0.5, 0.2, 6).cone(0.2, 0.6, 'fire', 0xffa030, 0, 0.8, 0.2, 5); }).light(x, 3.6, th / 2 + 1);
+              w.at(x, Math.min(3, d.h * 0.6), th / 2 + 0.2, 0, () => { w.box(0.12, 0.7, 0.12, 'metal', 0x3a3232).cyl(0.22, 0.1, 0.35, 'metal', 0x3a3232, 0, 0.5, 0.2, 6).cone(0.2, 0.6, look.cold ? 'glow' : 'fire', look.cold ? look.glow : 0xffa030, 0, 0.8, 0.2, 5); }).light(x, 3.6, th / 2 + 1, look.cold ? look.glow : undefined);
             }
           });
         }
@@ -318,8 +318,8 @@ export function drawHall(w: Writer, m: HallModule, y: number): void {
       if (Math.min(W, D) > 9) {
         const cy = H - 2.4;
         w.torus(1.3, 0.09, 'metal', 0x8a6a30, 0, cy, 0, { rx: HALF }).cyl(0.04, 0.04, 2.4, 'metal', 0x4a3a28, 0, cy, 0, 4);
-        ring(8, 1.3, (x, z) => w.cone(0.12, 0.4, 'fire', 0xffb850, x, cy + 0.08, z, 5));
-        w.light(0, cy - 0.6, 0);
+        ring(8, 1.3, (x, z) => w.cone(0.12, 0.4, look.cold ? 'glow' : 'fire', look.cold ? look.glow : 0xffb850, x, cy + 0.08, z, 5));
+        w.light(0, cy - 0.6, 0, look.cold ? look.glow : undefined);
       }
     });
     w.at(0, H + 0.45, 0, 0, () => {

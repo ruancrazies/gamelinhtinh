@@ -345,6 +345,7 @@ export class RenderPipeline {
     }
     if (this.filmPass) {
       this.filmPass.setTime(elapsed);
+      this.filmPass.setSway(underwater ? 1 : 0);
     }
   }
 

@@ -104,8 +104,11 @@ function createRippleTexture(size = 256): THREE.DataTexture {
 export class WaterSystem {
   public readonly material: THREE.ShaderMaterial;
   private readonly farMaterial: THREE.ShaderMaterial;
-  private readonly uniforms: Record<string, THREE.IUniform>;
+  /** Also read by the view from below (`UnderseaFx`). */
+  public readonly uniforms: Record<string, THREE.IUniform>;
   private envHeight = 0;
+  /** Other materials that sample the environment map through the same defines. */
+  public readonly envReaders: THREE.ShaderMaterial[] = [];
 
   constructor(aerialUniforms: SharedAerialUniforms, private readonly grab: WaterSceneGrab) {
     this.uniforms = {
@@ -294,7 +297,7 @@ export class WaterSystem {
     if (h > 0 && h !== this.envHeight) {
       this.envHeight = h;
       const maxMip = Math.log2(h) - 2;
-      for (const m of [this.material, this.farMaterial]) {
+      for (const m of [this.material, this.farMaterial, ...this.envReaders]) {
         m.defines.CUBEUV_TEXEL_WIDTH = 1 / (3 * Math.max(Math.pow(2, maxMip), 7 * 16));
         m.defines.CUBEUV_TEXEL_HEIGHT = 1 / h;
         m.defines.CUBEUV_MAX_MIP = `${maxMip}.0`;

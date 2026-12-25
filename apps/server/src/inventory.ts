@@ -114,7 +114,7 @@ export class InventoryManager {
 
   // ------------------------------------------------------------------------- loot, death, sacks
 
-  grantLoot(entry: PlayerEntry, loot: readonly LootRoll[], source: 'monster' | 'event', detail: Record<string, unknown>): void {
+  grantLoot(entry: PlayerEntry, loot: readonly LootRoll[], source: 'monster' | 'event' | 'chest', detail: Record<string, unknown>): void {
     if (!entry.owner || loot.length === 0) return;
     const owner = entry.owner;
     const opId = randomUUID();

@@ -19,9 +19,9 @@ Phạm vi: nâng đồ họa web lên mức photorealistic, tạo địa hình �
 | 5 — Nước mặt | Xong | [`PHASE5_WATER.md`](PHASE5_WATER.md), `docs/phase5_shots/` |
 | 6 — Hạ tầng "địa điểm mesh" | Xong | [`PHASE6_MESH_LANDMARKS.md`](PHASE6_MESH_LANDMARKS.md), `packages/shared/scripts/qaMultiLayer.ts` trong `qa:world` |
 | **7 — Nghịch Thiên thành** | **Xong (7A–7D đã duyệt)** | [`PHASE7_FLOATING_CITADEL.md`](PHASE7_FLOATING_CITADEL.md), [`SCORECARD.md`](SCORECARD.md) (mục 5, `S2 = 4.13 / 5`), `docs/phase7_shots/`, `packages/shared/scripts/qaMultiLayer.ts` |
-| 8 — Cung điện đáy biển | Chưa làm | — |
-| 9 — Tối ưu, tier, QA tổng | Chưa làm | — |
-| 10 — Xuất sang UE5/Unity | Chưa làm | — |
+| **8 — Cung điện đáy biển** | **Xong, chờ duyệt ảnh và luật bơi** | [`PHASE8_UNDERSEA.md`](PHASE8_UNDERSEA.md), `docs/phase8_shots/`, `npm run qa:swim` |
+| **9 — Tối ưu, tier, QA tổng** | **Xong phần tự làm được**; tự chấm `S1` 4.05, `S2` 4.13, `S3` 4.09, chờ duyệt; chưa thử trên GPU tích hợp và Apple M | [`PERF_BASELINE.md`](PERF_BASELINE.md), [`SCORECARD.md`](SCORECARD.md) Mục 7 |
+| **10 — Xuất sang UE5/Unity** | **Xong script và kiểm tra dữ liệu; chưa nhập thử vào engine** | [`PHASE10_EXPORT.md`](PHASE10_EXPORT.md), `npm run qa:export` |
 
 **Việc còn treo trước khi sang Giai đoạn 7–8:**
 - Chấm lại [`SCORECARD.md`](SCORECARD.md) cho S1: tiêu chí 4 (mặt đất) và 5 (cây bụi) vẫn ghi "chưa đổi" từ sau Pha 2B, chưa chấm lại sau Giai đoạn 3–4.

@@ -16,6 +16,9 @@ Thumbs.db
 *.log
 npm-debug.log*
 
+# Data exported for UE5 / Unity (npm run export:unreal, export:unity)
+/export/
+
 # Scratch output of the QA capture scripts
 docs/qa_shots/
 

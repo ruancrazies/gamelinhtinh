@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { poseGiantRat } from './giantRat';
-import { poseGiantSpider } from './giantSpider';
+import { poseGiantSpider, poseSpiderQueen } from './giantSpider';
 import type { MonsterPose } from './pose';
 import type { Rig, RigBone } from './Rig';
 import { poseSlime } from './slime';
@@ -12,7 +12,7 @@ import { poseCockatrice } from './birds';
 import { poseCyclops, poseOgre, poseOrcChieftain } from './brutes';
 import { poseCentaur } from './centaur';
 import { poseGreaterImp, poseImp, poseLesserDevil } from './demons';
-import { MENGZHANG_HOVER, poseMengzhang, poseTiamat } from './dragons';
+import { MENGZHANG_HOVER, poseMengzhang, poseTiamat, TIAMAT_HOVER } from './dragons';
 import { BEE_HOVER, poseBee, poseSpirit, SPIRIT_HOVER } from './flyers';
 import { poseBeetle } from './insects';
 import { poseMandragora, poseSatyr, poseTanuki } from './meadow';
@@ -42,6 +42,7 @@ export interface CreatureKind {
 export const CREATURES: Readonly<Record<string, CreatureKind>> = {
   giant_rat: { pose: poseGiantRat },
   giant_spider: { pose: poseGiantSpider },
+  spider_queen: { pose: poseSpiderQueen },
   slime: { pose: poseSlime },
   ghoul: { pose: poseGhoul },
   zombie: { pose: poseZombie },
@@ -76,7 +77,7 @@ export const CREATURES: Readonly<Record<string, CreatureKind>> = {
   cockatrice: { pose: poseCockatrice },
   giant_squid: { pose: poseSquid, hover: SQUID_HOVER },
   basilisk: { pose: poseBasilisk, bounds: 3.8 },
-  tiamat: { pose: poseTiamat },
+  tiamat: { pose: poseTiamat, hover: TIAMAT_HOVER },
   mengzhang: { pose: poseMengzhang, hover: MENGZHANG_HOVER, bounds: 5 },
 };
 

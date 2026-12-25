@@ -7,6 +7,7 @@ const OUT = 'apps/client/public/assets/creatures';
 const SOURCES: Readonly<Record<string, () => Promise<CreatureSource>>> = {
   giant_rat: async () => (await import('./creatures/giantRat.ts')).giantRat,
   giant_spider: async () => (await import('./creatures/giantSpider.ts')).giantSpider,
+  spider_queen: async () => (await import('./creatures/spiderQueen.ts')).spiderQueen,
   slime: async () => (await import('./creatures/slime.ts')).slime,
   ghoul: async () => (await import('./creatures/ghoul.ts')).ghoul,
   zombie: async () => (await import('./creatures/zombie.ts')).zombie,

@@ -967,6 +967,59 @@
    "description": "Nhện cỡ con ngựa, giăng tơ chờ mồi."
   },
   {
+   "id": "spider_queen",
+   "name": "Cave Spider Queen",
+   "nameVi": "Nhện hang chúa",
+   "tier": 1,
+   "levelMin": 110,
+   "levelMax": 120,
+   "category": "Trùng quái",
+   "magicType": "",
+   "element": "",
+   "regions": [
+    "16"
+   ],
+   "behavior": "Canh giữ",
+   "activeTime": "Cả hai",
+   "height": 4.2,
+   "hpMult": 60,
+   "damageMult": 4,
+   "reduction": 0.1,
+   "speed": 5.5,
+   "detectRange": 15,
+   "resist": [
+    "Độc"
+   ],
+   "weak": [
+    "Hỏa"
+   ],
+   "skills": [
+    "chua_quat_cang",
+    "chua_vo_moi",
+    "chua_mua_noc",
+    "to_nhen"
+   ],
+   "dropTable": "drop_spider_queen",
+   "respawnSeconds": 600,
+   "description": "Mẹ của mọi con nhện trong Mê Cung Đồng Hoang. Giăng tơ bịt lối ra rồi mới săn; dưới nửa máu thì nổi điên và gọi đàn con.",
+   "boss": true,
+   "expMult": 8,
+   "phases": [
+    {
+     "below": 0.5,
+     "name": "Nhện chúa nổi điên!",
+     "skills": [
+      "chua_quat_cang",
+      "chua_vo_moi",
+      "chua_cuong_mua_noc",
+      "chua_dam_chan",
+      "chua_goi_bay"
+     ],
+     "speed": 0.25
+    }
+   ]
+  },
+  {
    "id": "killer_bee",
    "name": "Killer Bee",
    "nameVi": "Ong sát thủ",
@@ -4481,6 +4534,109 @@
    "effectSeconds": 0,
    "counter": "Lùi ra khỏi tầm đuôi",
    "description": "Quét tất cả đuôi quanh thân."
+  },
+  {
+   "id": "chua_quat_cang",
+   "name": "Quật càng",
+   "kind": "Cận chiến",
+   "element": "",
+   "damageMult": 1.1,
+   "range": 3.2,
+   "area": "140°",
+   "windup": 0.8,
+   "cooldown": 2.6,
+   "reaction": "Khựng",
+   "knockback": 4,
+   "effect": "",
+   "effectSeconds": 0,
+   "counter": "Lùi ra hoặc vòng ra sau lưng",
+   "description": "Vung hai càng trước thành một vòng rộng."
+  },
+  {
+   "id": "chua_vo_moi",
+   "name": "Vồ mồi",
+   "kind": "Lao tới",
+   "element": "",
+   "damageMult": 1.5,
+   "range": 12,
+   "area": "60°",
+   "windup": 1.1,
+   "cooldown": 9,
+   "reaction": "Ngã",
+   "knockback": 7,
+   "effect": "",
+   "effectSeconds": 0,
+   "counter": "Né sang ngang khi nó hạ thấp mình",
+   "description": "Co chân rồi phóng thẳng tới con mồi."
+  },
+  {
+   "id": "chua_mua_noc",
+   "name": "Mưa nọc",
+   "kind": "Vùng",
+   "element": "",
+   "damageMult": 0.9,
+   "range": 22,
+   "area": "3 điểm, bán kính 3 m",
+   "windup": 1.4,
+   "cooldown": 11,
+   "reaction": "Khựng",
+   "knockback": 0,
+   "effect": "Độc",
+   "effectSeconds": 4,
+   "counter": "Rời khỏi các vòng đỏ trên đất",
+   "description": "Phun nọc lên trần hang, rơi xuống thành từng vũng."
+  },
+  {
+   "id": "chua_cuong_mua_noc",
+   "name": "Mưa nọc dữ",
+   "kind": "Vùng",
+   "element": "",
+   "damageMult": 1,
+   "range": 24,
+   "area": "6 điểm, bán kính 3 m",
+   "windup": 1.2,
+   "cooldown": 10,
+   "reaction": "Khựng",
+   "knockback": 0,
+   "effect": "Độc",
+   "effectSeconds": 4,
+   "counter": "Rời khỏi các vòng đỏ trên đất",
+   "description": "Nọc rơi khắp hang khi Nhện chúa nổi điên."
+  },
+  {
+   "id": "chua_dam_chan",
+   "name": "Dậm tám chân",
+   "kind": "Vùng",
+   "element": "",
+   "damageMult": 1.6,
+   "range": 0,
+   "area": "bán kính 7 m",
+   "windup": 1.5,
+   "cooldown": 13,
+   "reaction": "Ngã",
+   "knockback": 6,
+   "effect": "",
+   "effectSeconds": 0,
+   "counter": "Chạy ra xa khi nó nhổm cao người",
+   "description": "Nhổm cao rồi giáng cả thân xuống nền hang."
+  },
+  {
+   "id": "chua_goi_bay",
+   "name": "Gọi bầy",
+   "kind": "Triệu hồi",
+   "element": "",
+   "damageMult": 0,
+   "range": 0,
+   "area": "2 con nhện",
+   "windup": 1.4,
+   "cooldown": 24,
+   "reaction": "Khựng",
+   "knockback": 0,
+   "effect": "Gọi 2 Nhện khổng lồ",
+   "effectSeconds": 0,
+   "counter": "Diệt nhện con trước khi chúng đông lên",
+   "description": "Rít lên gọi đàn con từ các ổ trứng.",
+   "summons": "giant_spider"
   }
  ],
  "items": [
@@ -5545,6 +5701,62 @@
    "min": 1,
    "max": 1,
    "condition": ""
+  },
+  {
+   "table": "drop_spider_queen",
+   "item": "loi_ma_cap_2",
+   "rate": 1,
+   "min": 1,
+   "max": 2,
+   "condition": "Rương trùm: mỗi người góp sức nhận một phần"
+  },
+  {
+   "table": "drop_spider_queen",
+   "item": "tuyen_doc",
+   "rate": 1,
+   "min": 3,
+   "max": 5,
+   "condition": "Rương trùm: mỗi người góp sức nhận một phần"
+  },
+  {
+   "table": "drop_spider_queen",
+   "item": "vay_cung",
+   "rate": 1,
+   "min": 2,
+   "max": 4,
+   "condition": "Rương trùm: mỗi người góp sức nhận một phần"
+  },
+  {
+   "table": "drop_spider_queen",
+   "item": "ma_nao_do",
+   "rate": 0.5,
+   "min": 1,
+   "max": 1,
+   "condition": "Rương trùm: mỗi người góp sức nhận một phần"
+  },
+  {
+   "table": "drop_spider_queen",
+   "item": "loi_ma_cap_3",
+   "rate": 0.25,
+   "min": 1,
+   "max": 1,
+   "condition": "Rương trùm: mỗi người góp sức nhận một phần"
+  },
+  {
+   "table": "drop_spider_queen",
+   "item": "pha_le_tim",
+   "rate": 0.15,
+   "min": 1,
+   "max": 1,
+   "condition": "Rương trùm: mỗi người góp sức nhận một phần"
+  },
+  {
+   "table": "drop_spider_queen",
+   "item": "cuon_dich_chuyen",
+   "rate": 0.3,
+   "min": 1,
+   "max": 1,
+   "condition": "Rương trùm: mỗi người góp sức nhận một phần"
   },
   {
    "table": "drop_killer_bee",

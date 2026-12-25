@@ -26,18 +26,18 @@ const FINE_FADE_START = 7.5;
 
 // Class 1: Mid angular gravel (7–16 cm diameter) in mid ring 1.0..24 m
 const MID_CELL = 6;
-const MID_MAX_R = 24.0;
-const MID_FADE_START = 15.5;
+const MID_MAX_R = 30.0;
+const MID_FADE_START = 18;
 
 // Class 2: Larger hero cobbles (17–38 cm diameter) in outer ring 1.5..38 m
 const LARGE_CELL = 10;
-const LARGE_MAX_R = 38.0;
-const LARGE_FADE_START = 25.0;
+const LARGE_MAX_R = 60.0;
+const LARGE_FADE_START = 36.0;
 
 const TIER_DENSITY: Record<QualityTier, { finePerCell: number; midPerCell: number; largePerCell: number }> = {
   low: { finePerCell: 12, midPerCell: 6, largePerCell: 3 },
-  medium: { finePerCell: 34, midPerCell: 14, largePerCell: 7 },
-  high: { finePerCell: 68, midPerCell: 26, largePerCell: 12 },
+  medium: { finePerCell: 34, midPerCell: 22, largePerCell: 12 },
+  high: { finePerCell: 68, midPerCell: 44, largePerCell: 22 },
 };
 
 function hash2(ix: number, iz: number, k: number, seed: number): number {
@@ -46,6 +46,13 @@ function hash2(ix: number, iz: number, k: number, seed: number): number {
   h = Math.imul(h, 2246822519);
   h ^= h >>> 13;
   return (h >>> 0) / 4294967295;
+}
+
+/** How much a point belongs to a bed of stones, 0..1. The ground shader paints gravel under the same beds (PbrTerrainMaterials, region 11). */
+function stoneBed(x: number, z: number): number {
+  const p = 0.5 + 0.25 * (Math.sin(x * 0.093 + 1.6 * Math.sin(z * 0.061)) + Math.sin(z * 0.117 + 1.3 * Math.sin(x * 0.047 + 2)));
+  const t = Math.max(0, Math.min(1, (p - 0.42) / 0.36));
+  return t * t * (3 - 2 * t);
 }
 
 /**
@@ -98,7 +105,9 @@ export class GroundClutter {
   private lastCellZ = Number.NaN;
   private activeStoneCount = 0;
 
-  private static readonly MAX_COUNTS = [2800, 2600, 1200] as const;
+  private static readonly MAX_COUNTS = [3600, 4800, 2200] as const;
+  /** Stones of a cell as they lie, whatever the camera does: x, y, z and the number they were drawn with. */
+  private readonly cells = new Map<string, Float64Array>();
 
   constructor(seed: number) {
     this.seed = seed;
@@ -214,17 +223,15 @@ export class GroundClutter {
           if (r11 < 0.25) continue;
 
           const nTarget = Math.round(perCell * Math.min(1, r11 * 1.25));
-          for (let i = 0; i < nTarget; i++) {
-            const rx = hash2(gx + saltOffset, gz + saltOffset, i * 7 + 1, this.seed);
-            const rz = hash2(gx + saltOffset, gz + saltOffset, i * 7 + 2, this.seed);
-            const x = cMinX + rx * cellSize;
-            const z = cMinZ + rz * cellSize;
+          const stones = this.stonesOf(classIdx, gx, gz, cellSize, nTarget, saltOffset);
+          for (let q = 0; q < stones.length; q += 4) {
+            const x = stones[q];
+            const y = stones[q + 1];
+            const z = stones[q + 2];
+            const i = stones[q + 3];
 
             const dist = Math.hypot(x - camX, z - camZ);
             if (dist < minR || dist > maxR) continue;
-            if (isNearRoad(x, z) || isUnderground(x, z)) continue;
-            if (terrainData.isActive && !terrainData.hasTileAtWorld(x, z)) continue;
-
             // Smooth stochastic density falloff in outer third of each ring (zero hard ring boundary!)
             const fade = dist <= fadeStart ? 1.0 : Math.max(0, 1.0 - (dist - fadeStart) / (maxR - fadeStart));
             const fadeSmooth = fade * fade * (3 - 2 * fade);
@@ -232,9 +239,6 @@ export class GroundClutter {
               continue;
             }
 
-            const y = getTerrainHeight(x, z, this.seed);
-            const wy = getWaterSurfaceHeight(x, z);
-            if (y < Math.max(SEA_LEVEL + 0.3, wy + 0.2)) continue;
             if (counts[classIdx] >= maxCap) continue;
 
             const rSize = hash2(gx + saltOffset, gz + saltOffset, i * 7 + 3, this.seed);
@@ -268,11 +272,11 @@ export class GroundClutter {
     };
 
     // Class 0: Fine pebbles (2–6 cm diameter, radius 0.012..0.032 m)
-    populateRing(0, FINE_CELL, 0.75, FINE_MAX_R, FINE_FADE_START, finePerCell, 0.012, 0.032, 0);
+    populateRing(0, FINE_CELL, 0.75, FINE_MAX_R, FINE_FADE_START, finePerCell, 0.014, 0.036, 0);
     // Class 1: Mid angular gravel (7–16 cm diameter, radius 0.035..0.082 m)
-    populateRing(1, MID_CELL, 1.05, MID_MAX_R, MID_FADE_START, midPerCell, 0.035, 0.082, 317);
+    populateRing(1, MID_CELL, 1.05, MID_MAX_R, MID_FADE_START, midPerCell, 0.035, 0.105, 317);
     // Class 2: Larger hero cobbles (17–38 cm diameter, radius 0.085..0.190 m)
-    populateRing(2, LARGE_CELL, 1.55, LARGE_MAX_R, LARGE_FADE_START, largePerCell, 0.085, 0.190, 733);
+    populateRing(2, LARGE_CELL, 1.55, LARGE_MAX_R, LARGE_FADE_START, largePerCell, 0.09, 0.32, 733);
 
     let total = 0;
     for (let v = 0; v < 3; v++) {
@@ -283,6 +287,28 @@ export class GroundClutter {
       total += counts[v];
     }
     this.activeStoneCount = total;
+  }
+
+  private stonesOf(classIdx: number, gx: number, gz: number, cell: number, n: number, salt: number): Float64Array {
+    const key = `${classIdx}_${gx}_${gz}_${n}`;
+    const hit = this.cells.get(key);
+    if (hit) return hit;
+    const out: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const x = (gx + hash2(gx + salt, gz + salt, i * 7 + 1, this.seed)) * cell;
+      const z = (gz + hash2(gx + salt, gz + salt, i * 7 + 2, this.seed)) * cell;
+      // most stones lie in beds, a few are strewn between them
+      if (hash2(gx + salt, gz + salt, i * 19 + 3, this.seed) > 0.16 + 0.84 * stoneBed(x, z)) continue;
+      if (isNearRoad(x, z) || isUnderground(x, z)) continue;
+      if (terrainData.isActive && !terrainData.hasTileAtWorld(x, z)) continue;
+      const y = getTerrainHeight(x, z, this.seed);
+      if (y < Math.max(SEA_LEVEL + 0.3, getWaterSurfaceHeight(x, z) + 0.2)) continue;
+      out.push(x, y, z, i);
+    }
+    if (this.cells.size > 3000) this.cells.clear();
+    const stones = Float64Array.from(out);
+    this.cells.set(key, stones);
+    return stones;
   }
 
   public dispose(): void {

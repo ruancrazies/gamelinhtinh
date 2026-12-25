@@ -21,13 +21,28 @@ const LEGS: readonly Leg[] = [0, 1, 2, 3].flatMap((row) =>
 const step = { z: 0, y: 0 };
 const { sin, min, max, PI } = Math;
 
-/** Planted, staggered steps; raises its front legs to bite, its abdomen to shoot webs; dies curled up on its back. */
+/** The queen: the moves of her kind, plus rearing up to crash down, and shaking the abdomen to call the brood. */
+export function poseSpiderQueen(rig: Rig, p: MonsterPose, mood: CreatureMood): void {
+  poseSpider(rig, p, mood, QUEEN_MOVES[p.skill ?? ''] ?? 'bite', 1);
+  mood.glow = p.state === 'windup' ? 1 + 1.6 * min(1, p.time / max(0.01, p.duration)) : 1 + 0.25 * sin((p.now + mood.seed) * 1.7);
+}
+
 export function poseGiantSpider(rig: Rig, p: MonsterPose, mood: CreatureMood): void {
+  poseSpider(rig, p, mood, p.skill === 'to_nhen' ? 'web' : 'bite', 0);
+}
+
+type Move = 'bite' | 'web' | 'slam' | 'call' | 'pounce';
+const QUEEN_MOVES: Readonly<Record<string, Move>> = {
+  to_nhen: 'web', chua_mua_noc: 'web', chua_cuong_mua_noc: 'web', chua_dam_chan: 'slam', chua_goi_bay: 'call', chua_vo_moi: 'pounce',
+};
+
+/** Planted, staggered steps; raises its front legs to bite, its abdomen to shoot webs; dies curled up on its back. */
+function poseSpider(rig: Rig, p: MonsterPose, mood: CreatureMood, move: Move, queen: 0 | 1): void {
   const t = p.now + mood.seed;
   const w = mood.walk;
   const u = min(1, p.time / max(0.01, p.duration));
   const cycle = (p.phase * 2.45) / (2 * PI);
-  const web = p.skill === 'to_nhen';
+  const web = move === 'web' || move === 'call';
 
   let threat = 0; // front legs up, fangs open
   let strike = 0;
@@ -36,11 +51,19 @@ export function poseGiantSpider(rig: Rig, p: MonsterPose, mood: CreatureMood): v
   let over = 0; // 0..1 turned on its back
   let curl = 0;
   let hide = 0;
+  let rear = 0; // the whole body up on the back legs
+  let crouch = 0;
   if (p.state === 'windup') {
     if (web) spin = smooth(0, 0.7, u);
+    else if (move === 'slam') rear = smooth(0, 0.6, u) * (1 - smooth(0.9, 1, u));
+    else if (move === 'pounce') crouch = smooth(0, 0.5, u);
     else threat = smooth(0, 0.7, u);
+  } else if (p.state === 'dash') {
+    strike = 1;
   } else if (p.state === 'recover') {
-    if (web) spin = 1 - smooth(0.1, 0.8, u);
+    if (queen && !p.skill) rear = smooth(0, 0.15, u) * (1 - smooth(0.7, 1, u)); // the roar between two stages
+    else if (web) spin = 1 - smooth(0.1, 0.8, u);
+    else if (move === 'slam') crouch = smooth(0, 0.08, u) * (1 - smooth(0.4, 1, u));
     else {
       strike = smooth(0, 0.15, u) * (1 - smooth(0.35, 1, u));
       threat = 1 - smooth(0, 0.18, u);
@@ -53,14 +76,15 @@ export function poseGiantSpider(rig: Rig, p: MonsterPose, mood: CreatureMood): v
     over = smooth(0, 0.35, p.time);
     curl = smooth(0.15, 1.1, p.time);
   } else if (p.state === 'hidden') hide = 1;
+  threat = max(threat, rear);
   const calm = (1 - w) * (1 - max(threat, spin, over));
 
-  rig.move('root', 0, 1.13 * over + 0.25 * sin(PI * over), 0);
+  rig.move('root', 0, (queen ? 1.62 : 1.13) * over + 0.25 * sin(PI * over), 0);
   rig.turn('root', 0, 0, PI * over);
   const bob = 0.018 * sin(t * 1.9) * calm + 0.02 * w * sin(cycle * 4 * PI);
-  rig.move('body', 0.012 * w * sin(cycle * 2 * PI), bob + 0.1 * threat - 0.06 * strike - 0.1 * recoil - 0.3 * hide - 0.05 * spin, 0.2 * strike - 0.12 * threat - 0.14 * recoil);
-  rig.turn('body', -0.34 * threat + 0.12 * strike + 0.24 * spin - 0.1 * recoil, 0.03 * w * sin(cycle * 2 * PI), 0);
-  rig.turn('abdomen', 0.95 * spin + 0.14 * threat - 0.12 * strike - 0.16 * hide + 0.04 * sin(t * 1.4) * calm, 0.05 * w * sin(cycle * 2 * PI + 1), 0);
+  rig.move('body', 0.012 * w * sin(cycle * 2 * PI), bob + 0.1 * threat + 0.3 * rear - 0.24 * crouch - 0.06 * strike - 0.1 * recoil - 0.3 * hide - 0.05 * spin, 0.2 * strike - 0.12 * threat - 0.14 * recoil - 0.16 * crouch);
+  rig.turn('body', -0.34 * threat - 0.3 * rear + 0.08 * crouch + 0.12 * strike + 0.24 * spin - 0.1 * recoil, 0.03 * w * sin(cycle * 2 * PI), 0);
+  rig.turn('abdomen', 0.95 * spin + 0.14 * threat - 0.12 * strike - 0.16 * hide + 0.04 * sin(t * 1.4) * calm, 0.05 * w * sin(cycle * 2 * PI + 1) + (move === 'call' ? 0.22 * spin * sin(t * 21) : 0), 0);
   rig.scale('abdomen', 1 + 0.015 * sin(t * 2.6) + 0.05 * spin * sin(t * 26));
   const open = threat * 0.55 + 0.05 * (1 + sin(t * 2.1)) * calm;
   rig.turn('fangL', -0.75 * threat + 0.35 * strike, 0, open * 0.6);

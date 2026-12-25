@@ -19,14 +19,14 @@ Quy tắc thông hành mới: **mọi vùng phải đi bộ được (`≤ 46°`
 | --- | ---: | :---: | :---: | --- | --- |
 | **L1 (Hub Mainland)** | `364.1 km²` | `100%` | `(7611, 1768)` | `[1]`, `[4]`, `[5]`, `[10]` *(rìa)*, `[11]`, `[13]`, `[15]`, `[17]` *(rìa)*, `[20]`, `[21]` | `[1]`, `[4]`, `[5]`, `[11]`, `[13]`, `[15]`, `[20]`, `[21]` |
 | **L2 (Lục địa Cực Bắc)** | `189.6 km²` | `99%` | `(3174, -18361)` | `[5]` *(rìa)*, `[17]` | `[17]` |
-| **L3 (Lục địa Tây)** | `185.2 km²` | `100%` | `(-9060, 1683)` | `[2]`, `[7]` *(rìa)*, `[9]`, `[18]`, `[19]` *(rìa)* | `[2]`, `[3]`, `[6]`, `[9]`, `[18]`, `[6b]` |
+| **L3 (Lục địa Tây)** | `185.2 km²` | `100%` | `(-9060, 1683)` | `[2]`, `[7]` *(rìa)*, `[9]`, `[18]`, `[19]` *(rìa)* | `[2]`, `[3]`, `[9]`, `[18]`, `[6b]` (`[6]` tới giữa biển, cạnh Ngọc Hơi Thở ở Thành San Hô) |
 | **L4 (Lục địa Nam)** | `132.7 km²` | `100%` | `(-1871, 14666)` | `[1]` *(rìa)*, `[7]`, `[8]`, `[13]` *(rìa)*, `[19]`, `[20]` *(rìa)* | `[7]`, `[8]`, `[16]`, `[19]` |
 | **L5 (Đảo Cao Nguyên Đông Bắc)** | `44.6 km²` | `99%` | `(16154, -5956)` | `[4]` *(rìa)*, `[12]`, `[15]` *(rìa)* | `[12]` |
 | **L6 (Đảo Núi Lửa Ashkar)** | `27.2 km²` | `98%` | `(15316, 15822)` | `[10]` | `[10]` |
 | **L7 (Đảo chính Hồng Nguyệt)** | `13.9 km²` | `100%` | `(23424, -1732)` | `[14]` *(cùng 4 đảo nhỏ ngoài khơi)* | `[14]` |
 
-- Biển & ngầm: **`[6]` Biển Lam Ngọc** (biển Tây, chứa thềm `site_coral_towers` và rãnh sâu `~97 m` dành cho Cung điện đáy biển tại `(-16100, -180)`), **`[6b]` Vịnh Đá Ngầm Ca** (biển Tây Nam), **`[3]` Vực Hoàng Hôn** (lối hang trên L3), **`[16]` Mê Cung Đồng Hoang** (lối hang trên L4).
-- **Nghịch Thiên thành** (Pha 7, đảo bay chưa dựng mesh): vùng trời trống cố định cao độ tuyệt đối **`y = 1,100 m`** tại `(2040, -6000)` trên bầu trời vùng núi Bắc.
+- Biển & ngầm: **`[6]` Biển Lam Ngọc** (biển Tây, chứa thềm `site_coral_towers` và rãnh sâu `~97 m` có Cung điện Lam Ngọc tại `(-16100, -180)`), **`[6b]` Vịnh Đá Ngầm Ca** (biển Tây Nam), **`[3]` Vực Hoàng Hôn** (lối hang trên L3), **`[16]` Mê Cung Đồng Hoang** (lối hang trên L4).
+- **Nghịch Thiên thành** (Pha 7): vùng trời trống cố định cao độ tuyệt đối **`y = 1,100 m`** tại `(2040, -6000)` trên bầu trời vùng núi Bắc.
 
 ## 22 vùng và công trình nhận diện
 
@@ -37,7 +37,7 @@ Quy tắc thông hành mới: **mọi vùng phải đi bộ được (`≤ 46°`
 | 3 | Vực Hoàng Hôn | L3 *(hang)* | Lối hang dưới rừng `[2]` | Lối xuống Vực Hoàng Hôn |
 | 4 | Thiết Sơn | L1 | Dãy núi thép + thung lũng lò rèn | **Cổng Thiết Sơn**, Khazdur Ngoại thành |
 | 5 | Đỉnh Thiên Trụ | L1 | Dãy núi tuyết cao nhất (`~800+ m`) | **Trụ Sấm Thiên Trụ**, Đá Hội Thề |
-| 6 | Biển Lam Ngọc | Biển Tây | Thềm san hô nông + rãnh sâu `~97 m` | **Thành San Hô Lam Ngọc**, vị trí dự kiến **Cung điện đáy biển** |
+| 6 | Biển Lam Ngọc | Biển Tây | Thềm san hô nông + rãnh sâu `~97 m` | **Thành San Hô Lam Ngọc**, **Cung điện Lam Ngọc** (đáy biển) |
 | 6b | Vịnh Đá Ngầm Ca | Biển Tây Nam | Vịnh đá ngầm sâu dần tự nhiên | **Đá Ngầm Ca** |
 | 7 | Thảo Nguyên Hoang Dã | L4 | Thảo nguyên khô & đồi rộng Tây Nam | **Thủ phủ Nanh Vàng**, Làng Thợ Săn |
 | 8 | Đầm Lầy Vảy Xanh | L4 | Vùng trũng ẩm, đầm lầy & gò đất nổi | **Đền Vảy Xanh**, Làng Đầm Lầy |

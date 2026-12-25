@@ -130,6 +130,16 @@ export class SunCascadeLight {
     this.breaks.push(1.0);
   }
 
+  /** Far under water the sun throws no shadows worth the three passes; switched without recompiling any shader. */
+  public setShadowless(on: boolean, renderer: THREE.WebGLRenderer): void {
+    if (on === this.shadowless) return;
+    this.shadowless = on;
+    for (const l of this.lights) l.shadow.intensity = on ? 0 : 1;
+    renderer.shadowMap.autoUpdate = !on;
+  }
+
+  private shadowless = false;
+
   public updateFrustums(): void {
     this.lastFov = this.camera.fov;
     this.lastAspect = this.camera.aspect;

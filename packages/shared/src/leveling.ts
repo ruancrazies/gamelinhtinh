@@ -248,7 +248,7 @@ function getMonsterAtLevel(speciesId: string, level: number): MonsterLevelStats 
     maxHp: Math.max(1, Math.round(tier.hp * species.hpMult * byPlayerAtk)),
     atk: Math.max(1, Math.round(tier.damage * species.damageMult * byPlayerHp)),
     def: Math.max(1, Math.round(tier.def * byPlayerAtk)),
-    exp: Math.max(1, Math.round(tier.exp * (safeLevel / tier.levelMin) ** LEVELING.exp.exponent)),
+    exp: Math.max(1, Math.round(tier.exp * (species.expMult ?? 1) * (safeLevel / tier.levelMin) ** LEVELING.exp.exponent)),
     title: tier.title,
   };
 }

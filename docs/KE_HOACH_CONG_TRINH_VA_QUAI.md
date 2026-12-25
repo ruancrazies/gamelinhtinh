@@ -1,6 +1,6 @@
 # Kế hoạch công trình và quái vật
 
-Lập ngày 23/12/2026. Trạng thái (24/12/2026): **giai đoạn 1, 2 và phần quái của giai đoạn 6 đã code xong, chờ duyệt ảnh; hầm và công trình chưa làm.**
+Lập ngày 23/12/2026. Trạng thái (24/12/2026): **giai đoạn 1, 2 và phần quái của giai đoạn 6 đã code xong, và các giai đoạn 3, 4, 5 cũng đã xong; công trình của 21 điểm mốc đã làm ở PR 6. Còn chờ bạn duyệt: ảnh hầm, ảnh quái, và chỉ số cùng đồ rơi của Nhện hang chúa và Mạnh Chương.**
 
 ## 1. Mục tiêu
 
@@ -179,6 +179,15 @@ Cỡ việc là so tương đối giữa các giai đoạn: S nhỏ, M vừa, L 
 
 **Đạt khi:** `qa:dungeon` có ca hạ trùm; bot thử nhận thưởng hai lần thì bị server từ chối.
 
+**Tình trạng (25/12/2026): đã code xong. Chỉ số và đồ rơi là bản nháp, chờ bạn duyệt.**
+
+- **Trùm là Nhện hang chúa** (`spider_queen`), cấp 110–120, cao 4,2 m, đứng giữa Đại động cùng 4 Nhện khổng lồ, hồi sau 10 phút. Mô hình tạc riêng ở `apps/client/scripts/creatures/spiderQueen.ts`.
+- **Giai đoạn 1:** Quật càng, Vồ mồi, Mưa nọc (3 vũng), Phun tơ. **Giai đoạn 2 (dưới nửa máu):** gầm và miễn sát thương 2,2 giây, nhanh hơn 25%, Mưa nọc dữ (6 vũng), Dậm tám chân, Gọi bầy (tối đa 4 nhện con, chết theo mẹ). Khai báo bằng cột `phases` của loài trong `data/game_data.json`, nên trùm sau dùng lại được.
+- **Báo đòn:** mọi đòn mạnh báo trước ít nhất 0,8 giây. Vùng trúng hiện đỏ trên đất, trải theo dốc của nền hang; mưa nọc hiện đủ mọi vũng ngay từ đầu. Chơi online cũng thấy (sự kiện `bossTelegraph`).
+- **Cửa:** tơ bịt hai lối vào sau 3 giây giao tranh, tan khi trùm chết hoặc khi không còn ai sống trong phòng; trường hợp sau trùm hồi đầy máu. Trùm chỉ đánh người trong phòng, nên bắn tỉa từ hành lang vô ích. Luật ở `packages/shared/src/bossArena.ts`, client dự đoán bằng đúng luật đó.
+- **Rương:** hiện ra khi trùm chết, chờ 5 phút, bấm X để mở. Mỗi người góp sức nhận một phần riêng, gồm cả người chỉ hồi máu nhưng đứng trong phòng. Server giữ danh sách và từ chối lần thứ hai (`npm run qa:boss`).
+- **Sửa kèm:** quái không còn kẹt vĩnh viễn ở góc đá lồi trong hang.
+
 ### Giai đoạn 6 — Các vùng cấp thấp còn lại (L, chia theo vùng)
 
 Làm lần lượt, mỗi vùng một PR. Sau giai đoạn này có 36 trong 85 loài mang hình dáng riêng.
@@ -201,7 +210,7 @@ Làm lần lượt, mỗi vùng một PR. Sau giai đoạn này có 36 trong 85 
 
 Người dùng gửi một bộ mẫu để tham khảo hướng thiết kế: loại sinh vật, bảng màu, giáp và ánh sáng. Bộ mẫu không nằm trong repo; mọi mô hình vẫn dựng bằng code của dự án.
 
-- **Hai con rồng mới có mô hình riêng:** Tiamat và Mạnh Chương (`mengzhang`). Mạnh Chương là loài mới trong dữ liệu; **chỉ số và đồ rơi là bản nháp, chờ duyệt**.
+- **Hai con rồng mới có mô hình riêng:** Tiamat và Mạnh Chương (`mengzhang`). Mạnh Chương là loài mới trong dữ liệu; **chỉ số và đồ rơi là bản nháp, chờ duyệt**. Cả hai đã dựng lại sát mẫu hơn, mỗi con có khuôn mặt tạc riêng (`tiamatHead.ts`, `mengzhangHead.ts`): Tiamat bay đứng, trán giáp xanh ngọc, má xòe gai vàng, cánh rất rộng; Mạnh Chương có mặt phủ hoa văn, rễ vàng mọc gạc ngọc lục, bờm trắng nhiều lớp, thân vẽ ô triện vàng và xanh ngọc, cổ vòng cao rồi cúi đầu. Riêng hai con này có ngân sách tam giác bằng cỡ mẫu (46.090 và 53.358; nhìn từ xa khoảng 8.000 và 12.000), các trùm khác vẫn giữ mức 13.000. **Hình dáng mới đã được duyệt (24/12/2026)** và đã thử trong trận chơi một mình: mỗi con tốn thêm không quá 0,8 ms mỗi khung hình trên card NVIDIA T500.
 - **Đã chỉnh 20 loài:** Manticore, Chimera, Chó ba đầu, Nhện khổng lồ, Xà vương, Sói quỷ, Sói quỷ bầy đêm, Gấu đá, Mực khổng lồ, Centaur, Thần dê, Tiểu ác ma hoang, Tiểu quỷ, Đại tiểu quỷ, hai loài Gargoyle, Thây ma, Quỷ ăn xác, Bộ xương, Thủ lĩnh Orc.
 - **Giữ nguyên vì bộ mẫu không có con tương ứng rõ ràng:** các loài còn lại đã có mô hình.
 
@@ -224,7 +233,7 @@ Nếu bạn không có ý khác, tôi làm theo cột đề xuất.
 | 1 | Hầm nằm trong gò đất hay dịch chuyển xuống nơi riêng? | Trong gò đất | Giai đoạn 3 |
 | 2 | Phòng đầu có trạm buôn Goblin an toàn không? | Có | Giai đoạn 3 |
 | 3 | Hầm dùng chung hay riêng cho từng nhóm? | Dùng chung | Giai đoạn 3 |
-| 4 | Trùm là con gì? | **Nhện hang chúa**, vì GDD đã nhắc tới và hợp với hang | Giai đoạn 5 |
+| 4 | Trùm là con gì? | **Nhện hang chúa**, vì GDD đã nhắc tới và hợp với hang (đã làm) | Giai đoạn 5 |
 | 5 | Chỉ số và đồ rơi của trùm | Tôi soạn bản nháp, bạn thêm vào file Excel đang làm, rồi tôi nhập lại vào game | Giai đoạn 5 |
 | 6 | Ai code? | Tôi code, bạn duyệt ảnh và chơi thử | Giai đoạn 1 |
 

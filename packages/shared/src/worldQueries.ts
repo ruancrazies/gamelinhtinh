@@ -14,6 +14,7 @@ import { REGIONS } from './regions.ts';
 import { structureColliders, townColliders } from './worldTowns.ts';
 import { lifeColliders } from './worldTownLife.ts';
 import { terrainData } from './worldTerrainData.ts';
+import { BREATH_PEARLS } from './undersea.ts';
 import { getTerrainWaterDepth, getWaterSurfaceHeight } from './worldWater.ts';
 
 const STRUCTURE_IDS = new Set(STRUCTURE_SITES.map((s) => s.site.id));
@@ -56,6 +57,8 @@ export interface RegionSpawn {
 export function findRegionSpawn(id: RegionId, seed: number): RegionSpawn {
   if (id === '1') return { x: 0, z: 18, yaw: Math.PI };
   const own = STRUCTURE_SITES.find((s) => s.site.region === id);
+  // the coral city: afloat beside the Pearl of Breath, which opens the sea to everybody
+  if (id === '6' && own) return { x: BREATH_PEARLS[0].x - 4, z: BREATH_PEARLS[0].z, yaw: Math.atan2(own.site.x - BREATH_PEARLS[0].x, own.site.z - BREATH_PEARLS[0].z) };
   if (own?.site.kind === 'cave_entrance') return structureArrival(own);
 
   const c = regionCenter(id);

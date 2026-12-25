@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BOSS_TIER, MONSTERS } from '../../../packages/shared/src/gameData.ts';
+import { isBoss, MONSTERS } from '../../../packages/shared/src/gameData.ts';
 import { monsterBodyMetrics } from '../../../packages/shared/src/monsterMetrics.ts';
 import type { MonsterAiState } from '../../../packages/shared/src/monsterSim.ts';
 import { CreatureBody } from '../src/game/monsters/CreatureBody.ts';
@@ -23,6 +23,8 @@ const ASSETS = 'apps/client/public/assets/creatures';
 const BUDGET = { near: 6000, nearCalls: 4, far: 1700, farCalls: 1 };
 /** Bosses fill the screen and come one at a time. */
 const BOSS_BUDGET = { near: 13000, nearCalls: 4, far: 3400, farCalls: 1 };
+/** The two great dragons have faces and scales as fine as a player would expect of a showpiece; they are rare and stand alone. */
+const DRAGON_BUDGET = { near: 56000, nearCalls: 1, far: 12200, farCalls: 1 };
 const STATES: ReadonlyArray<readonly [MonsterAiState, number]> = [
   ['idle', 0], ['chase', 0], ['windup', 0.5], ['recover', 0.5], ['dash', 0.4], ['flinch', 0.3], ['knockdown', 1.4], ['dead', 0], ['hidden', 0],
 ];
@@ -96,7 +98,7 @@ for (const id of asked.length ? asked : Object.keys(CREATURES)) {
 
   test(`${def.nameVi}: trong ngân sách vẽ`, () => {
     const [near, far] = [meshes(body, 0), meshes(body, 1)];
-    const budget = def.tier >= BOSS_TIER ? BOSS_BUDGET : BUDGET;
+    const budget = def.id === 'tiamat' || def.id === 'mengzhang' ? DRAGON_BUDGET : isBoss(def) ? BOSS_BUDGET : BUDGET;
     assert(near.length <= budget.nearCalls && triangles(near) <= budget.near, `gần: ${near.length} lệnh vẽ, ${triangles(near)} tam giác`);
     assert(far.length <= budget.farCalls && triangles(far) <= budget.far, `xa: ${far.length} lệnh vẽ, ${triangles(far)} tam giác`);
   });
@@ -168,7 +170,7 @@ for (const id of asked.length ? asked : Object.keys(CREATURES)) {
   test(`${def.nameVi}: mọi trạng thái hợp lệ và nằm trong khung cắt`, () => {
     const sphere = meshes(body, 0)[0].boundingSphere!.clone();
     sphere.applyMatrix4(meshes(body, 0)[0].matrixWorld);
-    for (const skill of [undefined, ...def.skills]) for (const [state, duration] of STATES) for (let i = 0; i <= 6; i++) {
+    for (const skill of [undefined, ...def.skills, ...(def.phases ?? []).flatMap((p) => p.skills)]) for (const [state, duration] of STATES) for (let i = 0; i <= 6; i++) {
       pose(state, ((duration || 1.5) * i) / 6, duration, i, state === 'chase', skill);
       const box = bounds(body, 7);
       const at = `${state} ${i}/6 ${skill ?? ''}`;
@@ -192,7 +194,7 @@ test('Các loài chưa có mô hình riêng vẫn dựng và cử động đư�
 });
 
 /** Skills with a wind-up of their own worth a picture. */
-const SHOWN = new Set(['to_nhen', 'mui_ten', 'dong_dat', 'gai_dat', 'nem_da', 'ban_gai', 'hoi_tho_lua', 'anh_mat_hoa_da', 'phun_muc', 'voi_nuoc', 'nguyen_rua', 'gam_hieu_trieu']);
+const SHOWN = new Set(['to_nhen', 'mui_ten', 'dong_dat', 'gai_dat', 'nem_da', 'ban_gai', 'hoi_tho_lua', 'anh_mat_hoa_da', 'phun_muc', 'voi_nuoc', 'nguyen_rua', 'gam_hieu_trieu', 'chua_mua_noc']);
 const shots = process.argv.find((a) => a.startsWith('--shots'));
 if (shots) await photograph(shots.split('=')[1] ?? 'qa-monsters');
 console.log(failed ? `\n${failed} bài hỏng` : '\nTất cả đạt');

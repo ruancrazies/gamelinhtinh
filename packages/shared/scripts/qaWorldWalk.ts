@@ -15,6 +15,7 @@ import { getHubTerrainHeight, getTerrainHeight, getWalkableSurfaceHeight } from 
 import { REGIONS, REGION_LIST, type RegionId } from '../src/regions.ts';
 import { TERRAIN_BOUNDS, WORLD_SCALE } from '../src/worldGrid.ts';
 import { findRegionSpawn } from '../src/worldQueries.ts';
+import { BREATH_PEARLS, PEARL_REACH } from '../src/undersea.ts';
 import { WORLD_SITES } from '../src/worldSites.ts';
 import { getRegionAt, getHubMask } from '../src/worldTerrain.ts';
 import { TerrainTileMissingError } from '../src/worldTerrainData.ts';
@@ -268,7 +269,9 @@ for (const r of REGION_LIST) {
   const si = Math.max(0, Math.min(W - 1, Math.floor((sp.x - minX) / cell)));
   const sj = Math.max(0, Math.min(H - 1, Math.floor((sp.z - minZ) / cell)));
   const k = sj * W + si;
-  const ok = getWaterDepthAtHeight(sp.x, sp.z, h) <= MAX_WADE_DEPTH;
+  // [6] arrives afloat beside a Pearl of Breath; everywhere else a traveller needs dry feet
+  const afloat = rid === '6' && getWaterDepthAtHeight(sp.x, sp.z, h) > 3 && BREATH_PEARLS.some((p) => Math.hypot(p.x - sp.x, p.z - sp.z) < PEARL_REACH);
+  const ok = afloat || getWaterDepthAtHeight(sp.x, sp.z, h) <= MAX_WADE_DEPTH;
   const lm = majorByDryCid.get(dryCompId[k]);
   const onMainWalk = ok && lm !== undefined && walkCompId[k] === lm.mainWalkCid;
   if (onMainWalk && lm) lm.teleports.push(rid);

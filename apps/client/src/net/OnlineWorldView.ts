@@ -7,7 +7,8 @@
  */
 import * as THREE from 'three';
 import { BASIC_COMBO } from '@shared/combat';
-import { BOSS_TIER, MONSTERS } from '@shared/gameData';
+import { BOSS_ARENAS } from '@shared/bossArena';
+import { isBoss, MONSTER_SKILLS, MONSTERS } from '@shared/gameData';
 import type { MonsterAiState } from '@shared/monsterSim';
 import type { LootView, MonsterSnapshot, NpcAnim, NpcRole, NpcSnapshot, PlayerSnapshot, ProjectileSnapshot, ServerGameEvent } from '@shared/protocol';
 import { FORM_KINDS } from '@shared/playerEffects';
@@ -20,6 +21,9 @@ import { Humanoid, type HumanoidColors } from '../game/Humanoid';
 import { HumanoidAnimator, type HumanoidAction, type HumanoidAnimationState } from '../game/HumanoidAnimator';
 import { createSackMesh, lootLabel } from '../game/Inventory';
 import { MonsterBody } from '../game/MonsterBody';
+import { Telegraph } from '../game/monsters/Telegraph';
+import { DEFAULT_SEED } from '@shared/constants';
+import { monsterBodyMetrics } from '@shared/monsterMetrics';
 import type { SpellSystem } from '../game/SpellSystem';
 import type { SpellOrb } from '../game/SpellVfx';
 import type { MiniMapMarker } from '../ui/MiniMap';
@@ -96,6 +100,12 @@ interface RemoteMonsterView {
   readonly plate: HTMLDivElement;
   readonly barFill: HTMLDivElement;
   readonly isBoss: boolean;
+  /** Stage of a boss fight, see `MonsterSnapshot.fight`. */
+  fight: number;
+  hp: number;
+  maxHp: number;
+  level: number;
+  telegraph: { readonly view: Telegraph; readonly seconds: number; time: number } | null;
   walkPhase: number;
   flash: number;
   lastX: number;
@@ -185,6 +195,16 @@ export class OnlineWorldView {
     this.layer = document.createElement('div');
     this.layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:14;';
     overlayParent.appendChild(this.layer);
+  }
+
+  /** Bosses fighting in a closed room right now. */
+  get bossFights(): Array<{ readonly arena: number; readonly defId: string; readonly level: number; readonly hp: number; readonly maxHp: number }> {
+    const out = [];
+    for (const m of this.remoteMonsters.values()) {
+      if (!m.isBoss || !m.alive || m.fight === 0) continue;
+      out.push({ arena: BOSS_ARENAS.findIndex((a) => a.plan.monster === m.defId), defId: m.defId, level: m.level, hp: m.hp, maxHp: m.maxHp });
+    }
+    return out;
   }
 
   get monsterCount(): number {
@@ -397,7 +417,7 @@ export class OnlineWorldView {
         const def = MONSTERS.get(b.defId) ?? [...MONSTERS.values()][0];
         if (!def) continue;
         const body = new MonsterBody(def, b.split ? 0.6 : 1);
-        const tierColor = def.tier >= BOSS_TIER ? '#ff6a4a' : def.tier >= 4 ? '#ffb347' : def.tier >= 2 ? '#ffe28a' : '#e8e8e8';
+        const tierColor = isBoss(def) ? '#ff6a4a' : def.tier >= 4 ? '#ffb347' : def.tier >= 2 ? '#ffe28a' : '#e8e8e8';
         const { plate, labelEl, barFill } = makePlate(64, '', '#e0463d');
         labelEl.innerHTML = `${def.nameVi}${b.split ? ' (nhỏ)' : ''} · <span style="color:${tierColor}">Lv.${b.level} · Bậc ${def.tier}</span>`;
         this.group.add(body.group);
@@ -408,7 +428,12 @@ export class OnlineWorldView {
           body,
           plate,
           barFill,
-          isBoss: def.tier >= BOSS_TIER,
+          isBoss: isBoss(def),
+          fight: 0,
+          hp: b.hp,
+          maxHp: b.maxHp,
+          level: b.level,
+          telegraph: null,
           walkPhase: 0,
           flash: 0,
           lastX: b.x,
@@ -429,6 +454,15 @@ export class OnlineWorldView {
       view.lastX = x;
       view.lastZ = z;
       view.alive = b.alive;
+      [view.fight, view.hp, view.maxHp] = [b.fight, b.hp, b.maxHp];
+      if (view.telegraph) {
+        const t = view.telegraph;
+        t.time += dt;
+        if (t.time > t.seconds || !b.alive) {
+          t.view.dispose();
+          view.telegraph = null;
+        } else t.view.update(t.time / t.seconds, x, z, yaw);
+      }
 
       view.body.group.position.set(x, y, z);
       view.body.group.rotation.y = yaw;
@@ -465,6 +499,7 @@ export class OnlineWorldView {
     for (const [id, view] of this.remoteMonsters) {
       if (seen.has(id)) continue;
       this.group.remove(view.body.group);
+      view.telegraph?.view.dispose();
       view.body.dispose();
       view.plate.remove();
       this.remoteMonsters.delete(id);
@@ -560,6 +595,7 @@ export class OnlineWorldView {
           this.removeSack(ev.sackId);
           break;
         case 'lootGained':
+          if (!this.state.persistent) this.callbacks.onSelfLoot?.(ev.loot);
           this.showLoot(ev.loot, session);
           break;
         case 'npcSlash':
@@ -646,6 +682,22 @@ export class OnlineWorldView {
               }
             }
           }
+          break;
+        }
+        case 'bossPhase':
+          this.fx.spawnText(ev.text, new THREE.Vector3(ev.x, ev.y, ev.z), 'kill');
+          break;
+        case 'bossTelegraph': {
+          const mon = this.remoteMonsters.get(ev.monsterId);
+          const skill = MONSTER_SKILLS.get(ev.skillId);
+          const def = mon && MONSTERS.get(mon.defId);
+          if (!mon || !skill || !def) break;
+          mon.telegraph?.view.dispose();
+          const view = Telegraph.of(def, skill, monsterBodyMetrics(def).radius, ev.points.map(([x, z]) => ({ x, z })), DEFAULT_SEED);
+          mon.telegraph = view && { view, seconds: Math.max(0.2, skill.windup), time: 0 };
+          if (!view) break;
+          view.update(0, ev.x, ev.z, mon.body.group.rotation.y);
+          this.group.add(view.group);
           break;
         }
         case 'monsterKilled': {

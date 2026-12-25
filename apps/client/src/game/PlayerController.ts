@@ -11,6 +11,7 @@ import type { ColliderGrid } from '@shared/collision';
 import { meshLandmarks } from '@shared/meshLandmarks';
 import { isWorldSolid, supportHeight } from '@shared/walkPhysics';
 import type { AimSolution } from '@shared/aiming';
+import { SWIM, waterOver } from '@shared/swim';
 import { BASIC_COMBO, PLAYER_COMBAT, type Damageable, type DamageableKind, type DamageResult, type HitReaction } from '@shared/combat';
 import { type LevelUpResult, type PlayerProgress } from '@shared/leveling';
 import {
@@ -155,6 +156,8 @@ export class PlayerController implements NpcTarget, Damageable {
   get comboStep(): number { return this.sim.comboStep; }
   get isStreaming(): boolean { return this.sim.isStreaming; }
   get lookPitch(): number { return this.sim.lookPitch; }
+  get swimming(): boolean { return this.sim.swimming; }
+  get breath(): number { return this.sim.breath; }
   get currentLandmarkId(): string | null { return this.sim.currentLandmarkId; }
 
   gainExperience(amount: number): LevelUpResult { return this.sim.gainExperience(amount); }
@@ -203,7 +206,7 @@ export class PlayerController implements NpcTarget, Damageable {
 
   look(dx: number, dy: number): void {
     this.sim.camYaw -= dx * 0.0025;
-    this.sim.camPitch = THREE.MathUtils.clamp(this.sim.camPitch + dy * 0.002, -0.15, 1.2);
+    this.sim.camPitch = THREE.MathUtils.clamp(this.sim.camPitch + dy * 0.002, this.sim.swimming ? -1.1 : -0.15, 1.2);
   }
 
   zoom(deltaY: number): void {
@@ -352,6 +355,7 @@ export class PlayerController implements NpcTarget, Damageable {
       moveZ: this.pendingDodge && this.pendingDodgeMove ? this.pendingDodgeMove.z : moveZ,
       sprint: keys.has('ShiftLeft') || keys.has('ShiftRight'),
       jump: keys.has('Space'),
+      dive: keys.has('KeyC'),
       camYaw: this.sim.camYaw,
       camPitch: this.sim.camPitch,
       attackPressed: this.pendingAttackPress,
@@ -582,7 +586,7 @@ export class PlayerController implements NpcTarget, Damageable {
           : action === 'walk'
             ? WALK_SPEED
             : 0
-        : sim.walkAmount * (sprinting ? RUN_SPEED : WALK_SPEED) * moveBonus,
+        : sim.walkAmount * (sim.swimming ? (sprinting ? SWIM.sprintSpeed : SWIM.speed) : sprinting ? RUN_SPEED : WALK_SPEED) * moveBonus,
       moving: this.previewAction ? action === 'walk' || action === 'run' : sim.lastMoving,
       grounded: true,
       action,
@@ -714,6 +718,14 @@ export class PlayerController implements NpcTarget, Damageable {
     camera.position.copy(target).addScaledVector(off, this.camReach / dist);
     const g = supportHeight(camera.position.x, camera.position.z, camera.position.y, this.seed);
     if (camera.position.y < g + 0.5) camera.position.y = g + 0.5;
+    // never half in, half out: above the surface with the swimmer's head, below it with a diver
+    const over = waterOver(this.position.x, this.position.y, this.position.z);
+    if (over > 0.4) {
+      const surface = this.position.y + over;
+      if (over < SWIM.mouth + 0.25) camera.position.y = Math.max(camera.position.y, surface + 0.35);
+      else camera.position.y = Math.min(camera.position.y, surface - 0.45);
+    }
+    if (!this.sim.swimming && this.sim.camPitch < -0.15) this.sim.camPitch = Math.min(-0.15, this.sim.camPitch + 0.03);
     const ceil = meshLandmarks.ceiling(camera.position.x, camera.position.z, this.position.y);
     if (camera.position.y > ceil - 0.3) camera.position.y = Math.max(this.position.y + 0.4, ceil - 0.3);
     camera.lookAt(target);

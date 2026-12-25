@@ -45,8 +45,11 @@ import type { MonsterSimEvent } from '@shared/monsterSim';
 import type { SimEvent } from '@shared/playerSim';
 import { DOT_HIT_MODES, type SpellSimEvent } from '@shared/spellSim';
 import type { DamageResult } from '@shared/combat';
+import { BOSS_ARENAS } from '@shared/bossArena';
 import { dungeonRegionAt } from '@shared/structurePlans';
+import { toWorld } from '@shared/structures';
 import { TownPopulation } from './game/TownPopulation';
+import { BossPresence, type BossFightView } from './game/BossPresence';
 import { DroppedBags, Inventory, InventoryPanel, lootLabel } from './game/Inventory';
 import { PlayerController } from './game/PlayerController';
 import { SuisuiAvatar } from './game/SuisuiAvatar';
@@ -55,7 +58,12 @@ import { expLevelModifier } from '@shared/leveling';
 import { getSpellKeys, getSpellPresentation, SPELL_BAR_CONFIG, spellManaCostAtTier } from '@shared/spells';
 import { REGIONS, RACE_START_REGION, type RegionId } from '@shared/regions';
 import { regionCenter } from '@shared/worldGrid';
-import { SEA_LEVEL, getMacroRegionAt, getRegionAt } from '@shared/worldTerrain';
+import { getMacroRegionAt, getRegionAt } from '@shared/worldTerrain';
+import { SWIM, waterOver } from '@shared/swim';
+import { inAirDome } from '@shared/undersea';
+import { UnderwaterAudio } from './audio/UnderwaterAudio';
+import { UnderseaFx } from './world/UnderseaFx';
+import { UnderseaLife } from './world/UnderseaLife';
 import { terrainData } from '@shared/worldTerrainData';
 import { buildWorldColliders, findRegionSpawn } from '@shared/worldQueries';
 import { RegionLandmarks } from './world/RegionLandmarks';
@@ -204,6 +212,13 @@ qualityManager.onChange(() => syncExtraEffectToggles());
 
 const water = new WaterSystem(materialPatcher.aerialUniforms, waterGrab);
 water.setQualityTier(qualityManager.tier);
+const undersea = new UnderseaFx(materialPatcher.aerialUniforms, water);
+undersea.setQuality(qualityManager.tier);
+const underseaLife = new UnderseaLife(seed, materialPatcher);
+underseaLife.setQuality(qualityManager.tier);
+scene.add(undersea.group, underseaLife.group);
+const underwaterAudio = new UnderwaterAudio(localStorage.getItem('hubcity.sound') !== '0');
+aerialPerspective.caustics = qualityManager.tier === 'low' ? 0 : 1;
 
 // Streaming terrain for the whole continent (chunks + water + biome scatter around the camera)
 const terrain = new TerrainBuilder(seed, textures, water);
@@ -236,6 +251,9 @@ scene.add(biomeProps.group);
 qualityManager.onChange((p) => {
   pbrTerrain.setQualityTier(p.tier);
   water.setQualityTier(p.tier);
+  undersea.setQuality(p.tier);
+  underseaLife.setQuality(p.tier);
+  aerialPerspective.caustics = p.tier === 'low' ? 0 : 1;
   groundClutter.setQualityTier(p.tier);
   groundClutter.forceRebuild(camera.position);
   biomeProps.setQualityTier(p.tier);
@@ -245,10 +263,14 @@ qualityManager.onChange((p) => {
 // Signature landmark of every region
 const regionLandmarks = new RegionLandmarks(seed, textures);
 materialPatcher.patchObject(regionLandmarks.materialHolder);
+for (const m of regionLandmarks.glowMaterials) materialPatcher.patchGlow(m);
 scene.add(regionLandmarks.group);
 
 // Towns, capitals and the roads between them (worldTowns.ts / worldRoads.ts)
 const townsAndRoads = new TownsAndRoads(seed, textures);
+const TOWN_DETAIL: Record<QualityTier, number> = { low: 70, medium: 130, high: 300 };
+townsAndRoads.detailReach = TOWN_DETAIL[qualityManager.tier];
+qualityManager.onChange((p) => { townsAndRoads.detailReach = TOWN_DETAIL[p.tier]; });
 townsAndRoads.extraLights = regionLandmarks.lights;
 const caveDust = new CaveDust();
 scene.add(caveDust.points);
@@ -353,6 +375,10 @@ const worldSim = new WorldSim({
   fixedDt: 1 / 60,
   monsterOptions: { onWarn: (msg) => console.warn(msg) },
 });
+/** World colliders plus the closed gates of boss rooms; `closed` follows the server when online. */
+const gatedColliders = worldSim.monsters.gates!;
+const bossPresence = new BossPresence(appEl, seed, !isOnlineMode);
+scene.add(bossPresence.group);
 const playerSim = worldSim.addPlayer({ id: 'player_1', initialProgress: savedProgress.progress });
 const monsters = new MonsterManager(
   seed,
@@ -434,6 +460,10 @@ function dispatchWorldEvents(worldEvents: readonly WorldSimEvent[], now: number)
     }
   }
 
+  for (const ev of monsterEvs) {
+    if (ev.type === 'bossChest' && ev.chest.eligible.has(player.id)) bossPresence.addChest(ev.chest);
+    else if (ev.type === 'bossChestGone') bossPresence.removeChest(ev.chestId, false);
+  }
   const playerPositions = new Map([[player.id, { x: playerSim.x, y: playerSim.y, z: playerSim.z }]]);
   if (monsterEvs.length) monsters.applyExternalEvents(monsterEvs, playerPositions);
   if (playerEvs.length) player.applyExternalEvents(playerEvs, now);
@@ -805,6 +835,7 @@ window.addEventListener('keydown', (e) => {
       if (spellBook.isOpen && document.pointerLockElement) document.exitPointerLock();
       return;
     }
+    if (e.code === 'KeyX' && !e.repeat && !onlineSession && openNearbyChest()) return;
     if (e.code === 'KeyJ' && !e.repeat) player.pressAttack();
     if (e.code === 'KeyK' && !e.repeat) player.pressDodge(keysDown);
     const spellSlot = activeSpellKeys.indexOf(e.code);
@@ -954,6 +985,21 @@ function updateFeelControls(): void {
 }
 updateFeelControls();
 
+const soundBtn = document.createElement('button');
+soundBtn.style.cssText = feelBtn.style.cssText;
+soundBtn.title = 'Bật/tắt âm thanh dưới nước';
+const showSound = (): void => {
+  soundBtn.textContent = underwaterAudio.enabled ? 'ÂM: ON' : 'ÂM: OFF';
+};
+soundBtn.onclick = () => {
+  underwaterAudio.setEnabled(!underwaterAudio.enabled);
+  localStorage.setItem('hubcity.sound', underwaterAudio.enabled ? '1' : '0');
+  showSound();
+  soundBtn.blur();
+};
+showSound();
+hud.appendChild(soundBtn);
+
 const shotWrap = document.createElement('span');
 shotWrap.style.cssText = 'display:inline-flex;gap:4px;';
 SHOT_BOOKMARKS.forEach((shot) => {
@@ -996,6 +1042,9 @@ function makeBar(color: string): { fill: HTMLDivElement; label: HTMLSpanElement 
 const hpBar = makeBar('#d6453d');
 const stBar = makeBar('#4cae6a');
 const mpBar = makeBar('#3d7be0');
+const breathBar = makeBar('#5fd0e8');
+const breathWrap = breathBar.fill.parentElement!;
+breathWrap.style.display = 'none';
 appEl.appendChild(vitalsBox);
 
 // Configurable spell slots (GDD Ch.4 "Ô chiêu": 5 default, 7 supported via SPELL_BAR_CONFIG)
@@ -1124,7 +1173,7 @@ async function jumpToShot(
   foliageAssets.windUniforms.uWindTime.value = shotTime;
   foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
   townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), shotTime);
-  regionLandmarks.update(sky.nightFactor, shotTime);
+  regionLandmarks.update(sky.nightFactor, shotTime, Math.max(caveDark, seaDark()));
   updateHubVisibility();
   npcs.updateVisibility(camera.position);
   vegAndProps.updateShadowCulling(camera.position);
@@ -1144,7 +1193,8 @@ async function jumpToShot(
     // Snap region atmosphere immediately (dt=10 -> lerp factor k=1)
     updateRegionAtmosphere(10, qaFixedTime);
     sky.update(qaFixedTime, focusTarget, camera.position);
-    aerialPerspective.update(camera.position);
+    aerialPerspective.update(camera.position, qaFixedTime);
+    updateUndersea(0, qaFixedTime);
     updateOpticsUniforms(qaFixedTime);
     sunCascade.update();
     foliageAssets.windUniforms.uWindTime.value = qaFixedTime;
@@ -1178,7 +1228,7 @@ async function jumpToShot(
     post.setEffectOverrides(opts);
     syncExtraEffectToggles();
     townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFreeze ? qaFixedTime : clock.elapsedTime);
-    regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime);
+    regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime, Math.max(caveDark, seaDark()));
     if (hubGroup.visible) {
       vegAndProps.update(qaFreeze ? qaFixedTime : clock.elapsedTime, sky.nightFactor, camera.position, activeSpillLightLimit());
     }
@@ -1329,6 +1379,21 @@ async function jumpToShot(
       post.render();
     },
   },
+  /** Slides the free camera, for measuring how smoothly the world streams in. */
+  qaCamera: {
+    move: (dx: number, dz: number) => {
+      camera.position.x += dx;
+      camera.position.z += dz;
+      camera.position.y = getWalkableSurfaceHeight(camera.position.x, camera.position.z, seed) + 22;
+    },
+  },
+  /** Local coordinates of the Wild Maze's plan to world ones (QA shots). */
+  dungeon: {
+    world: (lx: number, lz: number) => {
+      const { site, ry } = BOSS_ARENAS[0].plan.site;
+      return toWorld({ x: site.x, y: 0, z: site.z, ry }, lx, lz);
+    },
+  },
   flyToBookmark,
   jumpToWorld: async (
     x: number,
@@ -1360,7 +1425,7 @@ async function jumpToShot(
     foliageAssets.windUniforms.uWindTime.value = qaFreeze ? qaFixedTime : clock.elapsedTime;
     foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
     townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFreeze ? qaFixedTime : clock.elapsedTime);
-    regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime);
+    regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime, Math.max(caveDark, seaDark()));
     updateHubVisibility();
     npcs.updateVisibility(camera.position);
     regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
@@ -1397,7 +1462,7 @@ async function jumpToShot(
     foliageAssets.windUniforms.uWindTime.value = qaFreeze ? qaFixedTime : clock.elapsedTime;
     foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
     townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFreeze ? qaFixedTime : clock.elapsedTime);
-    regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime);
+    regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime, Math.max(caveDark, seaDark()));
     updateHubVisibility();
     npcs.updateVisibility(camera.position);
     regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
@@ -1433,7 +1498,7 @@ async function jumpToShot(
     foliageAssets.windUniforms.uWindTime.value = qaFreeze ? qaFixedTime : clock.elapsedTime;
     foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
     townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFreeze ? qaFixedTime : clock.elapsedTime);
-    regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime);
+    regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime, Math.max(caveDark, seaDark()));
     updateHubVisibility();
     npcs.updateVisibility(camera.position);
     regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
@@ -1823,6 +1888,13 @@ function updateRegionAtmosphere(dt: number, elapsed: number): void {
       subtitle: 'Thánh địa trên mây — Ma lực: Cực đại',
       owner: 'Đảo bay tự do',
     });
+  } else if (inAirDome(vx, camMode === 'play' ? player.position.y : camera.position.y, vz)) {
+    regionBanner.update(currentRegion, elapsed, currentNation, {
+      id: 'site_sea_palace',
+      title: 'Cung điện Lam Ngọc',
+      subtitle: 'Dưới vòm khí của Hội đồng triều — Ma lực: Cao',
+      owner: 'Hải quốc Lam Ngọc',
+    });
   } else {
     regionBanner.update(currentRegion, elapsed, currentNation, null);
   }
@@ -1867,10 +1939,44 @@ function updateHubVisibility(): void {
   }
 }
 
+/** 1 for a camera deep under water, where lamps burn at any hour. */
+function seaDark(): number {
+  return aerialPerspective.underwater ? THREE.MathUtils.clamp((aerialPerspective.waterLevel - camera.position.y - 15) / 30, 0, 1) : 0;
+}
+
+const splashVeil = document.createElement('div');
+splashVeil.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:13;opacity:0;background:radial-gradient(ellipse at 50% 60%, rgba(190,236,246,0.25), rgba(120,205,228,0.75));';
+appEl.appendChild(splashVeil);
+let wasUnderwater = false;
+let splashLeft = 0;
+const mouthAt = new THREE.Vector3();
+function updateUndersea(dt: number, elapsed: number): void {
+  const { underwater, waterLevel } = aerialPerspective;
+  const playing = camMode === 'play' && player.alive;
+  const submerged = playing && player.swimming && waterOver(player.x, player.y, player.z) > SWIM.mouth;
+  if (submerged) mouthAt.set(player.x + Math.sin(player.yaw) * 0.5, player.y + 1.2, player.z + Math.cos(player.yaw) * 0.5);
+  undersea.update(dt, elapsed, camera, underwater, waterLevel, renderer.domElement.height, submerged ? mouthAt : null);
+  underseaLife.update(elapsed, camera.position, underwater);
+  const depth = underwater ? waterLevel - camera.position.y : 0;
+  sunCascade.setShadowless(depth > 45, renderer);
+  terrain.limitView(camera.position, depth > 6 ? 520 : Infinity);
+  if (dt <= 0) return;
+  if (underwater !== wasUnderwater) {
+    wasUnderwater = underwater;
+    if (camMode === 'play' && !transition.active) splashLeft = 0.45;
+  }
+  if (splashLeft > 0) {
+    splashLeft = Math.max(0, splashLeft - dt);
+    splashVeil.style.opacity = String((splashLeft / 0.45) ** 2 * 0.85);
+  }
+  const ears = underwater ? waterLevel - camera.position.y : 0;
+  underwaterAudio.update(elapsed, camMode === 'play' ? ears : 0, underwater && waterOver(camera.position.x, camera.position.y, camera.position.z) <= 0);
+}
+
 const aoTintTmp = new THREE.Color();
 function updateOpticsUniforms(elapsed: number): void {
   const focusDist = camera.position.distanceTo(focusTarget);
-  const underwater = camera.position.y < SEA_LEVEL - 0.15;
+  const { underwater } = aerialPerspective;
   aoTintTmp.setHex(sky.nightFactor > 0.4 ? 0x16122c : 0x1d2438);
   post.updateOptics(elapsed, focusDist, underwater, aoTintTmp);
 }
@@ -2002,7 +2108,7 @@ function startOnline(serverUrl: string, choice: EntryChoice): void {
     name: choice.kind === 'guest' ? choice.name : undefined,
     credentials: choice.kind === 'character' ? { token: choice.token, characterId: choice.characterId } : null,
     playerSim,
-    colliders: colliderGrid,
+    colliders: gatedColliders,
     emulation: import.meta.env.DEV ? { rttMs: devNetRttMs, jitterMs: devNetJitterMs } : { rttMs: 0, jitterMs: 0 },
     onStatusChange: (status, detail) => updateOnlineBanner(status, detail),
     onJoined: (ev) => {
@@ -2021,7 +2127,7 @@ function startOnline(serverUrl: string, choice: EntryChoice): void {
   });
   session.pvp = (attackerId, targetId) => state.mayFight(attackerId, targetId, session.latestSnapshot, clock.elapsedTime);
   onlineSession = session;
-  onlineHud = new OnlineHud(appEl, session, state);
+  onlineHud = new OnlineHud(appEl, session, state, (x, z) => bossPresence.chestNear(x, z));
   onlineItems = new OnlineItemsPanel(appEl, state, (action) => session.act(action), () => pvpModeAt(playerSim.x, playerSim.y, playerSim.z) === 'none');
   session.connect();
   window.addEventListener('beforeunload', () => session.disconnect());
@@ -2042,6 +2148,8 @@ function updateOnlineUi(session: OnlineSession, dt: number, elapsed: number): vo
   for (const ev of events) {
     state.apply(ev, elapsed);
     onlineHud?.onEvent(ev);
+    if (ev.kind === 'chestAppeared') bossPresence.addChest({ id: ev.chestId, x: ev.x, y: ev.y, z: ev.z });
+    if (ev.kind === 'chestGone') bossPresence.removeChest(ev.chestId, true);
     if (ev.kind === 'inventory') inventory.replace(ev.items.filter((i) => i.loc === 'bag'));
     if (ev.kind === 'inventory' || ev.kind === 'trade' || ev.kind === 'tradeEnded' || ev.kind === 'joined') itemsChanged = true;
     // The trade window needs the mouse.
@@ -2077,6 +2185,35 @@ function followServerSky(): void {
   sky.applyTimeOfDay(preset);
 }
 
+/** Closed boss rooms right now; online they also decide which gates the prediction runs into. */
+function bossFights(): readonly BossFightView[] {
+  if (onlineWorldView) {
+    const fights = onlineWorldView.bossFights;
+    gatedColliders.closed.clear();
+    for (const f of fights) gatedColliders.closed.add(f.arena);
+    return fights;
+  }
+  return [...gatedColliders.closed].flatMap((arena) => {
+    const m = worldSim.monsters.monsters.find((o) => o.alive && o.arena === BOSS_ARENAS[arena]);
+    return m ? [{ arena, defId: m.def.id, level: m.level, hp: m.vitals.hp, maxHp: m.vitals.maxHp }] : [];
+  });
+}
+
+function openNearbyChest(): boolean {
+  const id = bossPresence.chestNear(player.position.x, player.position.z);
+  if (!id) return false;
+  const { x, y, z, alive } = playerSim;
+  const r = worldSim.monsters.openChest(player.id, id, { x, y, z, alive });
+  if ('refused' in r) {
+    combatFx.spawnText(r.refused, new THREE.Vector3(x, y + 2.4, z), 'normal');
+    return true;
+  }
+  bossPresence.removeChest(id, true);
+  inventory.add(r.loot);
+  r.loot.forEach((l, i) => combatFx.spawnText(lootLabel(l), new THREE.Vector3(x, y + 2.4 + 0.45 * i, z), 'heavy'));
+  return true;
+}
+
 function animate(): void {
   requestAnimationFrame(animate);
   if (perfMeasuring) return;
@@ -2092,10 +2229,11 @@ function animate(): void {
     }
     meshLandmarkStreamer.update(camera.position, qaFixedTime, sky.keyLightDir, sky.nightFactor);
     townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFixedTime);
-    regionLandmarks.update(sky.nightFactor, qaFixedTime);
+    regionLandmarks.update(sky.nightFactor, qaFixedTime, Math.max(caveDark, seaDark()));
     updateRegionAtmosphere(10, qaFixedTime);
     sky.update(qaFixedTime, focusTarget, camera.position);
-    aerialPerspective.update(camera.position);
+    aerialPerspective.update(camera.position, qaFixedTime);
+    updateUndersea(0, qaFixedTime);
     updateOpticsUniforms(qaFixedTime);
     sunCascade.update();
     foliageAssets.windUniforms.uWindTime.value = qaFixedTime;
@@ -2169,6 +2307,7 @@ function animate(): void {
       }
     }
   }
+  bossPresence.update(safeDt, elapsed, bossFights(), player.position, camMode === 'play' && hudVisible);
   updateCamera(dt);
   combatFeel.update(safeDt, camera, camMode === 'play' && !qaFreeze && !transition.active);
   combatFx.update(safeDt * combatFeel.fxTimeScale, camera);
@@ -2182,7 +2321,7 @@ function animate(): void {
   foliageAssets.windUniforms.uWindTime.value = elapsed;
   foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
   const builtTown = townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), elapsed);
-  regionLandmarks.update(sky.nightFactor, elapsed, caveDark);
+  regionLandmarks.update(sky.nightFactor, elapsed, Math.max(caveDark, seaDark()));
   updateCaveAir(safeDt);
   if (builtTown) {
     materialPatcher.patchObject(townsAndRoads.group);
@@ -2193,7 +2332,8 @@ function animate(): void {
   worldMap.update();
   miniMap.update(safeDt);
   sky.update(elapsed, focusTarget, camera.position);
-  aerialPerspective.update(camera.position);
+  aerialPerspective.update(camera.position, elapsed);
+  updateUndersea(safeDt, elapsed);
   updateOpticsUniforms(elapsed);
   sunCascade.update();
   water.update(elapsed, sky, scene);
@@ -2232,6 +2372,15 @@ function animate(): void {
     hpBar.label.textContent = `HP ${Math.ceil(player.vitals.hp)} / ${player.vitals.maxHp}`;
     stBar.fill.style.width = `${(player.stamina / 100) * 100}%`;
     stBar.label.textContent = `Thể lực ${Math.floor(player.stamina)}`;
+    // breath shows while it matters: under water, until it is full again
+    const gills = playerSim.effects.gillsLeft;
+    const holding = player.breath < SWIM.breath || (player.swimming && waterOver(player.x, player.y, player.z) > SWIM.mouth);
+    breathWrap.style.display = holding ? 'block' : 'none';
+    if (holding) {
+      breathBar.fill.style.width = `${gills > 0 ? 100 : (player.breath / SWIM.breath) * 100}%`;
+      breathBar.fill.style.background = gills <= 0 && player.breath < 15 ? '#e8833a' : '#5fd0e8';
+      breathBar.label.textContent = gills > 0 ? `Thở dưới nước ${Math.floor(gills / 60)}:${String(Math.floor(gills % 60)).padStart(2, '0')}` : player.breath > 0 ? `Hơi thở ${Math.ceil(player.breath)}s` : 'Hết hơi!';
+    }
     const caster = player.caster;
     mpBar.fill.style.width = `${(caster.mana / caster.maxMana) * 100}%`;
     mpBar.label.textContent = `Ma năng ${Math.floor(caster.mana)} / ${caster.maxMana}`;
@@ -2262,7 +2411,7 @@ function animate(): void {
     }
     const locked = document.pointerLockElement === renderer.domElement;
     playHint.textContent = locked
-      ? `WASD: Di chuyển | Shift: Chạy | Space: Nhảy | Chuột trái / J: Đánh (3 đòn) | Chuột phải / K: Né | ${activeSpellKeyLabels}: Phép | B: Sách phép | Lăn chuột: Zoom | I: Túi đồ${onlineSession ? ' | X: Tương tác | Enter: Trò chuyện' : ''} | H: Debug | P: Thoát | Esc: Nhả chuột`
+      ? `${player.swimming ? 'WASD: Bơi theo hướng nhìn | Shift: Bơi nhanh | Space: Lên | C: Lặn xuống' : 'WASD: Di chuyển | Shift: Chạy | Space: Nhảy'} | Chuột trái / J: Đánh (3 đòn) | Chuột phải / K: Né | ${activeSpellKeyLabels}: Phép | B: Sách phép | Lăn chuột: Zoom | I: Túi đồ${onlineSession ? ' | X: Tương tác | Enter: Trò chuyện' : ''} | H: Debug | P: Thoát | Esc: Nhả chuột`
       : 'Click vào màn hình để khóa chuột và điều khiển camera | P: Thoát chế độ chơi';
   }
   hudStats.textContent =
@@ -2300,7 +2449,7 @@ if (urlShotId) {
       terrain.warm(camera.position, 2700);
       farHorizon.update(camera.position);
       townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), urlFreezeParam ? 0 : clock.elapsedTime);
-      regionLandmarks.update(sky.nightFactor, urlFreezeParam ? 0 : clock.elapsedTime);
+      regionLandmarks.update(sky.nightFactor, urlFreezeParam ? 0 : clock.elapsedTime, Math.max(caveDark, seaDark()));
       updateHubVisibility();
       npcs.updateVisibility(camera.position);
       vegAndProps.updateShadowCulling(camera.position);

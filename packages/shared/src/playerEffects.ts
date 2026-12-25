@@ -14,6 +14,8 @@ const KEYS = [
   // Shapeshifting: `formKind` is an index into `FORM_KINDS`, `formLook` a monster number (see `formLookOf`).
   'formLeft', 'formKind', 'formTier', 'formHaste', 'formHealth', 'formLook',
   // Movement spells: counted down by `PlayerSim`, which moves the body with them.
+  // Breathing water: gift of a Pearl of Breath.
+  'gillsLeft',
   'dashTime', 'dashX', 'dashZ', 'anchorTime', 'anchorX', 'anchorY', 'anchorZ',
 ] as const;
 type Key = (typeof KEYS)[number];

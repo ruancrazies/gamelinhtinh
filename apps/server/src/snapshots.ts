@@ -216,6 +216,7 @@ export class SnapshotBroadcaster {
         aggro: m.aggro,
         split: m.split,
         summoned: m.summoned,
+        fight: this.world.monsters.fightStage(m),
         skill: m.skill?.id ?? '',
       });
     }

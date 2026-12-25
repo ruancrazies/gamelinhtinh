@@ -11,7 +11,9 @@
  *   fog instead of applying sunset/noon air haze beneath the ocean surface.
  */
 import * as THREE from 'three';
+import { AIR_DOME, SEA_PALACE } from '@shared/undersea';
 import { SEA_LEVEL } from '@shared/worldTerrain';
+import { getWaterSurfaceHeight } from '@shared/worldWater';
 import type { SceneMaterialPatcher } from './SceneMaterialPatcher';
 import type { SkyAtmosphere } from './SkyAtmosphere';
 
@@ -49,7 +51,14 @@ export class AerialPerspective {
     this.caveColor.copy(color);
   }
 
-  public update(cameraPos: THREE.Vector3): void {
+  /** Whether the camera is under water (or in the air dome below it) since the last update. */
+  public underwater = false;
+  /** Height of the water above the camera. */
+  public waterLevel = SEA_LEVEL;
+  /** Strength of the light net on the seabed; 0 switches it off. */
+  public caustics = 1;
+
+  public update(cameraPos: THREE.Vector3, time = 0): void {
     const u = this.patcher.aerialUniforms;
     const p = this.sky.preset;
 
@@ -88,22 +97,31 @@ export class AerialPerspective {
     u.uRimStrength.value =
       p.id === 'twilight' ? 0.24 : p.id === 'dawn' ? 0.26 : p.id === 'sunset' ? 0.22 : p.id === 'dusk' ? 0.16 : 0.14;
 
-    // Underwater transition (S3 at -58 m, or swimming below SEA_LEVEL)
-    const underwater = cameraPos.y < SEA_LEVEL - 0.15;
+    // Below the surface of the sea, a lake or a river
+    this.waterLevel = getWaterSurfaceHeight(cameraPos.x, cameraPos.z);
+    const depth = this.waterLevel - cameraPos.y;
+    const underwater = depth > 0.15;
+    this.underwater = underwater;
     u.uAerialUnderwater.value = underwater ? 1.0 : 0.0;
+    const day = 1 - this.sky.nightFactor * 0.88;
+    u.uSea.value.set(this.waterLevel, time, this.caustics * day * THREE.MathUtils.smoothstep(this.sky.sunDir.y, 0.02, 0.35), day);
     if (underwater) {
-      const depth = Math.max(0, SEA_LEVEL - cameraPos.y);
-      const depthT = Math.min(1, depth / 90);
-      // Shallow sunlit turquoise -> deep twilight pelagic teal-blue
-      u.uAerialUnderwaterColor.value
-        .setRGB(
-          THREE.MathUtils.lerp(0.08, 0.014, depthT),
-          THREE.MathUtils.lerp(0.28, 0.082, depthT),
-          THREE.MathUtils.lerp(0.42, 0.175, depthT),
-        )
-        .multiplyScalar(1 - this.sky.nightFactor * 0.65);
-      u.uAerialUnderwaterDensity.value = THREE.MathUtils.lerp(0.0085, 0.0115, depthT);
-      this.sky.setUnderwater(true, u.uAerialUnderwaterColor.value);
+      const c = u.uAerialUnderwaterColor.value;
+      if (this.waterLevel > SEA_LEVEL + 0.05) {
+        // fresh water carries silt
+        c.setRGB(0.045, 0.125, 0.1).multiplyScalar(0.12 + 0.88 * day);
+        u.uAerialUnderwaterDensity.value = 0.055;
+      } else {
+        c.setRGB(0.03 * Math.exp(-depth * 0.05), 0.225 * Math.exp(-depth * 0.0135), 0.32 * Math.exp(-depth * 0.0095)).multiplyScalar(day);
+        c.r += 0.002;
+        c.g += 0.011;
+        c.b += 0.02;
+        u.uAerialUnderwaterDensity.value = 0.0098;
+      }
+      const dome = this.waterLevel < SEA_LEVEL + 0.05 && Math.hypot(cameraPos.x - SEA_PALACE.x, cameraPos.z - SEA_PALACE.z) < 900;
+      u.uSeaDome.value.set(SEA_PALACE.x, SEA_PALACE.seabed, SEA_PALACE.z, dome ? AIR_DOME.r : 0);
+      u.uSeaDomeH.value = AIR_DOME.h;
+      this.sky.setUnderwater(true, c, 0.2 + 0.8 * Math.exp(-depth * 0.03), day);
     } else {
       this.sky.setUnderwater(false);
       if (this.cave > 0.3) {

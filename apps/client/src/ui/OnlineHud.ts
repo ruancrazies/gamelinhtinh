@@ -72,6 +72,8 @@ export class OnlineHud {
     parent: HTMLElement,
     private readonly session: OnlineSession,
     private readonly state: OnlineState,
+    /** ID of the boss chest within reach. */
+    private readonly chestNear: (x: number, z: number) => string | null,
   ) {
     this.chatInput.maxLength = PROTOCOL_LIMITS.maxChatLength;
     this.chatInput.setAttribute('aria-label', 'Tin nhắn');
@@ -279,6 +281,8 @@ export class OnlineHud {
     const me = this.session.playerSim;
     if (!snap || !me.alive || this.session.status !== 'connected') return null;
     if (this.state.duel) return { key: 'duel', title: 'Giao hữu', choices: [{ label: 'Bỏ cuộc', action: { kind: 'duelForfeit' } }] };
+    const chestId = this.chestNear(me.x, me.z);
+    if (chestId) return { key: chestId, title: 'Rương thưởng', choices: [{ label: 'Mở rương thưởng', action: { kind: 'openChest', chestId } }] };
     const nearest = <T extends NpcSnapshot | PlayerSnapshot>(list: readonly T[], reach: number): T | null => {
       let best: T | null = null;
       let bestD = reach;

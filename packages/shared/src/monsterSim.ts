@@ -27,6 +27,7 @@ import {
   BOSS_TIER,
   dotOf,
   elementMultiplier,
+  isBoss,
   MAX_SPAWN_TIER,
   MONSTERS,
   MONSTER_SKILLS,
@@ -39,6 +40,7 @@ import {
   spawnTable,
   type LootRoll,
   type MonsterDef,
+  type MonsterPhaseDef,
   type MonsterSkillDef,
   type SkillShape,
 } from './gameData.ts';
@@ -49,10 +51,11 @@ import {
   type MonsterLevelStats,
 } from './leveling.ts';
 import { monsterBodyMetrics, type MonsterBodyPlan } from './monsterMetrics.ts';
+import { BOSS_ARENAS, CHEST_SECONDS, chestRefusal, inArena, type BossArena, type BossChest, type GatedColliders } from './bossArena.ts';
 import { SpatialGrid } from './spatialGrid.ts';
 import type { StatusKind } from './spells.ts';
 import { starterZoneAt, starterZoneLevelCap } from './starterZones.ts';
-import { CAVE_DENS, caveAt, caveFloorOk, cavePath, caveSight, caveSpawnPoint, denCentre, denSpot, isInSafeStructure, isStructureGround } from './structurePlans.ts';
+import { CAVE_DENS, caveAt, caveFloorOk, cavePath, caveSight, caveSpawnPoint, caveWayOut, denCentre, denSpot, isInSafeStructure, isStructureGround } from './structurePlans.ts';
 import { getWalkableSurfaceHeight } from './terrainMath.ts';
 import { isWorldSolid, type HorizontalResolver } from './walkPhysics.ts';
 import { getHubMask, getRegionAt } from './worldTerrain.ts';
@@ -116,8 +119,9 @@ export type MonsterAiState =
   | 'dead';
 
 /** Read-only player snapshot passed into `MonsterSim.step()`. */
-const notices = (m: { readonly x: number; readonly z: number }, p: MonsterPlayerTarget, range: number): boolean =>
-  p.detectMult === undefined || p.detectMult >= 1 || Math.hypot(p.x - m.x, p.z - m.z) < range * p.detectMult;
+const notices = (m: MonsterState, p: MonsterPlayerTarget, range: number): boolean =>
+  // something in the sea does not see a diver far below it, nor one far above
+  (!m.aquatic || Math.abs(p.y - m.y) < range + 6) && (p.detectMult === undefined || p.detectMult >= 1 || Math.hypot(p.x - m.x, p.z - m.z) < range * p.detectMult);
 
 export interface MonsterPlayerTarget {
   readonly id: string;
@@ -184,6 +188,8 @@ export class MonsterState implements Damageable {
   shape: SkillShape = {};
   aimX = 0;
   aimZ = 0;
+  /** Every spot an area skill thrown at range will hit; the first one is the aim point. */
+  aimPoints: ReadonlyArray<{ readonly x: number; readonly z: number }> = [];
   hitDone = false;
   buffDamage = 0;
   buffSpeed = 0;
@@ -196,10 +202,19 @@ export class MonsterState implements Damageable {
   /** Index in `CAVE_DENS` of the place in a dungeon it lives in, -1 = roams the surface. */
   den = -1;
   usedRage = false;
+  /** Boss of a closed room, fighting only who is in there with it. */
+  arena: BossArena | null = null;
+  /** How many of `def.phases` have started. */
+  phase = 0;
   /** HP actually removed by each attacker, for splitting rewards by real contribution. */
   readonly damageBy = new Map<AttackerId, number>();
+  /** Seconds it has been pushing against something, and seconds left of stepping away from it. */
+  stuckTime = 0;
+  detourLeft = 0;
   /** Movement speed during the most recent tick (m/s, read by client walk animation). */
   moveSpeed = 0;
+  /** Sea monsters: metres below their usual place at the surface. */
+  dive = 0;
   /** Cached (x, z) of the last ground-height sync (NaN forces evaluation on first sync). */
   syncedGroundX = Number.NaN;
   syncedGroundZ = Number.NaN;
@@ -242,7 +257,15 @@ export class MonsterState implements Damageable {
   }
 
   get isBoss(): boolean {
-    return this.def.tier >= BOSS_TIER;
+    return isBoss(this.def);
+  }
+
+  get stage(): MonsterPhaseDef | null {
+    return this.def.phases?.[this.phase - 1] ?? null;
+  }
+
+  get skillIds(): readonly string[] {
+    return this.stage?.skills ?? this.def.skills;
   }
 
   get aquatic(): boolean {
@@ -298,6 +321,11 @@ export type MonsterSimEvent =
       /** `[attackerId, damage]` for every non-environment attacker, in first-hit order. */
       contributions: ReadonlyArray<readonly [AttackerId, number]>;
     }
+  | { type: 'monsterPhase'; monsterId: string; name: string; x: number; y: number; z: number }
+  /** The gates of a boss room closed or opened (`arena` = index into `BOSS_ARENAS`). */
+  | { type: 'arenaSealed'; arena: number; monsterId: string; sealed: boolean }
+  | { type: 'bossChest'; chest: BossChest }
+  | { type: 'bossChestGone'; chestId: string }
   | { type: 'monsterTelegraphStart'; monsterId: string }
   | { type: 'monsterTelegraphClear'; monsterId: string }
   | { type: 'monsterSlashFx'; x: number; y: number; z: number; yaw: number; range: number; arc: number; element: string }
@@ -333,6 +361,20 @@ const CAVE_SPAWN_MIN = 16;
 /** Dungeon dwellers appear once a player is this much (m) nearer than the distance at which they are dropped again. */
 const DEN_WAKE_MARGIN = 30;
 
+/** Seconds between the first blow and the gates of a boss room closing, and how long an empty room stays closed. */
+const ARENA_SEAL_AFTER = 3;
+const ARENA_EMPTY_FOR = 1.5;
+const PHASE_ROAR_SECONDS = 2.2;
+/** Young ones a boss may have around it at once. */
+const MAX_BROOD = 4;
+
+interface ArenaState {
+  fightTime: number;
+  emptyTime: number;
+}
+
+const DEN_ORDER: readonly number[] = CAVE_DENS.map((_, i) => i).sort((a, b) => Number(CAVE_DENS[b].at !== null) - Number(CAVE_DENS[a].at !== null) || a - b);
+
 /** A place in a dungeon that belongs to one monster. */
 interface DenState {
   /** Who lives here now. */
@@ -358,6 +400,12 @@ export class MonsterSim {
   private clock = 0;
   /** One per entry of `CAVE_DENS`. */
   private readonly dens: DenState[] = CAVE_DENS.map(() => ({ monsterId: null, readyAt: 0 }));
+  private readonly arenas: ArenaState[] = BOSS_ARENAS.map(() => ({ fightTime: 0, emptyTime: 0 }));
+  /** Set by `WorldSim`; without it the gates of boss rooms never close. */
+  gates: GatedColliders | null = null;
+  /** Rewards waiting to be opened. */
+  readonly chests: BossChest[] = [];
+  private nextChestId = 0;
   private spawnStartCursor = 0;
   private packCounter = 0;
   private nextId = 0;
@@ -435,6 +483,7 @@ export class MonsterSim {
       this.kill(m, attackerId, events);
       return { result, events };
     }
+    this.checkPhase(m, events);
     // Hit reactions: big monsters ignore small ones; a stun/knockdown cancels the current wind-up (counterplay).
     const effective: HitReaction | null =
       m.poise === 2 ? null : m.poise === 1 ? (reaction === 'knockdown' ? 'flinch' : null) : reaction;
@@ -496,6 +545,7 @@ export class MonsterSim {
     m.lastHitAt = now;
     this.provoke(m, attackerId);
     if (result.killed) this.kill(m, attackerId, events);
+    else this.checkPhase(m, events);
     return { result, events };
   }
 
@@ -613,9 +663,110 @@ export class MonsterSim {
       }
     }
 
+    this.updateArenas(dt, alivePlayers, events);
     this.updateProjectiles(dt, alivePlayers, events);
     this.updateDots(dt, orderedPlayers, playerById, events);
     return events;
+  }
+
+  // --------------------------------------------------------------------------- boss rooms
+
+  isSealed(arena: number): boolean {
+    return this.gates?.closed.has(arena) ?? false;
+  }
+
+  /** 0 = no closed room around it, 1 = gates closed, 2 and up = later stages. */
+  fightStage(m: MonsterState): number {
+    return m.arena && this.isSealed(BOSS_ARENAS.indexOf(m.arena)) ? 1 + m.phase : 0;
+  }
+
+  /** Gives a player their share of a boss chest, once. */
+  openChest(playerId: string, chestId: string, at: { x: number; y: number; z: number; alive: boolean }): { loot: LootRoll[]; chest: BossChest } | { refused: string } {
+    const chest = this.chests.find((c) => c.id === chestId);
+    const refused = chestRefusal(chest, playerId, at);
+    if (refused !== null) return { refused };
+    chest!.claimed.add(playerId);
+    return { loot: rollDrops(MONSTERS.get(chest!.defId)?.dropTable ?? '', this.rand), chest: chest! };
+  }
+
+  /** Closes the gates behind the fighters and opens them again when either side is gone. */
+  private updateArenas(dt: number, alivePlayers: readonly MonsterPlayerTarget[], events: MonsterSimEvent[]): void {
+    BOSS_ARENAS.forEach((arena, i) => {
+      const state = this.arenas[i];
+      const id = this.dens[arena.den].monsterId;
+      const boss = id === null ? undefined : this.byId.get(id);
+      const sealed = this.isSealed(i);
+      if (!boss?.alive) {
+        state.fightTime = state.emptyTime = 0;
+        if (sealed) this.setSealed(i, id ?? '', false, events);
+        return;
+      }
+      if (!boss.aggro && !sealed) {
+        state.fightTime = 0;
+        return;
+      }
+      const occupied = alivePlayers.some((p) => inArena(arena, p.x, p.z));
+      state.emptyTime = occupied ? 0 : state.emptyTime + dt;
+      if (occupied) state.fightTime += dt;
+      if (!sealed && occupied && state.fightTime >= ARENA_SEAL_AFTER) this.setSealed(i, boss.id, true, events);
+      else if (state.emptyTime >= ARENA_EMPTY_FOR) {
+        state.fightTime = 0;
+        if (sealed) this.setSealed(i, boss.id, false, events);
+        this.resetBoss(boss, events);
+      }
+    });
+    for (let i = this.chests.length - 1; i >= 0; i--) {
+      const c = this.chests[i];
+      c.left -= dt;
+      if (c.left > 0 && c.claimed.size < c.eligible.size) continue;
+      this.chests.splice(i, 1);
+      events.push({ type: 'bossChestGone', chestId: c.id });
+    }
+  }
+
+  private setSealed(arena: number, monsterId: string, sealed: boolean, events: MonsterSimEvent[]): void {
+    if (!this.gates) return;
+    if (sealed) this.gates.closed.add(arena);
+    else this.gates.closed.delete(arena);
+    events.push({ type: 'arenaSealed', arena, monsterId, sealed });
+  }
+
+  /** Everybody died or left: the boss starts over. */
+  private resetBoss(m: MonsterState, events: MonsterSimEvent[]): void {
+    for (const o of [...this.monsters]) if (o.summoned && o.packId === m.packId) this.remove(o, events);
+    if (m.phase > 0 || m.vitals.hp < m.vitals.maxHp) {
+      m.phase = 0;
+      m.vitals.hp = m.vitals.maxHp;
+      m.damageBy.clear();
+    }
+    m.cooldowns.clear();
+    m.aggro = false;
+    m.targetPlayerId = null;
+    events.push({ type: 'monsterTelegraphClear', monsterId: m.id });
+    this.setState(m, 'return', 0);
+  }
+
+  private checkPhase(m: MonsterState, events: MonsterSimEvent[]): void {
+    const next = m.def.phases?.[m.phase];
+    if (!next || m.vitals.hp >= m.vitals.maxHp * next.below) return;
+    m.phase++;
+    m.invulnLeft = PHASE_ROAR_SECONDS;
+    m.cooldowns.clear();
+    m.skill = null;
+    events.push({ type: 'monsterTelegraphClear', monsterId: m.id }, { type: 'monsterPhase', monsterId: m.id, name: next.name, x: m.x, y: m.y + m.height + 0.4, z: m.z });
+    this.setState(m, 'recover', PHASE_ROAR_SECONDS);
+  }
+
+  private leaveChest(m: MonsterState, arena: BossArena, events: MonsterSimEvent[]): void {
+    const eligible = new Set(m.damageBy.keys());
+    this.allPlayerGrid.queryRadius(m.x, m.z, 80, true).forEach((p) => p.alive && inArena(arena, p.x, p.z) && eligible.add(p.id));
+    if (eligible.size === 0) return;
+    const { x, z } = arena.chest;
+    const chest: BossChest = {
+      id: `chest_${this.nextChestId++}`, defId: m.def.id, level: m.level, x, y: getWalkableSurfaceHeight(x, z, this.seed), z, eligible, claimed: new Set(), left: CHEST_SECONDS,
+    };
+    this.chests.push(chest);
+    events.push({ type: 'bossChest', chest });
   }
 
   // --------------------------------------------------------------------------- internal lifecycle helpers
@@ -685,7 +836,19 @@ export class MonsterSim {
     }
 
     const killerId = isEnvironmentAttacker(attackerId) ? null : attackerId;
-    const loot = m.summoned ? [] : rollDrops(m.def.dropTable, this.rand);
+    if (m.arena) {
+      this.leaveChest(m, m.arena, events);
+      // the brood does not outlive its mother
+      for (const o of this.monsters) {
+        if (!o.summoned || o.packId !== m.packId || !o.alive) continue;
+        this.setState(o, 'dead', 0);
+        o.aggro = false;
+        o.deadTime = 0;
+        events.push({ type: 'monsterTelegraphClear', monsterId: o.id });
+      }
+    }
+    // the lord of a closed room leaves a chest instead
+    const loot = m.summoned || m.arena ? [] : rollDrops(m.def.dropTable, this.rand);
     const exp = killerId && !m.expAwarded ? monsterExpReward(m.def.id, m.level) : 0;
     if (exp > 0) m.expAwarded = true;
     events.push({
@@ -776,15 +939,17 @@ export class MonsterSim {
   /** Puts the dwellers of a dungeon in their rooms while players are near it, never in a room with a player in it. */
   private fillDens(alivePlayers: readonly MonsterPlayerTarget[], events: MonsterSimEvent[]): void {
     const wake = this.spawnConfig.despawnDist - DEN_WAKE_MARGIN;
-    CAVE_DENS.forEach((den, i) => {
+    // the ones with a fixed place first, before somebody else stands on it
+    for (const i of DEN_ORDER) {
+      const den = CAVE_DENS[i];
       const state = this.dens[i];
-      if (state.monsterId || state.readyAt > this.clock) return;
+      if (state.monsterId || state.readyAt > this.clock) continue;
       const c = denCentre(den);
-      if (!this.alivePlayerGrid.hasWithinRadius(c.x, c.z, wake, true)) return;
+      if (!this.alivePlayerGrid.hasWithinRadius(c.x, c.z, wake, true)) continue;
       const near = alivePlayers.filter((p) => Math.hypot(p.x - c.x, p.z - c.z) <= wake);
-      if (near.some((p) => caveAt(p.x, p.z)?.room === den.room)) return;
+      if (near.some((p) => caveAt(p.x, p.z)?.room === den.room)) continue;
       const def = MONSTERS.get(den.monster);
-      if (!def) return;
+      if (!def) continue;
       for (let attempt = 0; attempt < 12; attempt++) {
         const spot = denSpot(den, this.rand);
         if (!spot) continue;
@@ -796,13 +961,14 @@ export class MonsterSim {
         if (this.monsters.some((m) => m.alive && Math.hypot(m.x - spot.x, m.z - spot.z) < 1.5)) continue;
         // everybody is their own pack: waking one does not wake the whole room
         const m = this.spawnOne(def, spot.x, spot.z, ++this.packCounter, false, false, undefined, events);
-        if (!m) return;
+        if (!m) break;
         m.den = i;
+        m.arena = BOSS_ARENAS.find((a) => a.den === i) ?? null;
         state.monsterId = m.id;
         this.monsterGrid.insert(m, m.x, m.z);
-        return;
+        break;
       }
-    });
+    }
   }
 
   private trySpawn(
@@ -891,6 +1057,12 @@ export class MonsterSim {
         if (this.groundOk(def, x + ox, z + oz) && (!cave || caveFloorOk(x + ox, z + oz))) {
           const spawned = this.spawnOne(def, x + ox, z + oz, pack, false, false, this.rollLevel(def, levelCap), events);
           if (spawned) {
+            if (spawned.aquatic) {
+              // around a diver, not at the surface far above
+              spawned.dive = Math.max(0, this.seaTop(spawned) - anchor.y - 4 + this.rand() * 8);
+              spawned.syncedGroundX = Number.NaN;
+              this.syncY(spawned);
+            }
             this.monsterGrid.insert(spawned, spawned.x, spawned.z);
             globalAlive++;
           }
@@ -935,6 +1107,19 @@ export class MonsterSim {
     playerById: ReadonlyMap<string, MonsterPlayerTarget>,
     maxDist = Infinity,
   ): { player: MonsterPlayerTarget; dist: number } | null {
+    const { arena } = m;
+    if (arena) {
+      // whoever shoots from the corridor is ignored
+      let best: { player: MonsterPlayerTarget; dist: number } | null = null;
+      for (const player of alivePlayers) {
+        const dist = Math.hypot(player.x - m.x, player.z - m.z);
+        if (dist > maxDist || !inArena(arena, player.x, player.z)) continue;
+        if (player.id === m.targetPlayerId) return { player, dist };
+        if (!best || dist < best.dist) best = { player, dist };
+      }
+      if (best) m.targetPlayerId = best.player.id;
+      return best;
+    }
     if (m.targetPlayerId) {
       const cur = playerById.get(m.targetPlayerId);
       if (cur && cur.alive) {
@@ -975,6 +1160,7 @@ export class MonsterSim {
       if (Math.abs(m.vx) + Math.abs(m.vz) < 0.05) m.vx = m.vz = 0;
     }
 
+    if (m.aquatic && m.alive) this.chaseDepth(m, dt, playerById);
     const st = m.status;
     st.wetLeft = Math.max(0, st.wetLeft - dt);
     st.slowLeft = Math.max(0, st.slowLeft - dt);
@@ -1024,12 +1210,13 @@ export class MonsterSim {
         if (hd < 2) {
           m.vitals.hp = m.vitals.maxHp; // reset like most action RPGs
           m.damageBy.clear();
+          m.phase = 0;
           m.targetPlayerId = null;
           this.setState(m, m.def.behavior === 'Phục kích' ? 'hidden' : 'idle', 0);
           this.syncY(m);
           return;
         }
-        const via = cavePath(m.x, m.z, m.homeX, m.homeZ);
+        const via = this.caveStep(m, m.homeX, m.homeZ, dt);
         const vd = via ? Math.hypot(via.x - m.x, via.z - m.z) || 1 : hd;
         this.walkToward(m, (via ? via.x - m.x : hx) / vd, (via ? via.z - m.z : hz) / vd, this.speedOf(m) * 1.2, dt, true);
         this.syncY(m);
@@ -1073,7 +1260,7 @@ export class MonsterSim {
   }
 
   private speedOf(m: MonsterState): number {
-    return Math.max(0.5, m.def.speed) * (1 + m.buffSpeed) * (m.status.slowLeft > 0 ? 1 - m.status.slowPower : 1);
+    return Math.max(0.5, m.def.speed) * (1 + m.buffSpeed + (m.stage?.speed ?? 0)) * (m.status.slowLeft > 0 ? 1 - m.status.slowPower : 1);
   }
 
   private updateIdle(m: MonsterState, dt: number, _alivePlayers: readonly MonsterPlayerTarget[]): void {
@@ -1137,7 +1324,7 @@ export class MonsterSim {
     const dist = targetInfo.dist;
     if (!caveSight(m.x, m.z, target.x, target.z)) {
       // a cave wall is in the way: walk round it
-      const via = cavePath(m.x, m.z, target.x, target.z);
+      const via = this.caveStep(m, target.x, target.z, dt);
       if (via) {
         const vd = Math.hypot(via.x - m.x, via.z - m.z) || 1;
         this.walkToward(m, (via.x - m.x) / vd, (via.z - m.z) / vd, this.speedOf(m), dt, true);
@@ -1153,11 +1340,25 @@ export class MonsterSim {
     const stop = m.radius + 0.9;
     if (dist <= stop) return;
     // in view, but there may be a column or a coffin to walk round
-    const via = cavePath(m.x, m.z, target.x, target.z);
+    const via = this.caveStep(m, target.x, target.z, dt);
     const wx = (via?.x ?? target.x) - m.x;
     const wz = (via?.z ?? target.z) - m.z;
     const wd = Math.hypot(wx, wz) || 1;
     this.walkToward(m, wx / wd, wz / wd, this.speedOf(m), dt, false);
+  }
+
+  /** Next point on the way through a cave; steps back from the wall first when caught on a corner. */
+  private caveStep(m: MonsterState, x: number, z: number, dt: number): { x: number; z: number } | null {
+    if (m.stuckTime > 0.4) {
+      m.stuckTime = 0;
+      m.detourLeft = 0.5;
+    }
+    if (m.detourLeft > 0) {
+      m.detourLeft -= dt;
+      const out = caveWayOut(m.x, m.z);
+      if (out) return out;
+    }
+    return cavePath(m.x, m.z, x, z);
   }
 
   /** Effective reach of a skill measured from the monster's centre to the player's centre. */
@@ -1169,7 +1370,11 @@ export class MonsterSim {
       case 'Phóng':
         return Math.max(s.range, m.radius + 2);
       case 'Vùng':
-        return s.range > 0 ? s.range + (shape.radius ?? 0) : (shape.radius ?? 4) + m.radius * 0.5;
+        // It lands `m.radius` further out (see `execute`), so a giant may begin from where its own body stops it.
+        return Math.max(
+          s.range > 0 ? s.range + (shape.radius ?? 0) : (shape.radius ?? 4) + m.radius * 0.5,
+          m.radius + Math.min(2, s.range > 0 ? s.range : (shape.radius ?? 4)),
+        );
       default:
         return Infinity;
     }
@@ -1177,7 +1382,7 @@ export class MonsterSim {
 
   private chooseSkill(m: MonsterState, dist: number): MonsterSkillDef | null {
     const ready: MonsterSkillDef[] = [];
-    for (const id of m.def.skills) {
+    for (const id of m.skillIds) {
       const s = MONSTER_SKILLS.get(id);
       if (!s || (m.cooldowns.get(id) ?? 0) > 0) continue;
       const lowHp = m.vitals.hp < m.vitals.maxHp * 0.5;
@@ -1196,6 +1401,7 @@ export class MonsterSim {
       }
       if (s.kind === 'Triệu hồi') {
         if (/khi chết/i.test(s.effect) || m.summoned || m.split) continue;
+        if (m.arena && this.monsters.filter((o) => o.summoned && o.packId === m.packId && o.alive).length + 2 > MAX_BROOD) continue;
         if (dist < 25) ready.push(s);
         continue;
       }
@@ -1218,6 +1424,14 @@ export class MonsterSim {
     // Area skills aimed at range lock onto where the player stands now (dodge out of the circle).
     m.aimX = target.x;
     m.aimZ = target.z;
+    m.aimPoints = [];
+    if (s.kind === 'Vùng' && s.range > 0 && m.shape.arc === undefined) {
+      const r = m.shape.radius ?? 4;
+      const spread = (): number => (this.rand() - 0.5) * r * 3;
+      m.aimPoints = Array.from({ length: Math.max(1, Math.min(6, m.shape.count ?? 1)) }, (_, i) =>
+        i === 0 ? { x: target.x, z: target.z } : { x: target.x + spread(), z: target.z + spread() },
+      );
+    }
     this.setState(m, 'windup', Math.max(0.2, s.windup));
     events.push({ type: 'monsterTelegraphStart', monsterId: m.id });
   }
@@ -1400,11 +1614,10 @@ export class MonsterSim {
           }
         } else {
           const r = m.shape.radius ?? 4;
-          const points = Math.max(1, Math.min(6, m.shape.count ?? 1));
+          const points = Math.max(1, m.aimPoints.length);
           const hitSet = new Set<string>();
           for (let i = 0; i < points; i++) {
-            const cx = s.range > 0 ? m.aimX + (i ? (this.rand() - 0.5) * r * 3 : 0) : m.x;
-            const cz = s.range > 0 ? m.aimZ + (i ? (this.rand() - 0.5) * r * 3 : 0) : m.z;
+            const { x: cx, z: cz } = m.aimPoints[i] ?? m;
             // A ground area hits what stands near that ground (not a player on a platform above it)
             const areaY = s.range > 0 ? getWalkableSurfaceHeight(cx, cz, this.seed) : m.y;
             events.push({
@@ -1475,14 +1688,17 @@ export class MonsterSim {
       case 'Triệu hồi': {
         const n = Math.max(1, Math.min(4, m.shape.count ?? 2));
         // Undead summoners raise the weakest undead of the data; others call their own kind.
-        const kind =
-          s.element === 'Tử Linh'
+        const kind = s.summons
+          ? MONSTERS.get(s.summons) ?? m.def
+          : s.element === 'Tử Linh'
             ? [...MONSTERS.values()].filter((d) => d.category === 'Bất tử hoang dã').sort((a, b) => a.tier - b.tier)[0] ?? m.def
             : m.def;
         const illusion = /ảo|không gây sát thương/i.test(s.effect);
         for (let i = 0; i < n; i++) {
           const a = this.rand() * Math.PI * 2;
-          const c = this.spawnOne(kind, m.x + Math.sin(a) * (m.radius + 2), m.z + Math.cos(a) * (m.radius + 2), m.packId, true, false, undefined, events);
+          const [sx, sz] = [m.x + Math.sin(a) * (m.radius + 2), m.z + Math.cos(a) * (m.radius + 2)];
+          const free = !caveAt(m.x, m.z) || caveFloorOk(sx, sz);
+          const c = this.spawnOne(kind, free ? sx : m.x, free ? sz : m.z, m.packId, true, false, undefined, events);
           if (c) {
             if (illusion) {
               c.vitals.hp = c.vitals.maxHp = 1;
@@ -1707,7 +1923,9 @@ export class MonsterSim {
   private walkToward(m: MonsterState, ux: number, uz: number, speed: number, dt: number, turn = true): void {
     if (turn) this.face(m, ux, uz, dt, 6);
     if (m.status.rootLeft > 0) return;
+    const [x0, z0] = [m.x, m.z];
     this.moveBy(m, ux * speed * dt, uz * speed * dt);
+    m.stuckTime = Math.hypot(m.x - x0, m.z - z0) < speed * dt * 0.25 ? m.stuckTime + dt : 0;
     m.moveSpeed = speed;
   }
 
@@ -1721,6 +1939,7 @@ export class MonsterSim {
     if (isInSafeStructure(nx, nz) && !isInSafeStructure(m.x, m.z)) return; // nor into a camp
     const cave = caveAt(nx, nz);
     if (cave?.room.safe && !caveAt(m.x, m.z)?.room.safe) return; // nor into the trading post of the maze
+    if (m.arena && !inArena(m.arena, nx, nz)) return; // a boss stays in its room
     m.x = nx;
     m.z = nz;
     if ((m.radius < 2 || cave) && this.colliders) {
@@ -1731,12 +1950,27 @@ export class MonsterSim {
     }
   }
 
+  /** Where a sea monster swims when nothing draws it down. */
+  private seaTop(m: MonsterState): number {
+    return getWaterSurfaceHeight(m.x, m.z) - Math.min(1.5, m.height * 0.2);
+  }
+
+  /** Sea monsters come down (or up) to the swimmer they hunt. */
+  private chaseDepth(m: MonsterState, dt: number, playerById: ReadonlyMap<string, MonsterPlayerTarget>): void {
+    const t = m.aggro && m.targetPlayerId ? playerById.get(m.targetPlayerId) : undefined;
+    if (!t) return;
+    const want = Math.max(0, this.seaTop(m) - t.y);
+    const step = this.speedOf(m) * 0.7 * dt;
+    m.dive += Math.max(-step, Math.min(step, want - m.dive));
+    m.syncedGroundX = Number.NaN;
+  }
+
   private syncY(m: MonsterState): void {
     if (m.x === m.syncedGroundX && m.z === m.syncedGroundZ) return;
     m.syncedGroundX = m.x;
     m.syncedGroundZ = m.z;
     m.y = m.aquatic
-      ? getWaterSurfaceHeight(m.x, m.z) - Math.min(1.5, m.height * 0.2)
+      ? Math.max(this.seaTop(m) - m.dive, Math.min(this.seaTop(m), getWalkableSurfaceHeight(m.x, m.z, this.seed) + 0.3))
       : getWalkableSurfaceHeight(m.x, m.z, this.seed);
   }
 
@@ -1769,6 +2003,16 @@ export class MonsterSim {
       mixStr(d.monsterId ?? '');
       mixNum(Math.max(0, d.readyAt - this.clock));
     }
+    this.arenas.forEach((a, i) => {
+      mixNum(this.isSealed(i) ? 1 : 0);
+      mixNum(a.fightTime);
+      mixNum(a.emptyTime);
+    });
+    for (const c of this.chests) {
+      mixStr(c.id);
+      mixNum(c.left);
+      mixNum(c.claimed.size);
+    }
 
     for (const m of this.monsters) {
       mixStr(m.id);
@@ -1797,6 +2041,10 @@ export class MonsterSim {
       mixNum(m.aimX);
       mixNum(m.aimZ);
       mixNum(m.hitDone ? 1 : 0);
+      mixNum(m.phase);
+      mixNum(m.stuckTime);
+      mixNum(m.detourLeft);
+      for (const p of m.aimPoints) mixNum(p.x + p.z);
       for (const v of Object.values(m.status)) mixNum(v);
       const cdKeys = [...m.cooldowns.keys()].sort();
       for (const k of cdKeys) {

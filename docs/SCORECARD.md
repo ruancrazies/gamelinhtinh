@@ -7,7 +7,7 @@ Thang điểm 8 tiêu chí từ Mục 2.3 của [`docs/KE_HOACH_DO_HOA_VA_DIA_DI
 - **Trạng thái hiện tại:**
   - **`S1`:** Đã có ảnh tham chiếu [`docs/reference.png`](reference.png) (dùng làm chuẩn tâm trạng/ánh sáng chạng vạng sau hoàng hôn, **không** lấy vật thể hiện đại). Điểm Pha 2A & Pha 2B đã cập nhật ở Mục 4 (đã duyệt mốc `phase2b-complete`).
   - **`S2` (Nghịch Thiên thành):** **Đã chấm điểm chính thức Giai đoạn 7D** (xem Mục 5 bên dưới — gồm góc mặt đất `S2` thấy vỏ mây ma lực hòa cùng mây thường và góc đối chứng `S2_eye` bên trong Mắt bão; đạt trung bình **`4.13 / 5`**, mọi tiêu chí `≥ 3.5`, và các tiêu chí nghiệm thu 2, 3, 8 đều `≥ 4.0`).
-  - **`S3`:** **`PROVISIONAL` (tạm tính)** — chờ ảnh tham chiếu ở Pha 8.
+  - **`S3`:** Đã tự chấm lại sau Pha 8 (Mục 6), **`3.98 / 5`**; vẫn chờ bạn duyệt vì chưa có ảnh tham chiếu.
 - **Nguyên tắc chấm điểm:** Chấm **chất lượng thị giác và ánh sáng** (bầu trời, khí quyển, hướng sáng, bóng đổ, vật liệu mặt đất, cây bụi tiền cảnh, phát sáng tràn, quang học máy ảnh, chi tiết vật thể), **KHÔNG đưa vật thể hiện đại** từ ảnh tham chiếu vào thế giới Aurelia.
 
 ---
@@ -100,3 +100,60 @@ Thang điểm 8 tiêu chí từ Mục 2.3 của [`docs/KE_HOACH_DO_HOA_VA_DIA_DI
 | **7** | **Quang học máy ảnh** | 1.5 | **4.2** | ĐẠT | `NeutralToneMapping`, SMAA sạch răng cưa trên toàn bộ chóp nhọn Gothic ở `S2_eye`, 9-tap bilateral sau GTAO sạch hoàn toàn hạt nhiễu lẫn viền xám quanh công trình qua sương, bloom kiểm soát và vignette tinh tế. |
 | **8** | **Chi tiết vật thể** | 0.0 | **4.2** | **ĐẠT (`≥ 4`)** | `S2` giấu kín thành đúng thiết kế bằng mây tích 3D đa chỏm xơ tự nhiên sánh vai mây thường; `S2_eye` phô diễn trọn khối Nghịch Thiên thành Gothic trắng–vàng `53.306` tris: Tháp Chuông chóp thánh giá, cửa sổ vòm nhọn 2 tâm, hoa hồng 12 nan đá nổi, trụ chống bay, mái vòm vàng, thác ngược và đá vệ tinh. Còn dư địa tăng họa tiết chạm khắc ở Pha 9–10 nên dừng ở `4.2`. |
 | — | **Trung bình `S2` (7D)** | **1.00 / 5** | **4.13 / 5** | **ĐẠT (`≥ 4.0`, không mục `< 3`)** | **Tất cả tiêu chí nghiệm thu của Giai đoạn 7 (tiêu chí 2: `4.3`, tiêu chí 3: `4.3`, tiêu chí 8: `4.2`) đều vượt ngưỡng `≥ 4/5`.** |
+
+---
+
+## 6. Chấm lại `S3` — Cung điện đáy biển (Giai đoạn 8, 25/12/2026, `1920×1080`, tier High)
+
+> Điểm do người làm tự chấm, **chưa có ảnh tham chiếu và chưa được duyệt**. Ảnh: [`docs/phase8_shots/`](phase8_shots/).
+
+| # | Tiêu chí | Baseline | **Pha 8** | Lý do |
+| :---: | :--- | :---: | :---: | :--- |
+| 1 | Bầu trời & dải màu (nước) | 0.5 | **3.9** | Nước sáng dần lên trên, tối dần xuống dưới, không banding; mặt nước có cửa sổ Snell. |
+| 2 | Khí quyển / độ sâu lớp | 0.0 | **4.3** | Hấp thụ theo kênh màu, cung điện, vòm và rạn xa tách lớp rõ. |
+| 3 | Hướng sáng, bóng, rim | 0.5 | **4.0** | Tia nắng và lưới sáng ở vùng nông, viền sáng trên vòm. Ở đáy rãnh không có bóng nắng (chủ ý, để tiết kiệm). |
+| 4 | Vật liệu mặt đất | 0.5 | **3.5** | Đáy có đá cuội, vỏ ốc, sao biển; bùn đáy còn tối và ít gợn cát. |
+| 5 | Cây bụi & clutter tiền cảnh | 0.0 | **3.8** | Rong, 5 kiểu san hô, đá; mỗi kiểu còn ít biến thể. |
+| 6 | Phát sáng & ánh sáng tràn | 0.0 | **4.3** | Đèn trai, cửa sổ, sứa và ngọc phát sáng, sáng tràn lên sân và tường. |
+| 7 | Quang học máy ảnh | 1.0 | **4.0** | Hình đung đưa nhẹ, bloom kiểm soát, sạch răng cưa. |
+| 8 | Chi tiết vật thể | 0.0 | **4.0** | Vương miện vỏ sò, cổng san hô, điện hội đồng; tường điện còn phẳng. |
+| — | **Trung bình** | **0.31** | **3.98** | Tiêu chí nghiệm thu 2, 3, 6, 8 đều `≥ 4`; trung bình còn thiếu `0.02` so với ngưỡng `4.0`. |
+
+
+---
+
+## 7. Chấm lần cuối (Giai đoạn 9, 25/12/2026, tier High)
+
+> Người làm tự chấm, **chờ bạn duyệt**. Ảnh: [`docs/phase9_shots/`](phase9_shots/). Chỉ `S1` có ảnh tham chiếu ([`reference.png`](reference.png)); `S2` giữ điểm Pha 7D, `S3` giữ điểm Mục 6.
+
+| # | Tiêu chí | `S1` | `S2` | `S3` | Ghi chú `S1` |
+| :---: | :--- | :---: | :---: | :---: | :--- |
+| 1 | Bầu trời & dải màu | 4.3 | 4.5 | 3.9 | Tím, hồng, cam sát ảnh tham chiếu. |
+| 2 | Khí quyển / độ sâu lớp | 4.2 | 4.3 | 4.3 | Bốn lớp núi tách rõ. |
+| 3 | Hướng sáng, bóng, rim | 3.8 | 4.3 | 4.0 | Cột đá có viền sáng nhẹ, khối nhà còn phẳng. |
+| 4 | Vật liệu mặt đất | 3.6 | 3.9 | 3.5 | Sỏi nhỏ và đều, chưa có lớp đá cuội dày như ảnh. |
+| 5 | Cây bụi & clutter tiền cảnh | 3.6 | 3.6 | 3.8 | Đã đổi sang màu khô nâu đỏ; bụi ngay trước máy quay còn thưa. |
+| 6 | Phát sáng & ánh sáng tràn | 3.9 | 4.0 | 4.3 | Cửa sổ và đèn hắt sáng ra sân. |
+| 7 | Quang học máy ảnh | 4.1 | 4.2 | 4.0 | |
+| 8 | Chi tiết vật thể | 3.5 | 4.2 | 4.0 | Nhà làng là khối đơn giản. |
+| — | **Trung bình** | **3.88** | **4.13** | **3.98** | |
+
+**Kết quả so với ngưỡng cuối dự án** (trung bình `≥ 4.0` ở cả ba shot, không mục nào `< 3`): không mục nào dưới `3`, nhưng ở lần chấm này **`S1` và `S3` chưa tới `4.0`**. Muốn đạt cần mô hình nhà làng chi tiết hơn và mặt đất, đáy biển nhiều lớp hơn.
+
+### 7.1. Sau đợt nâng nhà làng, mặt đất và đáy biển
+
+> Vẫn là người làm tự chấm, **chờ bạn duyệt**. `S2` không đổi (4.13).
+
+| # | Tiêu chí | `S1` trước | `S1` sau | `S3` trước | `S3` sau | Đổi gì |
+| :---: | :--- | :---: | :---: | :---: | :---: | :--- |
+| 1 | Bầu trời & dải màu | 4.3 | 4.3 | 3.9 | 4.0 | Nền nước quanh vòm bớt tối. |
+| 2 | Khí quyển / độ sâu lớp | 4.2 | 4.2 | 4.3 | 4.3 | |
+| 3 | Hướng sáng, bóng, rim | 3.8 | 3.9 | 4.0 | 4.0 | Mái, khung gỗ và hiên cho nhà có khối. |
+| 4 | Vật liệu mặt đất | 3.6 | 3.9 | 3.5 | 3.9 | Bãi sỏi xen đất nứt; cát gợn sóng, quảng trường có hoa văn. |
+| 5 | Cây bụi & clutter tiền cảnh | 3.6 | 4.0 | 3.8 | 4.1 | Đá cuội nhiều cỡ, cỏ khô, bụi tròn; vườn san hô chân vòm. |
+| 6 | Phát sáng & ánh sáng tràn | 3.9 | 4.0 | 4.3 | 4.3 | Phòng sáng phòng tối, đèn cửa; vòm hắt sáng xuống cát. |
+| 7 | Quang học máy ảnh | 4.1 | 4.1 | 4.0 | 4.0 | |
+| 8 | Chi tiết vật thể | 3.5 | 4.0 | 4.0 | 4.1 | Nhà làng dựng lại (`TownHouses.ts`). |
+| — | **Trung bình** | **3.88** | **4.05** | **3.98** | **4.09** | Cả ba góc `≥ 4.0`, không mục nào `< 3`. |
+
+Còn yếu nhất: mặt đất ở cả hai góc (3.9), cối xay gió và tường thành vẫn là khối đơn giản.
