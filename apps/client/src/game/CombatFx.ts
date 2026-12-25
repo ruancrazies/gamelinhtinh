@@ -97,7 +97,7 @@ export class CombatFx {
     for (let i = 0; i < TEXT_POOL_SIZE; i++) {
       const el = document.createElement('div');
       el.style.cssText =
-        "position:absolute;left:0;top:0;display:none;font:800 18px 'Segoe UI',system-ui,sans-serif;color:#ffffff;" +
+        "position:absolute;left:0;top:0;display:none;font:700 1.35rem var(--ui-font,sans-serif);color:#ffffff;" +
         'text-shadow:0 0 3px #000,0 2px 4px rgba(0,0,0,0.8);white-space:nowrap;will-change:transform,opacity;';
       this.layer.appendChild(el);
       this.texts.push({

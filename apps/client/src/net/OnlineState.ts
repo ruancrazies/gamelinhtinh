@@ -21,7 +21,7 @@ export interface NewsItem {
 }
 
 /** Slightly shorter than on the server, so an offer on screen can still be accepted (s). */
-const INVITE_SECONDS = 28;
+export const INVITE_SECONDS = 28;
 
 export class OnlineState {
   persistent = false;

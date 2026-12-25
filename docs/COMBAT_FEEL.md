@@ -37,8 +37,8 @@ Các hằng bảo vệ:
 ## 2. Cách tắt / điều chỉnh
 
 - **Tham số URL**: thêm `?feel=0` để tắt toàn bộ lớp Combat Feel (dùng cho so sánh A/B và chụp ảnh QA).
-- **Thanh HUD trên cùng (cạnh nút chọn Quality `LOW / MEDIUM / HIGH`)**: nút `FEEL: ON/OFF` và thanh trượt `Rung 0%–100%` (`shakeScale`).
-- **Debug Panel (phím `H`)**: mục *Cảm giác trúng đòn (Combat Feel)* đồng bộ hai chiều với thanh HUD.
+- **Menu Cài đặt**: mục "Hiệu ứng trúng đòn" và thanh trượt "Độ rung màn hình" (`shakeScale`).
+- **Debug Panel (`F3` rồi `H`)**: mục *Cảm giác trúng đòn (Combat Feel)*.
 - **Khả năng tiếp cận (`prefers-reduced-motion: reduce`)**: tự động đặt `shakeScale = 0` ngay khi khởi tạo (người dùng vẫn có thể kéo thanh trượt thủ công nếu muốn).
 - **Chế độ camera & QA**: rung camera **chỉ** áp dụng ở chế độ `play`; tự tắt ở `orbit`, `fly`, khi chuyển bookmark, và khi chụp QA (`?freeze=1` / `jumpToShot`).
 

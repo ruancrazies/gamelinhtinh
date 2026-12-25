@@ -1,24 +1,27 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Hub City — Fantasy Capital Demo</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230e1819'/%3E%3Cpath d='M16 4l8 12-8 12-8-12z' fill='%237fd8f5' stroke='%23a9854a' stroke-width='2'/%3E%3C/svg%3E" />
+    <title>Hub City — Lục địa Aurelia</title>
+    <link rel="stylesheet" href="/src/ui/ui.css" />
     <style>
-      * { box-sizing: border-box; margin: 0; padding: 0; }
-      html, body, #app {
-        width: 100%;
-        height: 100%;
-        overflow: hidden;
-        background: #1b2845;
-        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-        user-select: none;
-      }
-      canvas { display: block; width: 100%; height: 100%; }
+      html, body { background: #0e1819; }
     </style>
   </head>
   <body>
     <div id="app"></div>
+    <div id="boot" role="status">
+      <svg viewBox="0 0 64 64" fill="none" stroke="#a9854a" stroke-width="2" aria-hidden="true">
+        <path d="M32 3 61 32 32 61 3 32Z" />
+        <path d="M32 11 53 32 32 53 11 32Z" stroke-opacity=".5" />
+        <path d="M32 18 40 32 32 46 24 32Z" fill="#7fd3ea" stroke="#d8f5ff" />
+      </svg>
+      <div class="boot-name">Hub City</div>
+      <div class="boot-track"><div class="boot-fill"></div></div>
+      <div class="boot-step">Đang mở cổng thành…</div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

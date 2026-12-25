@@ -66,3 +66,12 @@ Mesh của địa điểm được dựng và nén bằng `npm run build:landmar
 - **Nguồn**: tệp `R2T1SuisuiMd10011.glb` do chủ dự án cung cấp (thư mục `models/GLB/characters/FemaleM/Suisui`), khung xương Bip001, 7 texture 512/256 px, không kèm animation.
 - **Hoạt ảnh** (`apps/client/public/assets/characters/suisui/suisui_anims.glb`): 16 clip trích từ `FemaleM_BaseAnim.glb` (thư mục `models/GLB/animations`, cùng khung xương FemaleM) bằng `npm run build:suisui-anims`; bỏ root motion và xương tóc/váy của nhân vật khác. Đòn chém kiếm vẫn tạo bằng code vì bộ FemaleM không có clip tấn công.
 - **Giấy phép**: **chưa ghi nhận** — cần bổ sung tác giả và giấy phép trước khi phát hành công khai.
+
+---
+
+## 6. Phông chữ giao diện
+
+| Phông | Gói | Tác giả | Giấy phép | Vai trò |
+| :--- | :--- | :--- | :--- | :--- |
+| Alegreya | `@fontsource/alegreya` | Juan Pablo del Peral (Huerta Tipográfica) | SIL OFL 1.1 | Tiêu đề |
+| Alegreya Sans | `@fontsource/alegreya-sans` | Juan Pablo del Peral (Huerta Tipográfica) | SIL OFL 1.1 | Phần chữ còn lại |

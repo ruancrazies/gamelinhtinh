@@ -1,70 +1,7 @@
-import { expToNext, MAX_LEVEL, type PlayerProgress } from '@shared/leveling';
+/** Developer panel (F3, then H): set level, add experience, reset. The player's own level display is in `PlayHud`. */
+import { MAX_LEVEL, type PlayerProgress } from '@shared/leveling';
 
-const PANEL_STYLE =
-  'background:rgba(18,22,42,0.88);border:1px solid rgba(255,255,255,0.16);border-radius:7px;' +
-  'color:#fff;font:600 11px "Segoe UI",system-ui,sans-serif;text-shadow:0 1px 2px #000;';
-
-export class ProgressHud {
-  private readonly root: HTMLDivElement;
-  private readonly levelLabel: HTMLSpanElement;
-  private readonly expLabel: HTMLSpanElement;
-  private readonly expFill: HTMLDivElement;
-  private readonly banner: HTMLDivElement;
-  private bannerUntil = 0;
-
-  constructor(parent: HTMLElement) {
-    this.root = document.createElement('div');
-    this.root.style.cssText = `position:fixed;left:16px;bottom:122px;width:240px;padding:7px 9px;z-index:20;display:none;${PANEL_STYLE}`;
-    const heading = document.createElement('div');
-    heading.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;';
-    this.levelLabel = document.createElement('span');
-    this.expLabel = document.createElement('span');
-    this.expLabel.style.cssText = 'opacity:.8;font-weight:500;';
-    heading.append(this.levelLabel, this.expLabel);
-    const track = document.createElement('div');
-    track.style.cssText = 'height:8px;background:rgba(0,0,0,.55);border:1px solid rgba(0,0,0,.75);border-radius:4px;overflow:hidden;';
-    this.expFill = document.createElement('div');
-    this.expFill.style.cssText = 'height:100%;width:0;background:linear-gradient(90deg,#54b6ff,#b27cff);transition:width .18s ease-out;';
-    track.appendChild(this.expFill);
-    this.root.append(heading, track);
-    parent.appendChild(this.root);
-
-    this.banner = document.createElement('div');
-    this.banner.style.cssText =
-      'position:fixed;top:82px;left:50%;transform:translate(-50%,-6px);padding:10px 22px;z-index:60;' +
-      'border:1px solid rgba(255,222,145,.75);border-radius:8px;background:rgba(54,37,18,.92);' +
-      'color:#ffe5a8;font:800 20px "Segoe UI",system-ui,sans-serif;text-shadow:0 2px 4px #000;' +
-      'opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease;';
-    parent.appendChild(this.banner);
-  }
-
-  setVisible(visible: boolean): void {
-    this.root.style.display = visible ? 'block' : 'none';
-  }
-
-  update(progress: PlayerProgress, now = performance.now()): void {
-    this.levelLabel.textContent = `Level ${progress.level}`;
-    if (progress.level >= MAX_LEVEL) {
-      this.expLabel.textContent = 'MAX';
-      this.expFill.style.width = '100%';
-    } else {
-      const needed = expToNext(progress.level);
-      const ratio = Math.max(0, Math.min(1, progress.exp / needed));
-      this.expLabel.textContent = `${progress.exp.toLocaleString('vi-VN')} / ${needed.toLocaleString('vi-VN')} EXP · ${Math.floor(ratio * 100)}%`;
-      this.expFill.style.width = `${ratio * 100}%`;
-    }
-    const showing = now < this.bannerUntil;
-    this.banner.style.opacity = showing ? '1' : '0';
-    this.banner.style.transform = showing ? 'translate(-50%,0)' : 'translate(-50%,-6px)';
-  }
-
-  showLevelUp(level: number): void {
-    this.banner.textContent = `Lên cấp Lv.${level}`;
-    this.bannerUntil = performance.now() + 2200;
-    this.banner.style.opacity = '1';
-    this.banner.style.transform = 'translate(-50%,0)';
-  }
-}
+const PANEL_STYLE = 'background:rgba(14,24,25,0.94);border:1px solid #a9854a;color:#fff;font:500 13px var(--ui-font);';
 
 export interface ProgressDebugActions {
   getProgress(): PlayerProgress;
@@ -90,7 +27,7 @@ export class ProgressDebugPanel {
 
   constructor(parent: HTMLElement, private readonly actions: ProgressDebugActions) {
     this.root = document.createElement('div');
-    this.root.style.cssText = `position:fixed;top:52px;right:16px;width:260px;padding:10px;z-index:50;display:none;${PANEL_STYLE}text-shadow:none;`;
+    this.root.style.cssText = `position:fixed;top:110px;left:10px;width:270px;padding:10px;z-index:50;display:none;${PANEL_STYLE}`;
     const title = document.createElement('div');
     title.textContent = 'Debug tiến trình (H)';
     title.style.cssText = 'font-weight:800;font-size:13px;margin-bottom:9px;';

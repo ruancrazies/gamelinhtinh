@@ -135,15 +135,13 @@ export class Npc implements Damageable {
     this.vitals = { hp: role.hp, maxHp: role.hp };
 
     this.plate = document.createElement('div');
-    this.plate.style.cssText =
-      'position:absolute;left:0;top:0;display:none;flex-direction:column;align-items:center;gap:2px;will-change:transform;' +
-      "font:600 11px 'Segoe UI',system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;";
+    this.plate.className = 'nameplate';
     const label = document.createElement('div');
     label.textContent = `${name} · Lv.${role.level}`;
     this.barWrap = document.createElement('div');
-    this.barWrap.style.cssText = 'width:54px;height:6px;background:rgba(0,0,0,0.65);border:1px solid rgba(0,0,0,0.85);border-radius:3px;overflow:hidden;';
+    this.barWrap.className = 'nameplate-bar';
+    this.barWrap.style.width = '3.6rem';
     this.barFill = document.createElement('div');
-    this.barFill.style.cssText = 'height:100%;width:100%;background:#e0463d;';
     this.barWrap.appendChild(this.barFill);
     this.plate.append(label, this.barWrap);
   }
@@ -152,9 +150,7 @@ export class Npc implements Damageable {
   say(text: string, now: number): void {
     if (!this.bubble) {
       this.bubble = document.createElement('div');
-      this.bubble.style.cssText =
-        'background:rgba(255,255,255,0.92);color:#222;text-shadow:none;font:600 12px "Segoe UI",system-ui,sans-serif;' +
-        'padding:3px 8px;border-radius:10px;margin-bottom:2px;box-shadow:0 1px 4px rgba(0,0,0,0.35);';
+      this.bubble.className = 'bubble';
       this.plate.prepend(this.bubble);
     }
     this.bubble.textContent = text;
