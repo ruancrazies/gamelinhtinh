@@ -427,6 +427,126 @@ const PROPS: Record<string, Draw> = {
     fire(w, 0, 1, 0, 1.5);
     for (const q of [-1, 1]) w.cyl(0.9, 0.9, 0.3, 'metal', 0x9a7a3c, q * 2.6, m.h * 0.7, 1.55, 16, { rx: HALF }).box(0.2, 1.5, 0.12, 'metal', IRON, q * 2.6, m.h * 0.7 - 0.75, 1.9);
   },
+  // ---------------------------------------------------------------- cathedral of Lumen
+  /** `s` = 1: kneeling in prayer. */
+  angel(w, m) {
+    w.box(m.r * 2, 1, m.r * 2, 'stone', 0xe6d6ae, 0, -0.1, 0);
+    w.at(0, 0.9, 0, 0, () => figure(w, m.h * (m.s ? 1.15 : 1), { c: 0xf7f3ea, t: GOLD, slot: 'plaster', robe: !m.s, kneel: !!m.s, wings: true, weapon: 'sword' }));
+  },
+  god(w, m) {
+    const i = m.s ?? 0;
+    const c = [0xff6a28, 0x4ab8ff, 0xc8a050, 0xc890ff, 0x8af0c0][i];
+    w.cyl(m.r * 0.95, m.r * 1.1, 1.1, 'stone', 0xe6d6ae, 0, -0.1, 0, 8);
+    w.torus(m.r * 0.98, 0.09, 'glow', c, 0, 0.86, 0, { rx: HALF });
+    const o: FigureOptions[] = [
+      { c: 0xf2ece0, t: GOLD, crown: true, weapon: 'sword', eyes: c, cape: 0xa83a20 },
+      { c: 0xf2ece0, t: 0xbfd4e4, robe: true, weapon: 'staff', eyes: c },
+      { c: 0xf2ece0, t: 0xc8a468, bulk: 1.15, beard: 0xe0d4ba, weapon: 'hammer', eyes: c },
+      { c: 0xf2ece0, t: GOLD, crown: true, weapon: 'axe', eyes: c, cape: 0x5a3a90 },
+      { c: 0xf2ece0, t: 0xcfe8dc, robe: true, weapon: 'harp', eyes: c, cape: 0x3a9a78 },
+    ];
+    w.at(0, 1, 0, 0, () => figure(w, m.h, { slot: 'plaster', ...o[i] }));
+    // window in the god's colour on the wall behind
+    w.at(0, 2.6, -1.52, 0, () => { w.shape(archFrame(1.5, 8.4, 0.26), 0.3, 'stone', 0xe6d6ae); w.box(1.5, 7.7, 0.2, 'glow', c).cyl(0.75, 0.75, 0.2, 'glow', c, 0, 7.65, -0.1, 16, { rx: HALF }); for (let k = 1; k < 5; k++) w.box(1.5, 0.1, 0.26, 'metal', IRON, 0, k * 1.6, 0); w.box(0.1, 8.2, 0.26, 'metal', IRON); });
+    w.light(0, 3, 1.4, c);
+  },
+  /** Everything above the nave walls: gilded gables, drum, white ribbed dome and the angel on its lantern. r = half width, h = half length. */
+  basilica(w, m, look) {
+    const [W, D] = [m.r * 2, m.h * 2];
+    const WHITE = 0xf8f4ea;
+    w.box(W - 0.02, 0.5, D - 0.02, 'stone', look.floor).box(W + 1.2, 0.8, D + 1.2, 'stone', look.trim, 0, 0.4, 0);
+    w.at(0, 1.1, 0, 0, () => gableRoof(w, W, D, 6.4, { ...look, roof: 0x7f9cba, wood: GOLD }, 0.5, 0.3, 'stone', 'roof'));
+    for (const s of [-1, 1]) w.at(0, 3.6, (s * D) / 2, s > 0 ? 0 : Math.PI, () => {
+      w.cyl(1.5, 1.5, 0.3, 'glow', look.glow, 0, 0, 0, 24, { rx: HALF }).torus(1.6, 0.2, 'metal', GOLD, 0, 0, 0.25);
+      for (let i = 0; i < 5; i++) w.box(0.12, 1.5, 0.16, 'metal', GOLD, 0, 0, 0.3, 0, { rz: (i / 5) * TAU });
+      w.lathe([[0.3, 0], [0.5, 0.5], [0.14, 1], [0.02, 2.4]], 'metal', GOLD, 0, 4.2, 0.4, 8);
+    });
+    // statues and pinnacles along the eaves
+    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) w.lathe([[0.42, 0], [0.42, 1.4], [0.6, 1.6], [0.3, 2], [0.04, 4]], 'stone', WHITE, (s * W) / 2, 1.1, -D / 2 + 0.6 + (i * (D - 1.2)) / 5, 8);
+    const R = 7.6;
+    w.lathe([[R + 0.7, 0], [R + 0.7, 3], [R, 3.4], [R, 10], [R + 0.7, 10.4], [R + 0.7, 11.2], [R - 0.3, 11.2]], 'stone', look.wall, 0, 0.6, 0, 40, { dirt: 0 });
+    w.torus(R + 0.72, 0.16, 'metal', GOLD, 0, 11.5, 0, { rx: HALF, seg: 48 });
+    ring(16, R, (x, z, _i, ry) => w.at(x, 4.6, z, ry, () => { w.box(1.2, 3.8, 0.24, 'glow', look.glow); w.shape(archFrame(1.2, 4.2, 0.24), 0.5, 'stone', look.trim); }));
+    ring(16, R + 0.35, (x, z) => w.cyl(0.26, 0.3, 6.6, 'stone', WHITE, x, 4.2, z, 8), Math.PI / 16);
+    const dome: Array<[number, number]> = Array.from({ length: 11 }, (_, i) => { const a = (i / 10) * 1.36; return [Math.cos(a) * R, Math.sin(a) * R * 1.12]; });
+    w.at(0, 11.7, 0, 0, () => {
+      w.lathe(dome, 'plaster', WHITE, 0, 0, 0, 40, { dirt: 0 });
+      ring(16, 1, (x, z) => w.tube(dome.map(([r, y]): V3 => [x * (r + 0.06), y, z * (r + 0.06)]), [0.2, 0.12], 'metal', GOLD, 12, 5));
+      const y = dome[10][1];
+      w.lathe([[2, -0.3], [2.1, 0.3], [1.5, 0.5], [1.5, 3], [1.9, 3.3], [1.9, 3.6], [1.2, 4.3], [0.8, 4.8], [0.01, 4.9]], 'stone', WHITE, 0, y, 0, 20, { dirt: 0 });
+      ring(8, 1.5, (x, z, _i, ry) => w.box(0.55, 1.9, 0.14, 'glow', look.glow, x, y + 0.8, z, ry));
+      w.torus(1.92, 0.12, 'metal', GOLD, 0, y + 3.5, 0, { rx: HALF });
+      w.at(0, y + 4.8, 0, 0, () => figure(w, 8.5, { c: WHITE, t: GOLD, slot: 'plaster', robe: true, wings: true, weapon: 'sword' }));
+      w.at(0, y + 14.4, 0, 0, () => w.torus(0.8, 0.1, 'glow', 0xffe6a0, 0, 0, 0, { rx: HALF })).light(0, y + 9, 2, 0xffe6b0);
+    });
+    for (const x of [-1, 1]) for (const z of [-1, 1]) w.at(x * 7.6, 0.8, z * 10.8, 0, () => {
+      w.lathe([[1.7, 0], [1.6, 5.4], [1.95, 5.8], [1.95, 6.2], [1.4, 6.2]], 'stone', look.wall, 0, 0, 0, 14, { dirt: 0 });
+      ring(6, 1.6, (a, b, _i, ry) => w.box(0.6, 2.6, 0.16, 'glow', look.glow, a, 2.2, b, ry));
+      w.at(0, 6.1, 0, 0, () => onion(w, 1.55, look, look.roof, 16));
+    });
+  },
+  /** Pediment on the columns in front of the door. */
+  portico(w, m, look) {
+    w.box(m.r * 2, 0.9, 3.4, 'stone', look.trim, 0, 0, 0);
+    w.slab([[-m.r - 0.3, 0], [m.r + 0.3, 0], [0, m.h]], 3.2, 'stone', look.wall, 0, 0.9, 0, { dirt: 0 });
+    for (const s of [-1, 1]) w.tube([[s * (m.r + 0.4), 0.95, 1.7], [0, m.h + 1, 1.7]], 0.16, 'metal', GOLD, 2, 6);
+    w.ball(0.6, 'metal', GOLD, 0, 1.9, 1.6, { sz: 0.4 }, 2);
+    ring(12, 1, (x, y) => w.tube([[x * 0.75, 1.95 + y * 0.75, 1.66], [x * 1.25, 1.95 + y * 1.25, 1.66]], [0.09, 0.02], 'metal', GOLD, 2, 5));
+  },
+  /** Thin gilded arch with a sun over the entrance of the garden. */
+  sun_arch(w, m) {
+    const pts = Array.from({ length: 13 }, (_, i): V3 => { const a = Math.PI * (1 - i / 12); return [Math.cos(a) * (m.r - 0.6), m.h + Math.sin(a) * 2.4, 0]; });
+    w.tube(pts, 0.24, 'stone', 0xf5f0e4, 24, 8).tube(pts.map(([x, y]): V3 => [x * 0.9, y - 0.5, 0]), 0.1, 'metal', GOLD, 24, 6);
+    w.torus(0.9, 0.12, 'metal', GOLD, 0, m.h + 3.6, 0).ball(0.5, 'glow', 0xffe6a0, 0, m.h + 3.6, 0, {}, 2);
+    ring(12, 1, (x, y) => w.cone(0.14, 0.9, 'metal', GOLD, x * 0.95, m.h + 3.6 + y * 0.95, 0, 4, { rz: Math.atan2(-x, y) }));
+    w.light(0, m.h + 2.6, 0.8, 0xffe0a0);
+  },
+  lumen_court(w, _m, look) {
+    const y = 0.06;
+    const o: V3[] = [[-27, y, 28], [27, y, 28], [31, y, 18], [31, y, -14], [24, y, -31], [-24, y, -31], [-31, y, -14], [-31, y, 18]];
+    for (let i = 1; i < o.length - 1; i++) w.tris([o[0], o[i], o[i + 1]], 'stone', look.floor);
+    for (const x of [-4.4, 4.4]) w.box(0.4, 0.02, 15, 'metal', GOLD, x, y, 20.5, 0, { dirt: 0 });
+  },
+  /** Reflecting pool: r, h = half sizes. */
+  long_pool(w, m, look) {
+    const [a, b] = [m.r, m.h];
+    for (const s of [-1, 1]) w.box(a * 2, 0.8, 0.5, 'stone', look.trim, 0, 0, s * (b - 0.25)).box(0.5, 0.8, b * 2 - 1, 'stone', look.trim, s * (a - 0.25), 0, 0);
+    w.box(a * 2 - 1, 0.5, b * 2 - 1, 'water', 0x4aa8c4, 0, 0.05, 0);
+    w.lathe([[0.7, 0], [0.4, 0.5], [0.3, 1.5], [1.1, 1.9], [1.15, 2.05], [0.01, 1.9]], 'stone', look.wall, 0, 0.3, 0, 16);
+    w.on('detail', () => ring(6, 1, (x, z, _i, ry) => w.at(x, 2.3, z, ry, () => w.tube([[0, 0, 0], [0, 0.1, 0.5], [0, -1.7, 1.1]], [0.03, 0.06], 'ice', 0xcfeef8, 6, 5))));
+  },
+  pew(w, m, look) {
+    w.box(m.r * 2, 0.1, 0.5, 'wood', look.wood, 0, 0.5, 0.05).box(m.r * 2, 0.95, 0.1, 'wood', look.wood, 0, 0.1, 0.34);
+    for (const s of [-1, 1]) w.box(0.12, 1.05, 0.7, 'wood', look.wood, s * (m.r - 0.06), 0, 0.05);
+  },
+  bookcase(w, m, look) {
+    const W = 1.9;
+    w.box(W, m.h, 0.6, 'wood', look.wood).box(W + 0.2, 0.16, 0.75, 'metal', GOLD, 0, m.h, 0);
+    w.on('detail', () => {
+      for (let j = 0; j < 5; j++) for (let i = 0; i < 9; i++) {
+        const k = hash(i * 3.7 + j * 11 + m.z);
+        w.box(0.15, 0.36 + k * 0.16, 0.16, 'cloth', [0x8a2a2a, 0x2a4a7a, 0x3a6a3a, 0x8a6a2a, 0x5a3a6a][Math.floor(k * 5)], -W / 2 + 0.2 + i * 0.19, 0.25 + j * 0.66, 0.28);
+      }
+    });
+  },
+  /** Paved court inside the curtain wall of the palace of Valdor. */
+  palace_court(w, _m, look) {
+    const y = 0.06;
+    w.tris([[-6.4, y, 28], [6.4, y, 28], [27, y, 5], [-6.4, y, 28], [27, y, 5], [-27, y, 5]], 'stone', look.floor);
+    w.tris([[-27, y, 5], [27, y, 5], [34, y, -32], [-27, y, 5], [34, y, -32], [-34, y, -32]], 'stone', look.floor);
+  },
+  /** Long banner hanging on a wall, facing +z; its rod is at the top. */
+  drape(w, m, look) {
+    const W = m.r * 2;
+    w.cyl(0.07, 0.07, W + 0.5, 'metal', GOLD, -W / 2 - 0.25, m.h, 0.12, 7, { rz: -HALF });
+    w.surface(6, 8, (u, v) => [(u - 0.5) * W, m.h - v * m.h * 0.86 - (v > 0.99 ? (0.5 - Math.abs(u - 0.5)) * m.h * 0.26 : 0), 0.14 + Math.sin(u * 9) * 0.05], 'cloth', look.cloth);
+    // a crown for a crest
+    w.at(0, m.h * 0.56, 0.24, 0, () => w.slab([[-0.5, 0], [0.5, 0], [0.62, 0.8], [0.26, 0.42], [0, 0.95], [-0.26, 0.42], [-0.62, 0.8]], 0.06, 'metal', GOLD, 0, 0, 0, { dirt: 0 }));
+  },
+  topiary(w, m) {
+    w.cyl(0.14, 0.2, 1, 'wood', 0x5e4630, 0, -0.2, 0, 6);
+    for (let i = 0; i < 4; i++) w.crown(1.05 - i * 0.22, i % 2 ? 0x4a7a38 : 0x3f6e34, 0, 1.2 + (i * (m.h - 1.6)) / 3.4, 0, 34 - i * 6, m.x + i, { flat: 1.1, size: 1 - i * 0.14 });
+  },
   anvil(w) { w.cyl(0.4, 0.5, 0.5, 'wood', 0x6e4a2c, 0, 0, 0, 10).box(0.5, 0.3, 0.4, 'metal', IRON, 0, 0.5, 0).box(1.1, 0.26, 0.5, 'metal', 0x6a6a70, 0, 0.8, 0).cone(0.2, 0.6, 'metal', 0x6a6a70, 0.52, 0.93, 0, 8, { rz: -HALF }); },
   drum(w, m) { w.lathe([[m.r * 0.8, 0], [m.r, m.h * 0.5], [m.r * 0.86, m.h]], 'wood', 0x8a3a24, 0, 0, 0, 16).cyl(m.r * 0.86, m.r * 0.86, 0.08, 'plaster', 0xd8c6a0, 0, m.h, 0, 16); ring(10, m.r * 0.92, (x, z) => w.cone(0.07, 0.26, 'plaster', BONE, x, m.h - 0.3, z, 4)); },
   rack(w) { for (const x of [-1, 1]) w.box(0.14, 1.8, 0.14, 'wood', 0x654628, x, 0, 0); for (const y of [0.5, 1.4]) w.box(2.2, 0.1, 0.12, 'wood', 0x654628, 0, y, 0); for (let i = 0; i < 5; i++) { const x = -0.8 + i * 0.4; w.cyl(0.04, 0.04, 2.2, 'wood', 0x7a5a38, x, 0, 0.2, 5, { rx: -0.14 }); if (i % 2) w.cone(0.12, 0.5, 'metal', 0xaab0ba, x, 2.1, -0.1, 4); else w.slab([[0, 0.3], [0.5, 0.5], [0.5, -0.3], [0, -0.1]], 0.06, 'metal', 0xaab0ba, x, 1.7, -0.06, { dirt: 0 }); } },

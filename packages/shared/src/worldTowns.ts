@@ -9,7 +9,7 @@ import { SeededRNG } from './rng.ts';
 import { getTerrainHeight } from './terrainMath.ts';
 import type { BuildingParams, BuildingStyle, ColliderPrimitive, RoofType, WaypointNode } from './types.ts';
 import { isNearRoad, WORLD_ROADS } from './worldRoads.ts';
-import { WORLD_SITES, type WorldSite } from './worldSites.ts';
+import { palaceDistance, palaceOf, palacePoint, WORLD_SITES, type WorldSite } from './worldSites.ts';
 import { getMacroRegionAt, getRegionAt } from './worldTerrain.ts';
 import { terrainData } from './worldTerrainData.ts';
 
@@ -139,9 +139,18 @@ function roadAngles(t: WorldSite): number[] {
   return out;
 }
 
+/** Free strip (m) between a palace wall and the houses: a street runs through it. */
+const PALACE_STREET = 10;
+
+/** Would a house of this size stand on the palace or in the street around it? */
+function onPalace(t: WorldSite, x: number, z: number, w: number, d: number): boolean {
+  const p = palaceOf(t.id);
+  return !!p && palaceDistance(p, x, z) < Math.hypot(w, d) / 2 + PALACE_STREET;
+}
+
 const cache = new Map<string, BuildingParams[]>();
 
-/** Houses of one town (deterministic). The first building of a capital is its keep. */
+/** Houses of one town (deterministic). The first building of a capital without a palace is its keep. */
 export function townBuildings(t: WorldSite, seed: number): BuildingParams[] {
   const hit = cache.get(t.id);
   if (hit) return hit;
@@ -183,7 +192,7 @@ export function townBuildings(t: WorldSite, seed: number): BuildingParams[] {
     });
   };
 
-  if (info.size === 'capital') {
+  if (info.size === 'capital' && !palaceOf(t.id)) {
     // Keep / cathedral north of the plaza.
     const kx = t.x;
     const kz = t.z - 22;
@@ -208,6 +217,7 @@ export function townBuildings(t: WorldSite, seed: number): BuildingParams[] {
           return Math.abs(diff) * r < w * 0.5 + 5;
         }) ||
         (info.size === 'capital' && Math.hypot(x - t.x, z - (t.z - 22)) < 20) ||
+        onPalace(t, x, z, w, d) ||
         (info.size === 'village' && rng.chance(0.3));
       if (!blocked) {
         const [fMin, fMax] = pal.floors;
@@ -260,7 +270,7 @@ export function townFootprintsForMiniMap(t: WorldSite, seed: number): BuildingPa
       ...extra,
     });
   };
-  if (info.size === 'capital') {
+  if (info.size === 'capital' && !palaceOf(t.id)) {
     add(t.x, t.z - 22, 0, 18, 16, 5, { tower: true, arcade: true, roofType: info.style === 'elf' ? 'conical' : 'hip', roofColor: NATION_COLORS[info.nation] ?? 0x6a4a8a, awning: false });
   }
   const maxRing = hasWall(t) ? wallRadius(t) - 10 : Infinity;
@@ -280,6 +290,7 @@ export function townFootprintsForMiniMap(t: WorldSite, seed: number): BuildingPa
           return Math.abs(diff) * r < w * 0.5 + 5;
         }) ||
         (info.size === 'capital' && Math.hypot(x - t.x, z - (t.z - 22)) < 20) ||
+        onPalace(t, x, z, w, d) ||
         (info.size === 'village' && rng.chance(0.3));
       if (!blocked) {
         const [fMin, fMax] = pal.floors;
@@ -290,6 +301,9 @@ export function townFootprintsForMiniMap(t: WorldSite, seed: number): BuildingPa
       travelled += step * r;
     }
   }
+  const palace = palaceOf(t.id);
+  const mid = palace && palacePoint(palace, 0, -10);
+  if (palace && mid) add(mid.x, mid.z, palace.rotationY ?? 0, 42, 30, 5, { roofColor: NATION_COLORS[info.nation] });
   return out;
 }
 
@@ -650,8 +664,17 @@ export function townWaypoints(t: WorldSite, seed: number): WaypointNode[] {
     }
     ringIds.push(ids);
   });
+  const palace = palaceOf(t.id);
+  /** Can one walk straight from a to b without running into the palace? */
+  const clear = (a: WaypointNode, b: WaypointNode): boolean => {
+    if (!palace) return true;
+    const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z));
+    for (let i = 0; i <= n; i++) if (palaceDistance(palace, a.x + ((b.x - a.x) * i) / Math.max(1, n), a.z + ((b.z - a.z) * i) / Math.max(1, n)) < 3.5) return false;
+    return true;
+  };
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const link = (a: string, b: string) => {
+    if (!clear(byId.get(a)!, byId.get(b)!)) return;
     byId.get(a)!.neighbors.push(b);
     byId.get(b)!.neighbors.push(a);
   };
@@ -670,5 +693,19 @@ export function townWaypoints(t: WorldSite, seed: number): WaypointNode[] {
       if (!byId.get(a)!.neighbors.includes(b)) link(a, b);
     }
   }
-  return nodes;
+  if (!palace) return nodes;
+  // the street around the palace, joined to the nearest street corner at every bend
+  const outside = nodes.filter((n) => n.neighbors.length > 0);
+  const bends = palace.outline.map(([lx, lz], i): WaypointNode => {
+    const k = 1 + 7 / Math.hypot(lx, lz);
+    const { x, z } = palacePoint(palace, lx * k, lz * k);
+    return { id: `${t.id}_p${i}`, x, y: getTerrainHeight(x, z, seed), z, neighbors: [] };
+  });
+  for (const n of bends) byId.set(n.id, n);
+  bends.forEach((n, i) => {
+    link(n.id, bends[(i + 1) % bends.length].id);
+    const near = outside.filter((o) => clear(n, o)).sort((a, b) => Math.hypot(a.x - n.x, a.z - n.z) - Math.hypot(b.x - n.x, b.z - n.z))[0];
+    if (near) link(n.id, near.id);
+  });
+  return [...outside, ...bends];
 }

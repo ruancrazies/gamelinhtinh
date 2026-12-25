@@ -33,6 +33,7 @@ export type SiteKind =
   | 'coral_towers'
   | 'sea_palace'
   | 'siren_rocks'
+  | 'palace'
   | 'town';
 
 export type SiteIcon = 'city' | 'landmark' | 'dungeon' | 'port' | 'camp';
@@ -151,6 +152,55 @@ export const WORLD_SITES: readonly WorldSite[] = RAW_SITES.map((r) => {
   const w = r.id === 'site_hub' ? { x: 0, z: 0 } : fromDesign(r.x, r.z);
   return { ...r, x: w.x, z: w.z, dx: r.x, dz: r.z };
 });
+
+/**
+ * Palace inside a generated town: a structure plan of its own (structurePlans.ts), for which worldTowns.ts keeps the
+ * ground free. Not part of WORLD_SITES: it has no icon of its own on the map and no say in the baked terrain.
+ */
+export interface PalaceSite extends WorldSite {
+  townId: string;
+  /** Curtain wall, corner by corner, in site-local metres (+z is the front). The gate is in the first side. */
+  outline: ReadonlyArray<readonly [number, number]>;
+}
+
+/** `ry` turns the front (+z) of the palace, as in Three.js. */
+const palaceIn = (townId: string, ox: number, oz: number, ry: number, label: string, outline: PalaceSite['outline']): PalaceSite => {
+  const t = WORLD_SITES.find((s) => s.id === townId)!;
+  return { id: townId.replace('town_', 'palace_'), region: t.region, kind: 'palace', label, icon: 'city', x: t.x + ox, z: t.z + oz, dx: t.dx, dz: t.dz, rotationY: ry, townId, outline };
+};
+
+export const PALACES: readonly PalaceSite[] = [
+  // narrow in front, where the road to Khazdur leaves the plaza
+  palaceIn('town_valdor', 0, -62, 0, 'Hoàng cung Valdoria', [[-6.4, 28], [6.4, 28], [27, 5], [34, -32], [0, -32], [-34, -32], [-27, 5]]),
+  // west of the plaza, facing the gate where the road from Hub City comes in
+  palaceIn('town_lumen', -54, 0, Math.PI / 2, 'Đại thánh đường Lumen', [[-5, 28], [5, 28], [27, 28], [31, 18], [31, -14], [24, -31], [-24, -31], [-31, -14], [-31, 18], [-27, 28]]),
+];
+
+export const palaceOf = (townId: string): PalaceSite | undefined => PALACES.find((p) => p.townId === townId);
+
+/** World position of a palace-local point. */
+export function palacePoint(p: PalaceSite, lx: number, lz: number): { x: number; z: number } {
+  const c = Math.cos(p.rotationY ?? 0);
+  const s = Math.sin(p.rotationY ?? 0);
+  return { x: p.x + lx * c + lz * s, z: p.z - lx * s + lz * c };
+}
+
+/** Distance (m) from a world point to the curtain wall of a palace, negative inside. */
+export function palaceDistance(p: PalaceSite, x: number, z: number): number {
+  const c = Math.cos(p.rotationY ?? 0);
+  const s = Math.sin(p.rotationY ?? 0);
+  const lx = (x - p.x) * c - (z - p.z) * s;
+  const lz = (x - p.x) * s + (z - p.z) * c;
+  let best = Infinity;
+  let inside = false;
+  p.outline.forEach(([ax, az], i) => {
+    const [bx, bz] = p.outline[(i + 1) % p.outline.length];
+    const u = Math.max(0, Math.min(1, ((lx - ax) * (bx - ax) + (lz - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+    best = Math.min(best, Math.hypot(lx - ax - u * (bx - ax), lz - az - u * (bz - az)));
+    if (az > lz !== bz > lz && lx < ((bx - ax) * (lz - az)) / (bz - az) + ax) inside = !inside;
+  });
+  return inside ? -best : best;
+}
 
 /** Axis-aligned walkable decks (bridges, piers). Length runs along `axis`. */
 export interface WorldBridge {
