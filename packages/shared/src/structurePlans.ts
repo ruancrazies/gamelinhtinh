@@ -11,7 +11,7 @@ import {
 import type { CaveShape, TunnelPoint } from './caveField.ts';
 import { clearCaveFloors, getTerrainHeight, setCaveFloor } from './terrainMath.ts';
 import { isNearRoad } from './worldRoads.ts';
-import { WORLD_BRIDGES, WORLD_SITES, type WorldSite } from './worldSites.ts';
+import { PALACES, WORLD_BRIDGES, WORLD_SITES, type WorldSite } from './worldSites.ts';
 import { terrainData } from './worldTerrainData.ts';
 
 const TAU = Math.PI * 2;
@@ -56,8 +56,8 @@ class Plan {
   }
 
   /** Stairs that end at (x, z), climbing in direction `dir` (radians, 0 = +z). */
-  stairsTo(x: number, z: number, dir: number, w: number, rise: number, run: number, y = 0, landing?: number): this {
-    return this.add({ k: 'stairs', x: x - Math.sin(dir) * run, z: z - Math.cos(dir) * run, ry: dir, w, rise, run, y, landing });
+  stairsTo(x: number, z: number, dir: number, w: number, rise: number, run: number, y = 0, landing?: number, open = false): this {
+    return this.add({ k: 'stairs', x: x - Math.sin(dir) * run, z: z - Math.cos(dir) * run, ry: dir, w, rise, run, y, landing, open });
   }
 
   /** City wall: a regular polygon with towers on its corners and gates in the middle of some sides. */
@@ -183,6 +183,111 @@ const ashkar: Build = (p) => {
     p.decor('spike', Math.cos(a) * 116, Math.sin(a) * 116, { ground: true, h: 5 + (i % 4) * 2.4, ry: a, s: i });
   }
   return { clear: 126, safe: 120, arrival: { x: 0, z: 130 } };
+};
+
+/** [1] Palace of the Valdorian emperors: white stone and blue slate, a throne hall on a terrace behind a curtain wall. */
+const valdorPalace: Build = (p) => {
+  const L = 'valdoria';
+  const H = 8;
+  const TH = 2.6;
+  const T = 4; // terrace
+  const outline = PALACES.find((s) => s.id === p.site.id)!.outline;
+  outline.forEach(([x, z], i) => {
+    const gate = i < 2;
+    const r = gate ? 2.7 : 2.9;
+    p.add({ k: 'tower', x, z, r, h: gate ? 17 : 14, roof: 'cone', look: L });
+    // a gallery around the tower joins the walks of the two walls
+    p.add({ k: 'disc', x, z, ri: r - 0.3, r: r + 2, top: H, bottom: H - 0.7, look: L });
+    const [x1, z1] = outline[(i + 1) % outline.length];
+    if (i > 0) p.add({ k: 'wall', x0: x, z0: z, x1, z1, h: H, th: TH, look: L, walk: true });
+  });
+  p.decor('gate', 0, 28, { r: 3.8, h: H, s: TH, look: L });
+  // up to the wall walk, behind the terrace
+  for (const s of [-1, 1]) p.stairsTo(s * 22, -29.1, s * HALF, 3, H, 14, 0, 3, true);
+
+  // forecourt
+  p.decor('palace_court', 0, 0, { look: L });
+  for (const s of [-1, 1]) {
+    p.prop('knight', s * 10, 14.5, 1.7, 5, { look: L });
+    p.decor('banner', s * 5.2, 22, { h: 8, look: L, ry: s < 0 ? Math.PI : 0 });
+    for (const [x, z] of [[8.6, 20], [14, 10.5], [18.5, 8.5], [24.4, -2], [26, -11], [27.5, -20]]) p.prop('topiary', s * x, z, 0.55, 4.4, { s: x });
+  }
+
+  // terrace, throne hall, two wings and the tall towers behind them
+  p.add({ k: 'deck', x: 0, z: -10, w: 42, d: 30, top: T, bottom: 0, look: L, rail: true });
+  p.stairsTo(0, 5, Math.PI, 12, T, 9);
+  p.add({ k: 'hall', x: 0, z: -13, y: T, w: 18, d: 20, h: 14, th: 1.4, doors: [door('s', 5, 7.5)], roof: 'palace', look: L });
+  for (const s of [-1, 1]) {
+    p.add({ k: 'hall', x: s * 15.5, z: -11, y: T, w: 10, d: 14, h: 8, th: 0.9, doors: [door('s', 3, 4.4)], roof: 'gable', look: L });
+    p.add({ k: 'tower', x: s * 15.5, z: -21.4, y: T, r: 2.9, h: s < 0 ? 34 : 27, roof: 'cone', look: L });
+    p.add({ k: 'tower', x: s * 19.4, z: 3.4, y: T, r: 1.5, h: 7.5, roof: 'cone', look: L });
+    for (const z of [-7.5, -12.5, -17.5]) p.add({ k: 'column', x: s * 5, z, y: T, r: 0.6, h: 14, look: L });
+    p.prop('brazier', s * 3.4, -17.5, 0.6, 1.8, { y: T, look: L });
+  }
+  p.prop('throne', 0, -20.2, 1.9, 5, { y: T, look: L });
+  for (const s of [-1, 1]) {
+    p.decor('drape', s * 3, -21.5, { y: T + 4.6, r: 0.9, h: 6.5, look: L });
+    p.decor('drape', s * 7.5, -13, { y: T + 4.6, r: 1.1, h: 6.5, ry: -s * HALF, look: L });
+    p.prop('brazier', s * 7, -5.6, 0.6, 1.8, { y: T, look: L });
+  }
+  // west wing: chapel; east wing: armoury
+  p.prop('altar', -15.5, -15.6, 1.5, 1.3, { y: T, look: L });
+  p.prop('rack', 12.6, -14.8, 0.9, 1.8, { y: T, look: L }).prop('rack', 18.4, -14.8, 0.9, 1.8, { y: T, look: L }).prop('chest', 15.5, -16, 0.8, 1, { y: T, look: L });
+  return { clear: 47, safe: 0, arrival: { x: 0, z: 40 } };
+};
+
+/** [1] Cathedral of Lumen, seat of the Pope: a domed nave with two domed wings behind a garden with pools. */
+const lumenCathedral: Build = (p) => {
+  const L = 'lumen';
+  const T = 2.4; // terrace
+  const H = 16; // nave
+  const outline = PALACES.find((s) => s.id === p.site.id)!.outline;
+  outline.forEach(([x, z], i) => {
+    if (i < 2) p.add({ k: 'tower', x, z, r: 1.3, h: 8, roof: 'dome', look: L });
+    else p.add({ k: 'column', x, z, r: 0.7, h: 3.4, look: L });
+    const [x1, z1] = outline[(i + 1) % outline.length];
+    if (i > 0) p.add({ k: 'wall', x0: x, z0: z, x1, z1, h: 2.2, th: 0.8, look: L });
+  });
+  p.decor('sun_arch', 0, 28, { r: 5, h: 6.6, look: L });
+
+  // garden
+  p.decor('lumen_court', 0, 0, { look: L });
+  for (const s of [-1, 1]) {
+    p.add({ k: 'block', x: s * 13, z: 20, w: 10, d: 9, h: 0.9, roof: 'none', look: 'none' });
+    p.decor('long_pool', s * 13, 20, { r: 5, h: 4.5, look: L });
+    p.prop('angel', s * 9.4, 11, 1.4, 5.4, { s: 1, look: L });
+    for (const z of [25.6, 14.2]) for (const x of [7, 13, 19]) p.prop('topiary', s * x, z, 0.5, 3.4, { s: x });
+    for (const z of [22, 14, 6, -4, -13]) p.prop('topiary', s * 27.4, z, 0.5, 4.4, { s: z });
+  }
+
+  // terrace, portico, nave
+  p.add({ k: 'deck', x: 0, z: -10.5, w: 46, d: 35, top: T, bottom: 0, look: L, rail: true });
+  p.stairsTo(0, 7, Math.PI, 14, T, 6);
+  p.add({ k: 'hall', x: 0, z: -12, y: T, w: 20, d: 30, h: H, th: 1.4, doors: [door('s', 5, 7.4), door('e', 4, 5.6), door('w', 4, 5.6)], roof: 'none', look: L });
+  p.decor('basilica', 0, -12, { y: T + H, r: 10, h: 15, look: L });
+  for (const x of [-8, -4.2, 4.2, 8]) p.add({ k: 'column', x, z: 5.4, y: T, r: 0.55, h: 9, look: L });
+  p.decor('portico', 0, 4.4, { y: T + 9, r: 9.4, h: 3.2, look: L });
+  for (const s of [-1, 1]) {
+    p.add({ k: 'tower', x: s * 14.4, z: 0, y: T, r: 2.7, h: 29, roof: 'dome', look: L });
+    p.add({ k: 'tower', x: s * 13.6, z: -24, y: T, r: 2.2, h: 21, roof: 'dome', look: L });
+    // wing: its inner door meets the side door of the nave
+    p.add({ k: 'hall', x: s * 16, z: -12, y: T, w: 12, d: 12, h: 9, th: 0.9, doors: [door(s > 0 ? 'w' : 'e', 4, 5.6)], roof: 'dome', look: L });
+    for (const z of [-3, -8, -16, -20.5]) p.add({ k: 'column', x: s * 6.8, z, y: T, r: 0.55, h: H, look: L });
+    for (const z of [-3.5, -5.7, -7.9, -15.2]) {
+      p.add({ k: 'block', x: s * 3.7, z, y: T, w: 3.4, d: 0.8, h: 1, roof: 'none', look: 'none' });
+      p.decor('pew', s * 3.7, z, { y: T, r: 1.7, look: L });
+    }
+    p.prop('brazier', s * 3, -18.6, 0.5, 1.7, { y: T, look: L });
+  }
+  // the five gods behind the altar: fire, water, earth, lightning, wind
+  p.prop('altar', 0, -19.6, 1.5, 1.3, { y: T, look: L });
+  for (const [i, x] of [-7, -3.6, 0, 3.6, 7].entries()) p.prop('god', x, -24, 1.1, i === 2 ? 8 : 6.8, { y: T, s: i, look: L });
+  // west wing: archive; east wing: font
+  for (const z of [-15.6, -13.4, -10.6, -8.4]) p.prop('bookcase', -20.4, z, 0.8, 3.6, { y: T, ry: HALF, look: L });
+  p.prop('stele', -15.4, -16, 0.9, 2.6, { y: T, look: L });
+  p.prop('pool', 16.6, -12, 2.3, 0.6, { y: T, look: L });
+  p.prop('angel', 19.9, -12, 0.8, 3.6, { y: T, ry: -HALF, s: 1, look: L });
+  return { clear: 47, safe: 0, arrival: { x: 0, z: 36 } };
 };
 
 /** [11] Orc war camp: palisade, hide tents, the chief's great hall. */
@@ -700,6 +805,8 @@ const desertPyramid: Build = (p) => {
 };
 
 const BUILDERS: Partial<Record<string, Build>> = {
+  palace_valdor: valdorPalace,
+  palace_lumen: lumenCathedral,
   site_world_tree: worldTree,
   site_dark_elf_entrance: darkElfGate,
   site_dwarf_gate: dwarfGate,
@@ -755,8 +862,8 @@ function moduleReach(m: StructureModule): number {
   }
 }
 
-/** Every site with a plan, in WORLD_SITES order. */
-export const STRUCTURE_SITES: readonly StructureSite[] = WORLD_SITES.flatMap((site, i) => {
+/** Every site with a plan, in WORLD_SITES order, then the palaces of the towns. */
+export const STRUCTURE_SITES: readonly StructureSite[] = [...WORLD_SITES, ...PALACES].flatMap((site, i) => {
   const build = BUILDERS[site.id];
   if (!build) return [];
   const p = new Plan(site, 7001 + i * 131);

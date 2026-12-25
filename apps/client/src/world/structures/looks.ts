@@ -15,6 +15,10 @@ export interface Look {
   pointed?: boolean;
   /** Lamps of cold light instead of flames. */
   cold?: boolean;
+  /** Floor inside halls, warm enough to stand up to the blue light of the sky (default: `floor`). */
+  hallFloor?: number;
+  /** Domes are slate bell roofs of this colour instead of onions. */
+  bell?: number;
 }
 
 const L = (wall: number, trim: number, roof: number, wood: number, cloth: number, glow: number, floor: number, o: Partial<Look> = {}): Look => ({
@@ -23,6 +27,8 @@ const L = (wall: number, trim: number, roof: number, wood: number, cloth: number
 
 export const LOOKS: Record<string, Look> = {
   nanhvang: L(0xd9b57a, 0xf0dcab, 0xd99a2b, 0x7a4c28, 0xb0301e, 0xffb552, 0xcaa872, { roofSlot: 'metal' }),
+  valdoria: L(0xece2cc, 0xd8c6a2, 0x41648f, 0x6a4a30, 0x2a4c94, 0xffcf7c, 0xd9ccb2, { hallFloor: 0xd9a468 }),
+  lumen: L(0xf5f0e4, 0xe6d6ae, 0xe2b04a, 0x7a5a3a, 0xa3262c, 0xffe0a0, 0xeae2d0, { roofSlot: 'metal', hallFloor: 0xe0ac70, bell: 0x7f9cba }),
   ashkar: L(0x4a3e48, 0x6d5a62, 0x2c232c, 0x3a2620, 0x8a1420, 0xff5a1e, 0x3a3038, { pointed: true }),
   orc: L(0x74583c, 0x8d7048, 0x9a7a52, 0x654628, 0xa02a1a, 0xff8a30, 0x7a6244, { wallSlot: 'wood', roofSlot: 'cloth' }),
   port: L(0xe6dac2, 0xa39c90, 0x47708c, 0x6e4a2c, 0x2f6a9a, 0xffbe68, 0xa79f92, { wallSlot: 'plaster' }),

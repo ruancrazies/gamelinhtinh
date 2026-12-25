@@ -214,3 +214,4 @@ GPU trung bình, 3 lượt × 16 khung mỗi điểm. Đo nhanh, không theo kho
 - **Medium, nhìn từ ngoài tường:** Elarion `14.0 ms`; **Lumen `17.6 ms`, vượt `16.7 ms`**. Bỏ hết nhà thì Lumen vẫn `16.8 ms`, nên phần nặng là rừng quanh thành. Trong quảng trường Lumen `10.9 ms`, Elarion `10.3 ms` (đo trước khi đổi cách đổ bóng).
 - **Sương ở mức Low:** Low vẽ thẳng ra màn hình nên sương từng bị cộng sau bước đổi màu và tối hẳn đi (núi xa sẫm, đáy biển xa có vạch đen). Nay sương tính trước bước đổi màu (`SceneMaterialPatcher.ts`); thời gian GPU ở Low gần như không đổi.
 - **Đi trên thảo nguyên đỏ `30 m/s` ở Medium:** p99 `17.0 ms`, không có lần khựng nào; đá cuội được nhớ theo ô thay vì tính lại.
+- **Hoàng cung Valdoria và Đại thánh đường Lumen** (Medium, nhìn từ quảng trường): `11.6 ms`, `318` lệnh vẽ và `12.1 ms`, `295` lệnh vẽ.

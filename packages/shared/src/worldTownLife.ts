@@ -6,7 +6,7 @@
  */
 import { SeededRNG } from './rng.ts';
 import type { BuildingParams, ColliderPrimitive } from './types.ts';
-import type { WorldSite } from './worldSites.ts';
+import { palaceOf, palacePoint, type WorldSite } from './worldSites.ts';
 import { getTerrainHeight } from './terrainMath.ts';
 import { hasWall, TOWNS, townBuildings, townFarms, townStalls, townWalls, wallRadius, type Field } from './worldTowns.ts';
 import { terrainData } from './worldTerrainData.ts';
@@ -109,8 +109,10 @@ export function townLife(t: WorldSite, seed: number): TownLife {
 
   // --- assign roles: inner ring (near the plaza) for taverns / shops / temples, outer ring for forges / barracks
   const dist = (b: BuildingParams) => Math.hypot(b.x - t.x, b.z - t.z);
-  const pool = houses.filter((_, i) => !(info.size === 'capital' && i === 0)); // capital keep stays the keep
-  if (info.size === 'capital') roles.set(houses[0].id, 'keep');
+  const palace = palaceOf(t.id);
+  const hasKeep = info.size === 'capital' && !palace;
+  const pool = houses.filter((_, i) => !(hasKeep && i === 0)); // capital keep stays the keep
+  if (hasKeep) roles.set(houses[0].id, 'keep');
   const inner = [...pool].sort((a, b) => dist(a) - dist(b));
   const outer = [...inner].reverse();
   const want: Array<[BuildingRole, number, 'inner' | 'outer']> =
@@ -217,6 +219,9 @@ export function townLife(t: WorldSite, seed: number): TownLife {
     spots.merchant.push({ x: st.x - fx * 0.4, z: st.z - fz * 0.4, yaw: st.rot, activity: 'sell' });
     spots.villager.push({ x: st.x + fx * 1.9, z: st.z + fz * 1.9, yaw: st.rot + Math.PI, activity: 'idle' });
   }
+
+  // --- two guards in front of the palace gate
+  if (palace) for (const s of [-1, 1]) spots.guard.push({ ...palacePoint(palace, s * 5, palace.outline[0][1] + 4.5), yaw: palace.rotationY ?? 0, activity: 'guard' });
 
   // --- gates and guards
   const gates: TownLife['gates'] = [];
