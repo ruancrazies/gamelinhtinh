@@ -16,11 +16,13 @@
 import * as THREE from 'three';
 import { fbm2D } from '@shared/rng';
 import { getTerrainHeight, getVisualTerrainHeight } from '@shared/terrainMath';
-import { CHUNK_SIZE, TERRAIN_BOUNDS } from '@shared/worldGrid';
+import { CHUNK_SIZE, regionCenter, TERRAIN_BOUNDS } from '@shared/worldGrid';
 import { SEA_LEVEL, dominantOf, getHubMask, getRegionBlend, weightOf } from '@shared/worldTerrain';
 import { terrainData } from '@shared/worldTerrainData';
 import { getWaterDepthAtHeight, getWaterSurfaceHeight } from '@shared/worldWater';
 import { isStructureGround } from '@shared/structurePlans';
+import { REGIONS, type RegionId } from '@shared/regions';
+import { findRegionSpawn } from '@shared/worldQueries';
 import { isNearRoad } from '@shared/worldRoads';
 import { WORLD_SITES } from '@shared/worldSites';
 import { isFarmland } from '@shared/worldTowns';
@@ -442,6 +444,12 @@ function makePool(
   return m;
 }
 
+/** The camera never gets further than this from the player (m), and the list of rocks holds until they walked `ROCK_LIST_STEP`. */
+const ROCK_CAMERA_REACH = 24;
+const ROCK_LIST_STEP = 6;
+/** Free ground around an arrival point (m). */
+const ARRIVAL_CLEAR = 2;
+
 export class BiomePropStreamer {
   public readonly group = new THREE.Group();
   private readonly seed: number;
@@ -502,6 +510,15 @@ export class BiomePropStreamer {
   private poolCounts = new Int32Array(0);
 
   private static readonly MAX_FAR_IMPOSTERS = 14000;
+
+  // Rocks around the player, for the camera
+  private readonly rocks: Array<{ geo: THREE.BufferGeometry; mat: Float32Array }> = [];
+  private rocksX = Number.NaN;
+  private rocksZ = Number.NaN;
+  private rocksAge = 0;
+  private readonly arrivalOf = new Map<RegionId, { x: number; z: number }>();
+  private readonly rockProbe = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  private readonly rockRay = new THREE.Raycaster();
 
   constructor(seed: number, assets: FoliageAssetPack) {
     this.seed = seed;
@@ -765,6 +782,7 @@ export class BiomePropStreamer {
     for (const { rec, cover } of todo) {
       if (!cover) {
         this.buildSpawns(rec);
+        this.clearArrivals(rec);
       } else {
         rec.coverJob ??= this.growCover(rec);
         while (!rec.coverJob.next().done) {
@@ -1677,6 +1695,86 @@ export class BiomePropStreamer {
     if (d > Math.max(b.rockFarDist, b.openTreeFarDist)) return;
     const size = Math.max(1, r.scale / 2.5);
     push(d < b.rockNearDist * size ? pools.near : d < b.rockMidDist * size ? pools.mid : pools.far, r, r.tint ?? NEUTRAL_WHITE);
+  }
+
+  /**
+   * Distance (m) from `from` along the unit vector `dir` to the first rock that is drawn there; Infinity when nothing is in the way
+   * before `reach`. Scattered rocks have no colliders, so this looks at their real shape. From inside a rock it finds the way out:
+   * a camera that stays inside sees straight through it, because the inner faces are not drawn.
+   */
+  public rockDistance(from: THREE.Vector3, dir: THREE.Vector3, reach: number): number {
+    // chunks appear while the world streams in, so the list is also refreshed when standing still
+    if (!(Math.hypot(from.x - this.rocksX, from.z - this.rocksZ) < ROCK_LIST_STEP) || ++this.rocksAge > 120) this.listRocks(from.x, from.z);
+    this.rockRay.set(from, dir);
+    this.rockRay.far = reach;
+    const hits: THREE.Intersection[] = [];
+    for (const r of this.rocks) {
+      this.rockProbe.geometry = r.geo;
+      this.rockProbe.matrixWorld.fromArray(r.mat);
+      this.rockProbe.raycast(this.rockRay, hits);
+    }
+    return hits.reduce((d, h) => Math.min(d, h.distance), Infinity);
+  }
+
+  /** Where travellers arrive, for every region whose land has streamed in. */
+  private arrivals(): Array<{ x: number; z: number }> {
+    for (const id of Object.keys(REGIONS) as RegionId[]) {
+      if (this.arrivalOf.has(id)) continue;
+      const c = regionCenter(id);
+      if (terrainData.isActive && !terrainData.hasTileAtWorld(c.x, c.z)) continue;
+      this.arrivalOf.set(id, findRegionSpawn(id, this.seed));
+    }
+    return [...this.arrivalOf.values()];
+  }
+
+  /** Nobody should arrive inside a rock. */
+  private clearArrivals(rec: ChunkPropCache): void {
+    const spots = this.arrivals().filter((p) => chunkNearDist(rec, p.x, p.z) === 0);
+    if (spots.length === 0) return;
+    const { rockFormations, highlandFormations, iceClusters, boulders } = this.assets;
+    const keep = (geo: (variant: number) => THREE.BufferGeometry) => (r: PropInstanceRec): boolean => {
+      const g = geo(r.variant);
+      if (!g.boundingBox) g.computeBoundingBox();
+      const { min, max } = g.boundingBox!;
+      const wide = Math.max(-min.x, max.x, -min.z, max.z) * Math.max(r.scaleX ?? r.scale, r.scaleZ ?? r.scale);
+      return spots.every((p) => Math.hypot(r.x - p.x, r.z - p.z) > wide + ARRIVAL_CLEAR);
+    };
+    rec.rockFormations = rec.rockFormations.filter(keep((v) => rockFormations[v % 6].near));
+    rec.iceSpires = rec.iceSpires.filter(keep((v) => iceClusters[v].near));
+    for (const s of [rec.stones.stone, rec.stones.snow]) {
+      s.formations = s.formations.filter(keep((v) => highlandFormations[v].near));
+      s.boulders = s.boulders.filter(keep((v) => boulders[v].near));
+    }
+    rec.boulders = rec.boulders.filter(keep((v) => boulders[v % 2].near));
+    rec.mossBoulders = rec.mossBoulders.filter(keep((v) => boulders[v % 2].near));
+  }
+
+  private listRocks(x: number, z: number): void {
+    this.rocks.length = 0;
+    this.rocksX = x;
+    this.rocksZ = z;
+    this.rocksAge = 0;
+    const add = (recs: readonly PropInstanceRec[], geo: (variant: number) => THREE.BufferGeometry) => {
+      for (const r of recs) {
+        const g = geo(r.variant);
+        if (!g.boundingSphere) g.computeBoundingSphere();
+        const size = Math.max(r.scaleX ?? r.scale, r.scaleY ?? r.scale, r.scaleZ ?? r.scale);
+        const wide = (g.boundingSphere!.radius + g.boundingSphere!.center.length()) * size;
+        if (Math.hypot(r.x - x, r.z - z) < wide + ROCK_LIST_STEP + ROCK_CAMERA_REACH) this.rocks.push({ geo: g, mat: r.mat ?? recMatrix(r) });
+      }
+    };
+    const { rockFormations, highlandFormations, iceClusters, boulders } = this.assets;
+    for (const c of this.chunkCache.values()) {
+      if (chunkNearDist(c, x, z) > ROCK_CAMERA_REACH) continue;
+      add(c.rockFormations, (v) => rockFormations[v % 6].mid);
+      add(c.iceSpires, (v) => iceClusters[v].mid);
+      for (const s of [c.stones.stone, c.stones.snow]) {
+        add(s.formations, (v) => highlandFormations[v].mid);
+        add(s.boulders, (v) => boulders[v].near);
+      }
+      add(c.boulders, (v) => boulders[v % 2].near);
+      add(c.mossBoulders, (v) => boulders[v % 2].near);
+    }
   }
 
   public getStats(): { cachedChunks: number; activeInstances: number; activePools: number } {

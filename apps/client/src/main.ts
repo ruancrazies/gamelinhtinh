@@ -422,6 +422,7 @@ const player = new PlayerController(
   { playerSim, spellSim: worldSim.spells },
 );
 player.setFeel(combatFeel);
+player.rockDistance = (from, dir, reach) => biomeProps.rockDistance(from, dir, reach);
 
 function buildWorldStepOptions(night: boolean): WorldStepOptions {
   const extraTargets = [...npcs.npcs, ...townPeople.npcs];

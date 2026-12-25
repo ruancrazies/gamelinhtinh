@@ -35,6 +35,9 @@ import type { CombatFeel, HitFeelKind } from './CombatFeel';
 const WALK_SPEED = PLAYER_SIM_CONSTANTS.walkSpeed;
 const RUN_SPEED = PLAYER_SIM_CONSTANTS.runSpeed;
 const HEIGHT = PLAYER_SIM_CONSTANTS.height;
+/** How far the camera tilts (rad): up to 63° towards the sky, 69° down onto the player. */
+const CAM_PITCH_MIN = -1.1;
+const CAM_PITCH_MAX = 1.2;
 
 export interface PlayerStats {
   kills: number;
@@ -50,6 +53,10 @@ export class PlayerController implements NpcTarget, Damageable {
   readonly spells: SpellSystem;
   camDistance = 6.5;
   private camReach = 6.5;
+  /** 1 on land, 0 in the water: how much the look angle survives the ground pushing the camera up. */
+  private skyLook = 1;
+  /** Distance to the first scattered rock along a ray, see `BiomePropStreamer.rockDistance`. */
+  rockDistance: ((from: THREE.Vector3, dir: THREE.Vector3, reach: number) => number) | null = null;
   /** Pulls the camera back for a giant. */
   private camZoom = 1;
   private readonly form = new FormBody(() => this.spells.transform(this.position.x, this.position.y, this.position.z, this.form.height));
@@ -210,7 +217,7 @@ export class PlayerController implements NpcTarget, Damageable {
 
   look(dx: number, dy: number): void {
     this.sim.camYaw -= dx * 0.0025 * this.lookSpeed;
-    this.sim.camPitch = THREE.MathUtils.clamp(this.sim.camPitch + dy * 0.002 * this.lookSpeed * (this.invertLook ? -1 : 1), this.sim.swimming ? -1.1 : -0.15, 1.2);
+    this.sim.camPitch = THREE.MathUtils.clamp(this.sim.camPitch + dy * 0.002 * this.lookSpeed * (this.invertLook ? -1 : 1), CAM_PITCH_MIN, CAM_PITCH_MAX);
   }
 
   zoom(deltaY: number): void {
@@ -703,11 +710,32 @@ export class PlayerController implements NpcTarget, Damageable {
     return wanted;
   }
 
+  /** The same for the rocks scattered over the land: the straight line, and a little to each side of where the camera would be. */
+  private rockFreeDistance(target: THREE.Vector3, off: THREE.Vector3, wanted: number): number {
+    if (!this.rockDistance) return wanted;
+    const end = new THREE.Vector3().addVectors(target, off);
+    end.y = Math.max(end.y, supportHeight(end.x, end.z, end.y, this.seed) + 0.5);
+    const side = new THREE.Vector3(Math.cos(this.sim.camYaw), 0, -Math.sin(this.sim.camYaw));
+    let free = wanted;
+    for (const [s, h] of [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.35]]) {
+      const dir = end.clone().addScaledVector(side, s).sub(target);
+      dir.y += h;
+      const len = dir.length();
+      const hit = this.rockDistance(target, dir.divideScalar(len), len + 0.5);
+      if (hit < len + 0.5) free = Math.min(free, Math.max(0.7, ((hit - 0.5) / len) * wanted));
+    }
+    return free;
+  }
+
   /** Third-person follow camera. */
   updateCamera(camera: THREE.PerspectiveCamera): void {
     const giant = this.sim.form === 'giant';
     this.camZoom += ((giant ? 1.6 : 1) - this.camZoom) * 0.08;
-    const dist = this.camDistance * this.camZoom;
+    // looking up, the camera sits on the ground behind the player: it comes closer so they stay in the picture
+    const up = Math.max(0, -this.sim.camPitch);
+    this.skyLook += ((this.sim.swimming ? 0 : 1) - this.skyLook) * 0.12;
+    const full = this.camDistance * this.camZoom;
+    const dist = Math.max(Math.min(full, 2.2), full * (1 - 0.55 * this.skyLook * Math.min(1, up / -CAM_PITCH_MIN)));
     const target = new THREE.Vector3(this.position.x, this.position.y + 1.55 + (this.camZoom - 1) * 2.6, this.position.z);
     const cp = Math.cos(this.sim.camPitch);
     const off = new THREE.Vector3(
@@ -716,7 +744,7 @@ export class PlayerController implements NpcTarget, Damageable {
       Math.cos(this.sim.camYaw) * cp * dist,
     );
     // walls between the player and the camera pull it in at once; it moves back out gently
-    const free = this.freeCameraDistance(target, off, dist);
+    const free = Math.min(this.freeCameraDistance(target, off, dist), this.rockFreeDistance(target, off, dist));
     this.camReach = free < this.camReach ? free : Math.min(free, this.camReach + 0.16);
     camera.position.copy(target).addScaledVector(off, this.camReach / dist);
     const g = supportHeight(camera.position.x, camera.position.z, camera.position.y, this.seed);
@@ -728,9 +756,12 @@ export class PlayerController implements NpcTarget, Damageable {
       if (over < SWIM.mouth + 0.25) camera.position.y = Math.max(camera.position.y, surface + 0.35);
       else camera.position.y = Math.min(camera.position.y, surface - 0.45);
     }
-    if (!this.sim.swimming && this.sim.camPitch < -0.15) this.sim.camPitch = Math.min(-0.15, this.sim.camPitch + 0.03);
     const ceil = meshLandmarks.ceiling(camera.position.x, camera.position.z, this.position.y);
     if (camera.position.y > ceil - 0.3) camera.position.y = Math.max(this.position.y + 0.4, ceil - 0.3);
+    // the ground stops the camera, not the eyes: keep the angle asked for, wherever the camera ended up
+    const flat = Math.hypot(target.x - camera.position.x, target.z - camera.position.z);
+    const seen = Math.atan2(target.y - camera.position.y, flat);
+    if (up > seen) target.y = camera.position.y + Math.tan(seen + (up - seen) * this.skyLook * THREE.MathUtils.smoothstep(up, 0, 0.15)) * flat;
     camera.lookAt(target);
     this.updateAimReticle(camera);
   }
