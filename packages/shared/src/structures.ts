@@ -26,7 +26,7 @@ interface Base {
   ghost?: boolean;
 }
 
-export type RoofKind = 'cone' | 'spike' | 'dome' | 'crenel' | 'gable' | 'hip' | 'flat' | 'pagoda' | 'none';
+export type RoofKind = 'cone' | 'spike' | 'dome' | 'crenel' | 'palace' | 'gable' | 'hip' | 'flat' | 'pagoda' | 'none';
 
 export interface WallModule {
   k: 'wall';
@@ -48,8 +48,8 @@ export interface HallDoor { side: 'n' | 's' | 'e' | 'w'; w: number; h: number; a
 /** A building you can walk into: walls with door gaps, a ceiling, and the ground as its floor. */
 export interface HallModule extends Base { k: 'hall'; w: number; d: number; h: number; th: number; doors: HallDoor[]; roof: RoofKind }
 export interface ColumnModule extends Base { k: 'column'; r: number; h: number }
-/** Stairs climb along local +z from (x, z); the last `landing` metres (0.6) are level with the top. */
-export interface StairsModule extends Base { k: 'stairs'; w: number; run: number; rise: number; landing?: number }
+/** Stairs climb along local +z from (x, z); the last `landing` metres (0.6) are level with the top. `open`: one leaves the landing sideways. */
+export interface StairsModule extends Base { k: 'stairs'; w: number; run: number; rise: number; landing?: number; open?: boolean }
 /** Flat floor you stand on. `bottom` is the underside; a floor whose bottom is at or below 0.3 m is solid to the ground. */
 export interface DeckModule extends Base { k: 'deck'; w: number; d: number; top: number; bottom: number; rail?: boolean }
 export interface DiscModule extends Base { k: 'disc'; r: number; ri?: number; top: number; bottom: number; rail?: boolean }

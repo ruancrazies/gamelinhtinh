@@ -53,6 +53,16 @@ function pagodaRoof(w: Writer, half: number, inner: number, h: number, look: Loo
 }
 
 export function onion(w: Writer, r: number, look: Look, color = look.roof, seg = 24, slot: Slot = 'metal'): void {
+  if (look.bell !== undefined) {
+    // bell roof, open lantern, spirelet
+    w.lathe([[r * 1.16, 0], [r * 1.12, r * 0.16], [r * 0.98, r * 0.34], [r * 0.9, r * 0.7], [r * 0.66, r * 1.08], [r * 0.44, r * 1.24]], 'roof', look.bell, 0, 0, 0, seg, { dirt: 0 });
+    w.lathe([[r * 0.42, 0], [r * 0.38, r * 0.62], [r * 0.52, r * 0.7], [r * 0.52, r * 0.78]], look.wallSlot, look.wall, 0, r * 1.2, 0, 12, { dirt: 0 });
+    ring(6, r * 0.4, (x, z, _i, ry) => w.box(r * 0.17, r * 0.42, 0.08, 'glow', look.glow, x, r * 1.28, z, ry));
+    w.lathe([[r * 0.54, 0], [r * 0.4, r * 0.24], [r * 0.16, r * 0.5], [0.04, r * 1.5]], 'roof', look.bell, 0, r * 1.96, 0, 12, { dirt: 0 });
+    w.torus(r * 1.14, r * 0.04, 'metal', look.roof, 0, r * 0.08, 0, { rx: HALF }).ball(r * 0.12, 'metal', look.roof, 0, r * 3.42, 0, {}, 1);
+    w.box(r * 0.07, r * 0.62, r * 0.07, 'metal', look.roof, 0, r * 3.5, 0).box(r * 0.36, r * 0.07, r * 0.07, 'metal', look.roof, 0, r * 3.84, 0);
+    return;
+  }
   w.lathe([[r * 1.04, 0], [r * 1.08, r * 0.12], [r * 0.98, r * 0.2], [r * 1.1, r * 0.5], [r * 1.08, r * 0.8], [r * 0.86, r * 1.16], [r * 0.5, r * 1.46], [r * 0.2, r * 1.66], [r * 0.09, r * 1.86], [0.001, r * 2.2]], slot, color, 0, 0, 0, seg, { dirt: 0.1 });
   w.ball(r * 0.1, 'metal', look.trim, 0, r * 2.16, 0, {}, 1);
 }
@@ -60,6 +70,51 @@ export function onion(w: Writer, r: number, look: Look, color = look.roof, seg =
 function spire(w: Writer, r: number, h: number, look: Look, sides = 8): void {
   w.lathe([[r * 1.16, 0], [r * 1.16, 0.4], [r * 0.92, 0.7], [r * 0.62, h * 0.24], [r * 0.34, h * 0.55], [0.05, h]], 'roof', look.roof, 0, 0, 0, sides, { flat: true, dirt: 0 });
   w.lathe([[0.1, 0], [0.26, 0.4], [0.06, 0.8], [0.02, 2]], 'metal', look.trim, 0, h - 0.4, 0, 6);
+}
+
+/** Royal roof: steep slate with dormers, corner turrets and one great tower that rises through it. */
+function palaceRoof(w: Writer, W: number, D: number, look: Look): void {
+  const GOLD = 0xe0ae3e;
+  const h = W * 0.8;
+  const cap = (r: number, H: number, seg: number): void => {
+    w.lathe([[r * 1.3, 0], [r * 1.24, 0.25], [r * 0.72, H * 0.3], [r * 0.32, H * 0.65], [0.04, H]], 'roof', look.roof, 0, 0, 0, seg, { dirt: 0 });
+    w.lathe([[0.1, 0], [r * 0.12, 0.3], [0.06, 0.7], [0.02, r * 0.8 + 0.6]], 'metal', GOLD, 0, H - 0.3, 0, 8);
+  };
+  w.box(W + 1, 0.7, D + 1, look.wallSlot, look.trim, 0, -0.4, 0);
+  gableRoof(w, W, D, h, look, 0.6, 0.35);
+  w.box(0.5, 0.4, D + 1.4, 'metal', GOLD, 0, h + 0.55, 0);
+  // rose window and crest on both gables
+  for (const s of [-1, 1]) w.at(0, h * 0.3, (s * D) / 2, s > 0 ? 0 : Math.PI, () => {
+    w.cyl(2, 2, 0.3, 'glow', look.glow, 0, 0, 0, 24, { rx: HALF }).torus(2.1, 0.28, look.wallSlot, look.trim, 0, 0, 0.3);
+    for (let i = 0; i < 4; i++) w.box(0.16, 4, 0.2, look.wallSlot, look.trim, Math.sin((i / 4) * Math.PI) * 2, -Math.cos((i / 4) * Math.PI) * 2, 0.35, 0, { rz: (i / 4) * Math.PI, dirt: 0 });
+    w.lathe([[0.3, 0], [0.5, 0.5], [0.14, 1], [0.02, 2.6]], 'metal', GOLD, 0, h * 0.7 + 0.4, 0.4, 8);
+  });
+  for (const s of [-1, 1]) for (const z of [-D * 0.3, 0, D * 0.3]) w.at(s * W * 0.33, h * 0.2, z, s * HALF, () => {
+    w.box(1.9, 2.3, 3.4, look.wallSlot, look.wall);
+    w.shape(archFrame(0.9, 1.6, 0.16), 0.3, look.wallSlot, look.trim, 0, 0.35, 1.7).box(0.9, 1.5, 0.2, 'glow', look.glow, 0, 0.35, 1.66);
+    w.at(0, 2.3, 0, 0, () => gableRoof(w, 1.9, 3.4, 1.7, look, 0.25, 0.16));
+  });
+  for (const x of [-1, 1]) for (const z of [-1, 1]) w.at((x * W) / 2, 0, (z * D) / 2, 0, () => {
+    w.lathe([[0.1, -7], [1.35, -4.6], [1.35, 3.4], [1.6, 3.8], [1.6, 4.3], [0.2, 4.3]], look.wallSlot, look.wall, 0, 0, 0, 14, { dirt: 0 });
+    ring(4, 1.32, (a, b, _i, ry) => w.box(0.45, 1.5, 0.16, 'glow', look.glow, a, 0.9, b, ry), Math.PI / 4);
+    w.at(0, 4.2, 0, 0, () => cap(1.4, 7, 14));
+  });
+  // the great tower, a little behind the middle
+  w.at(0, 0, -D * 0.2, 0, () => {
+    const R = 3.3;
+    const g = h + 9; // gallery
+    w.lathe([[R * 1.05, 0], [R, g - 2], [R * 1.42, g], [R * 1.42, g + 0.9]], look.wallSlot, look.wall, 0, 0, 0, 20, { dirt: 0 });
+    w.lathe([[R, 0], [R * 1.1, 0.2], [R * 1.1, 0.7], [R, 0.9]], look.wallSlot, look.trim, 0, h + 1.6, 0, 20, { dirt: 0 });
+    w.at(0, g + 0.9, 0, 0, () => merlons(w, R * 1.38, look, 1));
+    for (const y of [h - 2.6, h + 3.4]) ring(8, R * 0.98, (x, z, _i, ry) => w.at(x, y, z, ry, () => { w.box(0.75, 2.2, 0.2, 'glow', look.glow); w.shape(archFrame(0.75, 2.3, 0.2), 0.4, look.wallSlot, look.trim); }));
+    ring(4, R * 1.4, (x, z) => w.at(x, g - 2.4, z, 0, () => { w.lathe([[0.1, 0], [0.8, 1.6], [0.8, 5.4], [0.95, 5.7]], look.wallSlot, look.wall, 0, 0, 0, 10, { dirt: 0 }); w.at(0, 5.6, 0, 0, () => cap(0.85, 4.6, 10)); }), Math.PI / 4);
+    w.lathe([[R * 0.88, 0], [R * 0.86, 5.6], [R * 1, 6]], look.wallSlot, look.wall, 0, g + 0.6, 0, 20, { dirt: 0 });
+    ring(8, R * 0.88, (x, z, _i, ry) => w.box(0.6, 2.6, 0.2, 'glow', look.glow, x, g + 2.4, z, ry));
+    w.at(0, g + 6.5, 0, 0, () => {
+      cap(R, 17, 20);
+      w.cyl(0.07, 0.09, 4, 'metal', GOLD, 0, 16.6, 0, 6).surface(6, 3, (u, v) => [u * 3.4, 20.2 - v * 1.5 - u * 0.2, Math.sin(u * 6) * 0.22], 'cloth', look.cloth);
+    });
+  });
 }
 
 function merlons(w: Writer, r: number, look: Look, h = 1.1): void {
@@ -311,10 +366,10 @@ export function drawHall(w: Writer, m: HallModule, y: number): void {
       });
     }
     w.box(W - 0.02, 0.5, D - 0.02, look.wallSlot === 'plaster' ? 'wood' : look.wallSlot, look.floor, 0, H, 0, 0, { dirt: 0 });
-    w.box(W - th, 0.1, D - th, 'stone', look.floor, 0, -0.06, 0, 0, { dirt: 0 });
+    w.box(W - th, 0.1, D - th, 'stone', look.hallFloor ?? look.floor, 0, -0.06, 0, 0, { dirt: 0 });
     w.on('detail', () => {
       const s = m.doors.find((d) => d.side === 's');
-      if (s && D > 20) w.box(Math.min(3, s.w * 0.6), 0.06, D * 0.86, 'cloth', look.cloth, 0, 0.03, 0, 0, { dirt: 0 });
+      if (s && D >= 20) w.box(Math.min(3, s.w * 0.6), 0.06, D * 0.86, 'cloth', look.cloth, 0, 0.03, 0, 0, { dirt: 0 });
       if (Math.min(W, D) > 9) {
         const cy = H - 2.4;
         w.torus(1.3, 0.09, 'metal', 0x8a6a30, 0, cy, 0, { rx: HALF }).cyl(0.04, 0.04, 2.4, 'metal', 0x4a3a28, 0, cy, 0, 4);
@@ -338,7 +393,8 @@ export function drawHall(w: Writer, m: HallModule, y: number): void {
           w.at(0, 3.9, 0, 0, () => onion(w, R, look, look.roof, 36));
           for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) w.at(x * (W / 2 - 1.8), 0.3, z * (D / 2 - 1.8), 0, () => { w.cyl(1.3, 1.4, 2, look.wallSlot, look.trim, 0, 0, 0, 14); w.at(0, 2, 0, 0, () => onion(w, 1.25, look, look.roof, 14)); });
         }
-      } else if (m.roof === 'spike') {
+      } else if (m.roof === 'palace') palaceRoof(w, W, D, look);
+      else if (m.roof === 'spike') {
         const h = W * 0.86;
         gableRoof(w, W, D, h, look, 0.5, 0.5);
         for (const s of [-1, 1]) {
@@ -446,7 +502,8 @@ export function drawStairs(w: Writer, m: StairsModule, y: number): void {
     w.box(m.w, 0.5, m.run - run, 'stone', look.floor, 0, m.rise - 0.5, run + (m.run - run) / 2, 0, { dirt: 0 });
     // solid cheeks on both sides
     for (const s of [-1, 1]) {
-      w.slab([[0, -0.8], [m.run, -0.8], [m.run, m.rise + 0.5], [run, m.rise + 0.5], [0, 0.55]], 0.5, 'stone', look.wall, (s * (m.w + 0.5)) / 2, 0, 0, { ry: -HALF });
+      const end = m.rise + (m.open ? -0.05 : 0.5);
+      w.slab([[0, -0.8], [m.run, -0.8], [m.run, end], [run, end], [0, m.open ? 0 : 0.55]], 0.5, 'stone', look.wall, (s * (m.w + 0.5)) / 2, 0, 0, { ry: -HALF });
     }
   });
 }
