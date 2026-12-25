@@ -117,7 +117,14 @@ export function solveAim(
   };
 }
 
-/** Free-aim pitch from the third-person camera: the camera's rest pitch fires level, tilting it down fires down. */
+/** Camera pitch (rad) below which the player is looking up on purpose. */
+const SKY_PITCH = -0.15;
+
+/**
+ * Free-aim pitch from the third-person camera: the camera's rest pitch fires level, tilting it down fires down.
+ * Once the camera looks at the sky (below `SKY_PITCH`) the shot follows it up.
+ */
 export function lookPitchFromCamera(camPitch: number, restPitch = 0.28): number {
-  return Math.max(-1.1, Math.min(0.45, -(camPitch - restPitch) * 1.15));
+  const level = Math.max(-1.1, Math.min(0.45, -(camPitch - restPitch) * 1.15));
+  return camPitch < SKY_PITCH ? Math.min(1.1, level + (SKY_PITCH - camPitch) * 0.7) : level;
 }
