@@ -358,16 +358,16 @@ const WET_PLANT_TINTS = [new THREE.Color(0xffffff), new THREE.Color(0xe6ecd8), n
 
 // Dry rust and straw: the leaf atlas is green, so red is lifted past 1 and green held back.
 const STEPPE_SCRUB_TINTS = [
-  new THREE.Color(1.3, 0.56, 0.52),
-  new THREE.Color(1.12, 0.5, 0.48),
-  new THREE.Color(1.42, 0.68, 0.5),
-  new THREE.Color(1.0, 0.52, 0.5),
+  new THREE.Color(1.2, 0.6, 0.62),
+  new THREE.Color(1.04, 0.54, 0.58),
+  new THREE.Color(1.32, 0.72, 0.62),
+  new THREE.Color(0.94, 0.54, 0.58),
 ];
 const STEPPE_GRASS_TINTS = [
-  new THREE.Color(1.25, 0.6, 0.5),
-  new THREE.Color(1.05, 0.5, 0.46),
-  new THREE.Color(1.45, 0.76, 0.52),
-  new THREE.Color(0.95, 0.46, 0.44),
+  new THREE.Color(1.22, 0.68, 0.66),
+  new THREE.Color(1.02, 0.56, 0.58),
+  new THREE.Color(1.4, 0.84, 0.72),
+  new THREE.Color(0.92, 0.52, 0.56),
 ];
 const FERN_TINTS = [
   new THREE.Color(0x8ca67c),
@@ -1088,7 +1088,7 @@ export class BiomePropStreamer {
           // Richer multi-shrub steppe clusters along hillfoots, soil hollows & verges (visible through mid-distance!)
           // Keep flat compacted gravel right beside S1's foreground opening sparser so open red earth & gravel read cleanly.
           const distToS1Fg = Math.hypot(x - V2_SHOT_ANCHORS.s1Cam.x, z - V2_SHOT_ANCHORS.s1Cam.z);
-          const fgSparse = distToS1Fg < 28 ? 0.18 : 1.0;
+          const fgSparse = distToS1Fg < 28 ? 0.45 : 1.0;
           if (patchWeight > 0.30 && slope < 22 && uRoll < 0.44 * patchWeight * fgSparse) {
             const clumpN = distToS1Fg < 28 ? 1 : patchWeight > 0.60 ? 3 : patchWeight > 0.40 ? 2 : 1;
             for (let k = 0; k < clumpN; k++) {
@@ -1124,19 +1124,19 @@ export class BiomePropStreamer {
 
           // 3-height dry steppe grass tuft clumps (spawn 1-3 tufts tightly grouped inside favorable patches)
           if (patchWeight > 0.20) {
-            const clumpCount = patchWeight > 0.62 ? 3 : patchWeight > 0.40 ? 2 : 1;
+            const clumpCount = patchWeight > 0.62 ? 6 : patchWeight > 0.40 ? 4 : 2;
             for (let k = 0; k < clumpCount; k++) {
               const pRoll = scatterHash(sx, sz, 240 + k * 7, this.seed);
-              if (pRoll > 0.68 * patchWeight) continue;
-              const ox = (scatterHash(sx, sz, 241 + k * 7, this.seed) - 0.5) * 2.4;
-              const oz = (scatterHash(sx, sz, 242 + k * 7, this.seed) - 0.5) * 2.4;
+              if (pRoll > 0.3 + 0.62 * patchWeight) continue;
+              const ox = (scatterHash(sx, sz, 241 + k * 7, this.seed) - 0.5) * 6.4;
+              const oz = (scatterHash(sx, sz, 242 + k * 7, this.seed) - 0.5) * 6.4;
               const tx = x + ox;
               const tz = z + oz;
               if (isNearRoad(tx, tz)) continue;
               const ty = hasTile ? getTerrainHeight(tx, tz, this.seed) : getVisualTerrainHeight(tx, tz, this.seed);
               const hPick = scatterHash(sx, sz, 243 + k * 7, this.seed);
               const targetGrass =
-                hPick < 0.50 || distToS1Fg < 14 ? rec.steppeGrassShort
+                hPick < 0.50 || distToS1Fg < 6 ? rec.steppeGrassShort
                 : hPick < 0.84 ? rec.steppeGrassMid
                 : rec.steppeGrassTall;
               targetGrass.push({

@@ -138,4 +138,22 @@ Thang điểm 8 tiêu chí từ Mục 2.3 của [`docs/KE_HOACH_DO_HOA_VA_DIA_DI
 | 8 | Chi tiết vật thể | 3.5 | 4.2 | 4.0 | Nhà làng là khối đơn giản. |
 | — | **Trung bình** | **3.88** | **4.13** | **3.98** | |
 
-**Kết quả so với ngưỡng cuối dự án** (trung bình `≥ 4.0` ở cả ba shot, không mục nào `< 3`): không mục nào dưới `3`, nhưng **`S1` và `S3` chưa tới `4.0`**. Muốn đạt cần mô hình nhà làng chi tiết hơn và mặt đất, đáy biển nhiều lớp hơn.
+**Kết quả so với ngưỡng cuối dự án** (trung bình `≥ 4.0` ở cả ba shot, không mục nào `< 3`): không mục nào dưới `3`, nhưng ở lần chấm này **`S1` và `S3` chưa tới `4.0`**. Muốn đạt cần mô hình nhà làng chi tiết hơn và mặt đất, đáy biển nhiều lớp hơn.
+
+### 7.1. Sau đợt nâng nhà làng, mặt đất và đáy biển
+
+> Vẫn là người làm tự chấm, **chờ bạn duyệt**. `S2` không đổi (4.13).
+
+| # | Tiêu chí | `S1` trước | `S1` sau | `S3` trước | `S3` sau | Đổi gì |
+| :---: | :--- | :---: | :---: | :---: | :---: | :--- |
+| 1 | Bầu trời & dải màu | 4.3 | 4.3 | 3.9 | 4.0 | Nền nước quanh vòm bớt tối. |
+| 2 | Khí quyển / độ sâu lớp | 4.2 | 4.2 | 4.3 | 4.3 | |
+| 3 | Hướng sáng, bóng, rim | 3.8 | 3.9 | 4.0 | 4.0 | Mái, khung gỗ và hiên cho nhà có khối. |
+| 4 | Vật liệu mặt đất | 3.6 | 3.9 | 3.5 | 3.9 | Bãi sỏi xen đất nứt; cát gợn sóng, quảng trường có hoa văn. |
+| 5 | Cây bụi & clutter tiền cảnh | 3.6 | 4.0 | 3.8 | 4.1 | Đá cuội nhiều cỡ, cỏ khô, bụi tròn; vườn san hô chân vòm. |
+| 6 | Phát sáng & ánh sáng tràn | 3.9 | 4.0 | 4.3 | 4.3 | Phòng sáng phòng tối, đèn cửa; vòm hắt sáng xuống cát. |
+| 7 | Quang học máy ảnh | 4.1 | 4.1 | 4.0 | 4.0 | |
+| 8 | Chi tiết vật thể | 3.5 | 4.0 | 4.0 | 4.1 | Nhà làng dựng lại (`TownHouses.ts`). |
+| — | **Trung bình** | **3.88** | **4.05** | **3.98** | **4.09** | Cả ba góc `≥ 4.0`, không mục nào `< 3`. |
+
+Còn yếu nhất: mặt đất ở cả hai góc (3.9), cối xay gió và tường thành vẫn là khối đơn giản.

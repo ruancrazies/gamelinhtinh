@@ -14,6 +14,7 @@
  * - Hub City at (0, 0) stays 100% untouched (`hubMask > 0.01` sets `pbrGroundW = 0`).
  * - Sea regions `[6]` & `[6b]` apply seabed/shore ground PBR only (water shading untouched).
  */
+import { AIR_DOME, SEA_PALACE } from '@shared/undersea';
 import * as THREE from 'three';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import type { RegionId } from '@shared/regions';
@@ -1012,7 +1013,11 @@ void computeRegionSplat20(
 
   float w1 = pA.x + slopeT * pA.y + (pA.z >= 0.0 ? altT * pA.z : dryT * (-pA.z)) + (macroDrift - 0.5) * 0.18 + (fineNoise - 0.5) * 0.05;
   // Region [11] road gravel boost (preserves exact Phase 3A close-out)
-  if (idx == 10) w1 += roadBlend * 0.22;
+  // Beds of gravel and cobble; the stones themselves lie in the same places (stoneBed in GroundClutter.ts)
+  if (idx == 10) {
+    float bedP = 0.5 + 0.25 * (sin(worldPos.x * 0.093 + 1.6 * sin(worldPos.z * 0.061)) + sin(worldPos.z * 0.117 + 1.3 * sin(worldPos.x * 0.047 + 2.0)));
+    w1 += roadBlend * 0.22 + smoothstep(0.42, 0.78, bedP + (fineNoise - 0.5) * 0.3) * 0.62 - 0.1;
+  }
   // Region [2] tree canopy opens sunlit grass glades where treeDensity is low!
   if (idx == 1) w1 = clamp(0.12 + (1.0 - smoothstep(0.08, 0.52, treeDensity)) * (1.0 - roadBlend * 0.85) * 0.58 + (macroDrift - 0.5) * 0.14, 0.10, 0.74);
   // Region [5] high-altitude wind-swept slate & snow basins (> 380 m, keeps slate rock exposed so distinct from [17]!)
@@ -1392,6 +1397,11 @@ export function attachTerrainPbrSplat(
               nearAlbedo *= mix(1.0, 0.46, seepMask);
               biomeRoughMod = -0.26 * seepMask;
             }
+            // [11] Red steppe: pale dust blown over darker crusted earth
+            if (regA == 10) {
+              float crust = smoothstep(0.34, 0.66, patchA * 0.55 + patchB * 0.25 + microVar * 0.2);
+              nearAlbedo *= mix(vec3(0.74, 0.72, 0.74), vec3(1.16, 1.1, 1.04), crust);
+            }
             // [15] East Coast: darker glossy wet-sand band near water (y < 2.4 m)
             if (regA == 14 && vPbrWorldPos.y < 2.4) {
               float wetBand = (1.0 - smoothstep(0.2, 2.4, vPbrWorldPos.y)) * (1.0 - smoothstep(10.0, 20.0, slopeDeg));
@@ -1433,6 +1443,17 @@ export function attachTerrainPbrSplat(
             if (regA == 4 && vPbrWorldPos.y < -28.0) {
               float deepF = smoothstep(28.0, 75.0, -vPbrWorldPos.y);
               pbrAlbedo *= mix(vec3(1.0), vec3(0.62, 0.88, 1.04), deepF);
+              // sand combed into ripples by the current, with pale drifts between darker silt
+              vec2 sp = vPbrWorldPos.xz;
+              float drift = 0.5 + 0.25 * (sin(sp.x * 0.071 + 1.9 * sin(sp.y * 0.043)) + sin(sp.y * 0.089 + 1.4 * sin(sp.x * 0.037)));
+              float phase = dot(sp, vec2(0.83, 0.56)) * 3.1 + 1.7 * sin(sp.x * 0.21) + 1.5 * sin(sp.y * 0.27 + 1.0);
+              float comb = 0.5 + 0.5 * sin(phase);
+              float nearSand = (1.0 - smoothstep(60.0, 190.0, distance(cameraPosition, vPbrWorldPos))) * (1.0 - smoothstep(12.0, 24.0, slopeDeg)) * deepF;
+              pbrAlbedo *= mix(0.72, 1.7, smoothstep(0.3, 0.75, drift)) * mix(1.0, 0.72 + 0.5 * comb * comb, nearSand);
+              pbrWN = normalize(pbrWN - vec3(0.83, 0.0, 0.56) * cos(phase) * 0.3 * nearSand);
+              // the dome lights the seabed around it
+              float fromDome = length(sp - vec2(${SEA_PALACE.x.toFixed(1)}, ${SEA_PALACE.z.toFixed(1)})) - ${AIR_DOME.r.toFixed(1)};
+              pbrEmber += pbrAlbedo * vec3(0.7, 1.0, 1.0) * 3.2 * exp(-max(fromDome, 0.0) / 30.0);
             }
             diffuseColor.rgb = mix(diffuseColor.rgb, pbrAlbedo, pbrGroundW);
             pbrFinalWorldNormal = pbrSafeNormalize(mix(pbrFinalWorldNormal, pbrWN, pbrGroundW), baseWorldN);
@@ -1564,7 +1585,7 @@ export function attachClutterPbrMaterial(
 
   mat.customProgramCacheKey = () => {
     const base = prevCacheKey ? prevCacheKey() : '';
-    return `${base}|p3b_clutter_pbr_18lib_v1`;
+    return `${base}|p3b_clutter_pbr_18lib_v2`;
   };
 
   mat.onBeforeCompile = (shader, renderer) => {
@@ -1644,8 +1665,8 @@ export function attachClutterPbrMaterial(
         /* glsl */ `
         #include <color_fragment>
         if (uPbrReady > 0.5) {
-          vec2 uvG = vClutterWorldPos.xz * (uMatTileScale[1] * 1.15);
-          vec2 uvE = vClutterWorldPos.xz * uMatTileScale[0];
+          vec2 uvG = (vClutterWorldPos.xz + vClutterWorldPos.y * vec2(0.8, 0.6)) * (uMatTileScale[1] * 1.15);
+          vec2 uvE = (vClutterWorldPos.xz + vClutterWorldPos.y * vec2(0.8, 0.6)) * uMatTileScale[0];
           vec3 rawG = texture(uAlbedoArr, vec3(uvG, 1.0)).rgb;
           vec3 rawE = texture(uAlbedoArr, vec3(uvE, 0.0)).rgb;
           vec3 gCol = clutterCalibrate(rawG, uMatCalib[1], uMatRawLuma[1]);

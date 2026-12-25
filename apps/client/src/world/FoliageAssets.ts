@@ -523,7 +523,7 @@ function addArchedCard(
 function buildGrassTuft(rect: AtlasRect, height: number, width: number, seed: number): THREE.BufferGeometry {
   const b = createBuilder();
   const rand = mulberry32(seed);
-  const planes = 3;
+  const planes = 5;
   for (let i = 0; i < planes; i++) {
     const ang = (i / planes) * Math.PI + (rand() - 0.5) * 0.35;
     const right = new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang));
@@ -559,14 +559,18 @@ function buildGrassTuft(rect: AtlasRect, height: number, width: number, seed: nu
 function buildSteppeShrub(lod: 'near' | 'far'): THREE.BufferGeometry {
   const b = createBuilder();
   const rand = mulberry32(lod === 'near' ? 4109 : 4111);
-  const cards = lod === 'near' ? 4 : 2;
+  // near: a splayed outer ring around upright shoots, so that the bush has a round crown
+  const cards = lod === 'near' ? 9 : 2;
   for (let i = 0; i < cards; i++) {
-    const ang = (i / cards) * Math.PI * 2 + (rand() - 0.5) * 0.4;
+    const inner = lod === 'near' && i >= 5;
+    const lean = lod === 'far' ? 0.38 : inner ? 0.16 : 0.62;
+    const tall = lod === 'far' ? 1 : inner ? 1 : 0.8;
+    const ang = (inner ? ((i - 5) / 4) * Math.PI * 2 + 0.5 : (i / (lod === 'near' ? 5 : cards)) * Math.PI * 2) + (rand() - 0.5) * 0.4;
     const out = new THREE.Vector3(Math.cos(ang), 0.18, Math.sin(ang)).normalize();
     const right = new THREE.Vector3(-Math.sin(ang), 0, Math.cos(ang));
-    const up = new THREE.Vector3(out.x * 0.38, 0.92, out.z * 0.38).normalize();
-    const w = (lod === 'near' ? 1.15 : 1.55) * (0.85 + rand() * 0.30);
-    const h = (lod === 'near' ? 1.20 : 1.38) * (0.85 + rand() * 0.30);
+    const up = new THREE.Vector3(out.x * lean, 0.92, out.z * lean).normalize();
+    const w = (lod === 'near' ? 0.95 : 1.55) * (0.85 + rand() * 0.30);
+    const h = (lod === 'near' ? 1.20 : 1.38) * tall * (0.85 + rand() * 0.30);
     addArchedCard(
       b,
       new THREE.Vector3(out.x * 0.08, -0.08, out.z * 0.08),

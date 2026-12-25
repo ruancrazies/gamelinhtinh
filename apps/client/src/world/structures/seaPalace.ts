@@ -1,4 +1,5 @@
 /** Furniture of the Sea Palace: scallop shells, pearls and living coral. Local +z is the front. */
+import { Color } from 'three';
 import type { PropModule } from '@shared/structures';
 import { HALF, TAU, archFrame, hash, ring, type Slot, type Writer } from './kit';
 import type { Look } from './looks';
@@ -12,7 +13,9 @@ const CORAL = [0xf28a86, 0xf6b08a, 0xd86a9a, 0x8a6ad0, 0x46b8b0];
  */
 export function scallop(w: Writer, R: number, H: number, cup: number, color: number, o: { ribs?: number; slot?: Slot; rx?: number; y?: number; z?: number } = {}): void {
   const ribs = o.ribs ?? 11;
-  const nu = ribs * 4;
+  const small = R < 1.6;
+  const nu = ribs * (small ? 2 : 4);
+  const nv = small ? 5 : 12;
   const at = (u: number, v: number, off: number): [number, number, number] => {
     const a = (u - 0.5) * 2.5;
     const rib = Math.abs(Math.cos(u * ribs * Math.PI));
@@ -22,12 +25,14 @@ export function scallop(w: Writer, R: number, H: number, cup: number, color: num
   };
   const tint = (u: number, v: number): number => 0.72 + 0.28 * Math.abs(Math.cos(u * ribs * Math.PI)) - 0.1 * Math.sin(v * 26) ** 2 * v;
   w.at(0, o.y ?? 0, o.z ?? 0, 0, () => {
-    w.surface(nu, 12, (u, v) => at(u, v, 0.04), o.slot ?? 'ice', color, { tint });
-    w.surface(nu, 12, (u, v) => at(1 - u, v, -0.04), o.slot ?? 'ice', color, { tint: (u, v) => tint(1 - u, v) });
+    w.surface(nu, nv, (u, v) => at(u, v, 0.04), o.slot ?? 'ice', color, { tint });
+    w.surface(nu, nv, (u, v) => at(1 - u, v, -0.04), o.slot ?? 'ice', color, { tint: (u, v) => tint(1 - u, v) });
   }, 1, o.rx ?? 0);
 }
 
-function branch(w: Writer, x: number, y: number, z: number, h: number, color: number, seed: number): void {
+function branch(w: Writer, x: number, y: number, z: number, h: number, tone: number, seed: number): void {
+  // the light down here has little red in it: pale corals keep their colour
+  const color = new Color(tone).lerp(new Color(0xffffff), 0.4).getHex();
   const grow = (px: number, py: number, pz: number, dir: number, lean: number, len: number, r: number, depth: number): void => {
     const ex = px + Math.cos(dir) * Math.sin(lean) * len;
     const ey = py + Math.cos(lean) * len;
@@ -83,6 +88,54 @@ export const SEA_PALACE_PROPS: Record<string, Draw> = {
     w.tube(pts, [R * 0.085, 0.08], 'plaster', look.trim, turns * 12, 7);
     w.ball(R * 0.085, 'glow', 0xe8feff, 0, top + 1.4, 0, {}, 3).light(0, top + 1.4, 0, 0x9feaff);
     w.light(R * 0.9, 6, 0, 0x7fe6ff).light(-R * 0.9, 6, 0, 0x7fe6ff);
+  },
+  /** Paving of the square: bands of pearl and coral, coloured fields between rays, three waves running round. */
+  sea_mosaic(w, _m, look) {
+    const band = (r0: number, r1: number, y: number, c: number): void => { w.lathe([[r1, -0.05], [r1, y], [r0, y], [r0, -0.05]], 'plaster', c, 0, 0, 0, 120, { dirt: 0 }); };
+    const field = (r0: number, r1: number, n: number, y: number, colors: readonly number[]): void => {
+      for (let i = 0; i < n; i++) {
+        const a0 = (i / n) * TAU;
+        const at = (u: number, v: number): [number, number, number] => { const a = a0 + u * (TAU / n); const r = r0 + (r1 - r0) * v; return [Math.sin(a) * r, y, Math.cos(a) * r]; };
+        w.surface(4, 3, (u, v) => at(u, 1 - v), 'stone', colors[i % colors.length], { tint: (u, v) => 0.82 + 0.18 * Math.sin(Math.PI * u) + 0.08 * v });
+      }
+    };
+    field(38, 49, 30, 0.03, [0xffeef0, 0xc4ecf2]);
+    field(50, 65, 48, 0.03, [0xb0e2ec, 0xfffaf4, 0xffd2c8, 0xfffaf4]);
+    field(66.4, 70.4, 90, 0.03, [0x6cc0d6, 0xffffff]);
+    for (const [r0, r1, c] of [[37, 38, PEARL], [49, 50, look.trim], [65, 66.4, PEARL], [70.4, 71.9, look.trim]] as const) band(r0, r1, 0.06, c);
+    for (const [k, c] of [0x2f8fa6, PEARL, 0xd86a9a].entries()) {
+      const N = 224;
+      w.surface(N, 1, (u, v) => { const a = u * TAU; const r = 57.5 + Math.sin(a * 16 + k * 0.7) * 3.4 + (0.5 - v) * 0.8; return [Math.sin(a) * r, 0.09 + k * 0.01, Math.cos(a) * r]; }, 'plaster', c, { dirt: 0 });
+    }
+    // sun of the tides round the fountain
+    w.at(0, 0, 44, 0, () => { band(7.6, 8.2, 0.07, PEARL); ring(16, 9.7, (x, z, i, ry) => w.at(x, 0.05, z, ry, () => { w.box(i % 2 ? 0.5 : 0.9, 0.03, i % 2 ? 2 : 3, 'plaster', i % 2 ? 0x2f8fa6 : look.trim); })); });
+  },
+  /** Bank of pale sand along the foot of the dome with rocks and sea grass; its corals are planted by UnderseaLife. */
+  sea_garden(w, _m, _look) {
+    const lift = (a: number, r: number): number => 0.25 + 0.75 * Math.max(0, Math.sin(((r - 72) / 8) * Math.PI)) * (0.55 + 0.45 * Math.sin(a * 23) * Math.sin(a * 9 + 1));
+    const open = (a: number): number => Math.min(1, Math.max(0, (Math.abs(a) - 0.1) / 0.06));
+    w.surface(300, 5, (u, v) => { const a = (u - 0.5) * TAU; const r = 80.2 - v * 8.4; return [Math.sin(a) * r, (lift(a, r) - 0.1) * open(a) + 0.04, Math.cos(a) * r]; }, 'plaster', 0xfff2d4, { dirt: 0, tint: (u, v) => 0.84 + 0.16 * Math.sin(u * 900 + v * 14) * Math.sin(u * 340) });
+    for (let i = 0; i < 116; i++) {
+      const a = -Math.PI + 0.2 + ((i + hash(i) * 0.7) / 116) * (TAU - 0.4);
+      if (Math.abs(a) < 0.18) continue;
+      const r = 74 + hash(i + 40) * 4.2;
+      const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
+      const y = lift(a, r) - 0.15;
+      const c = CORAL[(i * 3) % 5];
+      const kind = i % 5;
+      if (kind === 0) continue;
+      if (kind === 1) w.rock(0.9 + hash(i + 9) * 1.3, 0.9 + hash(i + 5) * 1.4, 'rock', 0x8a9aa0, x, y - 0.2, z, i, { detail: 1 });
+      else if (kind < 4) for (let j = 0; j < 9; j++) { const b = j * 2.4 + i; const h = 1.2 + hash(i * 9 + j) * 1.9; w.tube([[x + Math.cos(b) * 0.3, y, z + Math.sin(b) * 0.3], [x + Math.cos(b) * 0.55, y + h * 0.6, z + Math.sin(b) * 0.55], [x + Math.cos(b + 0.5) * 1.1, y + h, z + Math.sin(b + 0.5) * 1.1]], [0.09, 0.02], 'plaster', j % 2 ? 0x4fae7a : 0x86c860, 4, 4); }
+      else { w.ball(0.7 + hash(i) * 0.6, 'plaster', c, x, y, z, { sy: 0.72 }, 2); w.ball(0.45, 'glow', 0x8fe0ff, x + 1.1, y + 0.2, z + 0.4, { sy: 0.5 }, 1); }
+    }
+  },
+  /** Tree of coral with lights at its tips, in a shell-edged bed. */
+  sea_tree(w, m) {
+    const s = m.s ?? 0;
+    w.lathe([[2.3, -0.05], [2.3, 0.45], [2, 0.55], [1.9, 0.3], [0.02, 0.42]], 'plaster', PEARL, 0, 0, 0, 20);
+    branch(w, 0, 0.2, 0, m.h, CORAL[s % 5], s * 13 + 2);
+    branch(w, 0.5, 0.2, 0.3, m.h * 0.62, CORAL[(s + 1) % 5], s * 17 + 5);
+    ring(6, 1.35, (x, z, i) => w.ball(0.3 + hash(i + s) * 0.2, 'plaster', CORAL[(i + s) % 5], x, 0.4, z, { sy: 0.7 }, 1));
   },
   /** Two tusks of coral meeting over the way in, a shell between them. */
   sea_gate(w, m, look) {

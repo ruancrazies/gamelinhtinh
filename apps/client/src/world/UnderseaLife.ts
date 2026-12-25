@@ -4,7 +4,7 @@
  * handful of draw calls and no work per frame. Rules and places: `@shared/undersea`.
  */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { AIR_DOME, BUBBLE_VENTS, OCEAN_CURRENTS, SEA_PALACE } from '@shared/undersea';
 import { getTerrainHeight } from '@shared/terrainMath';
 import { terrainData } from '@shared/worldTerrainData';
@@ -43,9 +43,10 @@ const limb = (a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number): THREE
 };
 
 // Coral shapes, about 1 m high, standing on y = 0 and reaching a little below it.
-const CORALS: ReadonlyArray<() => THREE.BufferGeometry> = [
+/** Shapes of coral; `far` is the plain one drawn from a distance. */
+const CORALS: ReadonlyArray<(far: boolean) => THREE.BufferGeometry> = [
   // staghorn
-  () => {
+  (far) => {
     const r = rng(3);
     const parts: THREE.BufferGeometry[] = [];
     const grow = (at: THREE.Vector3, dir: THREE.Vector3, len: number, w: number, depth: number): void => {
@@ -54,12 +55,12 @@ const CORALS: ReadonlyArray<() => THREE.BufferGeometry> = [
       if (!depth) return;
       for (let i = 0; i < 3; i++) grow(end, dir.clone().add(new THREE.Vector3(r() - 0.5, 0.25, r() - 0.5).multiplyScalar(1.5)).normalize(), len * 0.72, w * 0.7, depth - 1);
     };
-    for (let i = 0; i < 3; i++) grow(new THREE.Vector3(0, -0.1, 0), new THREE.Vector3(Math.cos(i * 2.1) * 0.5, 1, Math.sin(i * 2.1) * 0.5).normalize(), 0.42, 0.06, 2);
+    for (let i = 0; i < 3; i++) grow(new THREE.Vector3(0, -0.1, 0), new THREE.Vector3(Math.cos(i * 2.1) * 0.5, 1, Math.sin(i * 2.1) * 0.5).normalize(), 0.42, far ? 0.08 : 0.06, far ? 1 : 2);
     return painted(mergeGeometries(parts.map((g) => g.toNonIndexed())), (_x, y) => 0.5 + 0.7 * Math.min(1, Math.max(0, y)));
   },
   // sea fan
-  () => {
-    const g = new THREE.PlaneGeometry(1.3, 1.1, 14, 9).translate(0, 0.55, 0);
+  (far) => {
+    const g = new THREE.PlaneGeometry(1.3, 1.1, far ? 6 : 14, far ? 3 : 9).translate(0, 0.55, 0);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const [x, y] = [p.getX(i), p.getY(i)];
@@ -74,18 +75,18 @@ const CORALS: ReadonlyArray<() => THREE.BufferGeometry> = [
     return painted(mergeGeometries([g, back]), (x, y) => 0.45 + 0.6 * Math.abs(Math.sin(Math.atan2(x, y + 0.1) * 17)) * (0.5 + 0.5 * Math.abs(Math.sin(Math.hypot(x, y) * 24))));
   },
   // tube sponges
-  () => {
+  (far) => {
     const parts = Array.from({ length: 7 }, (_, i) => {
       const h = 0.5 + 0.55 * Math.abs(Math.sin(i * 2.3));
       const w = 0.09 + 0.04 * Math.cos(i * 3);
-      return new THREE.LatheGeometry([[w * 0.7, -0.1], [w, h * 0.5], [w * 1.15, h], [w * 0.8, h], [w * 0.6, h * 0.55]].map(([a, b]) => new THREE.Vector2(a, b)), 9)
+      return new THREE.LatheGeometry([[w * 0.7, -0.1], [w, h * 0.5], [w * 1.15, h], [w * 0.8, h], [w * 0.6, h * 0.55]].map(([a, b]) => new THREE.Vector2(a, b)).filter((_, j) => !far || j === 0 || j === 2 || j === 4), far ? 5 : 9)
         .rotateZ(0.16 * Math.cos(i * 2.4)).rotateX(0.16 * Math.sin(i * 2.4)).translate(Math.cos(i * 2.4) * 0.2, 0, Math.sin(i * 2.4) * 0.2).toNonIndexed();
     });
     return painted(mergeGeometries(parts), (_x, y) => 0.45 + 0.65 * Math.min(1, y));
   },
   // brain coral
-  () => {
-    const g = new THREE.IcosahedronGeometry(0.62, 4).scale(1, 0.72, 1).translate(0, 0.12, 0);
+  (far) => {
+    const g = new THREE.IcosahedronGeometry(0.62, far ? 1 : 4).scale(1, 0.72, 1).translate(0, 0.12, 0);
     const p = g.attributes.position;
     const groove = (x: number, y: number, z: number): number => Math.abs(Math.sin(x * 15 + 3 * Math.sin(z * 7) + 2 * Math.sin(y * 9)));
     for (let i = 0; i < p.count; i++) {
@@ -96,8 +97,8 @@ const CORALS: ReadonlyArray<() => THREE.BufferGeometry> = [
     return painted(g, (x, y, z) => 0.45 + 0.65 * groove(x, y, z));
   },
   // table coral
-  () => {
-    const parts = [[0.45, 0.42, 0.1], [0.75, 0.62, -0.14], [0.98, 0.45, 0.16]].map(([y, r, x]) => new THREE.LatheGeometry([[0.05, y - 0.2], [r * 0.7, y - 0.03], [r, y + 0.02], [r * 0.95, y + 0.05], [0.01, y + 0.02]].map(([a, b]) => new THREE.Vector2(a, b)), 18).translate(x, 0, x * 0.6).toNonIndexed());
+  (far) => {
+    const parts = [[0.45, 0.42, 0.1], [0.75, 0.62, -0.14], [0.98, 0.45, 0.16]].map(([y, r, x]) => new THREE.LatheGeometry([[0.05, y - 0.2], [r * 0.7, y - 0.03], [r, y + 0.02], [r * 0.95, y + 0.05], [0.01, y + 0.02]].map(([a, b]) => new THREE.Vector2(a, b)).filter((_, j) => !far || j !== 1 && j !== 3), far ? 9 : 18).translate(x, 0, x * 0.6).toNonIndexed());
     parts.push(limb(new THREE.Vector3(0, -0.1, 0), new THREE.Vector3(0.05, 0.98, 0.05), 0.12, 0.06).toNonIndexed());
     return painted(mergeGeometries(parts), (x, y, z) => 0.5 + 0.5 * Math.min(1, Math.hypot(x, z) * 1.6) + 0.1 * y);
   },
@@ -226,6 +227,9 @@ export class UnderseaLife {
   private readonly time = { value: 0 };
   private reefBuilt = false;
   private share = 1;
+  /** Corals of one shape: every one is drawn by the near or the far mesh, whichever suits its distance. */
+  private readonly beds: Array<{ near: THREE.InstancedMesh; far: THREE.InstancedMesh; at: Float32Array; tint: Float32Array; n: number }> = [];
+  private readonly sorted = new THREE.Vector3(Infinity, 0, 0);
   /** Instanced meshes with the number they hold at full density. */
   private readonly dense: Array<{ mesh: THREE.InstancedMesh; full: number }> = [];
 
@@ -242,6 +246,7 @@ export class UnderseaLife {
   setQuality(tier: QualityTier): void {
     this.share = tier === 'low' ? 0.35 : tier === 'medium' ? 0.7 : 1;
     for (const d of this.dense) d.mesh.count = Math.round(d.full * this.share);
+    this.sorted.x = Infinity;
   }
 
   private keep(mesh: THREE.InstancedMesh): THREE.InstancedMesh {
@@ -424,11 +429,46 @@ export class UnderseaLife {
     // the deep has no reds left: coral here glows faintly in its own colour
     glowing(coral, 0.3);
     for (const [k, shape] of CORALS.entries()) {
-      const n = [230, 240, 200, 130, 190][k];
-      scatter(new THREE.InstancedMesh(shape(), coral, n), 86, 78, 3, () => { const w = [2.8, 3, 2.2, 2.2, 3.4][k] * (0.5 + r() * 0.9); return [w, w * (0.85 + r() * 0.3)]; }, CORAL_TINTS, 0.22);
+      const n = [340, 350, 300, 180, 280][k];
+      const full = shape(false);
+      const plain = shape(true);
+      const inGarden = 44;
+      const at = new Float32Array((n + inGarden) * 16);
+      const tint = new Float32Array((n + inGarden) * 3);
+      let made = 0;
+      const grow = (hex: number, shade: number): void => { m.toArray(at, made * 16); c.setHex(hex).multiplyScalar(shade).toArray(tint, made * 3); made++; };
+      // the garden inside the dome, on the sand bank along its foot; the gate stays open
+      for (let i = 0; i < inGarden; i++) {
+        const a = 0.2 + ((i + (k + r() * 0.8) / 5) / inGarden) * (TAU - 0.4);
+        const d = 73.6 + r() * 4.6;
+        const w = [1.5, 1.5, 1.2, 1.2, 1.8][k] * (0.6 + r() * 0.8);
+        const [x, z] = [P.x + Math.cos(a) * d, P.z + Math.sin(a) * d];
+        m.compose(v.set(x, ground(x, z) + 0.3, z), q.setFromEuler(e.set((r() - 0.5) * 0.2, r() * TAU, (r() - 0.5) * 0.2)), s.set(w, w * (0.9 + r() * 0.4), w));
+        grow(CORAL_TINTS[Math.floor(r() * CORAL_TINTS.length)], 1);
+      }
+      for (let i = 0, tries = 0; i < n && tries < n * 6; tries++) {
+        const [x, z] = place(84, 78);
+        if (!free(x, z, 3)) continue;
+        const w = [2.8, 3, 2.2, 2.2, 3.4][k] * (0.5 + r() * 0.9);
+        m.compose(v.set(x, ground(x, z), z), q.setFromEuler(e.set((r() - 0.5) * 0.22, r() * TAU, (r() - 0.5) * 0.22)), s.set(w, w * (0.85 + r() * 0.3), w));
+        grow(CORAL_TINTS[Math.floor(r() * CORAL_TINTS.length)], 0.75 + r() * 0.4);
+        i++;
+      }
+      const mesh = (g: THREE.BufferGeometry): THREE.InstancedMesh => {
+        const o = new THREE.InstancedMesh(g, coral, made);
+        o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(made * 3), 3);
+        o.frustumCulled = false;
+        o.receiveShadow = true;
+        this.reef.add(o);
+        return o;
+      };
+      this.beds.push({ near: mesh(full), far: mesh(plain), at, tint, n: made });
     }
 
-    const boulder = new THREE.IcosahedronGeometry(1, 3);
+    const round = new THREE.IcosahedronGeometry(1, 2);
+    round.deleteAttribute('uv');
+    round.deleteAttribute('normal');
+    const boulder = mergeVertices(round);
     const bp = boulder.attributes.position;
     for (let i = 0; i < bp.count; i++) {
       const [x, y, z] = [bp.getX(i), bp.getY(i), bp.getZ(i)];
@@ -460,7 +500,7 @@ export class UnderseaLife {
 
     // kelp: a ribbon that sways more the higher it reaches; two crossed blades with leaves
     const blade = (turn: number): THREE.BufferGeometry => {
-      const g = new THREE.PlaneGeometry(1, 1, 2, 22).translate(0, 0.5, 0);
+      const g = new THREE.PlaneGeometry(1, 1, 2, 14).translate(0, 0.5, 0);
       const p = g.attributes.position;
       for (let i = 0; i < p.count; i++) {
         const y = p.getY(i);
@@ -484,15 +524,41 @@ export class UnderseaLife {
     this.patcher.patchObject(this.reef);
   }
 
+  /** Deals the corals out to the near and far meshes again once the camera has moved a little. */
+  private sortBeds(camera: THREE.Vector3): void {
+    if (this.sorted.distanceToSquared(camera) < 36) return;
+    this.sorted.copy(camera);
+    for (const b of this.beds) {
+      let [near, far] = [0, 0];
+      const stop = Math.round(b.n * this.share);
+      // the first ones are the garden of the dome, then the reef: take evenly from both
+      for (let i = 0; i < b.n; i++) {
+        if (Math.floor(((i + 1) * stop) / b.n) === Math.floor((i * stop) / b.n)) continue;
+        const k = i * 16;
+        const d = (b.at[k + 12] - camera.x) ** 2 + (b.at[k + 13] - camera.y) ** 2 + (b.at[k + 14] - camera.z) ** 2;
+        const close = d < 55 * 55;
+        const to = close ? b.near : b.far;
+        const j = close ? near++ : far++;
+        to.instanceMatrix.array.set(b.at.subarray(k, k + 16), j * 16);
+        to.instanceColor!.array.set(b.tint.subarray(i * 3, i * 3 + 3), j * 3);
+      }
+      b.near.count = near;
+      b.far.count = far;
+      for (const o of [b.near, b.far]) { o.instanceMatrix.needsUpdate = true; o.instanceColor!.needsUpdate = true; }
+    }
+  }
+
   update(elapsed: number, camera: THREE.Vector3, underwater: boolean): void {
     this.time.value = elapsed;
     const wet = underwater || camera.y < 25;
     const reach = Math.max(P.x - 230 - camera.x, camera.x + 15150, Math.abs(camera.z - P.z) - 230);
     this.reef.visible = wet && reach < REEF_VIEW;
     this.city.visible = wet && Math.hypot(camera.x - CORAL_CITY.x, camera.z - CORAL_CITY.z) < REEF_VIEW;
+    if (this.reefBuilt && this.reef.visible) this.sortBeds(camera);
     if (this.reefBuilt || !this.reef.visible) return;
     if (terrainData.isActive && !terrainData.getTilesInRadius(P.x + 400, P.z, 700).every(({ tx, tz }) => terrainData.hasTile(tx, tz))) return;
     this.reefBuilt = true;
     this.plant();
+    this.sortBeds(camera);
   }
 }

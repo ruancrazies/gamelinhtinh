@@ -268,6 +268,9 @@ scene.add(regionLandmarks.group);
 
 // Towns, capitals and the roads between them (worldTowns.ts / worldRoads.ts)
 const townsAndRoads = new TownsAndRoads(seed, textures);
+const TOWN_DETAIL: Record<QualityTier, number> = { low: 70, medium: 130, high: 300 };
+townsAndRoads.detailReach = TOWN_DETAIL[qualityManager.tier];
+qualityManager.onChange((p) => { townsAndRoads.detailReach = TOWN_DETAIL[p.tier]; });
 townsAndRoads.extraLights = regionLandmarks.lights;
 const caveDust = new CaveDust();
 scene.add(caveDust.points);

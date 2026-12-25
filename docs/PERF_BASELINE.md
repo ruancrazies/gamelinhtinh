@@ -200,3 +200,17 @@ GPU trung bình, 3 lượt × 16 khung mỗi điểm. Đo nhanh, không theo kho
 | Lớp mây | `1` | `2` | `3` |
 | Tầm nhìn núi xa | `9.5 km` | `15 km` | `21.5 km` |
 | Sinh vật và san hô | `35 %` | `70 %` | `100 %` |
+
+### Sau đợt nâng nhà làng, mặt đất và đáy biển (T500, `1920×1080`, đo nhanh)
+
+| Góc | Low | Medium | High |
+| :---: | --: | --: | --: |
+| `S1` | `4.0 ms` | `11.5 ms` | `15.8 ms` |
+| `S2` | `1.6 ms` | `6.7 ms` | `8.7 ms` |
+| `S3` | `4.4 ms` | `10.5 ms` | `13.3 ms` |
+
+- **Tam giác `S3`:** Low `596k` (trước `769k`, ngân sách `350k`: vẫn vượt), Medium `803k`, High `977k`. San hô xa hơn `55 m` dùng bản rút gọn.
+- **Nhà thị trấn** (`TownHouses.ts`): khung gỗ và đồ nhỏ chia ô `48 m`, chỉ vẽ trong `70 / 130 / 300 m` (Low / Medium / High). Bóng đổ từ một khối đơn giản: vẽ bóng cho từng hàng ngói tốn gần `3 ms` ở Elarion.
+- **Medium, nhìn từ ngoài tường:** Elarion `14.0 ms`; **Lumen `17.6 ms`, vượt `16.7 ms`**. Bỏ hết nhà thì Lumen vẫn `16.8 ms`, nên phần nặng là rừng quanh thành. Trong quảng trường Lumen `10.9 ms`, Elarion `10.3 ms` (đo trước khi đổi cách đổ bóng).
+- **Sương ở mức Low:** Low vẽ thẳng ra màn hình nên sương từng bị cộng sau bước đổi màu và tối hẳn đi (núi xa sẫm, đáy biển xa có vạch đen). Nay sương tính trước bước đổi màu (`SceneMaterialPatcher.ts`); thời gian GPU ở Low gần như không đổi.
+- **Đi trên thảo nguyên đỏ `30 m/s` ở Medium:** p99 `17.0 ms`, không có lần khựng nào; đá cuội được nhớ theo ô thay vì tính lại.

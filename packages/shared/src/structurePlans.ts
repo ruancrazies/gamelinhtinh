@@ -387,6 +387,7 @@ const seaPalace: Build = (p) => {
   const L = 'lamngoc';
   const HOUSES = 13;
   p.add({ k: 'disc', x: 0, z: 0, r: 72, top: 0.35, bottom: -1.5, look: L });
+  p.decor('sea_mosaic', 0, 0, { y: 0.35, look: L }).decor('sea_garden', 0, 0, { look: L });
   p.decor('sea_gate', 0, 68, { r: 5, h: 12, look: L });
   for (const x of [-8, 8]) p.add({ k: 'column', x, z: 68, r: 1.6, h: 9, look: 'none', ghost: false });
   // lamps on the seabed show the way from the end of the current
@@ -424,6 +425,7 @@ const seaPalace: Build = (p) => {
   for (let i = 0; i < 12; i++) {
     const a = HALF + 0.75 + (i / 11) * (TAU - 1.5);
     p.decor('sea_banner', Math.cos(a) * 45, Math.sin(a) * 45, { y: 0.35, h: 7, look: L, s: i, ry: Math.atan2(-Math.cos(a), -Math.sin(a)) });
+    if (i < 11) p.prop('sea_tree', Math.cos(a + 0.27) * 50.5, Math.sin(a + 0.27) * 50.5, 0.6, 5.4 + (i % 3) * 1.3, { y: 0.35, look: L, s: i });
     p.prop('anemones', Math.cos(a + 0.12) * 47.5, Math.sin(a + 0.12) * 47.5, 1.8, 1.2, { y: 0.35, s: i });
   }
   return { clear: 92, safe: 96, arrival: { x: 0, z: 62 } };

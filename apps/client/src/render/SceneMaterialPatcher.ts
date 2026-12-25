@@ -663,8 +663,9 @@ export class SceneMaterialPatcher {
             '#include <fog_pars_fragment>',
             `#include <fog_pars_fragment>\n${AERIAL_PERSPECTIVE_GLSL}`,
           )
+          // In linear light, so before the colour conversion that Low (no composer) does in this very shader
           .replace(
-            '#include <fog_fragment>',
+            '#include <tonemapping_fragment>',
             /* glsl */ `
             if ( uAerialEnabled > 0.5 ) {
               #ifdef USE_PBR_TERRAIN_NORMAL
@@ -673,11 +674,11 @@ export class SceneMaterialPatcher {
                 gl_FragColor.rgb = applySkyRimLight( gl_FragColor.rgb, vAerialWorldPos, vAerialWorldNormal, cameraPosition );
               #endif
               gl_FragColor.rgb = applyAerialPerspective( gl_FragColor.rgb, vAerialWorldPos, cameraPosition );
-            } else {
-              #include <fog_fragment>
             }
+            #include <tonemapping_fragment>
             `,
-          );
+          )
+          .replace('#include <fog_fragment>', 'if ( uAerialEnabled < 0.5 ) {\n#include <fog_fragment>\n}');
       }
     };
 
@@ -701,7 +702,8 @@ export class SceneMaterialPatcher {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vGlowPos;')
         .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${AERIAL_PERSPECTIVE_GLSL}`)
-        .replace('#include <fog_fragment>', 'if (uAerialUnderwater > 0.5 && uAerialUnderwaterDensity > 0.0) gl_FragColor.rgb = applyAerialPerspective(gl_FragColor.rgb, vGlowPos, cameraPosition);\nelse {\n#include <fog_fragment>\n}');
+        .replace('#include <tonemapping_fragment>', 'if (uAerialUnderwater > 0.5 && uAerialUnderwaterDensity > 0.0) gl_FragColor.rgb = applyAerialPerspective(gl_FragColor.rgb, vGlowPos, cameraPosition);\n#include <tonemapping_fragment>')
+        .replace('#include <fog_fragment>', 'if (!(uAerialUnderwater > 0.5 && uAerialUnderwaterDensity > 0.0)) {\n#include <fog_fragment>\n}');
     };
     mat.needsUpdate = true;
   }
