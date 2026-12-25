@@ -36,6 +36,10 @@ function materialSignature(mat: THREE.Material, keepDistinct: ReadonlySet<THREE.
       mat.depthWrite ? 1 : 0,
       mat.vertexColors ? 1 : 0,
       mat.flatShading ? 1 : 0,
+      mat.polygonOffset ? `${mat.polygonOffsetFactor}/${mat.polygonOffsetUnits}` : '',
+      mat.normalMap?.uuid ?? '',
+      mat.roughnessMap?.uuid ?? '',
+      mat.alphaTest,
     ].join('|');
   }
   if (mat instanceof THREE.MeshBasicMaterial) {

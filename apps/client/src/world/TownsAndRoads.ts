@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { TextureSet } from '../textures/PainterlyTextures';
 import { BuildingKit } from './BuildingKit';
+import { mergeStaticSubtree } from './StaticMeshBatcher';
 import { getWalkableSurfaceHeight } from '@shared/terrainMath';
 import { getTerrainHeight } from '@shared/terrainMath';
 import { NATION_COLORS, roadsideBuildings, roadsideSites, TOWNS, townBuildings, townFarms, townStalls, townWalls, type Field } from '@shared/worldTowns';
@@ -254,6 +255,13 @@ export class TownsAndRoads {
       mill.rotation.y = m.rot;
       v.group.add(mill);
     }
+    // one mesh per material: the houses are merged already, the sails turn
+    const skip = new Set<THREE.Object3D>([kit.group]);
+    if (v.millHub) {
+      mergeStaticSubtree(v.millHub, new Set(), this.sharedMaterials);
+      skip.add(v.millHub);
+    }
+    mergeStaticSubtree(v.group, skip, this.sharedMaterials);
     v.built = true;
   }
 

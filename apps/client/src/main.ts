@@ -1376,6 +1376,14 @@ async function jumpToShot(
       post.render();
     },
   },
+  /** Slides the free camera, for measuring how smoothly the world streams in. */
+  qaCamera: {
+    move: (dx: number, dz: number) => {
+      camera.position.x += dx;
+      camera.position.z += dz;
+      camera.position.y = getWalkableSurfaceHeight(camera.position.x, camera.position.z, seed) + 22;
+    },
+  },
   /** Local coordinates of the Wild Maze's plan to world ones (QA shots). */
   dungeon: {
     world: (lx: number, lz: number) => {

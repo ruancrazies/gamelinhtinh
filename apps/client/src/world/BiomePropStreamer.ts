@@ -356,17 +356,18 @@ const DEAD_BARK_SCALE = new THREE.Color().setRGB(
 );
 const WET_PLANT_TINTS = [new THREE.Color(0xffffff), new THREE.Color(0xe6ecd8), new THREE.Color(0xf0e8cc)];
 
+// Dry rust and straw: the leaf atlas is green, so red is lifted past 1 and green held back.
 const STEPPE_SCRUB_TINTS = [
-  new THREE.Color(0xcab6a2),
-  new THREE.Color(0xbca894),
-  new THREE.Color(0xd6bea4),
-  new THREE.Color(0xb0a08e),
+  new THREE.Color(1.3, 0.56, 0.52),
+  new THREE.Color(1.12, 0.5, 0.48),
+  new THREE.Color(1.42, 0.68, 0.5),
+  new THREE.Color(1.0, 0.52, 0.5),
 ];
 const STEPPE_GRASS_TINTS = [
-  new THREE.Color(0xb49680),
-  new THREE.Color(0xa68874),
-  new THREE.Color(0xc2a288),
-  new THREE.Color(0x9a7c6c),
+  new THREE.Color(1.25, 0.6, 0.5),
+  new THREE.Color(1.05, 0.5, 0.46),
+  new THREE.Color(1.45, 0.76, 0.52),
+  new THREE.Color(0.95, 0.46, 0.44),
 ];
 const FERN_TINTS = [
   new THREE.Color(0x8ca67c),

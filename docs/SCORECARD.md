@@ -118,3 +118,24 @@ Thang điểm 8 tiêu chí từ Mục 2.3 của [`docs/KE_HOACH_DO_HOA_VA_DIA_DI
 | 7 | Quang học máy ảnh | 1.0 | **4.0** | Hình đung đưa nhẹ, bloom kiểm soát, sạch răng cưa. |
 | 8 | Chi tiết vật thể | 0.0 | **4.0** | Vương miện vỏ sò, cổng san hô, điện hội đồng; tường điện còn phẳng. |
 | — | **Trung bình** | **0.31** | **3.98** | Tiêu chí nghiệm thu 2, 3, 6, 8 đều `≥ 4`; trung bình còn thiếu `0.02` so với ngưỡng `4.0`. |
+
+
+---
+
+## 7. Chấm lần cuối (Giai đoạn 9, 25/12/2026, tier High)
+
+> Người làm tự chấm, **chờ bạn duyệt**. Ảnh: [`docs/phase9_shots/`](phase9_shots/). Chỉ `S1` có ảnh tham chiếu ([`reference.png`](reference.png)); `S2` giữ điểm Pha 7D, `S3` giữ điểm Mục 6.
+
+| # | Tiêu chí | `S1` | `S2` | `S3` | Ghi chú `S1` |
+| :---: | :--- | :---: | :---: | :---: | :--- |
+| 1 | Bầu trời & dải màu | 4.3 | 4.5 | 3.9 | Tím, hồng, cam sát ảnh tham chiếu. |
+| 2 | Khí quyển / độ sâu lớp | 4.2 | 4.3 | 4.3 | Bốn lớp núi tách rõ. |
+| 3 | Hướng sáng, bóng, rim | 3.8 | 4.3 | 4.0 | Cột đá có viền sáng nhẹ, khối nhà còn phẳng. |
+| 4 | Vật liệu mặt đất | 3.6 | 3.9 | 3.5 | Sỏi nhỏ và đều, chưa có lớp đá cuội dày như ảnh. |
+| 5 | Cây bụi & clutter tiền cảnh | 3.6 | 3.6 | 3.8 | Đã đổi sang màu khô nâu đỏ; bụi ngay trước máy quay còn thưa. |
+| 6 | Phát sáng & ánh sáng tràn | 3.9 | 4.0 | 4.3 | Cửa sổ và đèn hắt sáng ra sân. |
+| 7 | Quang học máy ảnh | 4.1 | 4.2 | 4.0 | |
+| 8 | Chi tiết vật thể | 3.5 | 4.2 | 4.0 | Nhà làng là khối đơn giản. |
+| — | **Trung bình** | **3.88** | **4.13** | **3.98** | |
+
+**Kết quả so với ngưỡng cuối dự án** (trung bình `≥ 4.0` ở cả ba shot, không mục nào `< 3`): không mục nào dưới `3`, nhưng **`S1` và `S3` chưa tới `4.0`**. Muốn đạt cần mô hình nhà làng chi tiết hơn và mặt đất, đáy biển nhiều lớp hơn.
