@@ -502,30 +502,8 @@ export class TownsAndRoads {
   private buildWalls(t: (typeof TOWNS)[number], parent: THREE.Group): void {
     const w = townWalls(t);
     if (!w) return;
-    const segGeo = new THREE.BoxGeometry(1, 1, 1);
-    const merlonGeo = new THREE.BoxGeometry(1, 1, 1);
     const wallGroup = new THREE.Group();
-    for (const s of w.segments) {
-      const y = getTerrainHeight(s.x, s.z, this.seed);
-      const seg = new THREE.Mesh(segGeo, this.stoneMat);
-      // extend below ground so slopes never show a gap
-      seg.scale.set(s.length, w.height + 3, w.thickness);
-      seg.position.set(s.x, y + (w.height - 3) / 2, s.z);
-      // local X (length) along the wall tangent (cos a, −sin a) ⇒ rotation.y = a
-      seg.rotation.y = s.rot;
-      seg.castShadow = seg.receiveShadow = true;
-      wallGroup.add(seg);
-      // crenellations
-      for (const k of [-0.25, 0.25]) {
-        const m = new THREE.Mesh(merlonGeo, this.stoneMat);
-        m.scale.set(1.2, 1, w.thickness + 0.2);
-        const tx = Math.cos(s.rot) * k * s.length;
-        const tz = -Math.sin(s.rot) * k * s.length;
-        m.position.set(s.x + tx, y + w.height + 0.5, s.z + tz);
-        m.rotation.y = s.rot;
-        wallGroup.add(m);
-      }
-    }
+    wallGroup.add(this.townWall(t, w));
     for (const tw of w.towers) {
       const y = getTerrainHeight(tw.x, tw.z, this.seed);
       const body = new THREE.Mesh(new THREE.CylinderGeometry(tw.radius, tw.radius * 1.12, tw.height + 3, 14), this.stoneMat);
@@ -546,6 +524,71 @@ export class TownsAndRoads {
       wallGroup.add(arch);
     }
     parent.add(wallGroup);
+  }
+
+  /**
+   * The whole curtain wall as one mesh: faces run on from segment to segment with the masonry measured along the wall,
+   * so no joint shows, and the battlements ride on top. Open ends (gates) are closed.
+   */
+  private townWall(t: (typeof TOWNS)[number], w: NonNullable<ReturnType<typeof townWalls>>): THREE.Mesh {
+    const TILE = 4;
+    const pos: number[] = [];
+    const uv: number[] = [];
+    type P = [number, number, number];
+    const quad = (p: P, q: P, r: P, s: P, u0: number, u1: number, v0: number, v1: number): void => {
+      pos.push(...p, ...q, ...r, ...p, ...r, ...s);
+      uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+    };
+    const half = w.thickness / 2;
+    const n = w.segments.length;
+    // both ends of a segment on the circle around the town, shared with the neighbour when there is one
+    const R = Math.hypot(w.segments[0].x - t.x, w.segments[0].z - t.z);
+    const step = 2 * Math.asin(Math.min(1, (w.segments[0].length - 0.4) / (2 * R)));
+    const gap = (i: number, j: number): boolean => {
+      const d = w.segments[j].rot - w.segments[i].rot;
+      return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) > step * 1.5;
+    };
+    const corner = R / Math.cos(step / 2);
+    const at = (a: number, off: number, y: number): P => [t.x + Math.sin(a) * (corner + off), y, t.z + Math.cos(a) * (corner + off)];
+    const ground = (a: number): number => getTerrainHeight(t.x + Math.sin(a) * R, t.z + Math.cos(a) * R, this.seed);
+    let run = 0;
+    for (let i = 0; i < n; i++) {
+      const s = w.segments[i];
+      const [a0, a1] = [s.rot - step / 2, s.rot + step / 2];
+      const len = 2 * corner * Math.sin(step / 2);
+      const [g0, g1] = [ground(a0), ground(a1)];
+      const [u0, u1] = [run / TILE, (run + len) / TILE];
+      run += len;
+      const [b0, b1, t0, t1] = [g0 - 3, g1 - 3, g0 + w.height, g1 + w.height];
+      const vt = (w.height + 3) / TILE;
+      quad(at(a0, half, b0), at(a1, half, b1), at(a1, half, t1), at(a0, half, t0), u0, u1, 0, vt);
+      quad(at(a1, -half, b1), at(a0, -half, b0), at(a0, -half, t0), at(a1, -half, t1), u1, u0, 0, vt);
+      quad(at(a0, half, t0), at(a1, half, t1), at(a1, -half, t1), at(a0, -half, t0), u0, u1, 0, w.thickness / TILE);
+      if (n < 2 || gap((i + n - 1) % n, i)) quad(at(a0, -half, b0), at(a0, half, b0), at(a0, half, t0), at(a0, -half, t0), 0, w.thickness / TILE, 0, vt);
+      if (n < 2 || gap(i, (i + 1) % n)) quad(at(a1, half, b1), at(a1, -half, b1), at(a1, -half, t1), at(a1, half, t1), 0, w.thickness / TILE, 0, vt);
+      // battlements
+      for (const k of [0.25, 0.75]) {
+        const m = a0 + (a1 - a0) * k;
+        const y = g0 + (g1 - g0) * k + w.height - 0.1;
+        const d = 0.6 / corner;
+        const o = half + 0.1;
+        const top = y + 1.1;
+        const v = 1.1 / TILE;
+        const um = u0 + (u1 - u0) * k;
+        quad(at(m - d, o, y), at(m + d, o, y), at(m + d, o, top), at(m - d, o, top), um, um + 0.3, 0, v);
+        quad(at(m + d, -o, y), at(m - d, -o, y), at(m - d, -o, top), at(m + d, -o, top), um, um + 0.3, 0, v);
+        quad(at(m - d, -o, y), at(m - d, o, y), at(m - d, o, top), at(m - d, -o, top), um, um + 0.45, 0, v);
+        quad(at(m + d, o, y), at(m + d, -o, y), at(m + d, -o, top), at(m + d, o, top), um, um + 0.45, 0, v);
+        quad(at(m - d, o, top), at(m + d, o, top), at(m + d, -o, top), at(m - d, -o, top), um, um + 0.3, 0, 0.45);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, this.stoneMat);
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
   }
 
   private field(f: Field): THREE.Mesh {

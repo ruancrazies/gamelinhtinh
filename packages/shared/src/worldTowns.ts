@@ -113,6 +113,11 @@ const STYLE: Record<BuildingStyle, StylePalette> = {
   goblin: { walls: [0x9b9272, 0x8a8a62, 0xa09a70], roofs: [0x708256, 0x5f6e48], roofTypes: ['shed', 'gable'], floors: [1, 2] },
 };
 
+/** Houses of the ice plains: lime-washed stone and roofs under snow, instead of dark blots on a white field. */
+const FROZEN: Pick<StylePalette, 'walls' | 'roofs'> = { walls: [0xded9d0, 0xcfcdc8, 0xe6dfd2], roofs: [0xb9cad8, 0xa6b9ca, 0xc8d6e0] };
+
+const paletteOf = (t: WorldSite): StylePalette => ({ ...STYLE[t.town!.style], ...(t.region === '17' ? FROZEN : {}) });
+
 const RINGS: Record<string, number[]> = {
   capital: [36, 56, 78, 100],
   town: [30, 50, 68],
@@ -141,7 +146,7 @@ export function townBuildings(t: WorldSite, seed: number): BuildingParams[] {
   const hit = cache.get(t.id);
   if (hit) return hit;
   const info = t.town!;
-  const pal = STYLE[info.style];
+  const pal = paletteOf(t);
   const rng = new SeededRNG((seed ^ hashId(t.id)) >>> 0);
   const lanes = roadAngles(t);
   const out: BuildingParams[] = [];
@@ -221,7 +226,7 @@ export function townBuildings(t: WorldSite, seed: number): BuildingParams[] {
 /** 2D building footprints (x, z, width, depth, rotationY, y=0) for MiniMap overlay only — no terrain height query. */
 export function townFootprintsForMiniMap(t: WorldSite, seed: number): BuildingParams[] {
   const info = t.town!;
-  const pal = STYLE[info.style];
+  const pal = paletteOf(t);
   const rng = new SeededRNG((seed ^ hashId(t.id)) >>> 0);
   const lanes = roadAngles(t);
   const out: BuildingParams[] = [];

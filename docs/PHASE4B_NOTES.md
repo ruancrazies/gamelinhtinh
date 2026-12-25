@@ -6,6 +6,8 @@ Tài liệu ghi nhận các lỗi hình ảnh/kiến trúc đã phát hiện tro
 
 ## 1. Đường kẻ dọc 1–2 px trên tường thành (`TownsAndRoads.ts:buildWalls`)
 
+> **ĐÃ XONG (2026-12-25):** cả vòng tường là một mesh liên tục, mạch gạch tính theo chiều dài tường (`townWall`). Bớt được khoảng 200 lệnh vẽ ở mỗi thủ đô.
+
 - **Hiện tượng quan sát được:** Trong `R10_noon.png` (tại khoảng `x ≈ 717` và `x ≈ 1203` ở độ phân giải `1920 px`), mặt tường đá thị trấn xuất hiện các vạch dọc mảnh 1–2 px.
 - **Nguyên nhân đã xác minh:** Hàm `buildWalls` trong [TownsAndRoads.ts](file:///c:/linh%20tinh/hub-city/src/client/world/TownsAndRoads.ts) ghép tường thành từ các khối `BoxGeometry(1, 1, 1)` độc lập nối đầu vào nhau theo đa giác (`w.segments`). Tại mỗi mối nối:
   1. UV gạch đá reset lại từ `u = 0..1` trên từng đoạn box nên mạch gạch bị cắt đột ngột thành đường thẳng đứng.
@@ -15,6 +17,8 @@ Tài liệu ghi nhận các lỗi hình ảnh/kiến trúc đã phát hiện tro
 ---
 
 ## 2. Nhà ban ngày quá tối tại Vùng `[17]` Băng Nguyên Cực Bắc
+
+> **ĐÃ XONG (2026-12-25):** nhà vùng `[17]` dùng bảng màu riêng (`FROZEN` trong `worldTowns.ts`): tường vôi sáng, mái phủ tuyết.
 
 - **Hiện tượng quan sát được:** Ở chế độ `noon` tại `[17]` Băng Nguyên Cực Bắc, các ngôi nhà thị trấn có mặt tường/mái tối bất thường so với nền tuyết sáng xung quanh.
 - **Nguyên nhân dự kiến cần kiểm tra khi vào pha kiến trúc:** Vật liệu tường/mái nhà trong bộ thị trấn (albedo gốc tối + nhận bóng đổ/IBL chưa cân bằng phơi sáng với nền tuyết độ phản xạ cao, hoặc thiếu bounce sáng từ tuyết).

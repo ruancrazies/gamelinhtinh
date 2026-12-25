@@ -187,7 +187,8 @@ test('Cung điện: đi bộ từ cổng tới ngai, lên được hai tầng th
   }
   assert(!p.swimming && p.y - SEA_PALACE.seabed > 7, `đứng ở ${(p.y - SEA_PALACE.seabed).toFixed(1)} m`);
   for (const m of site.plan.modules) {
-    if (m.k !== 'tower' && m.k !== 'prop' && m.k !== 'hall') continue;
+    // the lamps on the open seabed show the way in
+    if ((m.k !== 'tower' && m.k !== 'prop' && m.k !== 'hall') || m.ground) continue;
     const h = (m.y ?? 0) + m.h + (m.k === 'tower' ? m.r * 1.9 : 0);
     const at = toWorld(pose, m.x, m.z);
     assert(inAirDome(at.x, SEA_PALACE.seabed + h, at.z), `${m.k} ở ${m.x.toFixed(0)}, ${m.z.toFixed(0)} cao ${h.toFixed(0)} m chọc thủng vòm`);
