@@ -19,7 +19,7 @@ Thêm `-- --size 2033` (UE5: 8129, 4065, 2033) hoặc `-- --tile 257` (Unity: 51
 | `tiles/height_x_z.raw` (Unity) | 12 × 12 tile, 513 × 513, 16-bit little-endian; `x` đi về đông, `z` đi về bắc |
 | `tiles/regions_x_z.raw` (Unity) | 512 × 512 điểm, 6 byte mỗi điểm: 3 chỉ số vùng rồi 3 trọng số |
 | `world.json` | Địa điểm, thị trấn, nhà, tường thành, đường, cầu, sông, spawn, dịch chuyển, collider, ánh sáng, sương mù, vật liệu mặt đất |
-| `models/structures/*.glb` | 22 công trình, gồm cung điện đáy biển và các hang; mỗi cái một mesh, màu nằm ở vertex color |
+| `models/structures/*.glb` | 24 công trình, gồm cung điện đáy biển và các hang; mỗi cái một mesh, màu nằm ở vertex color |
 | `models/creatures`, `landmarks`, `characters` | Quái, Nghịch Thiên thành, nhân vật: bản sao file của game |
 | `preview.png` | Bản đồ vẽ lại từ chính dữ liệu đã xuất, để so với `npm run qa:worldmap` |
 
@@ -36,7 +36,7 @@ Mọi tọa độ trong `world.json` **đã đổi sang trục và đơn vị c�
 2. Landscape Mode → Import from File → chọn `heightmap_8129.png`. Section Size `127×127`, Sections Per Component `2×2`, Number of Components `32×32`.
 3. Điền Location và Scale theo `terrain.landscapeLocation` và `terrain.landscapeScale` trong `world.json`. Giá trị Scale Z là `281,25`.
 4. Tạo vật liệu landscape có layer tên `R1`, `R2`… rồi nhập file cùng tên trong `weights/`.
-5. Tools → Execute Python Script → `import_structures.py` để đặt 22 công trình.
+5. Tools → Execute Python Script → `import_structures.py` để đặt 24 công trình.
 
 ## Nhập vào Unity
 
