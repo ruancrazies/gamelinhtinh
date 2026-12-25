@@ -55,6 +55,7 @@ export class PartyManager {
     if (this.partyOf.has(targetId)) return `${target.name} đã có nhóm`;
     this.invites.offer(from.id, targetId, this.host.world.now, undefined);
     this.host.send(targetId, { kind: 'partyInvited', fromId: from.id, from: from.name });
+    this.host.send(from.id, { kind: 'notice', text: `Đã mời ${target.name} vào nhóm` });
     return null;
   }
 

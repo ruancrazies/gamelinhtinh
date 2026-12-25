@@ -93,6 +93,7 @@ import { LoginPanel, type EntryChoice } from './ui/LoginPanel';
 import { OnlineHud } from './ui/OnlineHud';
 import { loadSavedLoadout, SpellBookPanel } from './ui/SpellBookPanel';
 import { OnlineItemsPanel } from './ui/OnlineItemsPanel';
+import { PartyPanel } from './ui/PartyPanel';
 import { SHOT_BOOKMARKS, getShotBookmark, resolveShotPose, resolveShotXZ, type ShotBookmark } from './qa/shotBookmarks';
 import { getGpuInfo, measureFramePerformance } from './qa/perfProbe';
 
@@ -486,6 +487,7 @@ const playHud = new PlayHud(appEl, activeSpellKeys, [
   { icon: 'book', key: 'B', label: 'Sách phép', onClick: () => toggleWindow('book') },
   { icon: 'bag', key: 'I', label: 'Túi đồ', onClick: () => toggleWindow('bag') },
   { icon: 'map', key: 'M', label: 'Bản đồ', onClick: () => toggleWindow('map') },
+  ...(isOnlineMode ? [{ icon: 'legion', key: 'G', label: 'Nhóm', onClick: () => toggleWindow('party') } as const] : []),
   { icon: 'menu', key: 'Esc', label: 'Menu', onClick: () => openPauseMenu() },
 ]);
 let refreshProgressDebug = (): void => {};
@@ -740,10 +742,10 @@ function updateChrome(): void {
 }
 
 // --- Windows and the mouse: a window or the menu frees the mouse, closing the last one gives it back to the camera ---
-type WindowName = 'bag' | 'book' | 'map';
+type WindowName = 'bag' | 'book' | 'map' | 'party';
 
 function windowOpen(): boolean {
-  return bagPanel.isOpen || (onlineItems?.isOpen ?? false) || spellBook.isOpen || worldMap.isOpen;
+  return bagPanel.isOpen || (onlineItems?.isOpen ?? false) || (partyPanel?.isOpen ?? false) || spellBook.isOpen || worldMap.isOpen;
 }
 
 function takeMouse(): void {
@@ -760,15 +762,19 @@ function closeWindows(except?: WindowName): void {
     bagPanel.toggle(false);
     if (onlineItems?.isOpen) onlineItems.close();
   }
+  if (except !== 'party') partyPanel?.toggle(false);
   if (except !== 'book') spellBook.toggle(false);
   if (except !== 'map') worldMap.setOpen(false);
 }
 
 function toggleWindow(name: WindowName): void {
+  // Another window would cancel the trade by accident: only its own button and Esc do.
+  if (onlineState?.trade) return;
   closeWindows(name);
   if (name === 'map') worldMap.toggle();
   else if (camMode !== 'play') return;
   else if (name === 'book') spellBook.toggle();
+  else if (name === 'party') partyPanel?.toggle();
   else if (onlineState?.persistent) onlineItems?.toggle();
   else bagPanel.toggle();
   if (!windowOpen()) return;
@@ -785,7 +791,7 @@ function letGo(): void {
 }
 
 function openPauseMenu(): void {
-  if (menu.isOpen) return;
+  if (menu.isOpen || onlineState?.trade) return;
   closeWindows();
   letGo();
   menu.open(camMode === 'play' ? 'pause' : 'title');
@@ -911,6 +917,7 @@ window.addEventListener('keydown', (e) => {
     progressDebug.toggle();
     return;
   }
+  if (onlineState?.trade && e.code !== 'Escape' && !e.code.startsWith('F')) return;
   if (e.code === 'KeyP' && !e.ctrlKey && !e.altKey && !e.metaKey) {
     e.preventDefault();
     setCameraMode(camMode === 'play' ? 'orbit' : 'play');
@@ -921,6 +928,11 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyB' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
       e.preventDefault();
       toggleWindow('book');
+      return;
+    }
+    if (e.code === 'KeyG' && onlineState && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      toggleWindow('party');
       return;
     }
     if (windowOpen() && e.code !== 'KeyM' && e.code !== 'KeyI' && e.code !== 'Escape' && !e.code.startsWith('F')) return;
@@ -1889,7 +1901,7 @@ function updateRegionAtmosphere(dt: number, elapsed: number): void {
       owner: 'Hải quốc Lam Ngọc',
     });
   } else {
-    regionBanner.update(currentRegion, elapsed, currentNation, null, bossPresence.fighting || player.vitals.hp <= 0);
+    regionBanner.update(currentRegion, elapsed, currentNation, null, bossPresence.fighting || player.vitals.hp <= 0 || (onlineHud?.hasFeed ?? false));
   }
 }
 
@@ -2072,6 +2084,7 @@ if (onlineWorldView) {
 let onlineSession: OnlineSession | null = null;
 let onlineHud: OnlineHud | null = null;
 let onlineItems: OnlineItemsPanel | null = null;
+let partyPanel: PartyPanel | null = null;
 /** Where terrain was last loaded around the player; a jump far from it (ferry, respawn) loads again. */
 const loadedArea = { x: Infinity, z: Infinity };
 
@@ -2114,6 +2127,7 @@ function startOnline(serverUrl: string, choice: EntryChoice): void {
   onlineSession = session;
   onlineHud = new OnlineHud(appEl, session, state, (x, z) => bossPresence.chestNear(x, z));
   onlineItems = new OnlineItemsPanel(appEl, state, (action) => session.act(action), () => pvpModeAt(playerSim.x, playerSim.y, playerSim.z) === 'none', () => takeMouse());
+  partyPanel = new PartyPanel(appEl, session, state, () => takeMouse());
   session.connect();
   window.addEventListener('beforeunload', () => session.disconnect());
 }
@@ -2131,7 +2145,12 @@ function updateOnlineUi(session: OnlineSession, dt: number, elapsed: number): vo
   const state = onlineState!;
   let itemsChanged = false;
   for (const ev of events) {
+    const trading = state.trade !== null;
     state.apply(ev, elapsed);
+    if (!trading && state.trade) {
+      closeWindows('bag');
+      letGo();
+    } else if (trading && !state.trade) takeMouse();
     onlineHud?.onEvent(ev);
     if (ev.kind === 'chestAppeared') bossPresence.addChest({ id: ev.chestId, x: ev.x, y: ev.y, z: ev.z });
     if (ev.kind === 'chestGone') bossPresence.removeChest(ev.chestId, true);
@@ -2142,7 +2161,8 @@ function updateOnlineUi(session: OnlineSession, dt: number, elapsed: number): vo
   }
   if (itemsChanged) onlineItems?.refresh();
   onlineWorldView?.update(dt, elapsed, camera, session, events);
-  onlineHud?.update(elapsed, camMode === 'play' && hudVisible);
+  onlineHud?.update(elapsed, camMode === 'play' && hudVisible, windowOpen());
+  partyPanel?.update(elapsed);
   if (session.status === 'connected' && playerSim.spawned && Math.hypot(playerSim.x - loadedArea.x, playerSim.z - loadedArea.z) > 1200) {
     loadAreaAroundPlayer(playerSim.x, playerSim.z);
   }

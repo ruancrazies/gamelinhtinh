@@ -82,6 +82,7 @@ export class PvpManager {
     if (problem) return problem;
     this.invites.offer(from.id, targetId, this.host.world.now, { team });
     this.host.send(targetId, { kind: 'duelInvited', fromId: from.id, from: from.name, team });
+    this.host.send(from.id, { kind: 'notice', text: `Đã thách đấu ${target.name}` });
     return null;
   }
 

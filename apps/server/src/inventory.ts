@@ -226,6 +226,7 @@ export class InventoryManager {
     if (problem) return problem;
     this.tradeInvites.offer(from.id, targetId, this.host.world.now, undefined);
     this.host.send(targetId, { kind: 'tradeInvited', fromId: from.id, from: from.name });
+    this.host.send(from.id, { kind: 'notice', text: `Đã mời ${target.name} giao dịch` });
     return null;
   }
 
