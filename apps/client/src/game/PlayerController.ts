@@ -55,6 +55,8 @@ export class PlayerController implements NpcTarget, Damageable {
   private camReach = 6.5;
   /** 1 on land, 0 in the water: how much the look angle survives the ground pushing the camera up. */
   private skyLook = 1;
+  /** Distance to the first scattered rock along a ray, see `BiomePropStreamer.rockDistance`. */
+  rockDistance: ((from: THREE.Vector3, dir: THREE.Vector3, reach: number) => number) | null = null;
   /** Pulls the camera back for a giant. */
   private camZoom = 1;
   private readonly form = new FormBody(() => this.spells.transform(this.position.x, this.position.y, this.position.z, this.form.height));
@@ -708,6 +710,23 @@ export class PlayerController implements NpcTarget, Damageable {
     return wanted;
   }
 
+  /** The same for the rocks scattered over the land: the straight line, and a little to each side of where the camera would be. */
+  private rockFreeDistance(target: THREE.Vector3, off: THREE.Vector3, wanted: number): number {
+    if (!this.rockDistance) return wanted;
+    const end = new THREE.Vector3().addVectors(target, off);
+    end.y = Math.max(end.y, supportHeight(end.x, end.z, end.y, this.seed) + 0.5);
+    const side = new THREE.Vector3(Math.cos(this.sim.camYaw), 0, -Math.sin(this.sim.camYaw));
+    let free = wanted;
+    for (const [s, h] of [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.35]]) {
+      const dir = end.clone().addScaledVector(side, s).sub(target);
+      dir.y += h;
+      const len = dir.length();
+      const hit = this.rockDistance(target, dir.divideScalar(len), len + 0.5);
+      if (hit < len + 0.5) free = Math.min(free, Math.max(0.7, ((hit - 0.5) / len) * wanted));
+    }
+    return free;
+  }
+
   /** Third-person follow camera. */
   updateCamera(camera: THREE.PerspectiveCamera): void {
     const giant = this.sim.form === 'giant';
@@ -725,7 +744,7 @@ export class PlayerController implements NpcTarget, Damageable {
       Math.cos(this.sim.camYaw) * cp * dist,
     );
     // walls between the player and the camera pull it in at once; it moves back out gently
-    const free = this.freeCameraDistance(target, off, dist);
+    const free = Math.min(this.freeCameraDistance(target, off, dist), this.rockFreeDistance(target, off, dist));
     this.camReach = free < this.camReach ? free : Math.min(free, this.camReach + 0.16);
     camera.position.copy(target).addScaledVector(off, this.camReach / dist);
     const g = supportHeight(camera.position.x, camera.position.z, camera.position.y, this.seed);

@@ -51,7 +51,7 @@ Tài liệu này mô tả màn hình, phím bấm và cách thêm một phần g
 | `Y` / `N` | Đồng ý / từ chối lời mời đang hiện |
 | `Esc` | Nhả chuột và mở menu. Chơi một mình thì thế giới dừng lại; chơi mạng thì không |
 
-Góc nhìn: rê chuột lên để ngước tới 63°, đủ thấy trọn trùm bay; camera tự áp sát để nhân vật vẫn trong hình. Phép bắn thẳng đi theo góc ngước.
+Góc nhìn: rê chuột lên để ngước tới 63°, đủ thấy trọn trùm bay; camera tự áp sát để nhân vật vẫn trong hình. Phép bắn thẳng đi theo góc ngước. Camera cũng tránh đá lớn rải trên mặt đất (`BiomePropStreamer.rockDistance`), dù loại đá này không cản đường đi.
 
 Bản đồ: lăn chuột để phóng, kéo để di chuyển, nhấp một vùng để xem thông tin. Dịch chuyển là một nút riêng, chỉ có khi chơi một mình.
 
