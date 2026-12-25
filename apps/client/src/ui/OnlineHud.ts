@@ -11,7 +11,7 @@ import { ferryAt } from '@shared/shardMap';
 import { factionName } from '@shared/livingWorld/cast';
 import type { OnlineSession } from '../net/OnlineSession';
 import type { OnlineState } from '../net/OnlineState';
-import { button, el, PANEL_CSS, UI_FONT } from './dom';
+import { button, el, key } from './dom';
 
 const PLAYER_REACH = 8;
 const NPC_REACH = 5.5;
@@ -52,16 +52,16 @@ export function directionText(dx: number, dz: number): string {
 }
 
 export class OnlineHud {
-  private readonly root = el('div', `position:fixed;inset:0;pointer-events:none;z-index:28;font:13px ${UI_FONT};color:#fff;`);
-  private readonly chatLines = el('div', 'max-height:150px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;text-shadow:0 1px 3px #000;overflow-wrap:anywhere;');
-  private readonly chatInput = el('input', `flex:1;min-width:0;padding:6px 9px;border-radius:6px;border:1px solid rgba(255,255,255,0.3);background:rgba(0,0,0,0.6);color:#fff;font:13px ${UI_FONT};`);
-  private readonly channelButton = button(CHANNELS.near.label, () => this.nextChannel(), 'padding:5px 9px;');
-  private readonly chatRow = el('div', 'display:none;gap:6px;pointer-events:auto;', this.channelButton, this.chatInput);
-  private readonly partyBox = el('div', 'position:absolute;left:16px;top:290px;width:190px;display:flex;flex-direction:column;gap:5px;');
-  private readonly newsBox = el('div', 'position:absolute;top:96px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:4px;align-items:center;text-align:center;max-width:46vw;');
-  private readonly toasts = el('div', 'position:absolute;top:24%;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;');
-  private readonly invitationBox = el('div', `${PANEL_CSS}position:absolute;left:50%;bottom:232px;transform:translateX(-50%);padding:9px 14px;display:none;pointer-events:auto;`);
-  private readonly prompt = el('div', `${PANEL_CSS}position:absolute;left:50%;bottom:172px;transform:translateX(-50%);padding:8px 14px;display:none;`);
+  private readonly root = el('div', 'online');
+  private readonly chatLines = el('div', 'chat-lines');
+  private readonly chatInput = el('input', 'field');
+  private readonly channelButton = button(CHANNELS.near.label, () => this.nextChannel());
+  private readonly chatRow = el('div', 'chat-row', this.channelButton, this.chatInput);
+  private readonly partyBox = el('div', 'party');
+  private readonly newsBox = el('div', 'news');
+  private readonly toasts = el('div', 'toasts');
+  private readonly invitationBox = el('div', 'invite plate plate-s');
+  private readonly prompt = el('div', 'prompt plate plate-s');
   private channel: ChatChannel = 'near';
   private menuFor: string | null = null;
   private subject: Subject | null = null;
@@ -89,7 +89,7 @@ export class OnlineHud {
       }
     });
     this.root.append(
-      el('div', 'position:absolute;left:16px;bottom:176px;width:min(380px,34vw);display:flex;flex-direction:column;gap:6px;', this.chatLines, this.chatRow),
+      el('div', 'chat', this.chatLines, this.chatRow),
       this.partyBox,
       this.newsBox,
       this.toasts,
@@ -201,12 +201,15 @@ export class OnlineHud {
   }
 
   private addLine(text: string, color: string): void {
-    this.chatLines.append(el('div', `color:${color};align-self:flex-start;padding:1px 7px;border-radius:5px;background:rgba(12,15,24,0.5);`, text));
+    const line = el('div', '', text);
+    line.style.color = color;
+    this.chatLines.append(line);
     while (this.chatLines.childElementCount > MAX_CHAT_LINES) this.chatLines.firstElementChild!.remove();
   }
 
-  toast(text: string, color = '#fff'): void {
-    const t = el('div', `${PANEL_CSS}padding:7px 14px;font-weight:600;color:${color};`, text);
+  toast(text: string, color = 'var(--text)'): void {
+    const t = el('div', 'plate plate-s', text);
+    t.style.color = color;
     t.setAttribute('role', 'status');
     this.toasts.append(t);
     while (this.toasts.childElementCount > 4) this.toasts.firstElementChild!.remove();
@@ -232,16 +235,14 @@ export class OnlineHud {
     this.shown = key;
 
     this.newsBox.replaceChildren(
-      ...(duel ? [el('div', `${PANEL_CSS}padding:5px 12px;font-weight:700;color:#ffd98a;`, countdown > 0 ? `Giao hữu: ${countdown}` : 'Đang giao hữu')] : []),
-      ...newsLines.map((text) => el('div', 'padding:3px 10px;border-radius:6px;background:rgba(18,20,28,0.6);color:#ffe6b0;', text)),
+      ...(duel ? [el('div', '', countdown > 0 ? `Giao hữu: ${countdown}` : 'Đang giao hữu')] : []),
+      ...newsLines.map((text) => el('div', '', text)),
     );
     this.renderParty();
     this.invitationBox.style.display = invite ? 'block' : 'none';
     if (invite) {
       this.invitationBox.replaceChildren(
-        el('span', 'margin-right:12px;', invite.text),
-        button('Đồng ý (Y)', () => this.answer(true), 'margin-right:6px;'),
-        button('Từ chối (N)', () => this.answer(false)),
+        el('div', 'window-head', invite.text, button('Đồng ý (Y)', () => this.answer(true), 'btn-main'), button('Từ chối (N)', () => this.answer(false))),
       );
     }
     this.renderPrompt();
@@ -251,16 +252,18 @@ export class OnlineHud {
     const { party, selfId } = this.state;
     this.partyBox.replaceChildren(
       ...party.members.map((m) => {
-        const kick = party.leaderId === selfId && m.id !== selfId ? [button('✕', () => this.session.act({ kind: 'partyKick', targetId: m.id }), 'padding:0 6px;pointer-events:auto;')] : [];
-        if (kick[0]) kick[0].setAttribute('aria-label', `Mời ${m.name} rời nhóm`);
-        return el(
-          'div',
-          `${PANEL_CSS}padding:5px 8px;opacity:${m.online ? 1 : 0.5};`,
-          el('div', 'display:flex;justify-content:space-between;', `${m.id === party.leaderId ? '★ ' : ''}${m.name} · ${m.level}`, ...kick),
-          el('div', 'height:5px;background:#000;border-radius:3px;margin-top:3px;', el('div', `height:100%;border-radius:3px;background:#52d67a;width:${Math.round((100 * m.hp) / Math.max(1, m.maxHp))}%;`)),
-        );
+        const kick = party.leaderId === selfId && m.id !== selfId ? [button('✕', () => this.session.act({ kind: 'partyKick', targetId: m.id }), 'btn-s')] : [];
+        if (kick[0]) {
+          kick[0].setAttribute('aria-label', `Mời ${m.name} rời nhóm`);
+          kick[0].style.pointerEvents = 'auto';
+        }
+        const hp = el('div');
+        hp.style.width = `${Math.round((100 * m.hp) / Math.max(1, m.maxHp))}%`;
+        const card = el('div', 'plate plate-s', el('div', 'window-head', el('span', '', `${m.name}, cấp ${m.level}${m.id === party.leaderId ? ' (trưởng nhóm)' : ''}`), ...kick), el('div', 'party-hp', hp));
+        card.style.opacity = m.online ? '1' : '0.5';
+        return card;
       }),
-      ...(party.members.length > 0 ? [button('Rời nhóm', () => this.session.act({ kind: 'partyLeave' }), 'padding:3px 8px;pointer-events:auto;background:rgba(18,20,28,0.85);')] : []),
+      ...(party.members.length > 0 ? [button('Rời nhóm', () => this.session.act({ kind: 'partyLeave' }), 'btn-s leave')] : []),
     );
   }
 
@@ -269,9 +272,9 @@ export class OnlineHud {
     this.prompt.style.display = s ? 'block' : 'none';
     if (!s) return;
     if (this.menuFor === s.key) {
-      this.prompt.replaceChildren(el('div', 'font-weight:700;margin-bottom:4px;', s.title), ...s.choices.map((c, i) => el('div', '', `${i + 1}. ${c.label}`)));
+      this.prompt.replaceChildren(el('div', 'title', s.title), ...s.choices.map((c, i) => el('div', '', key(String(i + 1)), c.label)));
     } else {
-      this.prompt.replaceChildren(`[X] ${s.choices.length === 1 ? s.choices[0].label : s.title}`);
+      this.prompt.replaceChildren(key('X'), s.choices.length === 1 ? s.choices[0].label : s.title);
     }
   }
 

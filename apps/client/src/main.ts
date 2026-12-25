@@ -50,12 +50,12 @@ import { dungeonRegionAt } from '@shared/structurePlans';
 import { toWorld } from '@shared/structures';
 import { TownPopulation } from './game/TownPopulation';
 import { BossPresence, type BossFightView } from './game/BossPresence';
-import { DroppedBags, Inventory, InventoryPanel, lootLabel } from './game/Inventory';
+import { DroppedBags, Inventory, lootLabel } from './game/Inventory';
 import { PlayerController } from './game/PlayerController';
 import { SuisuiAvatar } from './game/SuisuiAvatar';
 import { PlayerProgressStorage } from './game/PlayerProgressStorage';
 import { expLevelModifier } from '@shared/leveling';
-import { getSpellKeys, getSpellPresentation, SPELL_BAR_CONFIG, spellManaCostAtTier } from '@shared/spells';
+import { getSpellKeys, SPELL_BAR_CONFIG } from '@shared/spells';
 import { REGIONS, RACE_START_REGION, type RegionId } from '@shared/regions';
 import { regionCenter } from '@shared/worldGrid';
 import { getMacroRegionAt, getRegionAt } from '@shared/worldTerrain';
@@ -77,13 +77,18 @@ import { landmarkToWorld, meshLandmarks } from '@shared/meshLandmarks';
 import { freezeWorldTime, isWorldTimeFrozen, setWorldTime, worldTime } from '@shared/worldClock';
 import { FLOATING_ISLAND_ID, islandPose } from '@shared/floatingIsland';
 import { RegionBanner, WorldMapUI } from './ui/WorldMapUI';
-import { ProgressDebugPanel, ProgressHud } from './ui/ProgressUI';
+import { ProgressDebugPanel } from './ui/ProgressUI';
+import { PlayHud } from './ui/PlayHud';
+import { GameMenu } from './ui/GameMenu';
+import { BagPanel } from './ui/BagPanel';
+import { bootDone, bootStep } from './ui/boot';
+import { settings, type Settings } from './ui/settings';
 import { normalizeServerUrl, OnlineSession, type OnlineStatus } from './net/OnlineSession';
 import { OnlineState } from './net/OnlineState';
 import { OnlineWorldView } from './net/OnlineWorldView';
 import { hourAt } from '@shared/dayCycle';
 import { pvpModeAt } from '@shared/pvpRules';
-import { isTyping } from './ui/dom';
+import { button, el, isTyping, keyed } from './ui/dom';
 import { LoginPanel, type EntryChoice } from './ui/LoginPanel';
 import { OnlineHud } from './ui/OnlineHud';
 import { loadSavedLoadout, SpellBookPanel } from './ui/SpellBookPanel';
@@ -144,6 +149,7 @@ const urlEffects: EffectOverrides & { rim?: boolean; spill?: boolean } = {
 };
 
 const tileLoader = new TerrainTileLoader();
+await bootStep('Đang đọc địa hình…', 0.12);
 await tileLoader.init();
 const initialShot = urlShotId ? getShotBookmark(urlShotId) : undefined;
 if (initialShot) {
@@ -157,11 +163,12 @@ if (initialShot) {
   await tileLoader.ensureTilesInRadius(0, 0, 2800);
 }
 
+await bootStep('Đang dựng thành phố…', 0.35);
 const layout = generateCityLayout(seed);
 const spawns = buildSpawnsData(seed);
 
 const textures = createPainterlyTextures();
-const qualityManager = new QualityManager('medium');
+const qualityManager = new QualityManager((urlShotId ? null : settings.quality) ?? 'medium');
 const materialPatcher = new SceneMaterialPatcher(qualityManager.profile.shadowCascades);
 const sky = new SkyAtmosphere(scene, renderer, qualityManager);
 const aerialPerspective = new AerialPerspective(materialPatcher, sky);
@@ -217,9 +224,10 @@ undersea.setQuality(qualityManager.tier);
 const underseaLife = new UnderseaLife(seed, materialPatcher);
 underseaLife.setQuality(qualityManager.tier);
 scene.add(undersea.group, underseaLife.group);
-const underwaterAudio = new UnderwaterAudio(localStorage.getItem('hubcity.sound') !== '0');
+const underwaterAudio = new UnderwaterAudio(settings.sound);
 aerialPerspective.caustics = qualityManager.tier === 'low' ? 0 : 1;
 
+await bootStep('Đang trồng rừng và mở đường…', 0.55);
 // Streaming terrain for the whole continent (chunks + water + biome scatter around the camera)
 const terrain = new TerrainBuilder(seed, textures, water);
 attachTerrainPbrSplat(terrain.terrainMat, pbrTerrain.uniforms, 'near');
@@ -350,7 +358,8 @@ const zones = buildZonesData().zones;
 const combatFx = new CombatFx(appEl);
 scene.add(combatFx.group);
 const combatFeel = new CombatFeel(appEl, combatFx, {
-  enabled: urlFeelParam !== false,
+  enabled: urlFeelParam ?? settings.feel,
+  shakeScale: settings.shake,
   qualityTier: qualityManager.tier,
 });
 combatFx.spellVfx.density = qualityManager.tier === 'low' ? 0.5 : 1;
@@ -472,7 +481,13 @@ function dispatchWorldEvents(worldEvents: readonly WorldSimEvent[], now: number)
 if (!isOnlineMode) {
   progressStorage.attach(player.progress, () => inventory.exp);
 }
-const progressHud = new ProgressHud(appEl);
+const activeSpellKeys = getSpellKeys(SPELL_BAR_CONFIG.slotCount);
+const playHud = new PlayHud(appEl, activeSpellKeys, [
+  { icon: 'book', key: 'B', label: 'Sách phép', onClick: () => toggleWindow('book') },
+  { icon: 'bag', key: 'I', label: 'Túi đồ', onClick: () => toggleWindow('bag') },
+  { icon: 'map', key: 'M', label: 'Bản đồ', onClick: () => toggleWindow('map') },
+  { icon: 'menu', key: 'Esc', label: 'Menu', onClick: () => openPauseMenu() },
+]);
 let refreshProgressDebug = (): void => {};
 const applyPlayerExperience = (amount: number, at?: THREE.Vector3) => {
   const accepted = Math.max(0, Math.floor(Number.isFinite(amount) ? amount : 0));
@@ -481,12 +496,11 @@ const applyPlayerExperience = (amount: number, at?: THREE.Vector3) => {
   const result = player.gainExperience(accepted);
   if (at) combatFx.spawnText(`+${accepted} EXP`, at, 'normal');
   if (result.gainedLevels > 0) {
-    progressHud.showLevelUp(player.progress.level);
+    playHud.showLevelUp(player.progress.level);
     progressStorage.saveNow();
   } else {
     progressStorage.scheduleSave();
   }
-  progressHud.update(player.progress);
   refreshProgressDebug();
 };
 grantPlayerExperience = (monster, baseExp) => {
@@ -500,7 +514,6 @@ const progressDebug = new ProgressDebugPanel(appEl, {
     if (isOnlineMode) return;
     player.setLevel(level);
     progressStorage.saveNow();
-    progressHud.update(player.progress);
   },
   addExp: (amount) => {
     if (isOnlineMode) return;
@@ -510,17 +523,14 @@ const progressDebug = new ProgressDebugPanel(appEl, {
     if (isOnlineMode) return;
     player.resetProgress();
     progressStorage.saveNow();
-    progressHud.update(player.progress);
   },
   getFeelEnabled: () => combatFeel.enabled,
   setFeelEnabled: (v) => {
     combatFeel.setEnabled(v);
-    updateFeelControls();
   },
   getShakeScale: () => combatFeel.shakeScale,
   setShakeScale: (v) => {
     combatFeel.setShakeScale(v);
-    updateFeelControls();
   },
 });
 refreshProgressDebug = () => progressDebug.refresh();
@@ -533,9 +543,9 @@ player.onDeath = (x, _y, z) => {
   if (isOnlineMode) return;
   const lost = inventory.takeDroppable();
   droppedBags.drop(x, z, lost);
-  if (lost.length) combatFx.spawnText('Túi đồ đã rơi tại chỗ!', new THREE.Vector3(x, player.position.y + 2.6, z), 'kill');
+  playHud.noteDeath(lost.length > 0);
 };
-const inventoryPanel = new InventoryPanel(appEl, inventory);
+const bagPanel = new BagPanel(appEl, inventory, () => takeMouse());
 let playerSpawned = false;
 
 // --- OrbitControls + Free-Fly Inspect Camera ---
@@ -620,17 +630,12 @@ function setCameraMode(mode: CameraMode): void {
     camera.fov = 46;
     camera.updateProjectionMatrix();
   }
-  playHint.style.display = mode === 'play' ? 'block' : 'none';
-  vitalsBox.style.display = mode === 'play' ? 'flex' : 'none';
-  progressHud.setVisible(mode === 'play');
-  slotsBox.style.display = mode === 'play' ? 'flex' : 'none';
-  if (mode !== 'play') castBarWrap.style.display = 'none';
-  shotWrap.style.display = mode === 'play' ? 'none' : 'inline-flex';
-  animPreview.style.display = mode === 'play' ? 'none' : 'inline-block';
+  if (mode === 'play') menu.close();
   if (mode !== 'play') {
     player.releaseAllSpells();
-    spellBook.toggle(false);
+    closeWindows();
   }
+  updateChrome();
 
   if (mode === 'play') {
     controls.enabled = false;
@@ -650,11 +655,7 @@ function setCameraMode(mode: CameraMode): void {
     }
     camera.fov = 55;
     camera.updateProjectionMatrix();
-    try {
-      void (renderer.domElement.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {});
-    } catch {
-      /* needs a user gesture; the hint tells the player to click */
-    }
+    takeMouse();
   } else if (mode === 'fly') {
     controls.enabled = false;
     flyEuler.setFromQuaternion(camera.quaternion, 'YXZ');
@@ -711,11 +712,96 @@ function toggleWireframe(force?: boolean): boolean {
   return wireframeEnabled;
 }
 
+/** Everything the player sees over the world, on or off (photos, automated checks). */
 function toggleHud(force?: boolean): boolean {
   hudVisible = force ?? !hudVisible;
-  hud.style.display = hudVisible ? 'flex' : 'none';
+  updateChrome();
   return hudVisible;
 }
+
+let devVisible = urlParams.has('dev');
+function toggleDev(): void {
+  devVisible = !devVisible;
+  if (!devVisible && progressDebug.isOpen) progressDebug.toggle();
+  updateChrome();
+}
+
+/** Shows what belongs to the current mode and nothing else. */
+function updateChrome(): void {
+  const playing = camMode === 'play';
+  playHud.setVisible(playing && hudVisible);
+  // the title and the sign-in screen show the view alone
+  const inWorld = hudVisible && !menu.atTitle && (playing || !isOnlineMode);
+  miniMap.setVisible(inWorld);
+  regionBanner.setVisible(inWorld);
+  tourBar.style.display = !playing && hudVisible && !menu.isOpen && !isOnlineMode ? 'flex' : 'none';
+  hud.style.display = devVisible ? 'flex' : 'none';
+  fpsBox.hidden = !settings.fps || devVisible;
+}
+
+// --- Windows and the mouse: a window or the menu frees the mouse, closing the last one gives it back to the camera ---
+type WindowName = 'bag' | 'book' | 'map';
+
+function windowOpen(): boolean {
+  return bagPanel.isOpen || (onlineItems?.isOpen ?? false) || spellBook.isOpen || worldMap.isOpen;
+}
+
+function takeMouse(): void {
+  if (camMode !== 'play' || menu.isOpen || windowOpen() || document.pointerLockElement) return;
+  try {
+    void (renderer.domElement.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {});
+  } catch {
+    /* needs a user gesture; the HUD tells the player to click */
+  }
+}
+
+function closeWindows(except?: WindowName): void {
+  if (except !== 'bag') {
+    bagPanel.toggle(false);
+    if (onlineItems?.isOpen) onlineItems.close();
+  }
+  if (except !== 'book') spellBook.toggle(false);
+  if (except !== 'map') worldMap.setOpen(false);
+}
+
+function toggleWindow(name: WindowName): void {
+  closeWindows(name);
+  if (name === 'map') worldMap.toggle();
+  else if (camMode !== 'play') return;
+  else if (name === 'book') spellBook.toggle();
+  else if (onlineState?.persistent) onlineItems?.toggle();
+  else bagPanel.toggle();
+  if (!windowOpen()) return;
+  letGo();
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+
+/** Forgets held keys, so nothing keeps running while the player is elsewhere. */
+function letGo(): void {
+  keysDown.clear();
+  rightMouseDown = false;
+  player.releaseAttack();
+  player.releaseAllSpells();
+}
+
+function openPauseMenu(): void {
+  if (menu.isOpen) return;
+  closeWindows();
+  letGo();
+  menu.open(camMode === 'play' ? 'pause' : 'title');
+  if (document.pointerLockElement) document.exitPointerLock();
+  updateChrome();
+}
+
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement) {
+    // granted after a window had already opened
+    if (menu.isOpen || windowOpen()) document.exitPointerLock();
+  } else if (camMode === 'play' && !windowOpen() && !isTyping(document.activeElement)) {
+    // Esc reaches the browser, not the page: losing the mouse is how the game hears it
+    openPauseMenu();
+  }
+});
 
 function capturePngScreenshot(): number {
   post.render();
@@ -743,7 +829,7 @@ renderer.domElement.addEventListener('mousedown', (e) => {
   if (camMode === 'play') {
     e.preventDefault();
     if (e.button === 0) {
-      if (document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock();
+      if (document.pointerLockElement !== renderer.domElement) takeMouse();
       else player.pressAttack();
     } else if (e.button === 2) {
       player.pressDodge(keysDown);
@@ -795,29 +881,32 @@ renderer.domElement.addEventListener(
   { passive: false }
 );
 
-const activeSpellKeys = getSpellKeys(SPELL_BAR_CONFIG.slotCount);
 const spellBook = new SpellBookPanel(appEl, playerSim, activeSpellKeys, (spells) => {
   if (onlineSession) onlineSession.act({ kind: 'setLoadout', spells });
   else playerSim.caster.setLoadout(spells);
-});
+}, () => takeMouse());
 if (!isOnlineMode) {
   const saved = loadSavedLoadout();
   if (saved) playerSim.caster.setLoadout(saved);
 }
-const activeSpellKeyLabels = activeSpellKeys.map((code) => code.replace('Key', '')).join(' ');
 
-// Quick bookmark switcher (1-9), Tab (Orbit <-> Fly), F1 (ToD), F2 (Wireframe), F3 (HUD), F4 (PNG)
+// Quick bookmark switcher (1-9), Tab (Orbit <-> Fly), F1 (ToD), F2 (Wireframe), F3 (developer bar), F4 (PNG)
 const todOrder: TimeOfDay[] = ['golden_hour', 'dawn', 'noon', 'sunset', 'twilight', 'dusk'];
 let todIdx = 0;
 
 window.addEventListener('keydown', (e) => {
+  if (menu.isOpen) {
+    menu.handleKey(e);
+    if (e.code === 'KeyP' && !e.repeat) menuActions.play();
+    return;
+  }
   if (isTyping(e.target)) return;
   if (camMode === 'play' && onlineHud?.handleKey(e)) {
     e.preventDefault();
     keysDown.clear();
     return;
   }
-  if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+  if (devVisible && e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
     e.preventDefault();
     progressDebug.toggle();
     return;
@@ -831,10 +920,10 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyB' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
       e.preventDefault();
-      spellBook.toggle();
-      if (spellBook.isOpen && document.pointerLockElement) document.exitPointerLock();
+      toggleWindow('book');
       return;
     }
+    if (windowOpen() && e.code !== 'KeyM' && e.code !== 'KeyI' && e.code !== 'Escape' && !e.code.startsWith('F')) return;
     if (e.code === 'KeyX' && !e.repeat && !onlineSession && openNearbyChest()) return;
     if (e.code === 'KeyJ' && !e.repeat) player.pressAttack();
     if (e.code === 'KeyK' && !e.repeat) player.pressDodge(keysDown);
@@ -862,31 +951,24 @@ window.addEventListener('keydown', (e) => {
     sky.applyTimeOfDay(todOrder[todIdx]);
     return;
   }
-  if (e.code === 'KeyM' && !e.repeat) {
+  if ((e.code === 'KeyM' || e.code === 'KeyI') && !e.repeat) {
     e.preventDefault();
-    worldMap.toggle();
+    toggleWindow(e.code === 'KeyM' ? 'map' : 'bag');
     return;
   }
-  if (e.code === 'KeyI' && !e.repeat) {
-    e.preventDefault();
-    if (onlineState?.persistent) {
-      onlineItems?.toggle();
-      if (onlineItems?.isOpen && document.pointerLockElement) document.exitPointerLock();
-    } else inventoryPanel.toggle();
+  if (e.key === 'Escape') {
+    if (windowOpen()) closeWindows();
+    else if (camMode === 'play' || !isOnlineMode) openPauseMenu();
     return;
   }
-  if (e.key === 'Escape' && worldMap.isOpen) {
-    worldMap.setOpen(false);
-    return;
-  }
-  if (e.key === 'F2') {
+  if (e.key === 'F2' && devVisible) {
     e.preventDefault();
     toggleWireframe();
     return;
   }
   if (e.key === 'F3') {
     e.preventDefault();
-    toggleHud();
+    toggleDev();
     return;
   }
   if (e.key === 'F4') {
@@ -905,12 +987,7 @@ window.addEventListener('keyup', (e) => {
   if (spellSlot >= 0) player.releaseSpell(spellSlot);
 });
 
-window.addEventListener('blur', () => {
-  keysDown.clear();
-  rightMouseDown = false;
-  player.releaseAttack();
-  player.releaseAllSpells();
-});
+window.addEventListener('blur', letGo);
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -919,99 +996,32 @@ window.addEventListener('resize', () => {
   post.resize(window.innerWidth, window.innerHeight);
 });
 
-const hud = document.createElement('div');
-hud.style.cssText =
-  'position:fixed;top:12px;left:236px;right:12px;flex-wrap:wrap;background:rgba(18,22,42,0.78);color:#fff;padding:8px 12px;border-radius:8px;font-size:12px;display:flex;gap:10px;align-items:center;z-index:20;';
+// Developer bar (F3 or ?dev=1)
+const hud = el('div', 'dev');
 const hudStats = document.createElement('span');
 hud.appendChild(hudStats);
 
 const qWrap = document.createElement('span');
 qWrap.style.cssText = 'display:inline-flex;gap:4px;';
 (['low', 'medium', 'high'] as QualityTier[]).forEach((q) => {
-  const btn = document.createElement('button');
-  btn.textContent = q.toUpperCase();
-  btn.style.cssText =
-    'padding:2px 7px;border-radius:4px;border:1px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.12);color:#fff;cursor:pointer;font-size:11px;';
-  btn.onclick = () => {
+  const btn = button(q.toUpperCase(), () => {
     post.setQuality(q);
     updateQButtons();
     btn.blur();
-  };
+  }, 'btn-s');
   btn.dataset.q = q;
   qWrap.appendChild(btn);
 });
 hud.appendChild(qWrap);
 
-const feelWrap = document.createElement('span');
-feelWrap.style.cssText = 'display:inline-flex;align-items:center;gap:4px;';
-const feelBtn = document.createElement('button');
-feelBtn.title = 'Bật/tắt cảm giác trúng đòn (Combat Feel: hit-stop, rung, chớp, tia lửa)';
-feelBtn.style.cssText =
-  'padding:2px 7px;border-radius:4px;border:1px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.12);color:#fff;cursor:pointer;font-size:11px;';
-feelBtn.onclick = () => {
-  combatFeel.setEnabled(!combatFeel.enabled);
-  updateFeelControls();
-  refreshProgressDebug();
-  feelBtn.blur();
-};
-const shakeRange = document.createElement('input');
-shakeRange.type = 'range';
-shakeRange.min = '0';
-shakeRange.max = '100';
-shakeRange.step = '10';
-shakeRange.title = 'Cường độ rung camera (shakeScale 0..100%)';
-shakeRange.style.cssText = 'width:54px;cursor:pointer;vertical-align:middle;';
-const shakePctLabel = document.createElement('span');
-shakePctLabel.style.cssText = 'font-size:10px;opacity:0.85;min-width:48px;font-variant-numeric:tabular-nums;';
-shakeRange.oninput = () => {
-  combatFeel.setShakeScale(Number(shakeRange.value) / 100);
-  updateFeelControls();
-  refreshProgressDebug();
-};
-feelWrap.append(feelBtn, shakeRange, shakePctLabel);
-hud.appendChild(feelWrap);
-
-function updateFeelControls(): void {
-  const on = combatFeel.enabled;
-  feelBtn.textContent = on ? 'FEEL: ON' : 'FEEL: OFF';
-  feelBtn.style.background = on ? '#e9a93b' : 'rgba(255,255,255,0.12)';
-  feelBtn.style.color = on ? '#1b2033' : '#fff';
-  feelBtn.style.fontWeight = on ? '700' : '400';
-  const pct = Math.round(combatFeel.shakeScale * 100);
-  shakeRange.value = String(pct);
-  shakeRange.disabled = !on;
-  shakePctLabel.textContent = `Rung ${pct}%`;
-  shakePctLabel.style.opacity = on ? '0.9' : '0.45';
-}
-updateFeelControls();
-
-const soundBtn = document.createElement('button');
-soundBtn.style.cssText = feelBtn.style.cssText;
-soundBtn.title = 'Bật/tắt âm thanh dưới nước';
-const showSound = (): void => {
-  soundBtn.textContent = underwaterAudio.enabled ? 'ÂM: ON' : 'ÂM: OFF';
-};
-soundBtn.onclick = () => {
-  underwaterAudio.setEnabled(!underwaterAudio.enabled);
-  localStorage.setItem('hubcity.sound', underwaterAudio.enabled ? '1' : '0');
-  showSound();
-  soundBtn.blur();
-};
-showSound();
-hud.appendChild(soundBtn);
-
 const shotWrap = document.createElement('span');
 shotWrap.style.cssText = 'display:inline-flex;gap:4px;';
 SHOT_BOOKMARKS.forEach((shot) => {
-  const btn = document.createElement('button');
-  btn.textContent = shot.id;
-  btn.title = shot.label;
-  btn.style.cssText =
-    'padding:2px 7px;border-radius:4px;border:1px solid rgba(255,255,255,0.28);background:rgba(90,140,255,0.2);color:#fff;cursor:pointer;font-size:11px;';
-  btn.onclick = () => {
+  const btn = button(shot.id, () => {
     void jumpToShot(shot.id);
     btn.blur();
-  };
+  }, 'btn-s');
+  btn.title = shot.label;
   shotWrap.appendChild(btn);
 });
 hud.appendChild(shotWrap);
@@ -1025,80 +1035,69 @@ animPreview.onchange = () => player.setAnimationPreview((animPreview.value || nu
 hud.appendChild(animPreview);
 appEl.appendChild(hud);
 
-const vitalsBox = document.createElement('div');
-vitalsBox.style.cssText =
-  'position:fixed;bottom:56px;left:16px;width:240px;display:none;flex-direction:column;gap:5px;z-index:20;pointer-events:none;font:700 11px "Segoe UI",system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000;';
-function makeBar(color: string): { fill: HTMLDivElement; label: HTMLSpanElement } {
-  const wrap = document.createElement('div');
-  wrap.style.cssText = 'position:relative;height:16px;background:rgba(0,0,0,0.6);border:1px solid rgba(0,0,0,0.85);border-radius:4px;overflow:hidden;';
-  const fill = document.createElement('div');
-  fill.style.cssText = `position:absolute;inset:0 auto 0 0;width:100%;background:${color};`;
-  const label = document.createElement('span');
-  label.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;';
-  wrap.append(fill, label);
-  vitalsBox.appendChild(wrap);
-  return { fill, label };
+const fpsBox = el('div', 'fps');
+const tourBar = el('div', 'tour plate plate-s');
+tourBar.append(
+  ...[
+    keyed(['1'], ' đến ', ['9'], ' đổi góc nhìn'),
+    keyed(['Tab'], ' xoay hoặc bay'),
+    keyed(['F1'], ' đổi giờ'),
+    keyed(['F4'], ' chụp ảnh'),
+    keyed(['P'], ' vào chơi'),
+    keyed(['Esc'], ' menu'),
+  ].map((parts) => el('span', '', ...parts)),
+);
+appEl.append(fpsBox, tourBar);
+
+function applySettings(c: Partial<Settings>): void {
+  if (c.quality) {
+    post.setQuality(c.quality);
+    updateQButtons();
+  }
+  if (c.feel !== undefined) combatFeel.setEnabled(c.feel);
+  if (c.shake !== undefined) combatFeel.setShakeScale(c.shake);
+  if (c.sound !== undefined) underwaterAudio.setEnabled(c.sound);
+  player.lookSpeed = settings.look;
+  player.invertLook = settings.invertY;
+  document.documentElement.style.setProperty('--ui-scale', String(settings.uiScale));
+  fpsBox.hidden = !settings.fps || devVisible;
+  refreshProgressDebug();
 }
-const hpBar = makeBar('#d6453d');
-const stBar = makeBar('#4cae6a');
-const mpBar = makeBar('#3d7be0');
-const breathBar = makeBar('#5fd0e8');
-const breathWrap = breathBar.fill.parentElement!;
-breathWrap.style.display = 'none';
-appEl.appendChild(vitalsBox);
-
-// Configurable spell slots (GDD Ch.4 "Ô chiêu": 5 default, 7 supported via SPELL_BAR_CONFIG)
-const slotsBox = document.createElement('div');
-slotsBox.style.cssText =
-  'position:fixed;bottom:52px;left:50%;transform:translateX(-50%);display:none;gap:6px;z-index:20;pointer-events:none;font-family:"Segoe UI",system-ui,sans-serif;color:#fff;';
-interface SlotEl {
-  box: HTMLDivElement;
-  name: HTMLDivElement;
-  cd: HTMLDivElement;
-}
-const slotEls: SlotEl[] = activeSpellKeys.map((code) => {
-  const box = document.createElement('div');
-  box.style.cssText =
-    'position:relative;width:64px;height:64px;background:rgba(18,22,42,0.8);border:2px solid rgba(255,255,255,0.25);border-radius:8px;overflow:hidden;text-align:center;';
-  const key = document.createElement('div');
-  key.textContent = code.replace('Key', '');
-  key.style.cssText = 'position:absolute;top:3px;left:6px;font:800 12px system-ui;opacity:0.85;';
-  const name = document.createElement('div');
-  name.style.cssText = 'position:absolute;inset:auto 2px 6px 2px;font:700 10px system-ui;line-height:1.15;text-shadow:0 1px 2px #000;';
-  const cd = document.createElement('div');
-  cd.style.cssText = 'position:absolute;inset:auto 0 0 0;height:0%;background:rgba(0,0,0,0.62);';
-  box.append(cd, key, name);
-  slotsBox.appendChild(box);
-  return { box, name, cd };
-});
-appEl.appendChild(slotsBox);
-
-// Simple cast bar for 'cast'-activation spells (GDD Ch.4 "Niệm chú")
-const castBarWrap = document.createElement('div');
-castBarWrap.style.cssText =
-  'position:fixed;bottom:124px;left:50%;transform:translateX(-50%);width:240px;display:none;flex-direction:column;gap:3px;z-index:21;pointer-events:none;font-family:"Segoe UI",system-ui,sans-serif;color:#fff;';
-const castBarLabel = document.createElement('div');
-castBarLabel.style.cssText = 'font:700 11px system-ui;text-align:center;text-shadow:0 1px 3px #000;';
-const castBarTrack = document.createElement('div');
-castBarTrack.style.cssText =
-  'height:10px;background:rgba(12,16,32,0.82);border:1px solid rgba(255,255,255,0.3);border-radius:5px;overflow:hidden;';
-const castBarFill = document.createElement('div');
-castBarFill.style.cssText = 'height:100%;width:0%;background:#ff8a2a;';
-castBarTrack.appendChild(castBarFill);
-castBarWrap.append(castBarLabel, castBarTrack);
-appEl.appendChild(castBarWrap);
-
-const playHint = document.createElement('div');
-playHint.style.cssText =
-  'position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(18,22,42,0.78);color:#fff;padding:7px 14px;border-radius:8px;font-size:12px;z-index:20;display:none;pointer-events:none;white-space:nowrap;';
-appEl.appendChild(playHint);
+const menuActions = {
+  play: (): void => {
+    if (camMode === 'play') {
+      menu.close();
+      updateChrome();
+      takeMouse();
+    } else setCameraMode('play');
+  },
+  ...(isOnlineMode
+    ? {}
+    : {
+        tour: (): void => {
+          menu.close();
+          updateChrome();
+        },
+      }),
+  leave: (): void => {
+    if (isOnlineMode) return window.location.reload();
+    setCameraMode('orbit');
+    flyToBookmark(1);
+    menu.open('title');
+    updateChrome();
+  },
+  apply: applySettings,
+  currentQuality: (): QualityTier => post.quality,
+  characterLevel: (): number => player.progress.level,
+  slotKeys: activeSpellKeys,
+};
+const menu = new GameMenu(appEl, menuActions, isOnlineMode);
+applySettings({});
 
 function updateQButtons(): void {
   qWrap.querySelectorAll('button').forEach((b) => {
     const active = b.dataset.q === post.quality;
-    b.style.background = active ? '#e9a93b' : 'rgba(255,255,255,0.12)';
-    b.style.color = active ? '#1b2033' : '#fff';
-    b.style.fontWeight = active ? '700' : '400';
+    b.setAttribute('aria-pressed', String(active));
   });
 }
 updateQButtons();
@@ -1331,6 +1330,7 @@ async function jumpToShot(
     player,
     npcs: npcs.npcs,
     monsters: monsters.monsters,
+    inventory,
     fx: combatFx,
     feel: combatFeel,
     attack: () => {
@@ -1343,12 +1343,10 @@ async function jumpToShot(
     releaseSpell: (slot: number) => player.releaseSpell(slot),
     setFeelEnabled: (v: boolean) => {
       combatFeel.setEnabled(v);
-      updateFeelControls();
       refreshProgressDebug();
     },
     setShakeScale: (v: number) => {
       combatFeel.setShakeScale(v);
-      updateFeelControls();
       refreshProgressDebug();
     },
     getFeelState: () => combatFeel.getDebugState(),
@@ -1830,13 +1828,8 @@ async function teleportToRegion(id: RegionId): Promise<void> {
 }
 
 const worldMap = new WorldMapUI(appEl, {
-  onTeleport: (id) => {
-    if (isOnlineMode) {
-      combatFx.spawnText('Không dịch chuyển tự do ở chế độ online', new THREE.Vector3(player.position.x, player.position.y + 2.4, player.position.z), 'normal');
-      return;
-    }
-    void teleportToRegion(id);
-  },
+  onTeleport: isOnlineMode ? null : (id) => void teleportToRegion(id),
+  onClose: () => takeMouse(),
   getViewer: () => {
     if (camMode === 'play') return { x: player.position.x, z: player.position.z, yaw: player.yaw };
     flyForward.set(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -1896,7 +1889,7 @@ function updateRegionAtmosphere(dt: number, elapsed: number): void {
       owner: 'Hải quốc Lam Ngọc',
     });
   } else {
-    regionBanner.update(currentRegion, elapsed, currentNation, null);
+    regionBanner.update(currentRegion, elapsed, currentNation, null, bossPresence.fighting || player.vitals.hp <= 0);
   }
 }
 
@@ -2035,16 +2028,10 @@ let onlineReconnectBtn: HTMLButtonElement | null = null;
 function updateOnlineBanner(status: OnlineStatus, detail: string): void {
   if (!onlineBanner) {
     onlineBanner = document.createElement('div');
-    onlineBanner.style.cssText =
-      'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:35;display:flex;align-items:center;gap:12px;' +
-      "padding:10px 18px;border-radius:8px;font:600 13px 'Segoe UI',system-ui,sans-serif;" +
-      'background:rgba(15,20,32,0.9);border:1px solid rgba(255,255,255,0.25);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,0.5);';
+    onlineBanner.className = 'status plate plate-s';
+    onlineBanner.setAttribute('role', 'status');
     onlineBannerMsg = document.createElement('span');
-    onlineReconnectBtn = document.createElement('button');
-    onlineReconnectBtn.textContent = 'Kết nối lại';
-    onlineReconnectBtn.style.cssText =
-      'padding:4px 10px;border-radius:5px;border:1px solid rgba(255,255,255,0.35);background:rgba(255,255,255,0.14);color:#fff;cursor:pointer;font:600 12px inherit;display:none;';
-    onlineReconnectBtn.addEventListener('click', () => window.location.reload());
+    onlineReconnectBtn = button('Kết nối lại', () => window.location.reload(), 'btn-main');
     onlineBanner.append(onlineBannerMsg, onlineReconnectBtn);
     appEl.appendChild(onlineBanner);
   }
@@ -2053,8 +2040,7 @@ function updateOnlineBanner(status: OnlineStatus, detail: string): void {
   } else {
     const failed = status === 'disconnected' || status === 'error';
     onlineBanner.style.display = 'flex';
-    onlineBanner.style.borderColor = failed ? 'rgba(255,95,85,0.85)' : 'rgba(255,210,122,0.55)';
-    onlineBanner.style.background = failed ? 'rgba(82,18,18,0.94)' : 'rgba(15,20,32,0.9)';
+    onlineBanner.classList.toggle('failed', failed);
     if (onlineBannerMsg) onlineBannerMsg.textContent = detail;
     if (onlineReconnectBtn) onlineReconnectBtn.style.display = failed ? 'inline-block' : 'none';
   }
@@ -2065,8 +2051,7 @@ const onlineWorldView: OnlineWorldView | null = onlineState
   ? new OnlineWorldView(appEl, combatFx, combatFeel, onlineState, {
       onSelfExpGained: (ev) => {
         inventory.addExp(ev.amount);
-        progressHud.update(player.progress);
-        if (ev.gainedLevels > 0) progressHud.showLevelUp(ev.level);
+        if (ev.gainedLevels > 0) playHud.showLevelUp(ev.level);
         refreshProgressDebug();
       },
       onSelfLoot: (loot) => {
@@ -2128,7 +2113,7 @@ function startOnline(serverUrl: string, choice: EntryChoice): void {
   session.pvp = (attackerId, targetId) => state.mayFight(attackerId, targetId, session.latestSnapshot, clock.elapsedTime);
   onlineSession = session;
   onlineHud = new OnlineHud(appEl, session, state, (x, z) => bossPresence.chestNear(x, z));
-  onlineItems = new OnlineItemsPanel(appEl, state, (action) => session.act(action), () => pvpModeAt(playerSim.x, playerSim.y, playerSim.z) === 'none');
+  onlineItems = new OnlineItemsPanel(appEl, state, (action) => session.act(action), () => pvpModeAt(playerSim.x, playerSim.y, playerSim.z) === 'none', () => takeMouse());
   session.connect();
   window.addEventListener('beforeunload', () => session.disconnect());
 }
@@ -2214,6 +2199,9 @@ function openNearbyChest(): boolean {
   return true;
 }
 
+/** The title's camera sways slowly unless the system asks for less motion. */
+const calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
 function animate(): void {
   requestAnimationFrame(animate);
   if (perfMeasuring) return;
@@ -2258,7 +2246,9 @@ function animate(): void {
     fpsAccum = 0;
   }
 
-  const safeDt = Math.min(dt, 0.1);
+  // offline, the pause menu stops the world
+  const paused = menu.isOpen && camMode === 'play' && !onlineSession;
+  const safeDt = paused ? 0 : Math.min(dt, 0.1);
   if (meshLandmarks.dynamicCount > 0) {
     meshLandmarks.updateDynamic(seed, worldTime(), colliderGrid);
     player.carryOnMovingLandmarks(safeDt);
@@ -2308,6 +2298,8 @@ function animate(): void {
     }
   }
   bossPresence.update(safeDt, elapsed, bossFights(), player.position, camMode === 'play' && hudVisible);
+  controls.autoRotate = menu.atTitle && !calmMotion.matches;
+  controls.autoRotateSpeed = 0.28 * Math.cos(elapsed * 0.12);
   updateCamera(dt);
   combatFeel.update(safeDt, camera, camMode === 'play' && !qaFreeze && !transition.active);
   combatFx.update(safeDt * combatFeel.fxTimeScale, camera);
@@ -2367,56 +2359,21 @@ function animate(): void {
       ? ` | ONLINE (${onlineSession.playerId ?? '...'}, +${onlineWorldView?.remotePlayerCount ?? 0} người)${emulTag}`
       : '';
     playTag = ` | ${placeLabel}${onlineTag} | Combo: ${player.comboStep}/3 | Hit: ${s.hits} | Dmg: ${Math.round(s.totalDamage)} | KO: ${s.kills} | EXP: ${inventory.exp} | Quái: ${monsterCountHud}`;
-    progressHud.update(player.progress);
-    hpBar.fill.style.width = `${(player.vitals.hp / player.vitals.maxHp) * 100}%`;
-    hpBar.label.textContent = `HP ${Math.ceil(player.vitals.hp)} / ${player.vitals.maxHp}`;
-    stBar.fill.style.width = `${(player.stamina / 100) * 100}%`;
-    stBar.label.textContent = `Thể lực ${Math.floor(player.stamina)}`;
-    // breath shows while it matters: under water, until it is full again
-    const gills = playerSim.effects.gillsLeft;
-    const holding = player.breath < SWIM.breath || (player.swimming && waterOver(player.x, player.y, player.z) > SWIM.mouth);
-    breathWrap.style.display = holding ? 'block' : 'none';
-    if (holding) {
-      breathBar.fill.style.width = `${gills > 0 ? 100 : (player.breath / SWIM.breath) * 100}%`;
-      breathBar.fill.style.background = gills <= 0 && player.breath < 15 ? '#e8833a' : '#5fd0e8';
-      breathBar.label.textContent = gills > 0 ? `Thở dưới nước ${Math.floor(gills / 60)}:${String(Math.floor(gills % 60)).padStart(2, '0')}` : player.breath > 0 ? `Hơi thở ${Math.ceil(player.breath)}s` : 'Hết hơi!';
-    }
-    const caster = player.caster;
-    mpBar.fill.style.width = `${(caster.mana / caster.maxMana) * 100}%`;
-    mpBar.label.textContent = `Ma năng ${Math.floor(caster.mana)} / ${caster.maxMana}`;
-    spellBook.refresh();
-    slotEls.forEach((el, i) => {
-      const sp = caster.slots[i];
-      const { form, effects } = player.sim;
-      const formLeft = sp?.shift?.kind === form ? ` ${Math.ceil(effects.formLeft)}s${form === 'scout' ? ' (bấm để hủy)' : ''}` : '';
-      const label = sp ? (getSpellPresentation(sp.id)?.name ?? sp.id) + formLeft : '—';
-      if (el.name.textContent !== label) el.name.textContent = label;
-      el.cd.style.height = `${caster.cooldownFraction(i) * 100}%`;
-      const active = caster.castingSlot === i;
-      const noMana = !!sp && (sp.activation === 'instant' || sp.activation === 'cast') && caster.mana < spellManaCostAtTier(sp);
-      el.box.style.borderColor = active ? (caster.castReady ? '#6dff9b' : '#ffb347') : 'rgba(255,255,255,0.25)';
-      el.box.style.opacity = sp ? (noMana ? '0.45' : '1') : '0.4';
+    playHud.update({
+      player: playerSim,
+      progress: player.progress,
+      submerged: player.swimming && waterOver(player.x, player.y, player.z) > SWIM.mouth,
+      locked: document.pointerLockElement === renderer.domElement,
+      busy: menu.isOpen || windowOpen(),
+      covered: spellBook.isOpen,
     });
-    const chanting = caster.chantingSpell;
-    if (chanting) {
-      const chantName = getSpellPresentation(chanting.id)?.name ?? chanting.id;
-      castBarWrap.style.display = 'flex';
-      castBarFill.style.width = `${caster.castProgress * 100}%`;
-      castBarFill.style.background = caster.castReady ? '#6dff9b' : '#ff8a2a';
-      castBarLabel.textContent = caster.castReady
-        ? `${chantName} — Thả phím để phóng`
-        : `${chantName} (${caster.castTimeLeft.toFixed(1)}s)`;
-    } else {
-      castBarWrap.style.display = 'none';
-    }
-    const locked = document.pointerLockElement === renderer.domElement;
-    playHint.textContent = locked
-      ? `${player.swimming ? 'WASD: Bơi theo hướng nhìn | Shift: Bơi nhanh | Space: Lên | C: Lặn xuống' : 'WASD: Di chuyển | Shift: Chạy | Space: Nhảy'} | Chuột trái / J: Đánh (3 đòn) | Chuột phải / K: Né | ${activeSpellKeyLabels}: Phép | B: Sách phép | Lăn chuột: Zoom | I: Túi đồ${onlineSession ? ' | X: Tương tác | Enter: Trò chuyện' : ''} | H: Debug | P: Thoát | Esc: Nhả chuột`
-      : 'Click vào màn hình để khóa chuột và điều khiển camera | P: Thoát chế độ chơi';
+    spellBook.refresh();
   }
+  if (settings.fps) fpsBox.textContent = `${currentFps} khung hình/giây`;
+  if (!devVisible) return;
   hudStats.textContent =
     `FPS: ${currentFps} | Calls: ${post.lastSceneCalls} | Tris: ${post.lastSceneTris} | ` +
-    `${modeTag}${wireTag}${playTag} | 1-9: Cam | Tab: Orbit/Fly | P: Play | M: Bản đồ | F1: ToD | F2: Wire | F3: HUD | F4: PNG`;
+    `${modeTag}${wireTag}${playTag} | 1-9: Cam | Tab: Orbit/Fly | P: Play | M: Bản đồ | F1: ToD | F2: Wire | F3: Ẩn thanh này | H: Cấp độ | F4: PNG`;
 }
 
 // Apply URL parameters ONLY if explicitly provided (no effect during normal gameplay)
@@ -2469,11 +2426,19 @@ if (urlShotId) {
     setAllOverlaysHidden(true);
   }
 }
+await bootStep('Đang nạp vật liệu…', 0.75);
 await Promise.all([pbrLoadPromise, foliageLoadPromise]);
 meshLandmarkStreamer.syncFoliageTextures();
 // Compile every program now (behind the loading wait) rather than on the first frame that needs it
 syncLightBudgetSteps();
+await bootStep('Đang thắp đèn…', 0.9);
 await lightBudget.precompile(renderer, camera, post.sceneTarget, shaderWarmupMeshes());
 qaReady = true;
 
+// The title greets players; links that ask for a view, a photo or the tools go straight there
+const wantsTitle = !isOnlineMode && !['shot', 'bm', 'freeze', 'hud', 'play', 'dev'].some((k) => urlParams.has(k));
+if (urlParams.has('play') && !isOnlineMode) setCameraMode('play');
+else if (wantsTitle) menu.open('title');
+updateChrome();
+bootDone(urlHideHudParam || urlFreezeParam);
 animate();

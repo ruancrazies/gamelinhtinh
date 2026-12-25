@@ -20,7 +20,7 @@ Cổng san hô, quảng trường có đài phun và chợ, hai tầng thềm, �
 - `SceneMaterialPatcher.ts`: hấp thụ theo kênh màu, màu nước theo hướng nhìn, lưới sáng dưới đáy; đoạn tia nhìn đi qua vòm khí thì không bị mờ.
 - `UnderseaFx.ts`: mặt nước nhìn từ dưới (cửa sổ Snell), tia nắng, bụi biển, bọt khí, hải lưu, vòm, ngọc.
 - `UnderseaLife.ts`: 5 kiểu san hô, rong, đá, sao biển, 9 đàn cá, cá đuối, sứa. Tất cả là instancing, cử động trong shader.
-- `UnderwaterAudio.ts`: âm thanh tự tổng hợp, không dùng file ngoài. Nút `ÂM: ON/OFF` trên HUD.
+- `UnderwaterAudio.ts`: âm thanh tự tổng hợp, không dùng file ngoài. Bật tắt ở mục "Âm thanh dưới nước" trong Cài đặt.
 
 ## Hiệu năng (NVIDIA T500, 1920×1080, trung vị GPU)
 

@@ -51,10 +51,12 @@ Lần build Rust đầu tiên mất vài phút. Trên Windows app yêu cầu Web
 ## Điều khiển & Khám phá
 
 - `W A S D`: di chuyển (tự căn hướng camera), `Shift`: chạy nhanh, `Space`: nhảy.
-- Kéo chuột phải: xoay camera; cuộn chuột: thu phóng.
+- Rê chuột: xoay camera; chuột trái: đánh; chuột phải: né; cuộn chuột: thu phóng.
 - Dưới nước: bơi theo hướng nhìn, `Space` lên, `C` lặn xuống; chạm Ngọc Hơi Thở để thở được dưới nước.
-- `M`: mở bản đồ thế giới Aurelia (nhấp vào vùng để **dịch chuyển nhanh** — mỗi trong 7 khối đất liền đều có ít nhất 1 điểm teleport).
-- `1`–`6`: dùng phép thuật; `I`: túi đồ; `H`: bật/tắt bảng Debug & Bookmark QA (`S1`, `S1_19`, `S2`, `S3`).
+- `M`: mở bản đồ thế giới Aurelia. Nhấp một vùng để xem thông tin, rồi bấm **Dịch chuyển tới đây** (chỉ khi chơi một mình).
+- `Q E R T F`: phép; `B`: sách phép; `I`: túi đồ; `X`: tương tác; `Esc`: menu và cài đặt.
+- `F3`: thanh công cụ cho người phát triển (góc chuẩn `S1`, `S1_19`, `S2`, `S3`; `H` mở bảng cấp độ).
+- Chi tiết về giao diện: [`docs/GIAO_DIEN.md`](docs/GIAO_DIEN.md).
 - Tham số URL cho QA (không ảnh hưởng khi vắng mặt): `?shot=S1&quality=high&freeze=1`.
 
 ## Kiến trúc thư mục

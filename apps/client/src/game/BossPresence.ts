@@ -178,16 +178,15 @@ export class BossPresence {
   private web: THREE.Texture | null = null;
 
   constructor(parent: HTMLElement, private readonly seed: number, private readonly showPrompt: boolean) {
-    const font = "'Segoe UI',system-ui,sans-serif";
     this.bar = document.createElement('div');
-    this.bar.style.cssText = `position:fixed;top:92px;left:50%;transform:translateX(-50%);width:min(560px,70vw);display:none;z-index:22;pointer-events:none;font:700 16px ${font};color:#ffe9c9;text-align:center;text-shadow:0 2px 6px #000;`;
+    this.bar.className = 'boss';
     this.title = document.createElement('div');
-    this.title.style.marginBottom = '5px';
+    this.title.className = 'boss-name';
     const track = document.createElement('div');
-    track.style.cssText = 'position:relative;height:13px;background:rgba(10,6,6,0.8);border:1px solid rgba(255,196,120,0.6);border-radius:3px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.6);';
+    track.className = 'boss-track';
     const layer = (css: string): HTMLDivElement => {
       const d = document.createElement('div');
-      d.style.cssText = `position:absolute;inset:0;transform-origin:left;${css}`;
+      d.style.cssText = css;
       track.appendChild(d);
       return d;
     };
@@ -196,9 +195,17 @@ export class BossPresence {
     this.marks = layer('');
     this.bar.append(this.title, track);
     this.prompt = document.createElement('div');
-    this.prompt.style.cssText = `position:fixed;left:50%;bottom:210px;transform:translateX(-50%);display:none;z-index:24;pointer-events:none;padding:7px 14px;border-radius:7px;background:rgba(12,14,22,0.8);border:1px solid rgba(255,215,130,0.5);font:600 14px ${font};color:#ffe9b8;`;
-    this.prompt.textContent = '[X] Mở rương thưởng';
+    this.prompt.className = 'prompt plate plate-s';
+    const cap = document.createElement('span');
+    cap.className = 'key';
+    cap.textContent = 'X';
+    this.prompt.append(cap, 'Mở rương thưởng');
     parent.append(this.bar, this.prompt);
+  }
+
+  /** The boss bar is up: nothing else should cover the top of the screen. */
+  get fighting(): boolean {
+    return this.barFor !== '';
   }
 
   addChest(c: ChestView): void {
@@ -266,7 +273,7 @@ export class BossPresence {
       this.barFor = key;
       this.trailAt = share;
       const def = MONSTERS.get(fight.defId);
-      this.title.textContent = `${def?.nameVi ?? fight.defId}  ·  Lv.${fight.level}`;
+      this.title.textContent = `${def?.nameVi ?? fight.defId}, cấp ${fight.level}`;
       this.marks.replaceChildren(
         ...(def?.phases ?? []).map((p) => {
           const m = document.createElement('div');

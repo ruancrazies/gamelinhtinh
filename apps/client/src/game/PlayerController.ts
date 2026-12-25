@@ -204,9 +204,13 @@ export class PlayerController implements NpcTarget, Damageable {
 
   // --------------------------------------------------------------------------- input collectors
 
+  /** Mouse speed and vertical direction from the settings screen. */
+  lookSpeed = 1;
+  invertLook = false;
+
   look(dx: number, dy: number): void {
-    this.sim.camYaw -= dx * 0.0025;
-    this.sim.camPitch = THREE.MathUtils.clamp(this.sim.camPitch + dy * 0.002, this.sim.swimming ? -1.1 : -0.15, 1.2);
+    this.sim.camYaw -= dx * 0.0025 * this.lookSpeed;
+    this.sim.camPitch = THREE.MathUtils.clamp(this.sim.camPitch + dy * 0.002 * this.lookSpeed * (this.invertLook ? -1 : 1), this.sim.swimming ? -1.1 : -0.15, 1.2);
   }
 
   zoom(deltaY: number): void {
@@ -497,7 +501,6 @@ export class PlayerController implements NpcTarget, Damageable {
           break;
         }
         case 'playerDied':
-          this.fx.spawnText('Bạn đã ngã!', new THREE.Vector3(ev.x, ev.y + HEIGHT + 0.9, ev.z), 'kill');
           this.onDeath?.(ev.x, ev.y, ev.z);
           break;
         case 'playerRespawned':

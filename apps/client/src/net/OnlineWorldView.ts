@@ -153,15 +153,14 @@ function makePlate(widthPx: number, labelText: string, barColor: string): {
   barFill: HTMLDivElement;
 } {
   const plate = document.createElement('div');
-  plate.style.cssText =
-    'position:absolute;left:0;top:0;display:none;flex-direction:column;align-items:center;gap:2px;will-change:transform;' +
-    "font:600 11px 'Segoe UI',system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;";
+  plate.className = 'nameplate';
   const labelEl = document.createElement('div');
   labelEl.textContent = labelText;
   const wrap = document.createElement('div');
-  wrap.style.cssText = `width:${widthPx}px;height:6px;background:rgba(0,0,0,0.65);border:1px solid rgba(0,0,0,0.85);border-radius:3px;overflow:hidden;`;
+  wrap.className = 'nameplate-bar';
+  wrap.style.width = `${widthPx / 16}rem`;
   const barFill = document.createElement('div');
-  barFill.style.cssText = `height:100%;width:100%;background:${barColor};`;
+  barFill.style.background = barColor;
   wrap.appendChild(barFill);
   plate.append(labelEl, wrap);
   return { plate, labelEl, barFill };
@@ -716,11 +715,6 @@ export class OnlineWorldView {
               'normal',
             );
             this.callbacks.onSelfExpGained?.(ev);
-          }
-          break;
-        case 'playerDied':
-          if (ev.playerId === selfId) {
-            this.fx.spawnText('Bạn đã ngã!', new THREE.Vector3(ev.x, ev.y + 2.6, ev.z), 'kill');
           }
           break;
         case 'playerJoined':

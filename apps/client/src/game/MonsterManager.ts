@@ -78,17 +78,15 @@ export class Monster implements Combatant {
     this.body = new MonsterBody(simState.def, scale);
 
     this.plate = document.createElement('div');
-    this.plate.style.cssText =
-      'position:absolute;left:0;top:0;display:none;flex-direction:column;align-items:center;gap:2px;will-change:transform;' +
-      "font:600 11px 'Segoe UI',system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;";
+    this.plate.className = 'nameplate';
     const label = document.createElement('div');
     const def = simState.def;
     const tierColor = isBoss(def) ? '#ff6a4a' : def.tier >= 4 ? '#ffb347' : def.tier >= 2 ? '#ffe28a' : '#e8e8e8';
     label.innerHTML = `${def.nameVi}${simState.split ? ' (nhỏ)' : ''} · <span style="color:${tierColor}">Lv.${simState.level} · Bậc ${def.tier}${simState.stats.title ? ' ' + simState.stats.title : ''}</span>`;
     const wrap = document.createElement('div');
-    wrap.style.cssText = 'width:64px;height:6px;background:rgba(0,0,0,0.65);border:1px solid rgba(0,0,0,0.85);border-radius:3px;overflow:hidden;';
+    wrap.className = 'nameplate-bar';
+    wrap.style.width = '4.4rem';
     this.barFill = document.createElement('div');
-    this.barFill.style.cssText = 'height:100%;width:100%;background:#e0463d;';
     wrap.appendChild(this.barFill);
     this.plate.append(label, wrap);
   }

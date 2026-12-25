@@ -80,19 +80,17 @@ export class MiniMap {
     private readonly buildings: readonly BuildingParams[],
     private readonly src: MiniMapSource,
   ) {
-    this.root.style.cssText =
-      `position:fixed;top:12px;left:12px;width:${SIZE}px;z-index:21;font-family:"Segoe UI",system-ui,sans-serif;color:#fff;user-select:none;`;
+    this.root.className = 'minimap plate plate-s';
     this.canvas.width = this.canvas.height = SIZE;
-    this.canvas.style.cssText = `width:${SIZE}px;height:${SIZE}px;display:block;border-radius:10px;border:2px solid rgba(255,255,255,0.55);box-shadow:0 2px 10px rgba(0,0,0,0.5);background:#0f2a55;`;
     this.ctx = this.canvas.getContext('2d')!;
-    this.label.style.cssText =
-      'margin-top:4px;padding:4px 8px;border-radius:6px;background:rgba(18,22,42,0.78);font-size:11px;line-height:1.35;text-align:center;';
+    this.label.className = 'minimap-label';
     const zoom = document.createElement('div');
-    zoom.style.cssText = 'position:absolute;right:6px;top:6px;display:flex;flex-direction:column;gap:3px;';
+    zoom.className = 'minimap-zoom';
     for (const [txt, d] of [['+', -1], ['−', 1]] as const) {
       const b = document.createElement('button');
       b.textContent = txt;
-      b.style.cssText = 'width:22px;height:22px;border-radius:5px;border:1px solid rgba(255,255,255,0.4);background:rgba(18,22,42,0.8);color:#fff;font:700 14px system-ui;cursor:pointer;padding:0;line-height:20px;';
+      b.className = 'btn btn-s';
+      b.setAttribute('aria-label', d < 0 ? 'Phóng to bản đồ nhỏ' : 'Thu nhỏ bản đồ nhỏ');
       b.onclick = (e) => {
         e.stopPropagation();
         this.zoom(d);
@@ -116,7 +114,7 @@ export class MiniMap {
   }
 
   setVisible(v: boolean): void {
-    this.root.style.display = v ? 'block' : 'none';
+    this.root.hidden = !v;
   }
 
   // ------------------------------------------------------------------------------ tiles
@@ -362,8 +360,8 @@ export class MiniMap {
         const lz = Math.round(dx * sin + dz * cos);
         const html =
           `<b>${island.name}</b>` +
-          `<br><span style="color:#f0dca0">${island.subtitle}</span>` +
-          `<br><span style="opacity:.7">Đảo: ${lx}, ${lz}</span>`;
+          `<br>${island.subtitle}` +
+          `<br><span class="muted">Đảo: ${lx}, ${lz}</span>`;
         if (html !== this.lastLabel) {
           this.label.innerHTML = html;
           this.lastLabel = html;
@@ -497,8 +495,8 @@ export class MiniMap {
       const nation = nationAtMacro(v.x, v.z, this.seed);
       const html =
         `<b>${region ? REGIONS[region].name : 'Biển cả'}</b>` +
-        (nation ? `<br><span style="color:${hex(NATION_COLORS[nation] ?? 0xffffff)};filter:brightness(1.5)">${nationName(nation)}</span>` : region ? '<br><span style="opacity:.7">Vùng tự do</span>' : '') +
-        `<br><span style="opacity:.6">${Math.round(v.x)}, ${Math.round(v.z)}</span>`;
+        (nation ? `<br><i class="chip" style="background:${hex(NATION_COLORS[nation] ?? 0xffffff)}"></i> ${nationName(nation)}` : region ? '<br>Vùng tự do' : '') +
+        `<br><span class="muted">${Math.round(v.x)}, ${Math.round(v.z)}</span>`;
       if (html !== this.lastLabel) {
         this.label.innerHTML = html;
         this.lastLabel = html;
