@@ -24,7 +24,7 @@ const ACTIVATE_DIST = 260;
 const SETTLEMENTS: ReadonlyArray<{ site: WorldSite; post?: Settlement }> = [...TOWNS.map((site) => ({ site })), ...TRADING_POSTS.map((post) => ({ site: post.site, post }))];
 
 /** Base look of the town's people (race): skin, hair, height, build, and the guard role. */
-function raceOf(t: WorldSite): { base: NpcRole; guard: NpcRole } {
+function raceOf(t: WorldSite, folk?: Settlement['folk']): { base: NpcRole; guard: NpcRole } {
   const nation = NATION_COLORS[t.town!.nation] ?? 0x5a5a5a;
   const mk = (role: string, hp: number, attack: number, reduction: number, level: number, height: number, skin: number, hair: number, bulk?: number): NpcRole => ({
     role,
@@ -53,6 +53,7 @@ function raceOf(t: WorldSite): { base: NpcRole; guard: NpcRole } {
     default:
       base = { ...HUB_ROLES[0] };
   }
+  if (folk === 'merfolk') base = mk('Người cá', 130, 14, 0.05, 6, 1.78, 0x8fc8c4, 0x2f7f9a);
   const guard: NpcRole = {
     ...base,
     role: 'Lính gác',
@@ -249,7 +250,7 @@ export class TownPopulation implements CombatantSource {
     const life = post?.life ?? townLife(t, this.seed);
     const waypoints = post?.waypoints ?? townWaypoints(t, this.seed);
     const brain = new TownBrain<Npc>(t, life, waypoints, () => this.night && !post?.sleepless, this.seed ^ t.id.length);
-    const race = raceOf(t);
+    const race = raceOf(t, post?.folk);
     const jobs: Array<{ job: JobKind; slot: number; role: NpcRole; title: string }> = [];
     for (const { job, count } of life.population) {
       for (let i = 0; i < count; i++) {

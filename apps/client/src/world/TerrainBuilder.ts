@@ -715,6 +715,8 @@ export class TerrainBuilder {
     mesh.receiveShadow = true;
     this.group.add(mesh);
     rec.terrain = mesh;
+    // its shader is the dearest on screen: drawn after whatever stands in front of it
+    mesh.renderOrder = 1;
     rec.water = this.water.createChunkWater(j.cx, j.cz, geo.userData.heights, this.seed);
     if (rec.water) this.group.add(rec.water);
     rec.lod = j.lod;
@@ -755,6 +757,15 @@ export class TerrainBuilder {
     this.removeMesh(rec.terrain);
     this.removeMesh(rec.water);
     this.chunks.delete(key);
+  }
+
+  private viewLimit = Infinity;
+
+  /** Hides ground further than `max` metres away (under water nothing is seen out there); Infinity shows all again. */
+  public limitView(from: THREE.Vector3, max: number): void {
+    if (max === Infinity && this.viewLimit === Infinity) return;
+    this.viewLimit = max;
+    for (const rec of this.chunks.values()) if (rec.terrain) rec.terrain.visible = this.distance(rec.cx, rec.cz, from) <= max;
   }
 
   /** Diagnostic visibility toggles (used only by QA per-pass profiler; never alters gameplay). */

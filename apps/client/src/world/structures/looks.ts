@@ -13,6 +13,8 @@ export interface Look {
   glow: number;
   floor: number;
   pointed?: boolean;
+  /** Lamps of cold light instead of flames. */
+  cold?: boolean;
 }
 
 const L = (wall: number, trim: number, roof: number, wood: number, cloth: number, glow: number, floor: number, o: Partial<Look> = {}): Look => ({
@@ -40,6 +42,7 @@ export const LOOKS: Record<string, Look> = {
   dwarf: L(0x8d8880, 0xb98d46, 0x6e6a66, 0x5e4026, 0x2f4f86, 0xff9a3c, 0x77726c),
   ogre: L(0x857a68, 0x9a8c74, 0x7a7a52, 0x5e4228, 0x7a4a2a, 0xff8a34, 0x726654),
   catdo: L(0xcf8a56, 0xe8b478, 0xc07844, 0x7a4c28, 0x2f6a8a, 0xffc468, 0xb87c4e),
+  lamngoc: L(0xece6ec, 0xf0aa9c, 0x3aa6bc, 0x8a6a70, 0x2a7fa8, 0x86f2ff, 0xd3dade, { wallSlot: 'plaster', roofSlot: 'metal', pointed: true, cold: true }),
   storm: L(0x5c6472, 0x8a96aa, 0x4a5260, 0x4a4038, 0x3a5a9a, 0x8fd0ff, 0x5a606c),
 };
 

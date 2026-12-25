@@ -11,6 +11,8 @@ import { PlayerSim, type InputFrame, type PlayerSimEnv, type SimEvent } from '..
 import { SeededRNG } from '../src/rng.ts';
 import { SWIM, waterOver } from '../src/swim.ts';
 import { getTerrainHeight, getWalkableSurfaceHeight } from '../src/terrainMath.ts';
+import { STRUCTURE_SITES } from '../src/structurePlans.ts';
+import { toWorld } from '../src/structures.ts';
 import { AIR_DOME, BREATH_PEARLS, BUBBLE_VENTS, inAirDome, OCEAN_CURRENTS, SEA_PALACE } from '../src/undersea.ts';
 import { buildWorldColliders } from '../src/worldQueries.ts';
 import { WORLD_BRIDGES } from '../src/worldSites.ts';
@@ -170,6 +172,25 @@ test('Ngọc Hơi Thở và mạch bọt khí', () => {
     p.breath = 2;
     run(p, 1, () => IDLE);
     assert(p.breath > 10);
+  }
+});
+
+test('Cung điện: đi bộ từ cổng tới ngai, lên được hai tầng thềm, mọi thứ nằm trong vòm', () => {
+  const site = STRUCTURE_SITES.find((s) => s.site.id === 'site_sea_palace')!;
+  const pose = { x: site.site.x, y: 0, z: site.site.z, ry: site.ry };
+  assert(Math.abs(site.site.x - SEA_PALACE.x) < 0.01 && Math.abs(getTerrainHeight(site.site.x, site.site.z, seed) - SEA_PALACE.seabed) < 0.3);
+  const start = toWorld(pose, 0, 74);
+  const p = swimmer(start.x, start.z, SEA_PALACE.seabed + 0.5);
+  for (const [lx, lz] of [[0, 62], [10, 46], [0, 30], [0, 14], [0, -2], [3, -19]]) {
+    const at = toWorld(pose, lx, lz);
+    assert(run(p, 20, () => ({ ...IDLE, moveZ: -1, camYaw: towards(p, at.x, at.z) }), () => Math.hypot(p.x - at.x, p.z - at.z) < 1.2) < 20, `kẹt trước (${lx}, ${lz}), còn ${Math.hypot(p.x - at.x, p.z - at.z).toFixed(1)} m, cao ${(p.y - SEA_PALACE.seabed).toFixed(1)}`);
+  }
+  assert(!p.swimming && p.y - SEA_PALACE.seabed > 7, `đứng ở ${(p.y - SEA_PALACE.seabed).toFixed(1)} m`);
+  for (const m of site.plan.modules) {
+    if (m.k !== 'tower' && m.k !== 'prop' && m.k !== 'hall') continue;
+    const h = (m.y ?? 0) + m.h + (m.k === 'tower' ? m.r * 1.9 : 0);
+    const at = toWorld(pose, m.x, m.z);
+    assert(inAirDome(at.x, SEA_PALACE.seabed + h, at.z), `${m.k} ở ${m.x.toFixed(0)}, ${m.z.toFixed(0)} cao ${h.toFixed(0)} m chọc thủng vòm`);
   }
 });
 

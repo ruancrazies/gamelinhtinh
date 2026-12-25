@@ -121,6 +121,7 @@ export class UnderseaFx {
     );
     this.ceiling.frustumCulled = false;
     this.ceiling.visible = false;
+    this.ceiling.renderOrder = 3; // after every other solid thing: most of it is hidden
     water.envReaders.push(this.ceiling.material);
 
     // ---- shafts of light: a grid of cells fixed in the world, wandering along with the camera
@@ -409,7 +410,7 @@ export class UnderseaFx {
       new THREE.SphereGeometry(1.1, 32, 20),
       new THREE.MeshStandardMaterial({ color: 0xf4efe8, roughness: 0.12, metalness: 0.15, emissive: 0x9fe8ff, emissiveIntensity: 1.1 }),
     );
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture(), color: 0x86e4ff, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture(), color: 0x86e4ff, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, alphaTest: 0.004 }));
     halo.scale.setScalar(11);
     const shell = new THREE.MeshStandardMaterial({ color: 0xe9b9ae, roughness: 0.45, side: THREE.DoubleSide, emissive: 0x3a1a18 });
     // an open clam holds it
@@ -484,7 +485,8 @@ function haloTexture(): THREE.CanvasTexture {
   const f = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   f.addColorStop(0, 'rgba(255,255,255,0.9)');
   f.addColorStop(0.25, 'rgba(255,255,255,0.35)');
-  f.addColorStop(1, 'rgba(255,255,255,0)');
+  f.addColorStop(0.6, 'rgba(255,255,255,0.07)');
+  f.addColorStop(0.96, 'rgba(255,255,255,0)');
   g.fillStyle = f;
   g.fillRect(0, 0, 128, 128);
   return (halo = new THREE.CanvasTexture(c));

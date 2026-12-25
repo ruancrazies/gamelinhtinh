@@ -5,6 +5,7 @@ import { doorway, torch, type Ground } from './caves';
 import { HALF, TAU, archFrame, hash, noise3, ring, type Slot, type Writer } from './kit';
 import { lookOf, type Look } from './looks';
 import { crystal, gableRoof, onion } from './modules';
+import { SEA_PALACE_PROPS } from './seaPalace';
 
 type V3 = [number, number, number];
 type Draw = (w: Writer, m: PropModule, look: Look, ground: Ground) => void;
@@ -266,6 +267,7 @@ function hoard(w: Writer, seed: number, n: number): void {
 }
 
 const PROPS: Record<string, Draw> = {
+  ...SEA_PALACE_PROPS,
   // ---------------------------------------------------------------- gates and furniture of the cities
   gate(w, m, look) {
     const W = m.r * 2;

@@ -378,6 +378,57 @@ const coralTowers: Build = (p) => {
   return { clear: 90, safe: 0, arrival: { x: 0, z: 0 } };
 };
 
+/**
+ * [6] The Sea Palace under its dome of air (radius 80, see undersea.ts): a gate of coral, a square with a fountain, two
+ * round terraces, the council hall of the seven elders under a crown of shells, four towers and a ring of shell houses.
+ * The front (+z) faces east, where the current arrives.
+ */
+const seaPalace: Build = (p) => {
+  const L = 'lamngoc';
+  const HOUSES = 13;
+  p.add({ k: 'disc', x: 0, z: 0, r: 72, top: 0.35, bottom: -1.5, look: L });
+  p.decor('sea_gate', 0, 68, { r: 5, h: 12, look: L });
+  for (const x of [-8, 8]) p.add({ k: 'column', x, z: 68, r: 1.6, h: 9, look: 'none', ghost: false });
+  // lamps on the seabed show the way from the end of the current
+  for (const z of [88, 99, 110, 121]) for (const x of [-6, 6]) p.decor('clam_lamp', x, z, { h: 3.4, look: L, ground: true, ry: x > 0 ? -HALF : HALF });
+  // terraces, one on the other
+  p.add({ k: 'disc', x: 0, z: -10, r: 36, top: 4, bottom: 0, look: L, rail: true }, { k: 'disc', x: 0, z: -12, r: 25, top: 7.5, bottom: 4, look: L, rail: true });
+  p.stairsTo(0, 25.4, Math.PI, 14, 3.65, 10, 0.35, 1.8).stairsTo(0, 12.6, Math.PI, 11, 3.5, 8, 4, 1.4);
+  p.stairsTo(35.4, -10, -HALF, 8, 3.65, 10, 0.35, 1.8).stairsTo(-35.4, -10, HALF, 8, 3.65, 10, 0.35, 1.8);
+  // the council hall
+  p.add({ k: 'hall', x: 0, z: -13, y: 7.5, w: 30, d: 30, h: 13, th: 1.4, doors: [door('s', 6, 9), door('e', 3.6, 6), door('w', 3.6, 6)], roof: 'none', look: L });
+  p.decor('sea_crown', 0, -13, { y: 21, r: 14, h: 32, look: L });
+  p.decor('sea_ribs', 0, -13, { y: 7.5, r: 13.6, h: 13, look: L });
+  p.prop('sea_throne', 0, -24, 2.4, 6, { y: 7.5, look: L });
+  // seven seats for seven elders, in a horseshoe before the throne
+  for (let i = 0; i < 7; i++) {
+    const a = HALF + ((i - 3) / 3) * 1.75;
+    p.prop('sea_seat', Math.cos(a) * 8.4, -14.5 - Math.sin(a) * 6.5 + 4, 1, 3, { y: 7.5, look: L, s: i, ry: Math.atan2(-Math.cos(a), Math.sin(a)) });
+  }
+  for (const x of [-12, 12]) for (const z of [-22, -13, -4]) p.prop('clam_lamp', x, z, 0.5, 3.4, { y: 7.5, look: L, ry: x > 0 ? -HALF : HALF });
+  // towers on the lower terrace
+  for (const [i, [x, z]] of [[-24, 11], [24, 11], [-26, -29], [26, -29]].entries()) p.add({ k: 'tower', x, z, y: 4, r: 3.4, h: i < 2 ? 24 : 31, roof: 'dome', look: L });
+  // square
+  p.prop('sea_fountain', 0, 44, 6, 6, { look: L, y: 0.35 });
+  for (const x of [-7.5, 7.5]) for (const z of [60, 53, 33]) p.prop('clam_lamp', x, z, 0.6, 4.4, { y: 0.35, look: L, ry: x > 0 ? -HALF : HALF });
+  for (let i = 0; i < 6; i++) {
+    const a = HALF + (i - 2.5) * 0.42;
+    if (Math.abs(i - 2.5) > 1) p.prop('stall', Math.cos(a) * 19, 41 + Math.sin(a) * 13, 1.7, 2.4, { y: 0.35, ry: Math.atan2(-Math.cos(a), -Math.sin(a)), s: i });
+  }
+  // houses along the foot of the dome; the way in stays open
+  for (let i = 0; i < HOUSES; i++) {
+    const a = HALF + 0.52 + (i / (HOUSES - 1)) * (TAU - 1.04);
+    const r = i % 2 ? 63 : 57;
+    p.prop('sea_house', Math.cos(a) * r, Math.sin(a) * r, 4.6, 9 + (i % 3) * 1.6, { y: 0.35, look: L, s: i, ry: Math.atan2(-Math.cos(a), -Math.sin(a)) });
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = HALF + 0.75 + (i / 11) * (TAU - 1.5);
+    p.decor('sea_banner', Math.cos(a) * 45, Math.sin(a) * 45, { y: 0.35, h: 7, look: L, s: i, ry: Math.atan2(-Math.cos(a), -Math.sin(a)) });
+    p.prop('anemones', Math.cos(a + 0.12) * 47.5, Math.sin(a + 0.12) * 47.5, 1.8, 1.2, { y: 0.35, s: i });
+  }
+  return { clear: 92, safe: 96, arrival: { x: 0, z: 62 } };
+};
+
 /** [6b] Rocks of the sirens: sea stacks, a natural arch, a harpist statue and the wrecks she caused. */
 const sirenRocks: Build = (p) => {
   for (const [i, [x, z, r, h]] of [[0, 0, 11, 24], [-34, 16, 7, 38], [30, -14, 8, 46], [12, 40, 6, 30], [-22, -30, 6, 27], [48, 26, 5, 22], [-54, -12, 5, 25], [20, -48, 5, 20]].entries()) {
@@ -652,6 +703,7 @@ const BUILDERS: Partial<Record<string, Build>> = {
   site_dwarf_gate: dwarfGate,
   site_thunder_pillars: thunderPillars,
   site_coral_towers: coralTowers,
+  site_sea_palace: seaPalace,
   site_siren_rocks: sirenRocks,
   site_fang_city: fangCity,
   site_goblin_entrance: wildMaze,

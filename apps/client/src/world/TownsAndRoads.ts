@@ -11,6 +11,7 @@ import { NATION_COLORS, roadsideBuildings, roadsideSites, TOWNS, townBuildings, 
 import { roadWidth, WORLD_ROAD_CROSSINGS, WORLD_ROADS } from '@shared/worldRoads';
 import { BRIDGE_RAMP_EXTRA, evalRiverBridgeDeckProfile } from '@shared/worldRivers';
 import { getWaterSurfaceHeight } from '@shared/worldWater';
+import { AIR_DOME, SEA_PALACE } from '@shared/undersea';
 import { getRegionBlend, weightOf } from '@shared/worldTerrain';
 import { caveAt, isUnderground } from '@shared/structurePlans';
 import { terrainData } from '@shared/worldTerrainData';
@@ -666,7 +667,7 @@ export class TownsAndRoads {
   }
 
   /** Lamps of the region structures share the light pool; those inside caves burn by day as well. */
-  public extraLights: ReadonlyArray<{ x: number; y: number; z: number; inside: boolean; color: number; baked?: boolean }> = [];
+  public extraLights: ReadonlyArray<{ x: number; y: number; z: number; inside: boolean; color: number; baked?: boolean; deep?: boolean }> = [];
 
   update(cameraPos: THREE.Vector3, nightFactor: number, maxSpillLights = 5, elapsed?: number): boolean {
     let builtAny = false;
@@ -676,7 +677,7 @@ export class TownsAndRoads {
     // forge embers flicker
     this.propMats.ember.emissiveIntensity = 1.3 + Math.sin(spin * 23) * 0.25 + Math.sin(spin * 57) * 0.15;
 
-    const candidates: Array<{ x: number; y: number; z: number; distSq: number; color: number; inside: boolean; baked?: boolean }> = [];
+    const candidates: Array<{ x: number; y: number; z: number; distSq: number; color: number; inside: boolean; baked?: boolean; deep?: boolean }> = [];
 
     // Unload distant roadside inns & watchtowers (> 5 km) so VRAM stays bounded across continent teleports
     for (let i = this.roadsideEntries.length - 1; i >= 0; i--) {
@@ -716,12 +717,21 @@ export class TownsAndRoads {
       }
     }
 
+    let outsideDome = false;
     if (maxSpillLights > 0) {
       const underground = caveAt(cameraPos.x, cameraPos.z) !== null;
       for (const a of this.extraLights) {
         const dx = a.x - cameraPos.x;
         const dz = a.z - cameraPos.z;
         const distSq = dx * dx + dz * dz;
+        if (a.deep) {
+          if (cameraPos.y > -20) continue;
+          // from outside the dome the lamps of the square in front of the palace are the ones to see
+          outsideDome = Math.hypot(SEA_PALACE.x - cameraPos.x, SEA_PALACE.z - cameraPos.z) > AIR_DOME.r + 4;
+          const rank = outsideDome ? (a.x - SEA_PALACE.x - 22) ** 2 + (a.z - SEA_PALACE.z) ** 2 : distSq;
+          if (distSq < 220 * 220) candidates.push({ x: a.x, y: a.y, z: a.z, distSq: rank, color: a.color, inside: false, deep: true });
+          continue;
+        }
         if (distSq > (a.inside ? 60 * 60 : 300 * 300) || (a.inside ? !underground && distSq > 40 * 40 : underground || nightFactor <= 0.22)) continue;
         candidates.push({ x: a.x, y: a.y, z: a.z, distSq, color: a.color, inside: a.inside, baked: a.baked });
       }
@@ -750,7 +760,7 @@ export class TownsAndRoads {
         // light on a wall is much paler than the flame itself
         pl.color.setHex(c.color);
         if (c.inside) pl.color.lerp(CAVE_LIGHT, 0.5);
-        pl.intensity = c.inside ? 30 : spillIntensity;
+        pl.intensity = c.deep ? (outsideDome ? 52 : 24) : c.inside ? 30 : spillIntensity;
         pl.distance = c.baked ? 13 : 56;
         if (c.baked) pl.intensity = 7 * Math.min(1, (cut - Math.sqrt(c.distSq)) / 4) * (1 + 0.1 * Math.sin((elapsed ?? 0) * 9 + c.x) * Math.sin((elapsed ?? 0) * 5.3 + c.z));
       } else {

@@ -410,7 +410,7 @@ vec3 seaSunlight(vec3 worldPos) {
   if (depth <= 0.0) return vec3(1.0);
   vec3 left = exp(-depth * vec3(0.052, 0.0125, 0.0092));
   float net = uSea.z * exp(-depth * 0.035);
-  if (net > 0.02) left *= 1.0 + net * (seaCaustics(worldPos.xz + uAerialSunDir.xz * depth * 0.5, uSea.y) * 1.5 - 0.42);
+  if (net > 0.07) left *= 1.0 + net * (seaCaustics(worldPos.xz + uAerialSunDir.xz * depth * 0.5, uSea.y) * 1.5 - 0.42);
   return left;
 }
 
@@ -683,6 +683,27 @@ export class SceneMaterialPatcher {
 
     mat.needsUpdate = true;
     this.patchedMaterials.add(mat);
+  }
+
+  /** Unlit glowing materials: only the water between them and the eye dims them. */
+  public patchGlow(mat: THREE.MeshBasicMaterial): void {
+    if (this.patchedMaterials.has(mat)) return;
+    this.patchedMaterials.add(mat);
+    const before = mat.onBeforeCompile;
+    const key = mat.customProgramCacheKey.bind(mat);
+    mat.customProgramCacheKey = () => `${key()}|sea_glow`;
+    mat.onBeforeCompile = (shader, renderer) => {
+      before.call(mat, shader, renderer);
+      Object.assign(shader.uniforms, this.aerialUniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vGlowPos;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvGlowPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vGlowPos;')
+        .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${AERIAL_PERSPECTIVE_GLSL}`)
+        .replace('#include <fog_fragment>', 'if (uAerialUnderwater > 0.5 && uAerialUnderwaterDensity > 0.0) gl_FragColor.rgb = applyAerialPerspective(gl_FragColor.rgb, vGlowPos, cameraPosition);\nelse {\n#include <fog_fragment>\n}');
+    };
+    mat.needsUpdate = true;
   }
 
   /** Traverses an Object3D subtree and patches any newly discovered standard materials. */

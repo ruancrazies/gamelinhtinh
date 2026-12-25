@@ -101,7 +101,7 @@ export function inBubbles(x: number, y: number, z: number): boolean {
 }
 
 /** Whoever touches a Pearl of Breath breathes water for a while: one at the coral city, one at the palace gate. */
-export const BREATH_PEARLS: readonly Point3[] = path([-14966, -4.5, -25], [-16026, -96, -192]);
+export const BREATH_PEARLS: readonly Point3[] = path([-14966, -4.5, -25], [-16008, -95.6, -194]);
 export const PEARL_REACH = 7;
 /** Seconds the gift of the pearl lasts. */
 export const GILLS_SECONDS = 1200;

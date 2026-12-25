@@ -19,7 +19,7 @@ Phạm vi: nâng đồ họa web lên mức photorealistic, tạo địa hình �
 | 5 — Nước mặt | Xong | [`PHASE5_WATER.md`](PHASE5_WATER.md), `docs/phase5_shots/` |
 | 6 — Hạ tầng "địa điểm mesh" | Xong | [`PHASE6_MESH_LANDMARKS.md`](PHASE6_MESH_LANDMARKS.md), `packages/shared/scripts/qaMultiLayer.ts` trong `qa:world` |
 | **7 — Nghịch Thiên thành** | **Xong (7A–7D đã duyệt)** | [`PHASE7_FLOATING_CITADEL.md`](PHASE7_FLOATING_CITADEL.md), [`SCORECARD.md`](SCORECARD.md) (mục 5, `S2 = 4.13 / 5`), `docs/phase7_shots/`, `packages/shared/scripts/qaMultiLayer.ts` |
-| 8 — Cung điện đáy biển | Chưa làm | — |
+| **8 — Cung điện đáy biển** | **Xong, chờ duyệt ảnh và luật bơi** | [`PHASE8_UNDERSEA.md`](PHASE8_UNDERSEA.md), `docs/phase8_shots/`, `npm run qa:swim` |
 | 9 — Tối ưu, tier, QA tổng | Chưa làm | — |
 | 10 — Xuất sang UE5/Unity | Chưa làm | — |
 

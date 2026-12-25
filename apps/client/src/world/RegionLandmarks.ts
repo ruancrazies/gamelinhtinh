@@ -36,6 +36,8 @@ export interface StructureLight {
   /** In a cave: burns by day as well. */
   inside: boolean;
   color: number;
+  /** On the seabed: burns at any hour, seen by divers only. */
+  deep?: boolean;
   /** Already painted on the walls. */
   baked?: boolean;
 }
@@ -106,6 +108,10 @@ export class RegionLandmarks {
   private readonly materials: StructureMaterials;
   /** Carries every material once, for the scene material patcher. */
   public readonly materialHolder = new THREE.Group();
+  /** Unlit materials, which the water has to dim separately. */
+  public get glowMaterials(): THREE.MeshBasicMaterial[] {
+    return [this.materials.glow, this.materials.fire] as THREE.MeshBasicMaterial[];
+  }
   private readonly builtIds = new Set<string>();
   private queue = false;
   /** Structure being built a few steps per frame. */
@@ -166,13 +172,15 @@ export class RegionLandmarks {
     group.add(layers.core);
     if (layers.detail.children.length) group.add(layers.detail);
     if (layers.inside.children.length) group.add(layers.inside);
+    // a hundred metres down no sun is left to throw a shadow worth drawing everything three more times
+    if (y < -60) group.traverse((o) => (o.castShadow = false));
     group.updateMatrixWorld(true);
     this.group.add(group);
     this.entries.push({ x, z, reach, group, core: layers.core, detail: layers.detail, inside: layers.inside });
     const p = new THREE.Vector3();
     for (const l of lights) {
       p.set(l.x, l.y, l.z).applyMatrix4(group.matrixWorld);
-      this.lights.push({ x: p.x, y: p.y, z: p.z, inside: l.inside, color: l.color, baked: l.baked });
+      this.lights.push({ x: p.x, y: p.y, z: p.z, inside: l.inside, color: l.color, baked: l.baked, deep: p.y < -30 });
     }
   }
 

@@ -382,6 +382,7 @@ const SKY_VERTEX_SHADER = /* glsl */ `
     vWorldDir = position;
     vec4 wp = modelMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * viewMatrix * wp;
+    gl_Position.z = gl_Position.w; // behind everything, so it can be drawn last and only where it shows
   }
 `;
 
@@ -459,6 +460,15 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
   }
 
   void main() {
+    if (uUnderwater > 0.5) {
+      // same as seaScatter() in SceneMaterialPatcher: far things dissolve into exactly this
+      float upW = normalize(vWorldDir).y;
+      float up = smoothstep(-0.75, 1.0, upW);
+      gl_FragColor = vec4(uUnderwaterColor * mix(0.5, 2.1, up * up) + vec3(0.0, 0.03, 0.045) * uSeaDay * smoothstep(0.55, 1.0, upW), 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      return;
+    }
     vec3 dir = normalize(vWorldDir);
     vec3 sunDir = normalize(uSunDir);
 
@@ -591,13 +601,6 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
       skyCol = mix(skyCol, uGroundColor * uSkyExposure * 0.75, belowT);
     }
 
-    // 5. Underwater extinction when camera is submerged below sea level (e.g. S3 at -58 m)
-    if (uUnderwater > 0.5) {
-      // same as seaScatter() in SceneMaterialPatcher: far things dissolve into exactly this
-      float up = smoothstep(-0.75, 1.0, y);
-      skyCol = uUnderwaterColor * mix(0.5, 2.1, up * up) + vec3(0.0, 0.03, 0.045) * uSeaDay * smoothstep(0.55, 1.0, y);
-    }
-
     gl_FragColor = vec4(max(skyCol, vec3(0.0)), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -716,7 +719,7 @@ export class SkyAtmosphere {
     this.skyMesh = new THREE.Mesh(skyGeo, skyMat);
     this.skyMesh.name = 'SkyAtmosphere.Dome';
     this.skyMesh.frustumCulled = false;
-    this.skyMesh.renderOrder = -10;
+    this.skyMesh.renderOrder = 2;
     this.scene.add(this.skyMesh);
 
     // Sun-disc-stripped offscreen sky used exclusively for PMREM IBL cubemap baking

@@ -8,7 +8,7 @@
  */
 import type { RegionId } from './regions.ts';
 import type { BuildingStyle } from './types.ts';
-import { HEIGHT_SCALE, WORLD_SCALE, fromDesign, scaleHeight } from './worldGrid.ts';
+import { HEIGHT_SCALE, WORLD_SCALE, fromDesign, scaleHeight, toDesign } from './worldGrid.ts';
 
 export type SiteKind =
   | 'hub_city'
@@ -31,6 +31,7 @@ export type SiteKind =
   | 'broken_sword'
   | 'oni_shrine'
   | 'coral_towers'
+  | 'sea_palace'
   | 'siren_rocks'
   | 'town';
 
@@ -141,6 +142,8 @@ const RAW_SITES: readonly RawSite[] = [
   { id: 'town_mo_bien', region: '21', kind: 'town', label: 'Làng Mỏ Biên Giới', icon: 'camp', x: 1830, z: 1060, flatRadius: 55, town: { nation: 'kiem_gay', size: 'village', style: 'orc' } },
   { id: 'town_chien_ma', region: '11', kind: 'town', label: 'Trại Chiến Mã', icon: 'camp', x: 880, z: -260, flatRadius: 55, town: { nation: 'huyet_nguyet', size: 'village', style: 'orc' } },
   { id: 'town_oni', region: '14', kind: 'town', label: 'Làng Võ Sĩ Oni', icon: 'camp', x: 3025, z: -240, flatRadius: 50, town: { nation: '', size: 'village', style: 'capital' } },
+  // last in the list: the place in it seeds the details of every structure. World (-16100, -180), see undersea.ts
+  { id: 'site_sea_palace', region: '6', kind: 'sea_palace', label: 'Cung điện Lam Ngọc', icon: 'city', ...toDesign(-16100, -180), rotationY: Math.PI / 2, flatRadius: 90 },
 ];
 
 /** Sites in world coordinates. Hub City stays at the origin; flat radii, colliders and building sizes stay real-size. */

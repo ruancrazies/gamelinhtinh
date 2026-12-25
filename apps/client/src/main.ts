@@ -60,8 +60,10 @@ import { REGIONS, RACE_START_REGION, type RegionId } from '@shared/regions';
 import { regionCenter } from '@shared/worldGrid';
 import { getMacroRegionAt, getRegionAt } from '@shared/worldTerrain';
 import { SWIM, waterOver } from '@shared/swim';
+import { inAirDome } from '@shared/undersea';
 import { UnderwaterAudio } from './audio/UnderwaterAudio';
 import { UnderseaFx } from './world/UnderseaFx';
+import { UnderseaLife } from './world/UnderseaLife';
 import { terrainData } from '@shared/worldTerrainData';
 import { buildWorldColliders, findRegionSpawn } from '@shared/worldQueries';
 import { RegionLandmarks } from './world/RegionLandmarks';
@@ -212,8 +214,10 @@ const water = new WaterSystem(materialPatcher.aerialUniforms, waterGrab);
 water.setQualityTier(qualityManager.tier);
 const undersea = new UnderseaFx(materialPatcher.aerialUniforms, water);
 undersea.setQuality(qualityManager.tier);
-scene.add(undersea.group);
-const underwaterAudio = new UnderwaterAudio();
+const underseaLife = new UnderseaLife(seed, materialPatcher);
+underseaLife.setQuality(qualityManager.tier);
+scene.add(undersea.group, underseaLife.group);
+const underwaterAudio = new UnderwaterAudio(localStorage.getItem('hubcity.sound') !== '0');
 aerialPerspective.caustics = qualityManager.tier === 'low' ? 0 : 1;
 
 // Streaming terrain for the whole continent (chunks + water + biome scatter around the camera)
@@ -248,6 +252,7 @@ qualityManager.onChange((p) => {
   pbrTerrain.setQualityTier(p.tier);
   water.setQualityTier(p.tier);
   undersea.setQuality(p.tier);
+  underseaLife.setQuality(p.tier);
   aerialPerspective.caustics = p.tier === 'low' ? 0 : 1;
   groundClutter.setQualityTier(p.tier);
   groundClutter.forceRebuild(camera.position);
@@ -258,6 +263,7 @@ qualityManager.onChange((p) => {
 // Signature landmark of every region
 const regionLandmarks = new RegionLandmarks(seed, textures);
 materialPatcher.patchObject(regionLandmarks.materialHolder);
+for (const m of regionLandmarks.glowMaterials) materialPatcher.patchGlow(m);
 scene.add(regionLandmarks.group);
 
 // Towns, capitals and the roads between them (worldTowns.ts / worldRoads.ts)
@@ -976,6 +982,21 @@ function updateFeelControls(): void {
 }
 updateFeelControls();
 
+const soundBtn = document.createElement('button');
+soundBtn.style.cssText = feelBtn.style.cssText;
+soundBtn.title = 'Bật/tắt âm thanh dưới nước';
+const showSound = (): void => {
+  soundBtn.textContent = underwaterAudio.enabled ? 'ÂM: ON' : 'ÂM: OFF';
+};
+soundBtn.onclick = () => {
+  underwaterAudio.setEnabled(!underwaterAudio.enabled);
+  localStorage.setItem('hubcity.sound', underwaterAudio.enabled ? '1' : '0');
+  showSound();
+  soundBtn.blur();
+};
+showSound();
+hud.appendChild(soundBtn);
+
 const shotWrap = document.createElement('span');
 shotWrap.style.cssText = 'display:inline-flex;gap:4px;';
 SHOT_BOOKMARKS.forEach((shot) => {
@@ -1149,7 +1170,7 @@ async function jumpToShot(
   foliageAssets.windUniforms.uWindTime.value = shotTime;
   foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
   townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), shotTime);
-  regionLandmarks.update(sky.nightFactor, shotTime);
+  regionLandmarks.update(sky.nightFactor, shotTime, Math.max(caveDark, seaDark()));
   updateHubVisibility();
   npcs.updateVisibility(camera.position);
   vegAndProps.updateShadowCulling(camera.position);
@@ -1204,7 +1225,7 @@ async function jumpToShot(
     post.setEffectOverrides(opts);
     syncExtraEffectToggles();
     townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFreeze ? qaFixedTime : clock.elapsedTime);
-    regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime);
+    regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime, Math.max(caveDark, seaDark()));
     if (hubGroup.visible) {
       vegAndProps.update(qaFreeze ? qaFixedTime : clock.elapsedTime, sky.nightFactor, camera.position, activeSpillLightLimit());
     }
@@ -1393,7 +1414,7 @@ async function jumpToShot(
     foliageAssets.windUniforms.uWindTime.value = qaFreeze ? qaFixedTime : clock.elapsedTime;
     foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
     townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFreeze ? qaFixedTime : clock.elapsedTime);
-    regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime);
+    regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime, Math.max(caveDark, seaDark()));
     updateHubVisibility();
     npcs.updateVisibility(camera.position);
     regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
@@ -1430,7 +1451,7 @@ async function jumpToShot(
     foliageAssets.windUniforms.uWindTime.value = qaFreeze ? qaFixedTime : clock.elapsedTime;
     foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
     townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFreeze ? qaFixedTime : clock.elapsedTime);
-    regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime);
+    regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime, Math.max(caveDark, seaDark()));
     updateHubVisibility();
     npcs.updateVisibility(camera.position);
     regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
@@ -1466,7 +1487,7 @@ async function jumpToShot(
     foliageAssets.windUniforms.uWindTime.value = qaFreeze ? qaFixedTime : clock.elapsedTime;
     foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
     townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFreeze ? qaFixedTime : clock.elapsedTime);
-    regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime);
+    regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime, Math.max(caveDark, seaDark()));
     updateHubVisibility();
     npcs.updateVisibility(camera.position);
     regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
@@ -1856,6 +1877,13 @@ function updateRegionAtmosphere(dt: number, elapsed: number): void {
       subtitle: 'Thánh địa trên mây — Ma lực: Cực đại',
       owner: 'Đảo bay tự do',
     });
+  } else if (inAirDome(vx, camMode === 'play' ? player.position.y : camera.position.y, vz)) {
+    regionBanner.update(currentRegion, elapsed, currentNation, {
+      id: 'site_sea_palace',
+      title: 'Cung điện Lam Ngọc',
+      subtitle: 'Dưới vòm khí của Hội đồng triều — Ma lực: Cao',
+      owner: 'Hải quốc Lam Ngọc',
+    });
   } else {
     regionBanner.update(currentRegion, elapsed, currentNation, null);
   }
@@ -1900,6 +1928,11 @@ function updateHubVisibility(): void {
   }
 }
 
+/** 1 for a camera deep under water, where lamps burn at any hour. */
+function seaDark(): number {
+  return aerialPerspective.underwater ? THREE.MathUtils.clamp((aerialPerspective.waterLevel - camera.position.y - 15) / 30, 0, 1) : 0;
+}
+
 const splashVeil = document.createElement('div');
 splashVeil.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:13;opacity:0;background:radial-gradient(ellipse at 50% 60%, rgba(190,236,246,0.25), rgba(120,205,228,0.75));';
 appEl.appendChild(splashVeil);
@@ -1912,6 +1945,10 @@ function updateUndersea(dt: number, elapsed: number): void {
   const submerged = playing && player.swimming && waterOver(player.x, player.y, player.z) > SWIM.mouth;
   if (submerged) mouthAt.set(player.x + Math.sin(player.yaw) * 0.5, player.y + 1.2, player.z + Math.cos(player.yaw) * 0.5);
   undersea.update(dt, elapsed, camera, underwater, waterLevel, renderer.domElement.height, submerged ? mouthAt : null);
+  underseaLife.update(elapsed, camera.position, underwater);
+  const depth = underwater ? waterLevel - camera.position.y : 0;
+  sunCascade.setShadowless(depth > 45, renderer);
+  terrain.limitView(camera.position, depth > 6 ? 520 : Infinity);
   if (dt <= 0) return;
   if (underwater !== wasUnderwater) {
     wasUnderwater = underwater;
@@ -2181,7 +2218,7 @@ function animate(): void {
     }
     meshLandmarkStreamer.update(camera.position, qaFixedTime, sky.keyLightDir, sky.nightFactor);
     townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFixedTime);
-    regionLandmarks.update(sky.nightFactor, qaFixedTime);
+    regionLandmarks.update(sky.nightFactor, qaFixedTime, Math.max(caveDark, seaDark()));
     updateRegionAtmosphere(10, qaFixedTime);
     sky.update(qaFixedTime, focusTarget, camera.position);
     aerialPerspective.update(camera.position, qaFixedTime);
@@ -2273,7 +2310,7 @@ function animate(): void {
   foliageAssets.windUniforms.uWindTime.value = elapsed;
   foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
   const builtTown = townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), elapsed);
-  regionLandmarks.update(sky.nightFactor, elapsed, caveDark);
+  regionLandmarks.update(sky.nightFactor, elapsed, Math.max(caveDark, seaDark()));
   updateCaveAir(safeDt);
   if (builtTown) {
     materialPatcher.patchObject(townsAndRoads.group);
@@ -2401,7 +2438,7 @@ if (urlShotId) {
       terrain.warm(camera.position, 2700);
       farHorizon.update(camera.position);
       townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), urlFreezeParam ? 0 : clock.elapsedTime);
-      regionLandmarks.update(sky.nightFactor, urlFreezeParam ? 0 : clock.elapsedTime);
+      regionLandmarks.update(sky.nightFactor, urlFreezeParam ? 0 : clock.elapsedTime, Math.max(caveDark, seaDark()));
       updateHubVisibility();
       npcs.updateVisibility(camera.position);
       vegAndProps.updateShadowCulling(camera.position);

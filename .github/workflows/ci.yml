@@ -38,6 +38,8 @@ jobs:
 
       - name: Dungeon QA
         run: npm run qa:dungeon
+      - name: Swimming and the Sea Palace
+        run: npm run qa:swim
 
       - name: Monster model QA
         run: npm run qa:monsters
