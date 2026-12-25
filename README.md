@@ -39,11 +39,13 @@ Lần build Rust đầu tiên mất vài phút. Trên Windows app yêu cầu Web
 | `npm run qa:world` | Kiểm tra sai lệch Hub (`0.0000 m`), **đi bộ nội khối (`≤ 46°`) trên từng khối đất liền**, **phủ teleport cho mọi khối đất**, tính hợp lệ của chunk và landmark |
 | `npm run qa:worldmap` | Xuất bản đồ địa hình hill-shade (đường dẫn tạm đa nền tảng), diện tích từng vùng, thống kê dốc và tỷ lệ biên giới song song trục (`±5°`) |
 | `npm run qa:shots` | Chụp 4 góc máy chuẩn (`S1`, `S1_19`, `S2`, `S3`) bằng Chrome GPU thật, kiểm tra trùng khung hình giữa 2 lượt và ghi đo hiệu năng |
+| `npm run qa:dungeon`, `qa:swim` | Kiểm tra các hầm; bơi lặn và cung điện đáy biển |
 | `npm run qa:spells` | Kiểm tra hệ thống kỹ năng & phép thuật |
 | `npm run qa:data` | Kiểm tra tính toàn vẹn dữ liệu game (`data/game_data.json`) |
 | `npm run dev:shards` | Chạy server nhiều người chơi trên máy (hai shard), rồi mở `http://localhost:5173/?server=localhost:8080` |
 | `npm run qa:server`, `qa:db`, `qa:online`, `qa:boss`, `qa:world-events`, `qa:shards` | Kiểm tra server; cách triển khai và vận hành ở [`docs/SERVER_RUNBOOK.md`](docs/SERVER_RUNBOOK.md) |
 | `npm run export:data` | Xuất `data/city_layout.json`, `data/collision.json`, `data/spawns.json` |
+| `npm run export:unreal`, `export:unity`, `qa:export` | Xuất địa hình, vùng, công trình và dữ liệu thế giới cho UE5 / Unity vào `export/`, rồi kiểm tra; cách nhập ở [`docs/PHASE10_EXPORT.md`](docs/PHASE10_EXPORT.md) |
 | `npm run export:excel` | Cập nhật file Excel trong `docs/` theo `data/game_data.json` để xem cho dễ. Game không đọc Excel; muốn đổi số liệu thì sửa `data/game_data.json` rồi chạy lệnh này (`-- --check` để chỉ kiểm tra) |
 
 ## Điều khiển & Khám phá
@@ -94,4 +96,5 @@ docs/                # Tài liệu kiến trúc, kế hoạch, đo hiệu năng 
 - [`docs/REBUILD_BLUEPRINT.md`](docs/REBUILD_BLUEPRINT.md) — Kiến trúc xây dựng lại, phân loại module, bảng scale và lộ trình Pha 1–10.
 - [`docs/KE_HOACH_DO_HOA_VA_DIA_DIEM_MOI.md`](docs/KE_HOACH_DO_HOA_VA_DIA_DIEM_MOI.md) — Kế hoạch nâng cấp đồ họa, Nghịch Thiên thành và Cung điện đáy biển.
 - [`docs/PERF_BASELINE.md`](docs/PERF_BASELINE.md) — Số liệu đo hiệu năng baseline (GPU timer WebGL2) và ngân sách từng tier.
+- [`docs/PHASE8_UNDERSEA.md`](docs/PHASE8_UNDERSEA.md) — Luật bơi, cung điện đáy biển và hình ảnh dưới nước.
 - [`docs/SCORECARD.md`](docs/SCORECARD.md) — Bảng chấm điểm hình ảnh 8 tiêu chí cho `S1`–`S3`.

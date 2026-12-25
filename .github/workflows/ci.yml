@@ -40,6 +40,8 @@ jobs:
         run: npm run qa:dungeon
       - name: Swimming and the Sea Palace
         run: npm run qa:swim
+      - name: UE5 / Unity export
+        run: npm run export:unreal -- --size 2033 && npm run export:unity -- --tile 257 && npm run qa:export
 
       - name: Monster model QA
         run: npm run qa:monsters

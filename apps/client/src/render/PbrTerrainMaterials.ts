@@ -149,7 +149,7 @@ export const SHARED_MATERIAL_CALIBRATIONS: readonly LayerLinearCalibration[] = [
 
 export const R11_LAYER_CALIBRATIONS = SHARED_MATERIAL_CALIBRATIONS.slice(0, 4);
 
-const DEFAULT_TILE_METERS: readonly number[] = [
+export const DEFAULT_TILE_METERS: readonly number[] = [
   6.5, 3.4, 14.0, 5.0,
   5.2, 6.0, 5.5, 4.8,
   4.2, 11.0, 4.5, 6.8,
@@ -167,7 +167,7 @@ const DEFAULT_TILE_METERS: readonly number[] = [
  * - `twilight`: (twBounceR, twBounceG, twBounceB, rockSlopeSpan)
  * - `char`:     (albedoMulR, albedoMulG, albedoMulB, grainScaleMul)
  */
-const REGION_TABLE_20: ReadonlyArray<{
+export const REGION_TABLE_20: ReadonlyArray<{
   layers: [number, number, number, number];
   splatA: [number, number, number, number];
   splatB: [number, number, number, number];

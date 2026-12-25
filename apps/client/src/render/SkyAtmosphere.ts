@@ -69,7 +69,7 @@ export interface SkyPreset {
   readonly nightFactor: number;
 }
 
-const PRESETS: Record<TimeOfDay, SkyPreset> = {
+export const PRESETS: Record<TimeOfDay, SkyPreset> = {
   twilight: {
     id: 'twilight',
     // Just AFTER sunset (docs/reference.png): sun just below horizon behind the mountain range, NOT visible in frame
