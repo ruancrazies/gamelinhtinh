@@ -12,6 +12,7 @@ import { REGIONS } from '../regions.ts';
 import { SeededRNG } from '../rng.ts';
 import { isInTown } from '../worldTowns.ts';
 import type { QuestGiver } from './givers.ts';
+import { say, type LineBook } from './wording.ts';
 import { huntExp, objectiveKey, withinReach, whereFrom, type Clue, type ClueLook, type HuntRecord, type Prey, type QuestDraft, type QuestReward } from './questRules.ts';
 
 export interface LiveEvent {
@@ -32,6 +33,7 @@ export interface WorldSituation {
   readonly now: number;
   /** Can be walked to. */
   readonly dry: (x: number, z: number) => boolean;
+  readonly lines?: LineBook;
 }
 
 /** Robbers hit as hard as monsters of this level; nobody weaker is sent against them. */
@@ -59,13 +61,14 @@ function concerns(g: QuestGiver, s: EventState, at: Point): boolean {
   return isHub(g) || (nation !== '' && g.nation === nation) || distance(g, at) <= NEWS_RANGE;
 }
 
-export function eventDraft(e: LiveEvent, from: QuestGiver, now: number): QuestDraft | null {
+export function eventDraft(e: LiveEvent, from: QuestGiver, now: number, lines?: LineBook): QuestDraft | null {
   const { state } = e;
   if (state.deadline !== null && state.deadline - now < LEAST_TIME) return null;
   const at = eventPosition(state, now);
   const where = `${state.kind === 'convoy' ? 'Đoàn xe đang' : 'Chỗ đó'} ở ${whereFrom(from, at)}.`;
   const gang = state.gangId ? gangById(state.gangId)!.name : '';
   const who = state.travellerId ? travellerById(state.travellerId)! : null;
+  const seed = hashSeed(now, e.id);
   const common = {
     objective: { kind: 'event', eventId: e.id, event: state.kind, count: 1 } as const,
     reward: { exp: 0, gold: EVENT_PAY[state.kind], items: [], reputation: from.nation ? 10 : 0 },
@@ -79,13 +82,13 @@ export function eventDraft(e: LiveEvent, from: QuestGiver, now: number): QuestDr
     case 'convoy': {
       // Who lies in wait is the gang's secret until it strikes.
       const attacked = state.deadline !== null;
-      const line = attacked ? `Đoàn xe của ${who!.name} đang bị ${gang} tấn công, họ không cầm cự được lâu!` : `Đoàn xe của ${who!.name} đang trên đường tới ${who!.to}. Hãy đi cùng cho tới khi họ an toàn.`;
+      const line = attacked ? say(lines, 'convoy.attacked', { who: who!.name, gang }, seed) : say(lines, 'convoy.escort', { who: who!.name, to: who!.to }, seed);
       return { ...common, title: attacked ? `Cứu đoàn xe của ${who!.name}` : `Hộ tống ${who!.name}`, text: `${line} ${where}`, because: [attacked ? 'đoàn xe đang bị tấn công' : 'đoàn xe đang đi'] };
     }
     case 'rescue':
-      return { ...common, title: `Giải cứu ${who!.name}`, text: `${who!.name} bị ${gang} bắt giữ. Hãy đánh tan bọn chúng trước khi quá muộn, nên rủ thêm người. ${where}`, because: ['có người bị bắt'] };
+      return { ...common, title: `Giải cứu ${who!.name}`, text: `${say(lines, 'rescue.captive', { who: who!.name, gang }, seed)} ${where}`, because: ['có người bị bắt'] };
     case 'camp':
-      return { ...common, title: `Dẹp trại ${gang}`, text: `${gang} cắm trại gần đường ${roadName(state.road)}. Dẹp được chúng thì đường mới yên, nên rủ thêm người. ${where}`, because: ['có trại cướp gần đường'] };
+      return { ...common, title: `Dẹp trại ${gang}`, text: `${say(lines, 'camp.clear', { gang, road: roadName(state.road) }, seed)} ${where}`, because: ['có trại cướp gần đường'] };
   }
 }
 
@@ -96,7 +99,7 @@ export function eventWork(s: WorldSituation): QuestDraft[] {
   return [...s.events]
     .sort((a, b) => urgency(b.state) - urgency(a.state))
     .filter((e) => concerns(s.giver, e.state, eventPosition(e.state, s.now)) && !s.recent.has(`event:${e.id}`))
-    .flatMap((e) => eventDraft(e, s.giver, s.now) ?? []);
+    .flatMap((e) => eventDraft(e, s.giver, s.now, s.lines) ?? []);
 }
 
 // --------------------------------------------------------------------------- investigations

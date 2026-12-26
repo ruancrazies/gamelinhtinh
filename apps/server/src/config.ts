@@ -6,6 +6,7 @@ import { DEFAULT_SEED } from '@shared/constants';
 import type { MonsterSpawnConfig } from '@shared/monsterSim';
 import { PROTOCOL_LIMITS } from '@shared/protocol';
 import { TERRITORIES, WHOLE_WORLD } from '@shared/shardMap';
+import { GEMINI_URL } from './llm.ts';
 
 export interface ServerConfig {
   /** Bind address — defaults to `127.0.0.1`; production binds all interfaces behind the TLS proxy. */
@@ -99,6 +100,16 @@ export interface ServerConfig {
   readonly learnSeconds: number;
   /** Key to the administrator's page `/admin`; null = there is no such page. */
   readonly adminToken: string | null;
+  /** Gemini API key; null = nobody writes lines and tales, those already written stay in use. */
+  readonly geminiKey: string | null;
+  /** Where to reach it; tests put their own server here. */
+  readonly geminiUrl: string;
+  /** The most it may cost in one calendar month (UTC, USD). */
+  readonly writerMonthlyUsd: number;
+  readonly writerLinesModel: string;
+  readonly writerTalesModel: string;
+  /** Time between two proposed tales (s); 0 = none. */
+  readonly taleSeconds: number;
 }
 
 export const DEFAULT_SERVER_CONFIG: ServerConfig = {
@@ -147,6 +158,12 @@ export const DEFAULT_SERVER_CONFIG: ServerConfig = {
   metricsToken: null,
   learnSeconds: 900,
   adminToken: null,
+  geminiKey: null,
+  geminiUrl: GEMINI_URL,
+  writerMonthlyUsd: 5,
+  writerLinesModel: 'gemini-3.5-flash-lite',
+  writerTalesModel: 'gemini-4-hydrogen',
+  taleSeconds: 86_400,
 };
 
 export function createServerConfig(overrides: Partial<ServerConfig> = {}): ServerConfig {

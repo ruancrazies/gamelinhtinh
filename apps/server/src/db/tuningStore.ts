@@ -30,7 +30,7 @@ type ValueAction = 'learn' | 'reset' | 'revert';
 /**
  * Votes under each key since it last changed: one row per key, every account weighing the same. A quest given up
  * without a fight or a kill says nothing about how hard it was; goods in the bag are not recorded, so for gathering
- * only giving up within ten minutes counts as a change of mind.
+ * only giving up within ten minutes counts as a change of mind. Parts of a tale were settled by hand and teach nothing.
  */
 const EVIDENCE = `
   with recent as (
@@ -41,7 +41,7 @@ const EVIDENCE = `
       cq.accepted_at is not null and (cq.status = 'claimed' or cq.deaths > 0 or cq.progress > 0
         or (cq.objective ->> 'kind' = 'gather' and cq.finished_at - cq.accepted_at > interval '10 minutes')) as tried
     from character_quests cq join characters c on c.id = cq.character_id
-    where cq.offered_at > now() - make_interval(days => $1) and cq.status in ('claimed', 'abandoned', 'expired', 'declined')
+    where cq.offered_at > now() - make_interval(days => $1) and cq.status in ('claimed', 'abandoned', 'expired', 'declined') and cq.tale_id is null
   ), votes as (
     select 'amount|' || goal || '|' || band as key, account_id, tuning_revision, (status = 'claimed')::int as good, deaths
       from recent where kind in ('kill', 'gather') and tried

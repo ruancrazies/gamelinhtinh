@@ -15,6 +15,7 @@ import { isInTown } from '../worldTowns.ts';
 import { isTradable, stockCapacity } from './economy.ts';
 import type { QuestGiver } from './givers.ts';
 import { EXPLORE, levelBand, tuned, UNTUNED, type Tuning } from './tuning.ts';
+import { say, type LineBook, type OccasionId } from './wording.ts';
 
 export type QuestObjective =
   | { readonly kind: 'kill'; readonly monster: string; readonly count: number }
@@ -70,6 +71,14 @@ export interface QuestDraft {
   readonly region: string;
   readonly because: readonly string[];
   readonly scores: Readonly<Record<string, number>>;
+  /** The part of a longer tale this is (`tales.ts`). */
+  readonly tale?: TalePart;
+}
+
+export interface TalePart {
+  readonly id: string;
+  /** From 0. */
+  readonly step: number;
 }
 
 export const MAX_ACTIVE_QUESTS = 3;
@@ -153,8 +162,10 @@ export interface QuestSituation {
   readonly limit?: number;
   /** Only this sort of work. */
   readonly kinds?: ReadonlyArray<QuestObjective['kind']>;
-  /** Says why the work is needed, instead of the giver's usual words. `item` is null for a hunt. */
-  readonly voice?: (monster: string, item: string | null) => string;
+  /** Said instead of the giver's usual words. */
+  readonly voice?: { readonly kill?: OccasionId; readonly gather?: OccasionId };
+  /** More ways to say things. */
+  readonly lines?: LineBook;
 }
 
 export function objectiveKey(o: QuestObjective): string {
@@ -216,11 +227,24 @@ interface Candidate {
   readonly objective: QuestObjective;
   readonly prey: Prey;
   readonly option: Option<string>;
-  readonly line: string;
+  readonly line: () => string;
   /** How much it is of the least ever asked for before anything was learned, at most 1. */
   readonly share: number;
   /** What was learned about it: liked (+) or passed over (-). */
   readonly learned: number;
+}
+
+type Drop = (typeof GAME_DATA.drops)[number];
+/** Goods to ask for, about as many as that many kills leave behind. */
+const goodsFrom = (d: Drop, kills: number): number => Math.max(2, Math.round((kills * d.rate * (d.min + d.max)) / 2));
+/** What a monster drops often enough to be sent for. */
+const goodsOf = (def: MonsterDef): Drop[] => GAME_DATA.drops.filter((d) => d.table === def.dropTable && d.rate >= 0.3 && isTradable(d.item));
+
+/** How many kills, and how many of each of its goods, may be asked for: least and most. */
+export function usualWork(monster: string): { readonly kill: readonly [number, number]; readonly goods: ReadonlyArray<{ readonly item: string; readonly count: readonly [number, number] }> } {
+  const def = MONSTERS.get(monster)!;
+  const [lo, hi] = KILLS_BY_TIER[def.tier] ?? [2, 3];
+  return { kill: [lo, hi], goods: goodsOf(def).map((d) => ({ item: d.item, count: [goodsFrom(d, lo), goodsFrom(d, hi)] })) };
 }
 
 /** 1 when the player is within the monster's levels, falling to 0 as they outgrow it. */
@@ -249,19 +273,12 @@ function candidates(s: QuestSituation): Candidate[] {
     if (wanted('kill') && !s.recent.has(objectiveKey(hunt))) {
       const { kills, deaths } = s.hunts(prey.region, def.id);
       const pressure = s.pressure?.(prey.region) ?? 0;
-      const line = s.voice
-        ? s.voice(def.nameVi, null)
-        : deaths > 0
-          ? `Hai ngày qua đã có ${deaths} người gục vì ${def.nameVi} ở ${REGIONS[prey.region as keyof typeof REGIONS].name}.`
-          : pressure > 0.4
-            ? `${REGIONS[prey.region as keyof typeof REGIONS].name} vắng người săn đã lâu, ${def.nameVi} đang tràn ra khắp nơi.`
-            : kills === 0
-              ? `Lâu rồi không ai dọn ${def.nameVi} quanh đây, chúng đang lấn dần tới đường đi.`
-              : `${def.nameVi} vẫn còn quanh quẩn gần ${s.giver.place}.`;
+      const occasion = s.voice?.kill ?? (deaths > 0 ? 'giver.deaths' : pressure > 0.4 ? 'giver.overrun' : kills === 0 ? 'giver.idle' : 'giver.still');
+      const facts = { deaths, monster: def.nameVi, region: REGIONS[prey.region as keyof typeof REGIONS].name, place: s.giver.place };
       out.push({
         objective: hunt,
         prey,
-        line,
+        line: () => say(s.lines, occasion, facts, s.seed, def.id),
         share: Math.min(1, hunt.count / lo),
         learned: learned('kill', objectiveKey(hunt)),
         option: {
@@ -279,20 +296,17 @@ function candidates(s: QuestSituation): Candidate[] {
       });
     }
 
-    for (const d of GAME_DATA.drops) {
-      if (!wanted('gather') || d.table !== def.dropTable || d.rate < 0.3 || !isTradable(d.item)) continue;
-      // about as many kills as a hunt
-      const goods = (kills: number): number => Math.max(2, Math.round((kills * d.rate * (d.min + d.max)) / 2));
-      const gather = { kind: 'gather', item: d.item, count: amount(`gather:${d.item}`, goods(usual)) } as const;
+    for (const d of wanted('gather') ? goodsOf(def) : []) {
+      const gather = { kind: 'gather', item: d.item, count: amount(`gather:${d.item}`, goodsFrom(d, usual)) } as const;
       const key = objectiveKey(gather);
       if (s.recent.has(key)) continue;
       const shortage = 1 - Math.min(1, s.stock(d.item) / stockCapacity(d.item));
       const candidate: Candidate = {
         objective: gather,
         prey,
-        share: Math.min(1, gather.count / goods(lo)),
+        share: Math.min(1, gather.count / goodsFrom(d, lo)),
         learned: learned('gather', key),
-        line: s.voice ? s.voice(def.nameVi, ITEMS.get(d.item)!.name) : `${shortage > 0.6 ? 'Kho sắp cạn' : 'Kho đang cần thêm'} ${ITEMS.get(d.item)!.name}. ${def.nameVi} hay mang thứ này.`,
+        line: () => say(s.lines, s.voice?.gather ?? (shortage > 0.6 ? 'giver.empty' : 'giver.short'), { item: ITEMS.get(d.item)!.name, monster: def.nameVi }, s.seed, d.item),
         option: { choice: key, reasons: [['vừa sức người nhận', fit * 0.9], near, ['kho đang thiếu', shortage * 0.5]] },
       };
       // the same material from several monsters: keep the one that suits the player best
@@ -304,13 +318,13 @@ function candidates(s: QuestSituation): Candidate[] {
   return out;
 }
 
-function draft(s: QuestSituation, c: Candidate, because: readonly string[], scores: Readonly<Record<string, number>>): QuestDraft {
+function draft(s: Pick<QuestSituation, 'giver' | 'level' | 'seed' | 'tuning'>, c: Pick<Candidate, 'objective' | 'prey' | 'line' | 'share'>, because: readonly string[], scores: Readonly<Record<string, number>>): QuestDraft {
   const { objective: o, prey } = c;
   const def = MONSTERS.get(prey.monster)!;
   const spot = new SeededRNG(hashSeed(s.seed, 'spot', def.id)).pick(prey.spots);
   const nightOnly = isActiveNow(def.activeTime, true) && !isActiveNow(def.activeTime, false);
   const where = `Tìm ở ${whereFrom(s.giver, spot)}${nightOnly ? ', chúng chỉ ra vào ban đêm' : ''}.`;
-  const common = { objective: o, text: `${c.line} ${where}`, seconds: Math.round(QUEST_SECONDS * tuned(s.tuning ?? UNTUNED, 'time', o.kind)), x: spot.x, z: spot.z, region: prey.region, because, scores };
+  const common = { objective: o, text: `${c.line()} ${where}`, seconds: Math.round(QUEST_SECONDS * tuned(s.tuning ?? UNTUNED, 'time', o.kind)), x: spot.x, z: spot.z, region: prey.region, because, scores };
   // Less work than was ever asked for pays no more for each piece of it.
   const reputation = s.giver.nation ? Math.floor((5 + def.tier * 2) * c.share) : 0;
   if (o.kind === 'kill') {
@@ -336,6 +350,10 @@ function draft(s: QuestSituation, c: Candidate, because: readonly string[], scor
     reward: { exp: huntExp(s.level, prey, o.count / rate), gold: item.price * o.count, items: [], reputation },
   };
 }
+
+/** Hunting or gathering with the amount already settled. The line may be empty. */
+export const settledWork = (s: Pick<QuestSituation, 'giver' | 'level' | 'seed'>, objective: Extract<QuestObjective, { kind: 'kill' | 'gather' }>, prey: Prey, line: string, because: readonly string[]): QuestDraft =>
+  draft(s, { objective, prey, line: () => line, share: 1 }, because, {});
 
 /** Up to `OFFERS_PER_ASK` different pieces of work, best first. Empty when everything around is too strong. */
 export function questOffers(s: QuestSituation): QuestDraft[] {

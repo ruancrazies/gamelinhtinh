@@ -288,6 +288,8 @@ Một bộ điều phối quét thế giới và tạo xung đột có nguyên n
 
 Máy chủ xem lại kết quả quest trong 14 ngày gần nhất và tự chỉnh vài con số trong khung cố định **(tạm)**: số lượng phải làm (60–130%), thời hạn (100–200%), mức ưu tiên khi chọn việc, và khả năng gặp việc bất ngờ. Phần thưởng cho mỗi con quái hay món hàng không bao giờ tự tăng. Mỗi tài khoản một phiếu, cần ít nhất 8 tài khoản, mỗi lần một bước nhỏ và có lý do ghi lại. Sở thích riêng của từng người cũng được tính, nhưng khoảng 12% lượt chọn đi ngược lại để không bị lặp. Người quản trị xem, khóa từng mục hoặc quay về bản cũ được. Nội dung mới phải chờ người quản trị duyệt.
 
+Mô hình ngôn ngữ (Gemini) viết thêm lời thoại và đề xuất chuỗi quest 2–4 bước từ những gì đang có thật trong thế giới. Luật quyết định mục tiêu và phần thưởng, mô hình chỉ viết lời. Chuỗi quest chỉ vào game khi người quản trị duyệt; mỗi nhân vật làm một chuỗi một lần, tại cùng một người giao việc. Mức chi tối đa 5 USD mỗi tháng **(tạm)**.
+
 **Mô phỏng theo độ gần người chơi**
 
 - **Gần người chơi:** chạy chi tiết, từng nhân vật di chuyển và đánh nhau thật.

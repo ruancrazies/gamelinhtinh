@@ -26,6 +26,8 @@ x-shard-env: &shard-env
   ALLOW_GUESTS: ${ALLOW_GUESTS:-0}
   MAX_PLAYERS: ${MAX_PLAYERS:-100}
   ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  WRITER_MONTHLY_USD: ${WRITER_MONTHLY_USD:-5}
 
 services:
   postgres:

@@ -9,6 +9,7 @@ import { getWalkableWaterDepth } from '@shared/worldWater';
 import { MIN_TOKEN_LENGTH } from './admin/admin.ts';
 import { startApp } from './app.ts';
 import { DEFAULT_SERVER_CONFIG } from './config.ts';
+import { MODEL_PRICES } from './llm.ts';
 import { errorText, log } from './log.ts';
 import { loadServerWorld } from './worldLoader.ts';
 
@@ -24,6 +25,13 @@ function envFloat(name: string): number | null {
   if (!raw) return null;
   const n = Number(raw);
   return Number.isFinite(n) ? n : null;
+}
+
+/** A model whose price is known, or the monthly limit would mean nothing. */
+function envModel(name: string, fallback: string): string {
+  const model = process.env[name] || fallback;
+  if (!Object.hasOwn(MODEL_PRICES, model)) throw new Error(`${name} must be one of: ${Object.keys(MODEL_PRICES).join(', ')}`);
+  return model;
 }
 
 function findOutdoorSpawn(seed: number, startX = 650, startZ = 650): { x: number; z: number; yaw: number } {
@@ -90,6 +98,11 @@ async function main(): Promise<void> {
       metricsToken: process.env.METRICS_TOKEN || null,
       learnSeconds: envInt('LEARN_SECONDS', DEFAULT_SERVER_CONFIG.learnSeconds),
       adminToken,
+      geminiKey: process.env.GEMINI_API_KEY?.trim() || null,
+      writerMonthlyUsd: Math.max(0, envFloat('WRITER_MONTHLY_USD') ?? DEFAULT_SERVER_CONFIG.writerMonthlyUsd),
+      writerLinesModel: envModel('WRITER_LINES_MODEL', DEFAULT_SERVER_CONFIG.writerLinesModel),
+      writerTalesModel: envModel('WRITER_TALES_MODEL', DEFAULT_SERVER_CONFIG.writerTalesModel),
+      taleSeconds: envInt('TALE_SECONDS', DEFAULT_SERVER_CONFIG.taleSeconds),
     },
   });
   const { config } = app.server;

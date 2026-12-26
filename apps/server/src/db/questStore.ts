@@ -10,7 +10,7 @@ import type { LootRoll } from '@shared/gameData';
 import { TRAVELLERS } from '@shared/livingWorld/cast';
 import { DEALINGS_DAYS, NO_DEALINGS, type Dealings, type RegionHunts } from '@shared/livingWorld/memory';
 import { buyTotal, MAX_GOLD, sellTotal, stockAfter, stockCapacity, usualStock } from '@shared/quests/economy';
-import { MAX_ACTIVE_QUESTS, OFFER_SECONDS, objectiveKey, type HuntRecord, type QuestDraft, type QuestObjective, type QuestReward } from '@shared/quests/questRules';
+import { MAX_ACTIVE_QUESTS, OFFER_SECONDS, objectiveKey, type HuntRecord, type QuestDraft, type QuestObjective, type QuestReward, type TalePart } from '@shared/quests/questRules';
 import type { Encounter, EncounterSource } from '@shared/quests/encounters';
 import { giverById, QUEST_GIVERS } from '@shared/quests/givers';
 import { tasteOf, type KindRecord } from '@shared/quests/tuning';
@@ -30,6 +30,7 @@ export interface StoredQuest {
   readonly seconds: number;
   readonly progress: number;
   readonly deaths: number;
+  readonly tale?: TalePart;
 }
 
 export interface ReputationChange {
@@ -57,6 +58,8 @@ export interface GiverKnowledge {
   readonly dealings: Dealings;
   /** Which kinds of work this character tends to take, see `tasteOf`. */
   readonly taste: Readonly<Record<string, number>>;
+  /** Steps of each tale this character has done; -1 while they are at one. */
+  readonly told: ReadonlyMap<string, number>;
 }
 
 export interface RegionHunt extends RegionHunts {
@@ -90,9 +93,11 @@ interface QuestRow {
   deaths: number;
   claim_op: string | null;
   seconds_left: string | number | null;
+  tale_id: string | null;
+  tale_step: number | null;
 }
 
-const QUEST_COLUMNS = `id, giver_id, status, objective, title, body, reward, x, z, seconds, progress, deaths, claim_op,
+const QUEST_COLUMNS = `id, giver_id, status, objective, title, body, reward, x, z, seconds, progress, deaths, claim_op, tale_id, tale_step,
   extract(epoch from expires_at - now()) as seconds_left`;
 
 const toQuest = (r: QuestRow): StoredQuest => ({
@@ -107,6 +112,7 @@ const toQuest = (r: QuestRow): StoredQuest => ({
   seconds: r.seconds_left === null ? r.seconds : Math.max(0, Number(r.seconds_left)),
   progress: r.progress,
   deaths: r.deaths,
+  ...(r.tale_id === null ? {} : { tale: { id: r.tale_id, step: r.tale_step! } }),
 });
 
 export class QuestStore {
@@ -139,7 +145,7 @@ export class QuestStore {
     level: number,
     think: (known: GiverKnowledge) => readonly QuestDraft[],
     /** Whether standing offers still make sense. */
-    fits: (standing: readonly StoredQuest[], recent: ReadonlySet<string>) => boolean = () => true,
+    fits: (standing: readonly StoredQuest[], known: Pick<GiverKnowledge, 'recent' | 'told'>) => boolean = () => true,
     /** Newest tuning `think` knows of. */
     revision = 0,
   ): Promise<{ offers: StoredQuest[]; dealings: Dealings }> {
@@ -148,15 +154,16 @@ export class QuestStore {
       const mine = [owner.characterId, giverId];
       const dealings = await this.dealings(q, owner.characterId, giverId);
       const recent = await this.recentGoals(q, owner.characterId, false);
+      const told = await this.told(q, owner.characterId);
       const open = `select ${QUEST_COLUMNS} from character_quests where character_id = $1 and giver_id = $2 and status = 'offered' and source = 'giver'`;
       const standing = await q.query<QuestRow>(`${open} and offered_at > now() - make_interval(secs => $3) order by offered_at, id`, [...mine, OFFER_SECONDS]);
       const kept = standing.rows.map(toQuest);
-      if (kept.length > 0 && fits(kept, recent)) return { offers: kept, dealings };
+      if (kept.length > 0 && fits(kept, { recent, told })) return { offers: kept, dealings };
 
       await q.query(`update character_quests set status = 'declined', finished_at = now() where character_id = $1 and giver_id = $2 and status = 'offered' and source = 'giver'`, mine);
       const stock = await this.stockOf(giverId, q);
       const out: StoredQuest[] = [];
-      for (const d of think({ recent, stock, dealings, taste: await this.taste(q, owner.characterId) })) {
+      for (const d of think({ recent, stock, dealings, taste: await this.taste(q, owner.characterId), told })) {
         out.push(await this.insertOffer(q, owner.characterId, giverId, 'giver', d, level, revision));
       }
       return { offers: out, dealings };
@@ -186,6 +193,15 @@ export class QuestStore {
     return flag.rows[0] ? { ...out, betrayed: true, amends: Number(flag.rows[0].amends) } : out;
   }
 
+  private async told(q: Queryable, characterId: string): Promise<ReadonlyMap<string, number>> {
+    const r = await q.query<{ tale_id: string; done: string | number; busy: boolean }>(
+      `select tale_id, count(*) filter (where status = 'claimed') as done, bool_or(status = 'active') as busy from character_quests
+       where character_id = $1 and tale_id is not null and status in ('active', 'claimed') group by tale_id`,
+      [characterId],
+    );
+    return new Map(r.rows.map((x) => [x.tale_id, x.busy ? -1 : Number(x.done)]));
+  }
+
   private async taste(q: Queryable, characterId: string): Promise<Readonly<Record<string, number>>> {
     const r = await q.query<{ kind: string; offered: string | number; accepted: string | number }>(
       `select kind, count(*) as offered, count(*) filter (where accepted) as accepted from (
@@ -212,9 +228,9 @@ export class QuestStore {
 
   private async insertOffer(q: Queryable, characterId: string, giverId: string, source: 'giver' | EncounterSource, d: QuestDraft, level: number, revision: number): Promise<StoredQuest> {
     const r = await q.query<QuestRow>(
-      `insert into character_quests (character_id, giver_id, source, objective, title, body, reward, x, z, region, because, scores, seconds, level, tuning_revision)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) returning ${QUEST_COLUMNS}`,
-      [characterId, giverId, source, JSON.stringify(d.objective), d.title, d.text, JSON.stringify(d.reward), d.x, d.z, d.region, JSON.stringify(d.because), JSON.stringify(d.scores), d.seconds, level, revision],
+      `insert into character_quests (character_id, giver_id, source, objective, title, body, reward, x, z, region, because, scores, seconds, level, tuning_revision, tale_id, tale_step)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) returning ${QUEST_COLUMNS}`,
+      [characterId, giverId, source, JSON.stringify(d.objective), d.title, d.text, JSON.stringify(d.reward), d.x, d.z, d.region, JSON.stringify(d.because), JSON.stringify(d.scores), d.seconds, level, revision, d.tale?.id ?? null, d.tale?.step ?? null],
     );
     return toQuest(r.rows[0]);
   }

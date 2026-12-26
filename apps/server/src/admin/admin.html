@@ -23,6 +23,14 @@ section { background: var(--surface); border: 1px solid var(--line); border-radi
 .tile span { color: var(--muted); font-size: 13px; }
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
 h3 { font-size: 14px; margin: 0 0 6px; }
+.scroll + h3, p + h3 { margin-top: 18px; }
+.tale { border-top: 1px solid var(--line); padding: 14px 0; }
+.tale h3 { font-size: 15px; margin: 0; }
+.tale p { margin: 4px 0 8px; max-width: 75ch; }
+.tale ol { margin: 8px 0 0; padding-left: 20px; max-width: 80ch; }
+.tale li { margin-bottom: 8px; }
+.head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
 th { text-align: left; font-weight: 600; color: var(--muted); font-size: 13px; }
@@ -43,6 +51,7 @@ summary { cursor: pointer; color: var(--accent); }
 ul { margin: 0; padding-left: 18px; }
 #login { max-width: 420px; margin: 12vh auto; }
 #login input { width: 100%; font: inherit; padding: 8px 10px; margin: 6px 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--page); color: var(--text); }
+.bad { color: var(--bad); }
 #error { color: var(--bad); min-height: 1.5em; margin: 8px 0 0; }
 </style>
 </head>
@@ -105,12 +114,12 @@ async function call(path, body) {
   return data;
 }
 
-async function act(body, question) {
+async function act(body, question, path = 'tuning') {
   if (busy || (question && !confirm(question))) return;
   busy = true;
   document.querySelectorAll('#view button').forEach((b) => (b.disabled = true));
   try {
-    await call('tuning', body);
+    await call(path, body);
     busy = false;
     await refresh();
   } catch (err) {
@@ -120,6 +129,8 @@ async function act(body, question) {
   }
 }
 const button = (label, body, question) => el('button', { type: 'button', onclick: () => act(body, question) }, label);
+
+const write = (label, body, question, cls = '') => el('button', { type: 'button', class: cls, onclick: () => act(body, question, 'writer') }, label);
 
 const STATUS = { offered: 'đang mời', declined: 'không nhận', active: 'đang làm', claimed: 'xong', abandoned: 'bỏ dở', expired: 'quá hạn', failed: 'thất bại' };
 const NPC = { alive: 'bình an', wounded: 'bị thương', captive: 'bị bắt', dead: 'đã chết' };
@@ -154,6 +165,37 @@ function changes(t) {
       'Chưa có thay đổi nào.'));
 }
 
+function tale(t) {
+  const waiting = t.status === 'proposed';
+  return el('div', { class: 'tale' },
+    el('div', { class: 'head' }, el('h3', {}, t.title),
+      el('div', { class: 'actions' }, waiting
+        ? [write('Từ chối', { action: 'reject', id: t.id }), write('Duyệt', { action: 'approve', id: t.id }, '', 'primary')]
+        : write('Rút lại', { action: 'withdraw', id: t.id }, `Rút chuỗi "${t.title}"? Người đang làm dở vẫn làm nốt được bước hiện tại, nhưng không có bước sau.`))),
+    el('div', { class: 'muted' }, `${t.giver}, từ cấp ${t.level}. ${waiting ? `Đề xuất lúc ${when(t.at)}.` : `${num(t.begun)} người đã bắt đầu, ${num(t.ended)} người đã xong.`}`),
+    t.because ? el('p', {}, `Vì sao: ${t.because}`) : null,
+    el('ol', {}, t.steps.map((s) => el('li', {}, el('b', {}, s.title), ` – ${s.goal}`, el('div', {}, s.line), s.found ? el('div', { class: 'muted' }, `Tới nơi: ${s.found}`) : null))));
+}
+
+function writings(w) {
+  const waiting = w.tales.filter((t) => t.status === 'proposed');
+  const live = w.tales.filter((t) => t.status === 'approved');
+  const usd = (n) => `${num(n, 2)} USD`;
+  const note = !w.setup ? 'Chưa đặt GEMINI_API_KEY nên không có ai viết thêm. Những gì đã viết vẫn được dùng.'
+    : `Đã chi ${usd(w.spent)} trên ${usd(w.setup.monthlyUsd)} của tháng này, ${num(w.calls)} lần gọi. Chạm mức này thì máy chủ dùng các câu đã có.`;
+  return [
+    section('Chuỗi quest chờ duyệt', 'Máy chủ nghĩ ra từ những gì đang có thật trong thế giới. Chỉ vào game khi bạn duyệt. Phần thưởng do luật tính như mọi quest khác.',
+      w.busy ? el('p', { class: 'muted' }, 'Đang viết, có thể mất vài phút.') : w.setup && !w.paused && waiting.length < 3 ? el('p', {}, write('Nghĩ một chuỗi mới', { action: 'hurry' })) : null,
+      waiting.length ? waiting.map(tale) : el('p', { class: 'muted' }, 'Không có chuỗi nào đang chờ.'),
+      live.length ? el('h3', {}, 'Đang dùng trong game') : null, live.map(tale)),
+    section('Lời thoại', note,
+      w.error ? el('p', { class: 'bad' }, `Lần gọi gần nhất bị lỗi: ${w.error}.${w.resting ? ' Máy chủ đang nghỉ rồi sẽ thử lại.' : ''}`) : null,
+      w.setup ? el('p', {}, w.paused ? 'Đang tạm dừng viết. ' : '', w.paused ? write('Cho viết lại', { action: 'resume' }) : write('Tạm dừng viết', { action: 'pause' })) : null,
+      el('details', {}, el('summary', {}, `${num(w.lineCount)} câu cho ${num(w.keyCount)} tình huống, xem các câu mới nhất`),
+        table([['Câu'], ['Tình huống'], ['', 'num']], w.lines.map((l) => [l.body, l.about, write('Bỏ', { action: 'remove', id: l.id })]), 'Chưa có câu nào.'))),
+  ];
+}
+
 function draw(d) {
   const q = d.quests;
   const online = d.shards.filter((s) => s.alive).reduce((n, s) => n + s.players, 0);
@@ -165,6 +207,7 @@ function draw(d) {
       tile(num(q.accepted), 'việc được nhận'),
       tile(q.claimed + q.lost ? `${Math.round((q.claimed / (q.claimed + q.lost)) * 100)}%` : '–', `làm xong, trong ${num(q.claimed + q.lost)} việc đã kết thúc`),
       tile(num(d.gold.held), `vàng trong túi của ${num(d.gold.characters)} nhân vật`))),
+    ...writings(d.writer),
     learned(d.tuning),
     changes(d.tuning),
     section('Kết quả theo loại việc', 'Việc được nhận nhiều nhất ở trên. Tỷ lệ làm xong tính trên những việc đã kết thúc.',

@@ -15,7 +15,9 @@ import {
 } from '@shared/quests/encounters';
 import { GIVER_RADIUS, giverById, type QuestGiver } from '@shared/quests/givers';
 import { MAX_ACTIVE_QUESTS, nextClue, questOffers, surveyPrey, visibleGoal, type HuntRecord, type Prey, type QuestObjective } from '@shared/quests/questRules';
+import { taleStillTrue, taleWork, type TaleSituation } from '@shared/quests/tales';
 import { tuned, UNTUNED, type Tuning } from '@shared/quests/tuning';
+import type { LineBook } from '@shared/quests/wording';
 import { stillTrue, worldWork, type LiveEvent, type WorldSituation } from '@shared/quests/worldWork';
 import { isInTerritory } from '@shared/shardMap';
 import { starterZoneAt } from '@shared/starterZones';
@@ -25,6 +27,7 @@ import { getRegionAt } from '@shared/worldTerrain';
 import { StoreError, type CharacterState } from './db/gameStore.ts';
 import type { QuestStore, StoredQuest } from './db/questStore.ts';
 import type { TuningStore } from './db/tuningStore.ts';
+import { NO_WRITINGS, type WriterStore, type Writings } from './db/writerStore.ts';
 import { horizontalDistance, type PlayerEntry, type ShardHost } from './host.ts';
 import { STORE_ERRORS } from './httpApi.ts';
 import type { InventoryManager } from './inventory.ts';
@@ -116,6 +119,14 @@ export class QuestManager {
   private pressures = new Map<string, number>();
   /** What was learned from how quests turn out. */
   private tuning: Tuning = UNTUNED;
+  /** Lines and tales a language model wrote. */
+  private writings: Writings = NO_WRITINGS;
+  /** How often each occasion came up since that was last written down. */
+  private uses = new Map<string, number>();
+  private readonly lines: LineBook = {
+    linesFor: (key) => this.writings.book.linesFor(key),
+    said: (key) => void this.uses.set(key, (this.uses.get(key) ?? 0) + 1),
+  };
   private nextCheck = 0;
   private nextFlush = HUNT_FLUSH_SECONDS;
 
@@ -125,6 +136,7 @@ export class QuestManager {
     private readonly inventory: InventoryManager,
     private readonly queue: PersistQueue,
     private readonly tuningStore: TuningStore,
+    private readonly writerStore: WriterStore,
   ) {}
 
   async start(): Promise<void> {
@@ -134,6 +146,11 @@ export class QuestManager {
   /** Takes over what was learned or changed by hand since. */
   async refreshTuning(): Promise<void> {
     this.tuning = await this.tuningStore.load();
+  }
+
+  /** Takes over lines and tales that were written, approved or withdrawn since. */
+  async refreshWritings(): Promise<void> {
+    this.writings = await this.writerStore.load();
   }
 
   /** Writes what is still only in memory. Call before draining the queue. */
@@ -229,18 +246,22 @@ export class QuestManager {
         roads: this.host.roads(),
         now: worldTime(),
         dry: this.dry,
+        lines: this.lines,
       });
+      const { tales } = this.writings;
+      const tale = (s: WorldSituation, told: ReadonlyMap<string, number>): TaleSituation => ({ ...s, tales, told });
       const { offers, dealings } = await this.store.offers(
         owner,
         giver.id,
         level,
-        ({ recent, stock, dealings, taste }) => {
+        ({ recent, stock, dealings, taste, told }) => {
           const s = world(recent);
           const trust = attitude(dealings);
-          const special = isConfidant(trust) ? worldWork(s) : [];
+          const part = taleWork(tale(s, told));
+          const special = [...(part ? [part] : []), ...(isConfidant(trust) ? worldWork(s) : [])].slice(0, offersFor(trust));
           return [...special, ...questOffers({ ...s, stock, tuning, taste, pressure: (region) => this.pressure(region), limit: offersFor(trust) - special.length })];
         },
-        (standing, recent) => stillTrue(standing, world(recent)),
+        (standing, { recent, told }) => stillTrue(standing, world(recent)) && taleStillTrue(standing, tale(world(recent), told)),
         tuning.revision,
       );
       if (!this.present(entry)) return;
@@ -368,6 +389,7 @@ export class QuestManager {
           hunts: (region, monster) => this.huntsOf(region, monster),
           stock,
           tuning,
+          lines: this.lines,
         }),
         tuning.revision,
       );
@@ -404,7 +426,7 @@ export class QuestManager {
   private gossipFor(entry: PlayerEntry): string {
     const { x, z } = entry.sim;
     const hunts = this.preyAround(entry.sim).map((p) => ({ monster: p.monster, ...this.huntsOf(p.region, p.monster) }));
-    return gossip({ payer: nearestPayer({ x, z }, this.served), hunts, news: this.host.rumours() }, hashSeed(entry.id, Date.now()));
+    return gossip({ payer: nearestPayer({ x, z }, this.served), hunts, news: this.host.rumours(), lines: this.lines }, hashSeed(entry.id, Date.now()));
   }
 
   /** Steps taken since the last look: spots reached, and trails met in the wild. */
@@ -673,7 +695,7 @@ export class QuestManager {
   }
 
   private async readHunts(): Promise<void> {
-    await this.refreshTuning();
+    await Promise.all([this.refreshTuning(), this.refreshWritings()]);
     this.pressures = new Map((await this.store.regionHunts()).map((h) => [h.region, regionPressure(h)]));
     this.recentHunts = new Map((await this.store.recentHunts()).map((h) => [huntKey(h.region, h.monster), h]));
   }
@@ -681,10 +703,13 @@ export class QuestManager {
   private flushHunts(): void {
     const counts = [...this.newHunts.values()];
     this.newHunts = new Map();
+    const { uses } = this;
+    this.uses = new Map();
     const opId = randomUUID();
     this.queue
       .run(HUNT_KEY, async () => {
         if (counts.length > 0) await this.store.addHunts(opId, counts);
+        await this.writerStore.addUses(uses);
         await this.readHunts();
       })
       .catch((err: unknown) => log('error', 'hunting counts lost', { opId, error: errorText(err) }));

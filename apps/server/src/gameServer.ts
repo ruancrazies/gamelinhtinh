@@ -44,6 +44,7 @@ import { StoreError, type CharacterState, type GameStore } from './db/gameStore.
 import type { ShardDirectory } from './db/shardDirectory.ts';
 import type { QuestStore } from './db/questStore.ts';
 import type { TuningStore } from './db/tuningStore.ts';
+import type { WriterStore } from './db/writerStore.ts';
 import type { WorldStore } from './db/worldStore.ts';
 import type { PlayerEntry } from './host.ts';
 import { clientIp, isOriginAllowed, RateLimit } from './netGuard.ts';
@@ -140,6 +141,7 @@ export interface GameServerDeps {
   /** Quests, gold and NPC trade; without it nobody hands out work. */
   readonly questStore?: QuestStore | null;
   readonly tuningStore?: TuningStore | null;
+  readonly writerStore?: WriterStore | null;
   /** Story NPCs and world events; none happen without it. */
   readonly worldStore?: WorldStore | null;
   /** Knows the other shards; without it nobody leaves this one. */
@@ -220,7 +222,7 @@ export class GameServer implements WorldEventHost, TravelHost, QuestHost {
     this.chat = new ChatManager(this, this.parties);
     this.pvp = new PvpManager(this, this.parties);
     this.inventory = new InventoryManager(this, this.store, this.queue);
-    this.quests = deps.questStore && deps.tuningStore ? new QuestManager(this, deps.questStore, this.inventory, this.queue, deps.tuningStore) : null;
+    this.quests = deps.questStore && deps.tuningStore && deps.writerStore ? new QuestManager(this, deps.questStore, this.inventory, this.queue, deps.tuningStore, deps.writerStore) : null;
     this.travel = new TravelManager(this, this.store, deps.directory ?? null, this.queue);
     this.stepOptions = {
       night: false,

@@ -1,6 +1,6 @@
 /**
  * The administrator's page (`apps/server/src/admin/admin.ts`): how the world is doing, what quests were made and why,
- * and what the server learned, with locks and a way back. It is not routed to the internet (`deploy/Caddyfile`), and
+ * what the server learned, with locks and a way back, and the tales that wait for approval. It is not routed to the internet (`deploy/Caddyfile`), and
  * without `ADMIN_TOKEN` it does not exist. The page itself holds no data: everything asks for the token.
  */
 import { randomBytes } from 'node:crypto';
@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AdminStore } from '../db/adminStore.ts';
 import type { TuningStore } from '../db/tuningStore.ts';
+import type { WriterStore } from '../db/writerStore.ts';
 import { HttpError, type Route } from '../httpApi.ts';
 import { log } from '../log.ts';
 
@@ -21,8 +22,11 @@ const template = (): string => readFileSync(join(dirname(fileURLToPath(import.me
 export interface AdminDeps {
   readonly store: AdminStore;
   readonly tuning: TuningStore;
+  readonly writer: WriterStore;
   /** Makes this process use changed numbers at once; the others follow within a minute. */
   onChanged(): Promise<void>;
+  /** Has the writer start at once. */
+  onHurry(): void;
 }
 
 export interface AdminPage {
@@ -33,7 +37,10 @@ export interface AdminPage {
 
 const unknownKey = (): HttpError => new HttpError(400, 'invalid_request', 'Không có mục này');
 
-export function createAdmin({ store, tuning, onChanged }: AdminDeps): AdminPage {
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const DECISIONS = { approve: 'approved', reject: 'rejected', withdraw: 'withdrawn' } as const;
+
+export function createAdmin({ store, tuning, writer, onChanged, onHurry }: AdminDeps): AdminPage {
   const html = template();
   return {
     page(res) {
@@ -79,6 +86,33 @@ export function createAdmin({ store, tuning, onChanged }: AdminDeps): AdminPage 
         log('info', 'administrator changed tuning', { action, key, revision });
         await onChanged();
         return { changed };
+      },
+      'POST /admin/api/writer': async ({ body }) => {
+        const { action, id } = await body();
+        switch (action) {
+          case 'approve':
+          case 'reject':
+          case 'withdraw':
+            if (typeof id !== 'string' || !UUID.test(id)) throw unknownKey();
+            if (!(await writer.decide(id, DECISIONS[action]))) throw new HttpError(409, 'already_decided', 'Chuỗi này đã được quyết định rồi');
+            break;
+          case 'remove':
+            if (typeof id !== 'number' || !Number.isSafeInteger(id) || !(await writer.removeLine(id))) throw unknownKey();
+            break;
+          case 'pause':
+          case 'resume':
+            await writer.pause(action === 'pause');
+            break;
+          case 'hurry':
+            await writer.hurry();
+            onHurry();
+            break;
+          default:
+            throw new HttpError(400, 'invalid_request', 'Không có thao tác này');
+        }
+        log('info', 'administrator changed writings', { action, id });
+        await onChanged();
+        return {};
       },
     },
   };

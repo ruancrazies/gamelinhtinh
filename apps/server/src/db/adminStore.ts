@@ -3,11 +3,14 @@ import { ITEMS, MONSTERS } from '@shared/gameData';
 import { roadName } from '@shared/livingWorld/convoy';
 import { nameWithPlace } from '@shared/quests/encounters';
 import { giverById } from '@shared/quests/givers';
+import { goalText, type TaleGoal } from '@shared/quests/tales';
+import { itemName, monsterName, readLineKey } from '@shared/quests/wording';
 import { LEARN_DAYS, TUNING_LIMITS, tuningKind } from '@shared/quests/tuning';
 import type { Db } from './db.ts';
 import { SHARD_DEAD_SECONDS } from './gameStore.ts';
 import type { TuningStore } from './tuningStore.ts';
 import type { WorldStore } from './worldStore.ts';
+import type { WriterStore } from './writerStore.ts';
 
 const RECENT_QUESTS = 40;
 const GOALS = 60;
@@ -44,15 +47,34 @@ export function keyName(key: string): string {
   }
 }
 
+/** A `lineKey` in words. */
+function lineName(key: string): string {
+  const read = readLineKey(key);
+  if (!read) return key;
+  const { occasion, subject } = read;
+  return `${occasion.about}${subject ? ` (${occasion.subject === 'item' ? itemName(subject) : monsterName(subject)})` : ''}`;
+}
+
+const foundText = (goal: TaleGoal): string | null => (goal.kind === 'visit' ? goal.found : null);
+
+/** How the writer is set up; null when there is no key for it. */
+export interface WriterSetup {
+  readonly monthlyUsd: number;
+  readonly linesModel: string;
+  readonly talesModel: string;
+}
+
 export class AdminStore {
   constructor(
     private readonly db: Db,
     private readonly tuning: TuningStore,
     private readonly world: WorldStore | null,
+    private readonly writer: WriterStore,
+    private readonly writerSetup: WriterSetup | null,
   ) {}
 
   async overview(): Promise<Record<string, unknown>> {
-    const [shards, totals, sources, goals, recent, gold, purses, npcs, events, roads, history, current, changes] = await Promise.all([
+    const [shards, totals, sources, goals, recent, gold, purses, npcs, events, roads, history, current, changes, writer] = await Promise.all([
       this.db.query<{ id: string; territory: string; players: number; hard_cap: number; alive: boolean }>(
         'select id, territory, players, hard_cap, heartbeat_at > now() - make_interval(secs => $1) as alive from shards order by id',
         [SHARD_DEAD_SECONDS],
@@ -92,6 +114,7 @@ export class AdminStore {
       this.world?.history(20) ?? [],
       this.tuning.current(),
       this.tuning.changes(CHANGES),
+      this.writer.overview(),
     ]);
     const t = totals.rows[0];
     return {
@@ -131,6 +154,21 @@ export class AdminStore {
         events: events.map((e) => ({ kind: e.kind, road: roadName(e.state.road), held: e.held })),
         roads: roads.map((r) => ({ name: roadName(r.road), danger: r.danger })),
         history,
+      },
+      writer: {
+        ...writer,
+        setup: this.writerSetup,
+        lines: writer.lines.map((l) => ({ ...l, about: lineName(l.key) })),
+        tales: writer.tales.map(({ plan, ...t }) => {
+          const giver = giverById(plan.giverId);
+          return {
+            ...t,
+            title: plan.title,
+            level: plan.level,
+            giver: giver ? nameWithPlace(giver) : plan.giverId,
+            steps: plan.steps.map((s) => ({ title: s.title, goal: goalText(s.goal), line: s.line, found: foundText(s.goal) })),
+          };
+        }),
       },
       tuning: {
         paused: current.paused,

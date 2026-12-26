@@ -13,6 +13,7 @@ import { isInTown } from '../worldTowns.ts';
 import { QUEST_GIVERS, type QuestGiver } from './givers.ts';
 import { huntExp, objectiveKey, questOffers, withinReach, whereFrom, type ClueLook, type HuntRecord, type Prey, type QuestDraft } from './questRules.ts';
 import type { Tuning } from './tuning.ts';
+import { say, type Facts, type LineBook, type OccasionId } from './wording.ts';
 import { eventDraft, FIGHTER_LEVEL, roadCase, type LiveEvent } from './worldWork.ts';
 
 /** What the player just did. */
@@ -88,6 +89,7 @@ export interface EncounterSituation {
   readonly hunts: (region: string, monster: string) => HuntRecord;
   readonly stock: (item: string) => number;
   readonly tuning?: Tuning;
+  readonly lines?: LineBook;
   /** What the world is up to, see `worldWork.ts`. */
   readonly events?: readonly LiveEvent[];
   readonly roads?: readonly RoadMemory[];
@@ -105,7 +107,7 @@ export interface Encounter {
 const HOURS_24 = 24 * 3600;
 
 /** Pay for going somewhere: a small coin for the walk, and EXP like a few of the monsters along the way. */
-function walkReward(s: EncounterSituation, metres: number, prey: readonly Prey[], nation: string, generosity = 1): QuestDraft['reward'] {
+export function walkReward(s: { readonly level: number }, metres: number, prey: readonly Prey[], nation: string, generosity = 1): QuestDraft['reward'] {
   const met = withinReach(prey, s.level)[0];
   return {
     exp: met ? huntExp(s.level, met, 2 + metres / 500) : 10 + s.level,
@@ -147,16 +149,20 @@ interface Story {
   readonly look: ClueLook;
 }
 
+const tell = (s: EncounterSituation, id: OccasionId, facts: Facts = {}, monster?: string): string => say(s.lines, id, { ...facts, ...(monster ? { monster: MONSTERS.get(monster)!.nameVi } : {}) }, s.seed, monster);
+
 /** Trails in the wild. `monster` really lives where the trail ends. */
-function trailStories(monster: string, deaths: number): Story[] {
-  return [
+function trailStory(s: EncounterSituation, id: string, deaths: number, rng: SeededRNG): Story {
+  const monster = MONSTERS.get(id)!.nameVi;
+  const stories: Array<() => Story> = [
     ...(deaths > 0
-      ? [{ title: 'Người không trở về', line: `Bên đường có một túi hành lý rách, cạnh đó là dấu chân ${monster}. Gần đây đã có ${deaths} người gục ở vùng này.`, found: `Dấu vết dừng ở đây. Bạn nhặt được vài món đồ của người xấu số, quanh đó đầy dấu chân ${monster}.`, look: 'pack' as const }]
+      ? [() => ({ title: 'Người không trở về', line: `Bên đường có một túi hành lý rách, cạnh đó là dấu chân ${monster}. Gần đây đã có ${deaths} người gục ở vùng này.`, found: `Dấu vết dừng ở đây. Bạn nhặt được vài món đồ của người xấu số, quanh đó đầy dấu chân ${monster}.`, look: 'pack' as const })]
       : []),
-    { title: 'Vệt bánh xe lạ', line: 'Bạn thấy một vệt bánh xe rẽ khỏi đường, cỏ hai bên còn mới gãy.', found: `Một chiếc xe hàng nằm lật, hàng hóa đã bị lấy sạch. Quanh xe có dấu chân ${monster}.`, look: 'cart' },
-    { title: 'Cột khói phía xa', line: 'Bạn thấy một cột khói mảnh bốc lên từ nơi không có làng nào.', found: `Một bếp lửa còn ấm. Ai đó đã cắm trại ở đây và bỏ chạy, để lại dấu chân ${monster}.`, look: 'fire' },
-    { title: 'Dấu chân lạ', line: `Bạn giẫm phải một dấu chân ${monster}, sâu và còn mới. Cả một hàng dấu chân kéo dài về phía xa.`, found: `Hàng dấu chân dẫn tới một ổ ${monster}. Bạn ghi lại vị trí để báo cho mọi người.`, look: 'tracks' },
+    () => ({ title: 'Vệt bánh xe lạ', line: tell(s, 'trail.cart'), found: tell(s, 'found.cart', {}, id), look: 'cart' }),
+    () => ({ title: 'Cột khói phía xa', line: tell(s, 'trail.smoke'), found: tell(s, 'found.fire', {}, id), look: 'fire' }),
+    () => ({ title: 'Dấu chân lạ', line: tell(s, 'trail.tracks', {}, id), found: tell(s, 'found.tracks', {}, id), look: 'tracks' }),
   ];
+  return rng.pick(stories)();
 }
 
 /** Go and look at a spot, then report. */
@@ -166,7 +172,7 @@ function visit(s: EncounterSituation, storyOf: (monster: string, deaths: number,
   const open = spots.filter((p) => s.dry(p.x, p.z) && !s.recent.has(`visit:${p.x}:${p.z}`));
   if (open.length === 0) return null;
   const { prey, x, z } = rng.pick(open);
-  const story = storyOf(MONSTERS.get(prey.monster)!.nameVi, s.hunts(prey.region, prey.monster).deaths, rng);
+  const story = storyOf(prey.monster, s.hunts(prey.region, prey.monster).deaths, rng);
   return {
     giverId: s.payer.id,
     line: story.line,
@@ -186,7 +192,7 @@ function visit(s: EncounterSituation, storyOf: (monster: string, deaths: number,
 }
 
 /** Hunting or gathering as `questRules.ts` would offer it here, in someone else's words. */
-function work(s: EncounterSituation, prey: readonly Prey[], kinds: ReadonlyArray<'kill' | 'gather'>, voice: (monster: string, item: string | null) => string, because: string): Encounter | null {
+function work(s: EncounterSituation, prey: readonly Prey[], kinds: ReadonlyArray<'kill' | 'gather'>, voice: { readonly kill?: OccasionId; readonly gather?: OccasionId }, because: string): Encounter | null {
   const offers = questOffers({ ...s, prey, giver: { ...s.payer, x: s.at.x, z: s.at.z }, kinds, voice });
   if (offers.length === 0) return null;
   const draft = new SeededRNG(hashSeed(s.seed, 'work')).pick(offers);
@@ -206,7 +212,7 @@ const here = (s: EncounterSituation): QuestGiver => ({ ...s.payer, x: s.at.x, z:
 
 function eventOf(s: EncounterSituation, travellerId: string, kind: 'convoy' | 'rescue'): QuestDraft | null {
   const e = s.events?.find((x) => x.state.travellerId === travellerId && x.state.kind === kind);
-  return e && s.level >= FIGHTER_LEVEL ? eventDraft(e, here(s), s.now ?? 0) : null;
+  return e && s.level >= FIGHTER_LEVEL ? eventDraft(e, here(s), s.now ?? 0, s.lines) : null;
 }
 
 /** Signs of a robbery, for someone walking near a road where it happened. */
@@ -225,20 +231,11 @@ const only = (s: EncounterSituation, monster: string): readonly Prey[] => s.prey
 function folkFavour(s: EncounterSituation): Encounter | null {
   const rng = new SeededRNG(hashSeed(s.seed, 'folk'));
   const favour = () =>
-    work(
-      s,
-      s.prey,
-      ['kill', 'gather'],
-      (monster, item) =>
-        item
-          ? rng.pick([`Tôi đang cần ${item} mà không dám ra khỏi thành. ${monster} hay mang thứ này.`, `Con tôi ốm, thầy thuốc bảo phải có ${item}. Nghe nói ${monster} hay mang thứ này.`])
-          : rng.pick([`Người nhà tôi suýt mất mạng vì ${monster}. Bạn dẹp bớt chúng giúp tôi với!`, `Đêm nào tôi cũng nghe tiếng ${monster}, cả nhà không ai ngủ được.`]),
-      'người dân nhờ',
-    );
+    work(s, s.prey, ['kill', 'gather'], { kill: 'folk.hunt', gather: 'folk.gather' }, 'người dân nhờ');
   const letter = () => {
     const [near, far] = ERRAND_RANGE;
     const towns = PEOPLE.filter((g) => s.served(g) && distance(g, s.at) >= near && distance(g, s.at) <= far && withinReach(s.preyOf(g), s.level).length > 0);
-    return towns.length > 0 ? errand(s, rng.pick(towns), 'Bạn hay đi đây đi đó phải không? Cầm giúp tôi lá thư này cho người nhà.', 'người dân nhờ') : null;
+    return towns.length > 0 ? errand(s, rng.pick(towns), tell(s, 'folk.letter'), 'người dân nhờ') : null;
   };
   return rng.next() < 0.35 ? (letter() ?? favour()) : (favour() ?? letter());
 }
@@ -265,24 +262,24 @@ export function encounter(s: EncounterSituation): Encounter | null {
         if (escort) return escort;
       }
       return moment.kind === 'convoy'
-        ? errand(s, to, `Đoàn xe đi chậm lắm. Bạn chạy trước báo giúp là ${name} sắp tới nhé.`, 'đoàn xe nhờ')
+        ? errand(s, to, tell(s, 'convoy.news', { who: name }), 'đoàn xe nhờ')
         : errand(s, to, `${name} nắm tay bạn: "Ta nợ bạn một mạng. Hãy mang tin ta còn sống về ${to.place}, họ sẽ hậu tạ."`, 'người được cứu nhờ', 2);
     }
     case 'hunt':
-      return work(s, only(s, moment.monster), ['kill'], (m) => `Bầy ${m} này đông hơn bạn tưởng, dấu chân còn tỏa ra khắp nơi.`, 'vừa săn liên tiếp');
+      return work(s, only(s, moment.monster), ['kill'], { kill: 'hunt.streak' }, 'vừa săn liên tiếp');
     case 'defeat':
-      return work(s, only(s, moment.monster), ['kill'], (m) => `Bạn vừa gục dưới tay ${m}. Món nợ này phải đòi lại.`, 'vừa bị đánh gục');
+      return work(s, only(s, moment.monster), ['kill'], { kill: 'defeat.debt' }, 'vừa bị đánh gục');
     case 'chest':
-      return visit(s, (m) => ({ title: 'Bản đồ dưới đáy rương', line: 'Dưới đáy rương có một tấm bản đồ rách, ai đó đã khoanh đỏ một chỗ.', found: `Chỗ khoanh đỏ là một hố đất đã bị đào bới, quanh đó có dấu chân ${m}. Có người đến trước bạn rồi.`, look: 'pack' }), 'vừa mở rương');
+      return visit(s, (m) => ({ title: 'Bản đồ dưới đáy rương', line: tell(s, 'chest.map'), found: `Chỗ đánh dấu là một hố đất đã bị đào bới, quanh đó có dấu chân ${MONSTERS.get(m)!.nameVi}. Có người đến trước bạn rồi.`, look: 'pack' }), 'vừa mở rương');
     case 'aftermath':
       return fromWorld(s, eventOf(s, moment.travellerId, 'rescue'), 'đoàn xe thất thủ', 'Chưa muộn đâu, vẫn còn cứu được!');
     case 'trail':
-      return robbery(s) ?? visit(s, (m, deaths, rng) => rng.pick(trailStories(m, deaths)), 'đi ngang qua dấu lạ');
+      return robbery(s) ?? visit(s, (m, deaths, rng) => trailStory(s, m, deaths, rng), 'đi ngang qua dấu lạ');
   }
 }
 
 /** What a passer-by says when they want nothing: true things first. */
-export function gossip(facts: { readonly payer: QuestGiver | null; readonly hunts: ReadonlyArray<{ readonly monster: string } & HuntRecord>; readonly news: readonly string[] }, seed: number): string {
+export function gossip(facts: { readonly payer: QuestGiver | null; readonly hunts: ReadonlyArray<{ readonly monster: string } & HuntRecord>; readonly news: readonly string[]; readonly lines?: LineBook }, seed: number): string {
   const lines = [
     ...facts.news.map((n) => `Bạn nghe tin chưa? ${n}`),
     ...facts.hunts.flatMap((h) => {
@@ -292,7 +289,7 @@ export function gossip(facts: { readonly payer: QuestGiver | null; readonly hunt
       return h.kills >= 20 ? [`Nhờ có người săn ${name} mà đường sá yên hơn hẳn.`] : [];
     }),
   ];
-  const small = ['Hôm nay yên ả quá, mong cứ thế này mãi.', 'Ra khỏi thành nhớ cẩn thận, trời tối là quái đông hơn đấy.', ...(facts.payer ? [`Cần việc làm thì hỏi ${nameWithPlace(facts.payer)} xem.`] : [])];
   const rng = new SeededRNG(hashSeed(seed, 'gossip'));
-  return lines.length > 0 && rng.next() < 0.75 ? rng.pick(lines) : rng.pick(small);
+  if (lines.length > 0 && rng.next() < 0.75) return rng.pick(lines);
+  return facts.payer && rng.next() < 0.3 ? `Cần việc làm thì hỏi ${nameWithPlace(facts.payer)} xem.` : say(facts.lines, 'folk.smalltalk', {}, seed);
 }

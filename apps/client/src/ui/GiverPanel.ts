@@ -87,6 +87,10 @@ export class GiverPanel {
       case 'inventory':
       case 'gold':
         break;
+      case 'questEnded':
+        // What was just finished may lead to more, such as the next part of a tale.
+        if (ev.outcome === 'claimed' && this.page === 'work') this.act({ kind: 'questAsk', giverId: this.giver.id });
+        break;
       default:
         return;
     }
