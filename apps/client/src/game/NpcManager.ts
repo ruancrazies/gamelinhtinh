@@ -21,6 +21,7 @@ import {
   type HitReaction,
 } from '@shared/combat';
 import { Humanoid, variedColors, type HumanoidColors } from './Humanoid';
+import type { HandTool } from './handTools';
 import type { Folk, Outfit } from './humanoidMeshes';
 import type { Combatant, CombatantSource } from './CombatWorld';
 import type { CombatFeel } from './CombatFeel';
@@ -61,14 +62,16 @@ export interface NpcRole {
   folk?: Folk;
   /** One of many alike: skin, hair and (without a uniform) clothes vary from person to person. */
   varied?: 'skin' | 'all';
+  /** Tool of the trade or weapon. */
+  tool?: HandTool;
 }
 
 export const HUB_ROLES: NpcRole[] = [
   { role: 'Cư dân', outfit: 'citizen', varied: 'all', hp: 90, attack: 7, reduction: 0, level: 1, height: 1.72, colors: { skin: 0xe0b48f, shirt: 0x8b6f9c, pants: 0x4a4a5c, hair: 0x3b2a20 } },
   { role: 'Thương nhân', outfit: 'merchant', varied: 'all', hp: 110, attack: 6, reduction: 0.05, level: 2, height: 1.7, colors: { skin: 0xd9a77c, shirt: 0xd99a3a, pants: 0x5b4636, hair: 0x2a1d17 } },
-  { role: 'Nông dân', outfit: 'farmer', varied: 'all', hp: 100, attack: 8, reduction: 0, level: 1, height: 1.76, colors: { skin: 0xc99870, shirt: 0xb8a35a, pants: 0x6b5a3a, hair: 0x6a4a2a } },
-  { role: 'Thợ rèn', outfit: 'smith', varied: 'skin', hp: 140, attack: 15, reduction: 0.1, level: 3, height: 1.82, colors: { skin: 0xb9855f, shirt: 0x6a3b32, pants: 0x2f2f35, hair: 0x1a1412 } },
-  { role: 'Lính gác', outfit: 'guard', varied: 'skin', hp: 190, attack: 18, reduction: 0.2, level: 5, height: 1.85, colors: { skin: 0xe0b48f, shirt: 0x3d5f8f, pants: 0x2d3340, hair: 0x7a5a30 }, guard: true },
+  { role: 'Nông dân', outfit: 'farmer', tool: 'hoe', varied: 'all', hp: 100, attack: 8, reduction: 0, level: 1, height: 1.76, colors: { skin: 0xc99870, shirt: 0xb8a35a, pants: 0x6b5a3a, hair: 0x6a4a2a } },
+  { role: 'Thợ rèn', outfit: 'smith', tool: 'hammer', varied: 'skin', hp: 140, attack: 15, reduction: 0.1, level: 3, height: 1.82, colors: { skin: 0xb9855f, shirt: 0x6a3b32, pants: 0x2f2f35, hair: 0x1a1412 } },
+  { role: 'Lính gác', outfit: 'guard', tool: 'spear', varied: 'skin', hp: 190, attack: 18, reduction: 0.2, level: 5, height: 1.85, colors: { skin: 0xe0b48f, shirt: 0x3d5f8f, pants: 0x2d3340, hair: 0x7a5a30 }, guard: true },
 ];
 
 export interface NpcManagerOptions {
@@ -141,7 +144,7 @@ export class Npc implements Damageable {
     this.role = role;
     const variant = hashStr(id) % 12;
     const colors = role.varied ? variedColors(role.colors, variant, role.varied === 'all') : role.colors;
-    this.humanoid = new Humanoid(role.height, colors, { bulk: role.bulk, outfit: role.outfit, folk: role.folk, variant });
+    this.humanoid = new Humanoid(role.height, colors, { bulk: role.bulk, outfit: role.outfit, folk: role.folk, variant, tool: role.tool });
     this.vitals = { hp: role.hp, maxHp: role.hp };
 
     this.plate = document.createElement('div');
@@ -621,8 +624,7 @@ export class NpcManager implements CombatantSource {
       h.setWalk(0, 0);
       const u = Math.min(1, npc.stateTime / NPC_ATTACK.windup);
       // Raise the arm (telegraph), then slam down in the last 15%.
-      h.armR.rotation.x = u < 0.85 ? -2.4 * (u / 0.85) : -2.4 + 3.6 * ((u - 0.85) / 0.15);
-      h.body.rotation.x = u < 0.85 ? -0.12 * (u / 0.85) : 0.15;
+      h.strike(u);
       if (u >= 1) {
         npc.attackCd = NPC_ATTACK.cooldown;
         const d = Math.max(dist, 0.0001);

@@ -87,7 +87,8 @@ const haystack: Draw = (w, _p, seed) => {
 const anvil: Draw = (w) => {
   w.cyl(0.38, 0.46, 0.62, 'wood', C.wood, 0, 0, 0, 10).torus(0.4, 0.03, 'metal', C.iron, 0, 0.46, 0, { rx: HALF });
   w.box(0.56, 0.12, 0.4, 'metal', C.iron, 0, 0.62, 0).box(0.3, 0.16, 0.24, 'metal', C.iron, 0, 0.74, 0).box(0.86, 0.2, 0.34, 'metal', 0x6c7078, -0.06, 0.88, 0).cone(0.15, 0.5, 'metal', 0x6c7078, 0.36, 0.99, 0, 9, { rz: -HALF });
-  w.box(0.3, 0.12, 0.13, 'metal', C.iron, -0.1, 1.08, 0.02, 0.5).cyl(0.022, 0.025, 0.7, 'wood', C.oak, -0.1, 1.14, 0.02, 6, { rx: 1.35 });
+  // iron bar, red hot at the end
+  w.box(0.3, 0.035, 0.05, 'glow', 0xff7a24, -0.36, 1.08, 0, 0.12).box(0.34, 0.035, 0.05, 'metal', C.iron, -0.04, 1.08, 0.04, 0.12);
 };
 
 const trough: Draw = (w) => {

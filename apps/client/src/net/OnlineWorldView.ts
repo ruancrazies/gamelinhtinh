@@ -18,6 +18,7 @@ import type { CombatFeel } from '../game/CombatFeel';
 import type { CombatFx } from '../game/CombatFx';
 import { FormBody } from '../game/FormBody';
 import { Humanoid, type HumanoidColors } from '../game/Humanoid';
+import type { HandTool } from '../game/handTools';
 import type { Outfit } from '../game/humanoidMeshes';
 import { HumanoidAnimator, type HumanoidAction, type HumanoidAnimationState } from '../game/HumanoidAnimator';
 import { createSackMesh, lootLabel } from '../game/Inventory';
@@ -33,6 +34,8 @@ import type { OnlineState } from './OnlineState';
 
 export const ONLINE_INTERP_DELAY_MS = 100;
 const PICKUP_RADIUS = 2.2;
+/** Like the player's own avatar: out of combat the sword hangs on the back. */
+const SWORD_DRAWN_SECONDS = 4;
 
 const REMOTE_PALETTES: readonly HumanoidColors[] = [
   { skin: 0xe6bd98, shirt: 0x3b8ce9, pants: 0x24304a, hair: 0x261a14 },
@@ -54,11 +57,11 @@ const ELEMENT_COLOR: Record<string, number> = {
 };
 
 /** Looks of the people in world events. */
-const NPC_LOOKS: Record<NpcRole, { readonly height: number; readonly bulk?: number; readonly colors: HumanoidColors; readonly outfit: Outfit }> = {
+const NPC_LOOKS: Record<NpcRole, { readonly height: number; readonly bulk?: number; readonly colors: HumanoidColors; readonly outfit: Outfit; readonly tool?: HandTool }> = {
   vip: { height: 1.68, colors: { skin: 0xf2d2b6, shirt: 0xd8b45a, pants: 0x8a4a86, hair: 0x7a4a24 }, outfit: 'noble' },
-  guard: { height: 1.8, bulk: 1.12, colors: { skin: 0xd9ab84, shirt: 0x8f9bb0, pants: 0x34405c, hair: 0x2a2018 }, outfit: 'guard' },
-  bandit: { height: 1.74, colors: { skin: 0xc0906a, shirt: 0x5a3b2c, pants: 0x2c2622, hair: 0x17120f }, outfit: 'bandit' },
-  boss: { height: 1.94, bulk: 1.25, colors: { skin: 0xb98560, shirt: 0x7a1f24, pants: 0x231c1c, hair: 0x100c0c }, outfit: 'bandit' },
+  guard: { height: 1.8, bulk: 1.12, colors: { skin: 0xd9ab84, shirt: 0x8f9bb0, pants: 0x34405c, hair: 0x2a2018 }, outfit: 'guard', tool: 'sword' },
+  bandit: { height: 1.74, colors: { skin: 0xc0906a, shirt: 0x5a3b2c, pants: 0x2c2622, hair: 0x17120f }, outfit: 'bandit', tool: 'axe' },
+  boss: { height: 1.94, bulk: 1.25, colors: { skin: 0xb98560, shirt: 0x7a1f24, pants: 0x231c1c, hair: 0x100c0c }, outfit: 'bandit', tool: 'axe' },
 };
 
 const NPC_ACTION: Record<NpcAnim, { readonly action: HumanoidAction; readonly seconds: number }> = {
@@ -87,6 +90,8 @@ interface PersonView {
   action: HumanoidAction;
   actionTime: number;
   flash: number;
+  /** Seconds a player keeps the sword drawn. */
+  drawn: number;
   lastX: number;
   lastZ: number;
   alive: boolean;
@@ -349,6 +354,10 @@ export class OnlineWorldView {
         castProgress: isNpc ? Math.min(1, view.actionTime / 0.5) : b.castProgress,
       };
       view.animator.update(pose);
+      if (!isNpc) {
+        view.drawn = action === 'attack' ? SWORD_DRAWN_SECONDS : Math.max(0, view.drawn - dt);
+        view.humanoid.stow(view.drawn <= 0);
+      }
       if (!isNpc) this.showForm(view, b, pose);
 
       const labelText = isNpc ? b.name : `${b.name} · Lv.${b.level}`;
@@ -376,12 +385,12 @@ export class OnlineWorldView {
   }
 
   private addPerson(views: Map<string, PersonView>, b: PersonSnapshot): PersonView {
-    const look = 'role' in b ? NPC_LOOKS[b.role] : { height: 1.75, bulk: undefined, colors: REMOTE_PALETTES[hashId(b.id) % REMOTE_PALETTES.length], outfit: 'adventurer' as const };
-    const humanoid = new Humanoid(look.height, look.colors, { bulk: look.bulk, outfit: look.outfit, variant: hashId(b.id) % 12 });
+    const look = 'role' in b ? NPC_LOOKS[b.role] : { height: 1.75, bulk: undefined, colors: REMOTE_PALETTES[hashId(b.id) % REMOTE_PALETTES.length], outfit: 'adventurer' as const, tool: 'sword' as const };
+    const humanoid = new Humanoid(look.height, look.colors, { bulk: look.bulk, outfit: look.outfit, tool: look.tool, variant: hashId(b.id) % 12 });
     const { plate, labelEl, barFill } = makePlate(58, '', 'side' in b && b.side === 'gang' ? '#e0463d' : '#52d67a');
     this.group.add(humanoid.group);
     this.layer.appendChild(plate);
-    const view: PersonView = { humanoid, height: look.height, animator: new HumanoidAnimator(humanoid), form: null, disguised: false, plate, labelEl, barFill, action: 'idle', actionTime: 0, flash: 0, lastX: b.x, lastZ: b.z, alive: b.alive };
+    const view: PersonView = { humanoid, height: look.height, animator: new HumanoidAnimator(humanoid), form: null, disguised: false, plate, labelEl, barFill, action: 'idle', actionTime: 0, flash: 0, drawn: 0, lastX: b.x, lastZ: b.z, alive: b.alive };
     views.set(b.id, view);
     return view;
   }

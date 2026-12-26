@@ -126,7 +126,10 @@ function torso(l: PersonLook, dress: boolean): THREE.BufferGeometry | null {
   }
   // belt with a buckle and pouch
   j.loft([[0.985, 0.168, 0.126], [1.035, 0.16, 0.12]], leather, {}, { seg: 14, open: true }).box(0.055, 0.052, 0.018, GOLD, { y: 1.01, z: 0.126 });
-  if (outfit !== 'priest' && outfit !== 'noble') j.box(0.085, 0.09, 0.05, shade(leather, 0.05), { x: 0.135, y: 0.955, z: 0.085, ry: 0.7 }).box(0.09, 0.035, 0.055, leather, { x: 0.136, y: 0.985, z: 0.087, ry: 0.7 });
+  if (outfit !== 'priest' && outfit !== 'noble') {
+    const s = outfit === 'guard' || outfit === 'bandit' ? -1 : 1;
+    j.box(0.085, 0.09, 0.05, shade(leather, 0.05), { x: s * 0.135, y: 0.955, z: 0.085, ry: s * 0.7 }).box(0.09, 0.035, 0.055, leather, { x: s * 0.136, y: 0.985, z: 0.087, ry: s * 0.7 });
+  }
 
   if (outfit === 'merchant' || outfit === 'adventurer') {
     // open waistcoat and a satchel on a strap
@@ -147,7 +150,7 @@ function torso(l: PersonLook, dress: boolean): THREE.BufferGeometry | null {
     if (outfit === 'guard') j.add(new THREE.CylinderGeometry(0.052, 0.012, 0.012, 5), GOLD, { y: 1.32, z: 0.166, rx: Math.PI / 2 }).box(0.018, 0.1, 0.012, shirt, { y: 1.32, z: 0.176 });
     for (const s of [-1, 1]) for (let i = 0; i < 3; i++) j.ball(0.086 - i * 0.004, shade(plate, -i * 0.05), { x: s * (0.212 + i * 0.022), y: 1.425 - i * 0.042, sy: 0.52, sz: 1.06 }, 10, 6);
     // sword in its sheath
-    j.box(0.042, 0.56, 0.022, 0x3a2a20, { x: -0.2, y: 0.76, z: -0.07, rx: 0.32 }).box(0.13, 0.024, 0.03, GOLD, { x: -0.2, y: 1.035, z: 0.022, rx: 0.32 }).box(0.026, 0.12, 0.026, 0x4a3426, { x: -0.2, y: 1.095, z: 0.042, rx: 0.32 }).ball(0.022, GOLD, { x: -0.2, y: 1.165, z: 0.064 }, 7, 5);
+    j.box(0.042, 0.56, 0.022, 0x3a2a20, { x: 0.2, y: 0.76, z: -0.07, rx: 0.32 }).box(0.13, 0.024, 0.03, GOLD, { x: 0.2, y: 1.035, z: 0.022, rx: 0.32 }).box(0.026, 0.12, 0.026, 0x4a3426, { x: 0.2, y: 1.095, z: 0.042, rx: 0.32 }).ball(0.022, GOLD, { x: 0.2, y: 1.165, z: 0.064 }, 7, 5);
   }
   if (outfit === 'priest') for (const s of [-1, 1]) j.box(0.06, 0.62, 0.014, GOLD, { x: s * 0.062, y: 1.16, z: 0.138 }).box(0.044, 0.6, 0.016, 0x8a2f3a, { x: s * 0.062, y: 1.165, z: 0.14 });
   if (outfit === 'noble') {
@@ -294,13 +297,11 @@ function head(l: PersonLook, dress: boolean): THREE.BufferGeometry | null {
   return j.done();
 }
 
-function limbs(l: PersonLook, dress: boolean): Pick<PersonMeshes, 'thigh' | 'shin' | 'upperArm' | 'foreArm'> {
-  const { outfit, skin, leather } = l;
+function legs(l: PersonLook, dress: boolean): Pick<PersonMeshes, 'thigh' | 'shin'> {
+  const { outfit, leather } = l;
   const armed = outfit === 'guard' || outfit === 'bandit';
   const robe = dress || outfit === 'priest';
   const leg = robe ? shade(l.shirt, -0.06) : l.pants;
-  const sleeve = outfit === 'guard' ? 0x6a727a : l.shirt;
-  const bare = outfit === 'smith' || (outfit === 'farmer' && l.variant % 2 === 0) || outfit === 'plain';
 
   const thigh = new Joinery().loft([[0.03, 0.082, 0.088], [-0.08, 0.093, 0.098], [-0.24, 0.078, 0.083], [-0.38, 0.063, 0.068], [-0.46, 0.06, 0.064]], leg);
   const shin = new Joinery().loft([[0.04, 0.058, 0.062], [-0.02, 0.062, 0.067, 0.003], [-0.12, 0.066, 0.073, -0.01], [-0.26, 0.054, 0.058, -0.004]], leg);
@@ -314,7 +315,16 @@ function limbs(l: PersonLook, dress: boolean): Pick<PersonMeshes, 'thigh' | 'shi
     thigh.loft([[-0.32, 0.075, 0.08, 0.008], [-0.1, 0.098, 0.104, 0.008]], outfit === 'guard' ? STEEL : 0x5a4634, {}, { low: 0.75 });
     shin.ball(0.066, outfit === 'guard' ? STEEL : 0x5a4634, { y: 0.0, z: 0.03, sy: 0.9, sz: 0.75 }, 9, 6);
   }
+  return { thigh: thigh.done(), shin: shin.done() };
+}
 
+/** `fist`: the hand is closed round a handle that runs along Z, on the side of the palm (+X: the right hand). */
+function arms(l: PersonLook, dress: boolean, fist: boolean): Pick<PersonMeshes, 'upperArm' | 'foreArm'> {
+  const { outfit, skin, leather } = l;
+  const armed = outfit === 'guard' || outfit === 'bandit';
+  const robe = dress || outfit === 'priest';
+  const sleeve = outfit === 'guard' ? 0x6a727a : l.shirt;
+  const bare = outfit === 'smith' || (outfit === 'farmer' && l.variant % 2 === 0) || outfit === 'plain';
   const upperArm = new Joinery().loft([[0.034, 0.018, 0.03], [0.022, 0.04, 0.05], [-0.012, 0.058, 0.064], [-0.055, dress ? 0.07 : 0.062, 0.066], [-0.14, 0.056, 0.06], [-0.25, bare ? 0.06 : 0.052, 0.055], [-0.3, 0.05, 0.052]], sleeve, {}, { low: 0.86 });
   const foreArm = new Joinery().loft([[0.03, 0.047, 0.05], [-0.05, 0.053, 0.055], [-0.14, 0.043, 0.045], [-0.225, 0.031, 0.036]], bare ? skin : sleeve);
   if (bare) foreArm.loft([[-0.02, 0.063, 0.065], [0.025, 0.061, 0.063]], shade(sleeve, -0.08), {}, { open: true });
@@ -324,9 +334,17 @@ function limbs(l: PersonLook, dress: boolean): Pick<PersonMeshes, 'thigh' | 'shi
   // hand: palm, four fingers, thumb
   const glove = armed || outfit === 'smith' ? shade(leather, 0.04) : skin;
   foreArm.loft([[-0.215, 0.026, 0.032], [-0.25, 0.024, 0.043], [-0.295, 0.021, 0.041, 0.003]], glove, {}, { seg: 9 });
+  if (fist) {
+    for (let i = 0; i < 4; i++) {
+      const z = (i - 1.5) * 0.0215;
+      foreArm.ball(0.0135, glove, { x: 0.008, y: -0.307, z, sy: 1.3 }, 6, 5).ball(0.0125, glove, { x: 0.032, y: -0.319, z, sx: 1.6 }, 6, 5).ball(0.012, glove, { x: 0.056, y: -0.3, z, sy: 1.5 }, 6, 5);
+    }
+    foreArm.ball(0.0135, glove, { x: 0.036, y: -0.265, z: 0.034, sx: 2.1, rz: -0.3 }, 6, 5);
+    return { upperArm: upperArm.done(), foreArm: foreArm.done() };
+  }
   for (let i = 0; i < 4; i++) foreArm.loft([[-0.37 + Math.abs(i - 1.4) * 0.009, 0.008, 0.007, 0.012], [-0.33, 0.011, 0.0095, 0.004], [-0.285, 0.012, 0.0105]], glove, { z: (i - 1.5) * 0.0205 }, { seg: 5 });
   foreArm.loft([[-0.318, 0.009, 0.009, 0.062], [-0.285, 0.012, 0.012, 0.052], [-0.245, 0.013, 0.015, 0.03]], glove, {}, { seg: 6 });
-  return { thigh: thigh.done(), shin: shin.done(), upperArm: upperArm.done(), foreArm: foreArm.done() };
+  return { upperArm: upperArm.done(), foreArm: foreArm.done() };
 }
 
 const cache = new Map<string, PersonMeshes>();
@@ -339,8 +357,22 @@ export function personMeshes(l: PersonLook): PersonMeshes {
   let m = cache.get(key);
   if (!m) {
     const dress = wearsDress(l);
-    m = { torso: torso(l, dress), skirt: skirt(l, dress), neck: neck(l), head: head(l, dress), ...limbs(l, dress) };
+    m = { torso: torso(l, dress), skirt: skirt(l, dress), neck: neck(l), head: head(l, dress), ...legs(l, dress), ...arms(l, dress, false) };
     cache.set(key, m);
   }
   return m;
+}
+
+const fists = new Map<string, THREE.BufferGeometry>();
+
+/** Right forearm with the hand closed round a tool. */
+export function fistMesh(l: PersonLook): THREE.BufferGeometry {
+  const key = Object.values(l).join('|');
+  let g = fists.get(key);
+  if (!g) {
+    const m = arms(l, wearsDress(l), true);
+    m.upperArm!.dispose();
+    fists.set(key, (g = m.foreArm!));
+  }
+  return g;
 }

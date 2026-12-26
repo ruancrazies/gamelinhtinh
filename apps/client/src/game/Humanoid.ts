@@ -1,12 +1,13 @@
 /**
  * Jointed person shared by townspeople, other players and humanoid monsters.
- * Authored at 1.75 m (SCALE_RULES.humanHeight) and scaled to the requested height; faces +Z.
+ * Authored at 1.75 m (SCALE_RULES.humanHeight) and scaled to the requested height; faces +Z, so the right hand is at -X.
  *
  * The joints (body, chest, neck, head, legs, knees, arms, elbows) are what the animation code turns; the dressed meshes on
  * them come from humanoidMeshes.ts.
  */
 import * as THREE from 'three';
-import { personMeshes, type Folk, type Outfit } from './humanoidMeshes';
+import { handToolMesh, type HandTool } from './handTools';
+import { fistMesh, personMeshes, type Folk, type Outfit, type PersonLook } from './humanoidMeshes';
 
 export interface HumanoidColors {
   skin: number;
@@ -29,12 +30,27 @@ export interface HumanoidOptions {
   folk?: Folk;
   /** Hair, beard and cut of the clothes, 0..11. */
   variant?: number;
+  /** What the right hand holds. A hammer only comes out for work and fights. */
+  tool?: HandTool;
 }
 
 const BASE_HEIGHT = 1.75;
 /** Hip height, and the length of thigh and shin. */
 const HIP = 0.88;
 const BONE = 0.44;
+/** Shoulder height; length of the upper arm, and from the elbow to the grip. */
+const SHOULDER = 1.42;
+const ARM = 0.29;
+/** Distance and drop from the grip of the hoe to its edge. */
+const HOE = { reach: 1.23, drop: 0.19 };
+/** Height of the hand when the hammer lies on the iron on the anvil (metres). */
+const ANVIL_HAND = 1.25;
+const UP = -Math.PI / 2;
+const X = new THREE.Vector3(1, 0, 0);
+const FORWARD = new THREE.Vector3(0, 0, 1);
+const _q = new THREE.Quaternion();
+
+const smooth = (x: number): number => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
 
 const EYE = new THREE.SphereGeometry(0.016, 8, 6);
 
@@ -72,6 +88,14 @@ export class Humanoid {
   readonly kneeR = new THREE.Group();
   readonly elbowL = new THREE.Group();
   readonly elbowR = new THREE.Group();
+  private readonly look: PersonLook;
+  private readonly foreArmR: THREE.Mesh;
+  private readonly openHand: THREE.BufferGeometry | null;
+  private toolMesh: THREE.Mesh | null = null;
+  /** What the hand holds now; `tool`: what the person carries. */
+  private held: HandTool | null = null;
+  private stowed = false;
+  readonly tool: HandTool | null;
   private readonly mats: THREE.MeshStandardMaterial[] = [];
   private readonly glowMats: THREE.MeshStandardMaterial[] = [];
 
@@ -80,7 +104,10 @@ export class Humanoid {
     const bulk = opts.bulk ?? 1;
     const undead = opts.undead ?? false;
     const glowing = undead || opts.eyeGlow !== undefined;
-    const parts = personMeshes({ ...colors, leather: opts.leather ?? 0x4a3424, outfit: opts.outfit ?? 'plain', folk: opts.folk ?? 'human', variant: opts.variant ?? 0, undead, glowing });
+    this.look = { ...colors, leather: opts.leather ?? 0x4a3424, outfit: opts.outfit ?? 'plain', folk: opts.folk ?? 'human', variant: opts.variant ?? 0, undead, glowing };
+    const parts = personMeshes(this.look);
+    this.openHand = parts.foreArm;
+    this.tool = opts.tool ?? null;
     const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.02, side: THREE.DoubleSide });
     this.mats.push(cloth);
     const mesh = (geo: THREE.BufferGeometry | null, x: number, y: number, z: number, parent: THREE.Object3D): THREE.Mesh => {
@@ -114,7 +141,7 @@ export class Humanoid {
     }
 
     // legs: hip -> knee; arms: shoulder -> elbow
-    for (const [leg, knee, x] of [[this.legL, this.kneeL, -0.1], [this.legR, this.kneeR, 0.1]] as const) {
+    for (const [leg, knee, x] of [[this.legL, this.kneeL, 0.1], [this.legR, this.kneeR, -0.1]] as const) {
       leg.position.set(x * bulk, 0.88, 0);
       mesh(parts.thigh, 0, 0, 0, leg);
       knee.position.set(0, -0.44, 0);
@@ -122,18 +149,133 @@ export class Humanoid {
       mesh(parts.shin, 0, 0, 0, knee);
       this.body.add(leg);
     }
-    for (const [arm, elbow, x] of [[this.armL, this.elbowL, -0.232], [this.armR, this.elbowR, 0.232]] as const) {
+    let fore: THREE.Mesh;
+    for (const [arm, elbow, x] of [[this.armL, this.elbowL, 0.232], [this.armR, this.elbowR, -0.232]] as const) {
       arm.position.set(x * bulk, 1.42, 0);
       mesh(parts.upperArm, 0, 0, 0, arm);
       elbow.position.set(0, -0.29, 0);
       arm.add(elbow);
-      mesh(parts.foreArm, 0, 0, 0, elbow);
+      fore = mesh(parts.foreArm, 0, 0, 0, elbow);
       this.body.add(arm);
     }
+    this.foreArmR = fore!;
     this.shoulderR = this.armR.position.clone();
 
     this.group.add(this.body);
     this.group.scale.setScalar(height / BASE_HEIGHT);
+    this.carry();
+  }
+
+  // ------------------------------------------------------------------------------ hand tools
+
+  /** Closes the right hand round a tool, or opens it. */
+  hold(kind: HandTool | null): void {
+    if (this.held === kind) return;
+    this.held = kind;
+    this.stowed = false;
+    this.foreArmR.geometry = kind ? fistMesh(this.look) : this.openHand!;
+    if (!kind) {
+      if (this.toolMesh) this.toolMesh.visible = false;
+      return;
+    }
+    if (!this.toolMesh) {
+      this.toolMesh = new THREE.Mesh(undefined, this.mats[0]);
+      this.toolMesh.castShadow = true;
+    }
+    this.toolMesh.geometry = handToolMesh(kind);
+    this.toolMesh.visible = true;
+    if (this.toolMesh.parent !== this.elbowR) this.elbowR.add(this.toolMesh);
+    this.toolMesh.position.set(0.033, -ARM, 0);
+    this.toolMesh.rotation.set(0.8, 0, 0);
+  }
+
+  /** Slings the weapon across the back, or takes it in the hand again. */
+  stow(on: boolean): void {
+    this.hold(this.tool);
+    if (!this.toolMesh || !this.held || on === this.stowed) return;
+    this.stowed = on;
+    this.foreArmR.geometry = on ? this.openHand! : fistMesh(this.look);
+    if (on) {
+      this.chest.add(this.toolMesh);
+      this.toolMesh.position.set(-0.17, 1.52, -0.165);
+      this.toolMesh.quaternion.setFromUnitVectors(FORWARD, new THREE.Vector3(0.44, -0.9, 0).normalize());
+    } else {
+      this.elbowR.add(this.toolMesh);
+      this.toolMesh.position.set(0.033, -ARM, 0);
+      this.toolMesh.rotation.set(0.8, 0, 0);
+    }
+  }
+
+  /** Points the held tool `pitch` radians below the horizon (body space), whatever the arm does. */
+  private aim(pitch: number): void {
+    if (!this.toolMesh) return;
+    _q.copy(this.armR.quaternion).multiply(this.elbowR.quaternion).invert();
+    this.toolMesh.quaternion.setFromAxisAngle(X, pitch).premultiply(_q);
+  }
+
+  /** Bends an arm so that its grip is at x, y, z (body space). */
+  private reach(arm: THREE.Object3D, elbow: THREE.Object3D, x: number, y: number, z: number): void {
+    const dx = x - arm.position.x;
+    const dy = y - SHOULDER;
+    const d = Math.max(0.12, Math.min(2 * ARM - 0.004, Math.hypot(dx, dy, z)));
+    const bend = 2 * Math.acos(d / (2 * ARM));
+    // the arm swings sideways first (rotation.z), then the whole of it turns about the shoulder
+    const down = ARM * (1 + Math.cos(bend));
+    const side = Math.asin(Math.max(-0.9, Math.min(0.9, dx / down)));
+    elbow.rotation.x = -bend;
+    arm.rotation.z = side;
+    arm.rotation.x = Math.atan2(z, dy) - Math.atan2(ARM * Math.sin(bend), -down * Math.cos(side));
+  }
+
+  /** Both hands on the shaft: the right one at y, z, the left one `apart` further along. */
+  private grip(y: number, z: number, pitch: number, apart: number): void {
+    const x = -0.05;
+    this.reach(this.armR, this.elbowR, x - 0.033, y, z);
+    this.reach(this.armL, this.elbowL, x + 0.033, y - Math.sin(pitch) * apart, z + Math.cos(pitch) * apart);
+    this.aim(pitch);
+  }
+
+  /** Spear thrust, `out` 0 (drawn back) .. 1. */
+  private thrust(out: number): void {
+    // the left hand stays, the shaft slides through it
+    this.grip(1.08, -0.34 + out * 0.32, -0.04, 0.62 - out * 0.3);
+  }
+
+  /** How the tool is carried while standing and walking (after the arms got their swing). */
+  private carry(): void {
+    this.hold(this.tool === 'hammer' ? null : this.tool);
+    if (this.held === 'spear') {
+      this.armR.rotation.x = -0.2 + this.armR.rotation.x * 0.12;
+      this.elbowR.rotation.x = -1.02;
+      this.aim(UP);
+    } else if (this.held === 'hoe') {
+      // over the shoulder
+      this.armR.rotation.x = -0.35 + this.armR.rotation.x * 0.08;
+      this.elbowR.rotation.x = -1.9;
+      this.aim(-Math.PI + 0.42);
+    }
+  }
+
+  /** Blow of a townsperson: raises the arm for 85% of `u`, then strikes. */
+  strike(u: number): void {
+    this.hold(this.tool);
+    const hit = Math.max(0, (u - 0.85) / 0.15);
+    if (this.held === 'spear') {
+      this.legL.rotation.x = -0.32;
+      this.legR.rotation.x = 0.32;
+      this.thrust(hit);
+      this.body.position.y = this.stance(0);
+      return;
+    }
+    if (this.held === 'hoe') {
+      const up = smooth(u / 0.7) - hit;
+      this.grip(1.16 + up * 0.22, 0.24 - up * 0.1, 0.25 - up * 2.1, 0.26);
+      this.body.rotation.x = hit * 0.15;
+      return;
+    }
+    this.armR.rotation.x = u < 0.85 ? -2.4 * (u / 0.85) : -2.4 + 1.8 * hit;
+    this.body.rotation.x = u < 0.85 ? -0.12 * (u / 0.85) : 0.15;
+    if (this.held) this.toolMesh!.rotation.set(0.35, 0, 0);
   }
 
   /** Leg swing (radians) whose steps cover the ground travelled when the phase advances `perMetre` radians a metre. */
@@ -164,6 +306,8 @@ export class Humanoid {
     this.body.position.y = this.stance(0);
     this.body.position.z = 0;
     this.skirt.rotation.x = 0;
+    this.armL.rotation.z = this.armR.rotation.z = 0;
+    this.carry();
     this.body.rotation.y = Math.sin(phase) * 0.035 * amount;
     this.body.rotation.z = Math.sin(phase + 1) * 0.025 * amount;
     this.chest.rotation.y = Math.sin(phase + Math.PI) * 0.045 * amount;
@@ -205,26 +349,39 @@ export class Humanoid {
     switch (activity) {
       case 'hammer': {
         // raise, strike, short pause
+        this.hold('hammer');
         const c = (t * 1.6) % 1;
-        const up = c < 0.55 ? c / 0.55 : 1 - (c - 0.55) / 0.15;
-        this.armR.rotation.x = -0.4 - 2.2 * Math.max(0, Math.min(1, up));
-        this.elbowR.rotation.x = -0.5 * Math.max(0, up);
+        const up = c < 0.55 ? smooth(c / 0.55) : Math.max(0, 1 - (c - 0.55) / 0.12);
         this.armL.rotation.x = -0.7;
         this.elbowL.rotation.x = -0.9;
-        this.bend(0.12 + (c > 0.55 && c < 0.7 ? 0.08 : 0));
+        const lean = 0.18 - up * 0.1;
+        this.bend(lean);
+        // lands on the iron, whoever strikes
+        const y = Math.min(1.45, ANVIL_HAND / this.group.scale.y);
+        this.reach(this.armR, this.elbowR, -0.13, y + (1.8 - y) * up, 0.38 - 0.32 * up);
+        this.aim(0.04 - lean - 2.2 * up);
         break;
       }
       case 'hoe': {
-        const c = Math.sin(t * 2.4);
-        this.armL.rotation.x = this.armR.rotation.x = -1.1 - c * 0.7;
-        this.elbowL.rotation.x = this.elbowR.rotation.x = -0.3;
-        this.legL.rotation.x = 0.1;
-        this.legR.rotation.x = -0.3;
-        this.kneeR.rotation.x = 0.3;
-        this.bend(0.45 + c * 0.12);
+        // lift, chop into the soil, drag
+        this.hold('hoe');
+        const c = (t * 0.55) % 1;
+        const up = c < 0.5 ? smooth(c / 0.5) : 1 - smooth((c - 0.5) / 0.14);
+        const drag = c > 0.64 ? smooth((c - 0.64) / 0.3) : c < 0.12 ? 1 - smooth(c / 0.12) : 0;
+        this.legR.rotation.x = 0.12;
+        this.legL.rotation.x = -0.3;
+        this.kneeL.rotation.x = 0.3;
+        const lean = 0.46 - up * 0.22;
+        this.bend(lean);
+        const y = 1.2 + up * 0.08;
+        const z = 0.15 - drag * 0.1;
+        const above = HIP * Math.cos(lean) + this.body.position.y + (y - HIP) * Math.cos(lean) - z * Math.sin(lean);
+        const down = Math.asin(Math.min(0.98, above / Math.hypot(HOE.reach, HOE.drop))) - Math.atan2(HOE.drop, HOE.reach);
+        this.grip(y, z, down + (-0.75 - down) * up - lean, 0.26);
         break;
       }
       case 'sit': {
+        this.hold(null);
         this.legL.rotation.x = this.legR.rotation.x = -1.5;
         this.kneeL.rotation.x = this.kneeR.rotation.x = 1.5;
         this.body.position.y = -0.42;
@@ -256,19 +413,29 @@ export class Humanoid {
         this.armL.rotation.x = this.armR.rotation.x = -1.0;
         this.elbowL.rotation.x = this.elbowR.rotation.x = -1.1;
         // hands together in front of the chest
-        this.armL.rotation.z = 0.42;
-        this.armR.rotation.z = -0.42;
+        this.armL.rotation.z = -0.42;
+        this.armR.rotation.z = 0.42;
         this.bend(0.18 + breathe);
         break;
       case 'guard':
-        this.armR.rotation.x = -0.25;
-        this.elbowR.rotation.x = -1.4;
+        if (this.held !== 'spear') {
+          this.armR.rotation.x = -0.25;
+          this.elbowR.rotation.x = -1.4;
+        }
         this.armL.rotation.x = 0.1;
-        this.legL.rotation.z = -0.06;
-        this.legR.rotation.z = 0.06;
+        this.legL.rotation.z = 0.06;
+        this.legR.rotation.z = -0.06;
         this.body.rotation.x = breathe;
         break;
       case 'train': {
+        if (this.held === 'spear') {
+          const c = (t * 0.8) % 1;
+          this.legL.rotation.x = -0.32;
+          this.legR.rotation.x = 0.32;
+          this.thrust(c < 0.5 ? 0 : c < 0.62 ? smooth((c - 0.5) / 0.12) : 1 - smooth((c - 0.68) / 0.3));
+          this.body.position.y = this.stance(0);
+          break;
+        }
         const c = (t * 2.2) % 2;
         const right = c < 1;
         const u = Math.sin((c % 1) * Math.PI);
@@ -283,16 +450,19 @@ export class Humanoid {
       }
       case 'tend': {
         const c = Math.sin(t * 1.3);
+        // the smith at the grindstone
+        if (this.tool === 'hammer') this.hold('sword');
         this.armR.rotation.x = -0.9 - c * 0.4;
         this.armL.rotation.x = -0.5;
         this.kneeL.rotation.x = this.kneeR.rotation.x = 0.35;
         this.legL.rotation.x = this.legR.rotation.x = -0.25;
         this.bend(0.35 + c * 0.1);
+        if (this.held) this.aim(0.1 - this.body.rotation.x);
         break;
       }
       default:
         this.armL.rotation.x = Math.sin(t * 0.7) * 0.05;
-        this.armR.rotation.x = -Math.sin(t * 0.7) * 0.05;
+        if (!this.held) this.armR.rotation.x = -Math.sin(t * 0.7) * 0.05;
         this.body.rotation.x = breathe;
         this.body.position.y = Math.sin(t * 1.1) * 0.008;
         this.body.rotation.y = Math.sin(t * 0.35) * 0.025;

@@ -16,6 +16,7 @@ import type { Combatant, CombatantSource } from './CombatWorld';
 import type { CombatFeel } from './CombatFeel';
 import { TownBrain } from '@shared/townBrain';
 import { HUB_ROLES, NpcManager, type Npc, type NpcRole, type NpcTarget } from './NpcManager';
+import type { HandTool } from './handTools';
 import { legSwing } from './Humanoid';
 import type { Outfit } from './humanoidMeshes';
 import { farmAnimalMaterial, farmAnimalMeshes } from './farmAnimalMeshes';
@@ -86,6 +87,8 @@ const CLOTHES: Record<JobKind, { shirt: number; pants: number }> = {
 const OUTFITS: Record<JobKind, Outfit> = {
   blacksmith: 'smith', farmer: 'farmer', herder: 'farmer', innkeeper: 'merchant', patron: 'citizen', merchant: 'merchant', priest: 'priest', guard: 'guard', villager: 'citizen',
 };
+
+const TOOLS: Partial<Record<JobKind, HandTool>> = { blacksmith: 'hammer', farmer: 'hoe', guard: 'spear' };
 
 const VILLAGER_SHIRTS = [0x8b6f9c, 0x5a8aa0, 0xa0705a, 0x7a9a5a, 0xc0a070];
 
@@ -288,7 +291,7 @@ export class TownPopulation implements CombatantSource {
         const src = job === 'guard' ? race.guard : race.base;
         const clothes = job === 'guard' ? { shirt: src.colors.shirt, pants: src.colors.pants } : CLOTHES[job];
         const shirt = job === 'villager' || job === 'patron' ? VILLAGER_SHIRTS[(i + jobs.length) % VILLAGER_SHIRTS.length] : clothes.shirt;
-        const role: NpcRole = { ...src, outfit: OUTFITS[job], colors: { ...src.colors, shirt, pants: clothes.pants } };
+        const role: NpcRole = { ...src, outfit: OUTFITS[job], tool: TOOLS[job], colors: { ...src.colors, shirt, pants: clothes.pants } };
         jobs.push({ job, slot: i, role, title: JOB_TITLE[job] });
       }
     }
