@@ -445,6 +445,8 @@ canvas { display: block; }
 .quest.ready { border-color: var(--good); }
 .quest > b { font: 700 1.25rem/1.15 var(--ui-title); font-variant-numeric: lining-nums; color: var(--brass-hi); }
 .quest-reward { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 1rem; }
+.quest-clues { margin: 0; padding-left: 1.3rem; color: var(--muted, #b9b2a2); }
+.quest-clues li { margin: 0.2rem 0; }
 .quest-item { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--tone); }
 .quest-item .icon { width: 1.15rem; height: 1.15rem; flex: none; }
 .quest-foot { display: flex; align-items: center; gap: 0.6rem; min-height: 2.25rem; }

@@ -61,7 +61,7 @@ async function take(p: Player, giverId: string, objective: QuestObjective, over:
     objective, title: 'QA', text: 'QA', seconds: 3600, x: 0, z: 0, region: '1', because: ['qa'], scores: {},
     reward: { exp: 250, gold: 40, items: [{ item: 'loi_ma_cap_1', count: 1 }], reputation: 0 }, ...over,
   };
-  const [offer] = await new QuestStore(app.db!, app.server.store!).offers(p.entry.owner!, giverId, 1, () => [draft]);
+  const [offer] = (await new QuestStore(app.db!, app.server.store!).offers(p.entry.owner!, giverId, 1, () => [draft])).offers;
   const asked = p.bot.eventsOf('questOffers').length;
   p.bot.act({ kind: 'questAsk', giverId });
   await until('offered', () => p.bot.eventsOf('questOffers').length > asked);

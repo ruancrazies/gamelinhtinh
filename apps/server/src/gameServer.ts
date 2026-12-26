@@ -15,7 +15,9 @@ import { isNightAt } from '@shared/dayCycle';
 import type { BossChest } from '@shared/bossArena';
 import type { LootRoll } from '@shared/gameData';
 import { expLevelModifier } from '@shared/leveling';
+import { crowding, type RoadMemory } from '@shared/livingWorld/memory';
 import { DEFAULT_MONSTER_SPAWN_CONFIG } from '@shared/monsterSim';
+import { roadTalk, type LiveEvent } from '@shared/quests/worldWork';
 import { round3 } from '@shared/numbers';
 import { mergeEdgeInputs, stripEdgeInputs, type InputFrame } from '@shared/playerSim';
 import {
@@ -205,6 +207,7 @@ export class GameServer implements WorldEventHost, TravelHost, QuestHost {
           maxAlivePerPlayer,
           maxAliveGlobal,
         },
+        crowding: (region) => (this.quests ? crowding(this.quests.pressure(region)) : 1),
       },
     });
     const worldEvents = deps.worldStore && this.config.worldEvents ? new WorldEventManager(this, deps.worldStore, this.queue, colliders) : null;
@@ -569,7 +572,7 @@ export class GameServer implements WorldEventHost, TravelHost, QuestHost {
     const found = this.worldEvents?.find(npcId);
     // A captive has other worries, and a gang asks no favours.
     if (!refused && found && topic === 'news' && found.npc.side === 'convoy' && found.event.sim.state.kind === 'convoy') {
-      this.quests?.onMoment(entry, { kind: 'convoy', travellerId: found.event.sim.state.travellerId });
+      this.quests?.onMoment(entry, { kind: 'convoy', travellerId: found.event.sim.state.travellerId! });
     }
     return refused;
   }
@@ -578,8 +581,24 @@ export class GameServer implements WorldEventHost, TravelHost, QuestHost {
     this.quests?.onMoment(entry, { kind: 'rescue', travellerId });
   }
 
+  onEventEnded(eventId: string, travellerId: string | null): void {
+    this.quests?.onEventEnded(eventId, travellerId);
+  }
+
   rumours(): readonly string[] {
-    return this.worldEvents?.rumours() ?? [];
+    return this.worldEvents ? [...this.worldEvents.rumours(), ...roadTalk(this.worldEvents.roads())] : [];
+  }
+
+  liveEvents(): readonly LiveEvent[] {
+    return this.worldEvents?.live() ?? [];
+  }
+
+  roads(): readonly RoadMemory[] {
+    return this.worldEvents?.roads() ?? [];
+  }
+
+  async exposeCamp(found: { gangId: string; road: string; at: number }, spot: { x: number; z: number }): Promise<boolean> {
+    return (await this.worldEvents?.exposeCamp(found, spot)) ?? false;
   }
 
   private askGiver(quests: QuestManager, entry: PlayerEntry, a: Extract<ClientAction, { kind: `quest${string}` | `market${string}` }>): string | null {

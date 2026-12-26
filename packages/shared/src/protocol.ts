@@ -11,7 +11,7 @@ import type { LootRoll } from './gameData.ts';
 import type { MonsterAiState } from './monsterSim.ts';
 import type { InputFrame, PlayerSimStateSnapshot, SimAction } from './playerSim.ts';
 import { MAX_TRADE_COUNT } from './quests/economy.ts';
-import type { QuestObjective, QuestReward } from './quests/questRules.ts';
+import type { ClueLook, QuestObjective, QuestReward } from './quests/questRules.ts';
 import type { SpellFx } from './spellFx.ts';
 import { parseLoadout, SPELL_BAR_CONFIG } from './spells.ts';
 
@@ -266,11 +266,14 @@ export interface QuestView {
   readonly z: number;
   /** Offered: time to finish it once accepted. In progress: time left (s). */
   readonly seconds: number;
+  /** What to look out for at the next spot of an investigation. */
+  readonly look?: ClueLook;
   /** Monsters killed, or 1 once the spot was visited. A gathering quest is as far along as the bag is full, so this stays 0. */
   readonly progress: number;
 }
 
-export type QuestOutcome = 'claimed' | 'abandoned' | 'expired';
+/** 'failed': the event it was about ended badly, or without this player's help. */
+export type QuestOutcome = 'claimed' | 'abandoned' | 'expired' | 'failed';
 
 export type DuelEndReason = 'defeated' | 'forfeit' | 'left_area' | 'timeout';
 
@@ -304,7 +307,7 @@ export type ServerPlayerEvent =
   | { readonly kind: 'tradeEnded'; readonly done: boolean; readonly reason: string }
   | { readonly kind: 'npcSpeech'; readonly npcId: string; readonly name: string; readonly text: string; readonly accepted: boolean | null }
   /** Word of a world event reaching this player; `x`/`z` when they are told where. */
-  | { readonly kind: 'worldNews'; readonly eventId: string; readonly text: string; readonly x?: number; readonly z?: number; readonly over: boolean }
+  | { readonly kind: 'worldNews'; readonly eventId: string; readonly text: string; readonly x?: number; readonly z?: number; readonly over: boolean; /** A gang has settled there. */ readonly camp?: boolean }
   | {
       readonly kind: 'expGained';
       readonly playerId: string;

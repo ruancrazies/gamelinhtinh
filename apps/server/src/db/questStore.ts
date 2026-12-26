@@ -7,9 +7,12 @@
  * Lock order: the character, their quests, their items, then one trader's stock.
  */
 import type { LootRoll } from '@shared/gameData';
+import { TRAVELLERS } from '@shared/livingWorld/cast';
+import { DEALINGS_DAYS, NO_DEALINGS, type Dealings, type RegionHunts } from '@shared/livingWorld/memory';
 import { buyTotal, MAX_GOLD, sellTotal, stockAfter, stockCapacity, usualStock } from '@shared/quests/economy';
 import { MAX_ACTIVE_QUESTS, OFFER_SECONDS, objectiveKey, type HuntRecord, type QuestDraft, type QuestObjective, type QuestReward } from '@shared/quests/questRules';
 import type { Encounter, EncounterSource } from '@shared/quests/encounters';
+import { giverById, QUEST_GIVERS } from '@shared/quests/givers';
 import type { Db, Queryable } from './db.ts';
 import { StoreError, type CharacterState, type GameStore, type ItemStack, type Ownership } from './gameStore.ts';
 
@@ -46,9 +49,22 @@ export interface HuntCount extends HuntRecord {
   readonly monster: string;
 }
 
+/** What a giver knows before offering work: goals to avoid, their own stock, and how this character has treated them. */
+export interface GiverKnowledge {
+  readonly recent: ReadonlySet<string>;
+  readonly stock: (item: string) => number;
+  readonly dealings: Dealings;
+}
+
+export interface RegionHunt extends RegionHunts {
+  readonly region: string;
+}
+
 /** Goals finished this recently (minutes) are not offered again. */
 const REPEAT_MINUTES = 30;
 const HUNT_MEMORY_DAYS = 2;
+/** What is usual in a region comes from this many days. */
+const USUAL_DAYS = 14;
 /** A price may move this much between being shown and being paid; more needs the player to look again. */
 const PRICE_TOLERANCE = 0.02;
 /** A trader who is offered more than this many stores' worth keeps the goods but forgets the surplus. */
@@ -116,22 +132,49 @@ export class QuestStore {
     owner: Ownership,
     giverId: string,
     level: number,
-    think: (recent: ReadonlySet<string>, stock: (item: string) => number) => readonly QuestDraft[],
-  ): Promise<StoredQuest[]> {
+    think: (known: GiverKnowledge) => readonly QuestDraft[],
+    /** Whether standing offers still make sense. */
+    fits: (standing: readonly StoredQuest[], recent: ReadonlySet<string>) => boolean = () => true,
+  ): Promise<{ offers: StoredQuest[]; dealings: Dealings }> {
     return this.db.tx(async (q) => {
       await this.game.lockOwned(q, owner);
       const mine = [owner.characterId, giverId];
+      const dealings = await this.dealings(q, owner.characterId, giverId);
+      const recent = await this.recentGoals(q, owner.characterId, false);
       const open = `select ${QUEST_COLUMNS} from character_quests where character_id = $1 and giver_id = $2 and status = 'offered' and source = 'giver'`;
       const standing = await q.query<QuestRow>(`${open} and offered_at > now() - make_interval(secs => $3) order by offered_at, id`, [...mine, OFFER_SECONDS]);
-      if (standing.rows.length > 0) return standing.rows.map(toQuest);
+      const kept = standing.rows.map(toQuest);
+      if (kept.length > 0 && fits(kept, recent)) return { offers: kept, dealings };
 
       await q.query(`update character_quests set status = 'declined', finished_at = now() where character_id = $1 and giver_id = $2 and status = 'offered' and source = 'giver'`, mine);
-      const recent = await this.recentGoals(q, owner.characterId, false);
       const stock = await this.stockOf(giverId, q);
       const out: StoredQuest[] = [];
-      for (const d of think(recent, stock)) out.push(await this.insertOffer(q, owner.characterId, giverId, 'giver', d, level));
-      return out;
+      for (const d of think({ recent, stock, dealings })) out.push(await this.insertOffer(q, owner.characterId, giverId, 'giver', d, level));
+      return { offers: out, dealings };
     });
+  }
+
+  /** How a character has kept their word to a giver, and whether they turned on the giver's nation. A board remembers nobody. */
+  private async dealings(q: Queryable, characterId: string, giverId: string): Promise<Dealings> {
+    const giver = giverById(giverId);
+    if (!giver?.trades) return NO_DEALINGS;
+    const word = await q.query<{ kept: string | number; broken: string | number }>(
+      `select count(*) filter (where status = 'claimed') as kept, count(*) filter (where status in ('abandoned', 'expired')) as broken
+       from character_quests where character_id = $1 and giver_id = $2 and finished_at > now() - make_interval(days => $3)`,
+      [characterId, giverId, DEALINGS_DAYS],
+    );
+    const { kept, broken } = word.rows[0];
+    const out = { kept: Number(kept), broken: Number(broken), betrayed: false, amends: 0 };
+    if (!giver.nation) return out;
+    // Whoever they were in their line: `harmed:<line>` or `harmed:<line>.<generation>`.
+    const wronged = TRAVELLERS.filter((t) => t.nation === giver.nation).map((t) => `harmed:${t.id}`);
+    const compatriots = QUEST_GIVERS.filter((g) => g.nation === giver.nation).map((g) => g.id);
+    const flag = await q.query<{ amends: string | number }>(
+      `select (select count(*) from character_quests cq where cq.character_id = $1 and cq.status = 'claimed' and cq.giver_id = any($3::text[]) and cq.finished_at > f.set_at) as amends
+       from character_flags f where f.character_id = $1 and split_part(f.flag, '.', 1) = any($2::text[]) order by f.set_at desc limit 1`,
+      [characterId, wronged, compatriots],
+    );
+    return flag.rows[0] ? { ...out, betrayed: true, amends: Number(flag.rows[0].amends) } : out;
   }
 
   /** Goals of quests in progress or lately finished; `declined` also counts encounters turned down. */
@@ -190,8 +233,14 @@ export class QuestStore {
   /** Takes an offer on. Repeating it returns the same quest. */
   async accept(owner: Ownership, questId: string): Promise<StoredQuest> {
     return this.db.tx(async (q) => {
+      // Holds the event's end back until this is stored, so the end finds the quest. Events are locked before characters.
+      const event = await q.query<{ status: string }>(
+        `select w.status from world_events w where w.id = (select (objective ->> 'eventId')::uuid from character_quests where id = $1) for share`,
+        [questId],
+      );
       const row = await this.lockQuest(q, owner, questId);
       if (row.status === 'active') return toQuest(row);
+      if (event.rows[0] && event.rows[0].status !== 'active') throw new StoreError('quest_gone');
       if (row.status !== 'offered') throw new StoreError('quest_gone');
       const active = await q.query<{ objective: QuestObjective }>(`select objective from character_quests where character_id = $1 and status = 'active'`, [owner.characterId]);
       if (active.rows.length >= MAX_ACTIVE_QUESTS) throw new StoreError('quest_log_full');
@@ -202,6 +251,11 @@ export class QuestStore {
       );
       return toQuest(r.rows[0]);
     });
+  }
+
+  /** Where quests stand after something other than this shard may have ended them. */
+  async standing(questIds: readonly string[]): Promise<Array<{ id: string; status: string; progress: number }>> {
+    return (await this.db.query<{ id: string; status: string; progress: number }>('select id, status, progress from character_quests where id = any($1::uuid[])', [questIds])).rows;
   }
 
   /** Records how far a quest has come. Counters only grow, so a late or repeated write does no harm. */
@@ -383,5 +437,17 @@ export class QuestStore {
       [HUNT_MEMORY_DAYS],
     );
     return r.rows.map((h) => ({ region: h.region, monster: h.monster_id, kills: Number(h.kills), deaths: Number(h.deaths) }));
+  }
+
+  /** Each region now against what is usual there, every monster together. */
+  async regionHunts(): Promise<RegionHunt[]> {
+    const r = await this.db.query<{ region: string; recent: string | number; deaths: string | number; earlier: string | number; days: string | number }>(
+      `with h as (select region, kills, deaths, (now() at time zone 'utc')::date - day as age from hunt_stats where day > (now() at time zone 'utc')::date - $2::int)
+       select region, coalesce(sum(kills) filter (where age < $1), 0) as recent, coalesce(sum(deaths) filter (where age < $1), 0) as deaths,
+         coalesce(sum(kills) filter (where age >= $1), 0) as earlier, greatest(1, max(age) - $1 + 1) as days
+       from h group by region`,
+      [HUNT_MEMORY_DAYS, USUAL_DAYS],
+    );
+    return r.rows.map((h) => ({ region: h.region, recent: Number(h.recent), deaths: Number(h.deaths), usual: (Number(h.earlier) / Number(h.days)) * HUNT_MEMORY_DAYS }));
   }
 }

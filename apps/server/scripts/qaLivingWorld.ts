@@ -123,6 +123,7 @@ async function resetWorld(url: string): Promise<void> {
   const db = await openDb(url);
   await migrate(db);
   await db.script(`
+    delete from npcs where arrived_at is not null;
     update npcs set event_id = null, status = 'alive', recovers_at = null, last_trip_at = 0;
     delete from event_reports; delete from world_events; delete from character_reputation; delete from character_flags;
     update factions set strength = 1; update world_state set next_event_at = 0, turn = 0;`);
@@ -317,7 +318,7 @@ await test('Two players on opposite sides decide a convoy; the ending is written
     b.entry.sim.spawnAt(vip.x + 2, vip.z, 0);
     b.bot.act({ kind: 'npcTalk', npcId: vip.id, topic: 'news' });
     await until('an errand from the convoy', () => b.bot.eventsOf('questFound').length === 1);
-    assert.equal(b.bot.eventsOf('questFound')[0].quest.objective.kind, 'visit');
+    assert.match(b.bot.eventsOf('questFound')[0].quest.objective.kind, /^(visit|event)$/);
 
     // The convoy walks into the ambush.
     const start = { ...sim.center };

@@ -107,8 +107,8 @@ Nhóm, trò chuyện kênh khu, giao hữu và giao dịch chỉ có trong một
 | `ALLOW_GUESTS` | dev `1`, production `0` | Cho chơi không cần tài khoản |
 | `METRICS_TOKEN` | rỗng | Mã để đọc `/metrics` từ máy khác |
 | `PVP` | `1` | `0` tắt mọi PvP |
-| `WORLD_EVENTS` | `1` | `0` tắt đoàn xe và cướp đường |
-| `WORLD_EVENT_GAP_SECONDS` | `600` | Khoảng nghỉ giữa hai chuyến |
+| `WORLD_EVENTS` | `1` | `0` tắt đoàn xe, cướp đường, trại cướp và các việc đi kèm |
+| `WORLD_EVENT_GAP_SECONDS` | `600` | Khoảng nghỉ giữa hai sự kiện (đoàn xe hoặc trại cướp) |
 | `ENCOUNTER_GAP_SECONDS` | `240` | Sau một việc bất ngờ, người chơi được yên trong bao lâu |
 | `ENCOUNTER_CHANCE` | `1` | Hệ số cho khả năng gặp việc bất ngờ; `0` là tắt |
 | `TICK_HZ`, `SNAPSHOT_HZ` | `30`, `15` | Nhịp mô phỏng và gửi trạng thái |

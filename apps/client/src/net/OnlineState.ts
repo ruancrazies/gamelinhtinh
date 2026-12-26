@@ -4,6 +4,7 @@
  */
 import { playersMayFight, pvpModeAt } from '@shared/pvpRules';
 import type { ClientAction, ItemView, PartyMemberView, QuestView, ServerGameEvent, SnapshotMessage } from '@shared/protocol';
+import { giverById } from '@shared/quests/givers';
 import { MAX_ACTIVE_QUESTS, OFFER_SECONDS } from '@shared/quests/questRules';
 
 type EventOf<K extends ServerGameEvent['kind']> = Extract<ServerGameEvent, { kind: K }>;
@@ -24,6 +25,7 @@ export interface NewsItem {
   readonly text: string;
   readonly x?: number;
   readonly z?: number;
+  readonly camp?: boolean;
 }
 
 /** A quest in the journal. */
@@ -127,7 +129,7 @@ export class OnlineState {
         break;
       case 'worldNews':
         if (ev.over) this.news.delete(ev.eventId);
-        else this.news.set(ev.eventId, { text: ev.text, x: ev.x, z: ev.z });
+        else this.news.set(ev.eventId, { text: ev.text, x: ev.x, z: ev.z, camp: ev.camp });
         break;
     }
   }
@@ -161,6 +163,13 @@ export class OnlineState {
 
   isReady(q: QuestView): boolean {
     return this.doneOf(q) >= q.objective.count;
+  }
+
+  /** Where to go for a quest now: back to whoever pays, after a moving event, or to the next spot. */
+  placeOf(q: QuestView): { readonly x: number; readonly z: number } {
+    if (this.isReady(q)) return giverById(q.giverId) ?? q;
+    const news = q.objective.kind === 'event' ? this.news.get(q.objective.eventId) : undefined;
+    return news?.x !== undefined && news.z !== undefined ? { x: news.x, z: news.z } : q;
   }
 
   markOf(giverId: string, now: number): GiverMark {

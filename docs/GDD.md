@@ -332,7 +332,7 @@ Một vùng bị phá hủy **không có chu kỳ hồi phục cố định**. N
 
 **Rủi ro cần xử lý khi thiết kế**
 
-- **Thế giới cạn NPC.** NPC quan trọng chết thật thì sau một thời gian sẽ thiếu nhân vật. Cần cách bổ sung (thế hệ mới sinh ra, người mới đến, vai trò được người khác đảm nhận) mà vẫn giữ nguyên tắc chết thật. Cách bổ sung chưa chốt.
+- **Thế giới cạn NPC.** NPC quan trọng chết thật thì sau một thời gian sẽ thiếu nhân vật. Cần cách bổ sung (thế hệ mới sinh ra, người mới đến, vai trò được người khác đảm nhận) mà vẫn giữ nguyên tắc chết thật. Với người đi đường, có người thay hay chưa tùy **vai trò** và **tình hình**: thương nhân khoảng 1 ngày thật, sứ giả 3 ngày, hoàng tộc 7 ngày **(tạm)**. Đường còn nguy hiểm thì chưa ai dám đi; người chơi dẹp trại cướp thì thời gian chờ còn một nửa. Người mới có tên và tính cách riêng, biết chuyện người chơi từng cứu hay hại người trước nhưng coi nhẹ hơn chuyện của chính mình. Khi không còn ai đi đường, người đến lượt sớm nhất lên đường ngay. Cách bổ sung cho các NPC quan trọng khác chưa chốt.
 - **Vùng bị tàn phá có thể không bao giờ hồi phục.** Không có chu kỳ hồi phục cố định (xem mục Số phận của một vùng bên dưới). Vì vậy bản đồ có thể xấu dần nếu người chơi và NPC không phục dựng, và đây là chủ ý của thiết kế. Cần theo dõi để không mất quá nhiều vùng quan trọng.
 - **Sự kiện chỉ có một lần** dễ bị người chơi giành nhau. Cần phân định đóng góp và cho người đến sau vẫn có việc làm.
 - **Chi phí server** khi mô phỏng nhiều NPC. Phải phân cấp: chỉ NPC quan trọng mới có bộ não, NPC nền chỉ chạy luật đơn giản.

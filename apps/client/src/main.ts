@@ -94,8 +94,9 @@ import { OnlineHud } from './ui/OnlineHud';
 import { GiverPanel } from './ui/GiverPanel';
 import { JournalPanel } from './ui/JournalPanel';
 import { QuestGivers } from './game/QuestGivers';
+import { QuestSpots } from './game/QuestSpots';
 import { amongFolk } from '@shared/quests/encounters';
-import { giverById, QUEST_GIVERS } from '@shared/quests/givers';
+import { QUEST_GIVERS } from '@shared/quests/givers';
 import { loadSavedLoadout, SpellBookPanel } from './ui/SpellBookPanel';
 import { OnlineItemsPanel } from './ui/OnlineItemsPanel';
 import { PartyPanel } from './ui/PartyPanel';
@@ -1864,9 +1865,8 @@ async function teleportToRegion(id: RegionId): Promise<void> {
 /** Where each accepted quest sends the player next. */
 function questPlaces(): Array<{ x: number; z: number; title: string; ready: boolean }> {
   return (onlineState?.quests ?? []).map((q) => {
-    const giver = onlineState!.isReady(q) ? giverById(q.giverId) : undefined;
-    const { x, z } = giver ?? q;
-    return { x, z, title: q.title, ready: giver !== undefined };
+    const { x, z } = onlineState!.placeOf(q);
+    return { x, z, title: q.title, ready: onlineState!.isReady(q) };
   });
 }
 
@@ -2125,6 +2125,8 @@ let journal: JournalPanel | null = null;
 let giverPanel: GiverPanel | null = null;
 const questGivers = isOnlineMode ? new QuestGivers(appEl, seed) : null;
 if (questGivers) scene.add(questGivers.group);
+const questSpots = isOnlineMode ? new QuestSpots(seed) : null;
+if (questSpots) scene.add(questSpots.group);
 /** Where terrain was last loaded around the player; a jump far from it (ferry, respawn) loads again. */
 const loadedArea = { x: Infinity, z: Infinity };
 
@@ -2230,6 +2232,7 @@ function updateOnlineUi(session: OnlineSession, dt: number, elapsed: number): vo
   if (itemsChanged) onlineItems?.refresh();
   if (questsChanged) journal?.refresh();
   if (!playerSim.alive) giverPanel?.close();
+  questSpots?.update(elapsed, camera.position, state);
   questGivers?.update(dt, elapsed, camera, playerSim, (id) => state.markOf(id, elapsed), camMode === 'play' && hudVisible);
   onlineWorldView?.update(dt, elapsed, camera, session, events);
   onlineHud?.update(elapsed, camMode === 'play' && hudVisible, windowOpen());

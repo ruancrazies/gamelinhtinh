@@ -185,7 +185,8 @@ const met = PLACES.flatMap((at) => LEVELS.flatMap((level) => momentsAt(at).flatM
 })));
 
 test(`Work that comes up by itself is about real places and monsters (${met.length} checked)`, () => {
-  for (const kind of Object.keys(ENCOUNTER_CHANCE) as EncounterSource[]) assert.ok((seen.get(kind) ?? 0) > 0, `${kind} never leads to anything`);
+  // An aftermath needs a rescue going on: qaWorldMemory.ts.
+  for (const kind of (Object.keys(ENCOUNTER_CHANCE) as EncounterSource[]).filter((k) => k !== 'aftermath')) assert.ok((seen.get(kind) ?? 0) > 0, `${kind} never leads to anything`);
   for (const { s, found } of met) {
     const { draft, giverId, line } = found;
     const o = draft.objective;

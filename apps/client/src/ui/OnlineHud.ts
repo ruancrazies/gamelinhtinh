@@ -15,7 +15,7 @@ import type { OnlineSession } from '../net/OnlineSession';
 import type { OnlineState } from '../net/OnlineState';
 import { button, el, key } from './dom';
 import { icon } from './icons';
-import { rewardLine, timeText, whole } from './questCard';
+import { goalText, rewardLine, timeText, whole } from './questCard';
 
 const PLAYER_REACH = 8;
 const NPC_REACH = 5.5;
@@ -269,7 +269,7 @@ export class OnlineHud {
         this.questsKnown = true;
         break;
       case 'questEnded':
-        this.toast(ev.outcome === 'claimed' ? `Đã trả việc: ${ev.title}` : ev.outcome === 'expired' ? `Quá hạn: ${ev.title}` : `Đã bỏ việc: ${ev.title}`, ev.outcome === 'claimed' ? '#c9f0c0' : '#ffd98a');
+        this.toast(ev.outcome === 'claimed' ? `Đã trả việc: ${ev.title}` : ev.outcome === 'expired' ? `Quá hạn: ${ev.title}` : ev.outcome === 'failed' ? `Không thành: ${ev.title}` : `Đã bỏ việc: ${ev.title}`, ev.outcome === 'claimed' ? '#c9f0c0' : '#ffd98a');
         break;
       case 'gold':
         if (ev.change !== 0) this.toast(`${ev.change > 0 ? '+' : '−'}${whole(Math.abs(ev.change))} vàng (hiện ${whole(ev.gold)})`, '#ffd98a');
@@ -363,14 +363,14 @@ export class OnlineHud {
       const giver = giverById(q.giverId);
       if (ready && this.seenQuests.get(q.id) === false) this.toast(`Đã xong: ${q.title}. Tới gặp ${giver?.name ?? 'người giao'} để nhận thưởng.`, '#c9f0c0');
       this.seenQuests.set(q.id, ready);
-      const to = ready && giver ? giver : q;
+      const to = this.state.placeOf(q);
       const [dx, dz] = [to.x - me.x, to.z - me.z];
       const way = Math.hypot(dx, dz) < 10 ? 'ngay đây' : directionText(dx, dz);
       const left = q.until - now;
       return {
         title: q.title,
         ready,
-        text: ready ? `Tới gặp ${giver?.name ?? 'người giao'} (${way})` : q.objective.kind === 'visit' ? `Tới xem (${way})` : `${this.state.doneOf(q)}/${q.objective.count} (${way})`,
+        text: ready ? `Tới gặp ${giver?.name ?? 'người giao'} (${way})` : `${goalText(q, this.state.doneOf(q))} (${way})`,
         hurry: left < HURRY_SECONDS ? `Còn ${timeText(left)}` : '',
       };
     });

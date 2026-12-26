@@ -1,5 +1,5 @@
 /** One quest as a card, shared by the giver's window and the journal, and small texts about quests and gold. */
-import { ITEMS } from '@shared/gameData';
+import { ITEMS, MONSTERS } from '@shared/gameData';
 import type { QuestView } from '@shared/protocol';
 import type { QuestReward } from '@shared/quests/questRules';
 import { el } from './dom';
@@ -22,14 +22,43 @@ export const purse = (gold: number): HTMLElement => {
 };
 
 /** How far along, for work not finished yet. */
-export const progressText = (q: QuestView, done: number): string => (q.objective.kind === 'visit' ? 'Chưa tới nơi' : `Đã xong ${done}/${q.objective.count}`);
+export function progressText(q: QuestView, done: number): string {
+  const { objective: o } = q;
+  switch (o.kind) {
+    case 'visit':
+      return 'Chưa tới nơi';
+    case 'event':
+      return 'Đang diễn ra';
+    case 'trace':
+      if (done < o.steps) return `Đã tìm ${done}/${o.steps} dấu vết`;
+      return `Đã diệt ${done - o.steps}/${o.count - o.steps} ${(o.culprit && MONSTERS.get(o.culprit.monster)?.nameVi) ?? ''}`;
+    default:
+      return `Đã xong ${done}/${o.count}`;
+  }
+}
+
+/** The same in the tracker's few words. */
+export function goalText(q: QuestView, done: number): string {
+  const { objective: o } = q;
+  if (o.kind === 'visit') return 'Tới xem';
+  if (o.kind === 'event') return o.event === 'convoy' ? 'Đi cùng đoàn xe' : 'Đánh tan bọn cướp';
+  return o.kind === 'trace' ? progressText(q, done) : `${done}/${o.count}`;
+}
+
+/** What the player reads about it: the request, and what they found out since. */
+function story(q: QuestView, ready: boolean): HTMLElement[] {
+  const { objective: o } = q;
+  if (o.kind === 'visit' && ready) return [el('div', '', o.found)];
+  const clues = o.kind === 'trace' && o.stops.length > 0 ? [el('ol', 'quest-clues', ...o.stops.map((s) => el('li', '', s.found)))] : [];
+  return [el('div', '', q.text), ...clues];
+}
 
 export function rewardLine(r: QuestReward): HTMLElement {
   return el(
     'div',
     'quest-reward',
     el('span', 'muted', 'Thưởng'),
-    el('span', '', `${whole(r.exp)} EXP`),
+    ...(r.exp > 0 ? [el('span', '', `${whole(r.exp)} EXP`)] : []),
     ...(r.gold > 0 ? [purse(r.gold)] : []),
     ...r.items.map((i) => {
       const e = el('span', 'quest-item', itemIcon(i.item), `${i.count} ${ITEMS.get(i.item)?.name ?? i.item}`);
@@ -42,7 +71,7 @@ export function rewardLine(r: QuestReward): HTMLElement {
 
 /** `status` is the line beside the buttons. */
 export function questCard(q: QuestView, status: string, ready: boolean, ...buttons: HTMLElement[]): HTMLElement {
-  const card = el('div', 'quest', el('b', '', q.title), el('div', '', ready && q.objective.kind === 'visit' ? q.objective.found : q.text), rewardLine(q.reward), el('div', 'quest-foot', el('span', ready ? 'good' : 'muted', status), ...buttons));
+  const card = el('div', 'quest', el('b', '', q.title), ...story(q, ready), rewardLine(q.reward), el('div', 'quest-foot', el('span', ready ? 'good' : 'muted', status), ...buttons));
   card.classList.toggle('ready', ready);
   return card;
 }

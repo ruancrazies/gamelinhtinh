@@ -5,11 +5,14 @@
  */
 import { MONSTERS } from '../gameData.ts';
 import { travellerById } from '../livingWorld/cast.ts';
+import { pointAlong } from '../livingWorld/convoy.ts';
+import type { RoadMemory } from '../livingWorld/memory.ts';
 import { hashSeed } from '../livingWorld/npcBrain.ts';
 import { SeededRNG } from '../rng.ts';
 import { isInTown } from '../worldTowns.ts';
 import { QUEST_GIVERS, type QuestGiver } from './givers.ts';
-import { huntExp, objectiveKey, questOffers, withinReach, whereFrom, type HuntRecord, type Prey, type QuestDraft } from './questRules.ts';
+import { huntExp, objectiveKey, questOffers, withinReach, whereFrom, type ClueLook, type HuntRecord, type Prey, type QuestDraft } from './questRules.ts';
+import { eventDraft, FIGHTER_LEVEL, roadCase, type LiveEvent } from './worldWork.ts';
 
 /** What the player just did. */
 export type Moment =
@@ -26,12 +29,14 @@ export type Moment =
   /** Opened a boss chest. */
   | { readonly kind: 'chest' }
   /** Walked far through the wild. */
-  | { readonly kind: 'trail' };
+  | { readonly kind: 'trail' }
+  /** Promised to protect a convoy, and its traveller was carried off. */
+  | { readonly kind: 'aftermath'; readonly travellerId: string };
 
 export type EncounterSource = Moment['kind'];
 
 /** How likely each moment is to lead to something, when nothing did lately. */
-export const ENCOUNTER_CHANCE: Readonly<Record<EncounterSource, number>> = { folk: 0.5, convoy: 0.6, rescue: 1, hunt: 0.5, defeat: 0.4, chest: 0.8, trail: 0.35 };
+export const ENCOUNTER_CHANCE: Readonly<Record<EncounterSource, number>> = { folk: 0.5, convoy: 0.6, rescue: 1, hunt: 0.5, defeat: 0.4, chest: 0.8, trail: 0.35, aftermath: 1 };
 /** Kills of one kind in a row that count as a hunt. */
 export const HUNT_STREAK = 6;
 /** Distance on foot (m) after which the wild may show a trail. */
@@ -40,6 +45,8 @@ export const TRAIL_METRES = 600;
 export const ENCOUNTER_SECONDS = 60;
 /** How close to the spot counts as having been there (m). */
 export const VISIT_RADIUS = 25;
+/** How far from a robbery its signs may be noticed (m). */
+const ROBBERY_RANGE = 700;
 const ERRAND_RANGE: readonly [number, number] = [600, 4500];
 
 interface Point {
@@ -79,6 +86,11 @@ export interface EncounterSituation {
   readonly recent: ReadonlySet<string>;
   readonly hunts: (region: string, monster: string) => HuntRecord;
   readonly stock: (item: string) => number;
+  /** What the world is up to, see `worldWork.ts`. */
+  readonly events?: readonly LiveEvent[];
+  readonly roads?: readonly RoadMemory[];
+  /** World time (s). */
+  readonly now?: number;
 }
 
 export interface Encounter {
@@ -130,17 +142,18 @@ interface Story {
   readonly title: string;
   readonly line: string;
   readonly found: string;
+  readonly look: ClueLook;
 }
 
 /** Trails in the wild. `monster` really lives where the trail ends. */
 function trailStories(monster: string, deaths: number): Story[] {
   return [
     ...(deaths > 0
-      ? [{ title: 'Người không trở về', line: `Bên đường có một túi hành lý rách, cạnh đó là dấu chân ${monster}. Gần đây đã có ${deaths} người gục ở vùng này.`, found: `Dấu vết dừng ở đây. Bạn nhặt được vài món đồ của người xấu số, quanh đó đầy dấu chân ${monster}.` }]
+      ? [{ title: 'Người không trở về', line: `Bên đường có một túi hành lý rách, cạnh đó là dấu chân ${monster}. Gần đây đã có ${deaths} người gục ở vùng này.`, found: `Dấu vết dừng ở đây. Bạn nhặt được vài món đồ của người xấu số, quanh đó đầy dấu chân ${monster}.`, look: 'pack' as const }]
       : []),
-    { title: 'Vệt bánh xe lạ', line: 'Bạn thấy một vệt bánh xe rẽ khỏi đường, cỏ hai bên còn mới gãy.', found: `Một chiếc xe hàng nằm lật, hàng hóa đã bị lấy sạch. Quanh xe có dấu chân ${monster}.` },
-    { title: 'Cột khói phía xa', line: 'Bạn thấy một cột khói mảnh bốc lên từ nơi không có làng nào.', found: `Một bếp lửa còn ấm. Ai đó đã cắm trại ở đây và bỏ chạy, để lại dấu chân ${monster}.` },
-    { title: 'Dấu chân lạ', line: `Bạn giẫm phải một dấu chân ${monster}, sâu và còn mới. Cả một hàng dấu chân kéo dài về phía xa.`, found: `Hàng dấu chân dẫn tới một ổ ${monster}. Bạn ghi lại vị trí để báo cho mọi người.` },
+    { title: 'Vệt bánh xe lạ', line: 'Bạn thấy một vệt bánh xe rẽ khỏi đường, cỏ hai bên còn mới gãy.', found: `Một chiếc xe hàng nằm lật, hàng hóa đã bị lấy sạch. Quanh xe có dấu chân ${monster}.`, look: 'cart' },
+    { title: 'Cột khói phía xa', line: 'Bạn thấy một cột khói mảnh bốc lên từ nơi không có làng nào.', found: `Một bếp lửa còn ấm. Ai đó đã cắm trại ở đây và bỏ chạy, để lại dấu chân ${monster}.`, look: 'fire' },
+    { title: 'Dấu chân lạ', line: `Bạn giẫm phải một dấu chân ${monster}, sâu và còn mới. Cả một hàng dấu chân kéo dài về phía xa.`, found: `Hàng dấu chân dẫn tới một ổ ${monster}. Bạn ghi lại vị trí để báo cho mọi người.`, look: 'tracks' },
   ];
 }
 
@@ -156,7 +169,7 @@ function visit(s: EncounterSituation, storyOf: (monster: string, deaths: number,
     giverId: s.payer.id,
     line: story.line,
     draft: {
-      objective: { kind: 'visit', x, z, count: 1, found: story.found },
+      objective: { kind: 'visit', x, z, count: 1, found: story.found, look: story.look },
       title: story.title,
       text: `${story.line} Tìm ở ${whereFrom(s.at, { x, z })}. Xem xong thì báo cho ${nameWithPlace(s.payer)}.`,
       reward: walkReward(s, distance(s.at, { x, z }) + distance({ x, z }, s.payer), [prey], s.payer.nation),
@@ -177,6 +190,32 @@ function work(s: EncounterSituation, prey: readonly Prey[], kinds: ReadonlyArray
   const draft = new SeededRNG(hashSeed(s.seed, 'work')).pick(offers);
   const line = draft.text.slice(0, draft.text.indexOf(' Tìm ở '));
   return { giverId: s.payer.id, line, draft: { ...draft, text: `${draft.text} Xong thì tới gặp ${nameWithPlace(s.payer)}.`, because: [because, ...draft.because] } };
+}
+
+/** Work out of `worldWork.ts`, told where the player stands. */
+function fromWorld(s: EncounterSituation, draft: QuestDraft | null, because: string, opening = ''): Encounter | null {
+  if (!draft || s.recent.has(objectiveKey(draft.objective))) return null;
+  const text = opening ? `${opening} ${draft.text}` : draft.text;
+  return { giverId: s.payer.id, line: opening || draft.title, draft: { ...draft, text: `${text} Xong thì tới gặp ${nameWithPlace(s.payer)}.`, because: [because, ...draft.because] } };
+}
+
+/** The payer, as if they stood beside the player. */
+const here = (s: EncounterSituation): QuestGiver => ({ ...s.payer, x: s.at.x, z: s.at.z });
+
+function eventOf(s: EncounterSituation, travellerId: string, kind: 'convoy' | 'rescue'): QuestDraft | null {
+  const e = s.events?.find((x) => x.state.travellerId === travellerId && x.state.kind === kind);
+  return e && s.level >= FIGHTER_LEVEL ? eventDraft(e, here(s), s.now ?? 0) : null;
+}
+
+/** Signs of a robbery, for someone walking near a road where it happened. */
+function robbery(s: EncounterSituation): Encounter | null {
+  const { events = [], roads = [], now = 0 } = s;
+  for (const road of roads) {
+    if (!road.last || distance(s.at, pointAlong(road.road, road.last.at)) > ROBBERY_RANGE) continue;
+    const found = fromWorld(s, roadCase({ ...s, giver: here(s), events, roads, now }, road), 'đi ngang qua chỗ bị cướp', 'Bạn thấy đồ đạc vương vãi bên đường.');
+    if (found) return found;
+  }
+  return null;
 }
 
 const only = (s: EncounterSituation, monster: string): readonly Prey[] => s.prey.filter((p) => p.monster === monster);
@@ -219,6 +258,10 @@ export function encounter(s: EncounterSituation): Encounter | null {
       const to = destinationOf(moment.travellerId);
       if (!to || !s.served(to)) return null;
       const { name } = travellerById(moment.travellerId)!;
+      if (moment.kind === 'convoy' && s.seed % 2 === 0) {
+        const escort = fromWorld(s, eventOf(s, moment.travellerId, 'convoy'), 'đoàn xe nhờ', 'Đường này không yên đâu. Bạn đi cùng chúng tôi được không?');
+        if (escort) return escort;
+      }
       return moment.kind === 'convoy'
         ? errand(s, to, `Đoàn xe đi chậm lắm. Bạn chạy trước báo giúp là ${name} sắp tới nhé.`, 'đoàn xe nhờ')
         : errand(s, to, `${name} nắm tay bạn: "Ta nợ bạn một mạng. Hãy mang tin ta còn sống về ${to.place}, họ sẽ hậu tạ."`, 'người được cứu nhờ', 2);
@@ -228,9 +271,11 @@ export function encounter(s: EncounterSituation): Encounter | null {
     case 'defeat':
       return work(s, only(s, moment.monster), ['kill'], (m) => `Bạn vừa gục dưới tay ${m}. Món nợ này phải đòi lại.`, 'vừa bị đánh gục');
     case 'chest':
-      return visit(s, (m) => ({ title: 'Bản đồ dưới đáy rương', line: 'Dưới đáy rương có một tấm bản đồ rách, ai đó đã khoanh đỏ một chỗ.', found: `Chỗ khoanh đỏ là một hố đất đã bị đào bới, quanh đó có dấu chân ${m}. Có người đến trước bạn rồi.` }), 'vừa mở rương');
+      return visit(s, (m) => ({ title: 'Bản đồ dưới đáy rương', line: 'Dưới đáy rương có một tấm bản đồ rách, ai đó đã khoanh đỏ một chỗ.', found: `Chỗ khoanh đỏ là một hố đất đã bị đào bới, quanh đó có dấu chân ${m}. Có người đến trước bạn rồi.`, look: 'pack' }), 'vừa mở rương');
+    case 'aftermath':
+      return fromWorld(s, eventOf(s, moment.travellerId, 'rescue'), 'đoàn xe thất thủ', 'Chưa muộn đâu, vẫn còn cứu được!');
     case 'trail':
-      return visit(s, (m, deaths, rng) => rng.pick(trailStories(m, deaths)), 'đi ngang qua dấu lạ');
+      return robbery(s) ?? visit(s, (m, deaths, rng) => rng.pick(trailStories(m, deaths)), 'đi ngang qua dấu lạ');
   }
 }
 

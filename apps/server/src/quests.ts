@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { MONSTERS, type LootRoll } from '@shared/gameData';
 import { addExp } from '@shared/leveling';
 import { factionName } from '@shared/livingWorld/cast';
+import { attitude, greeting, isConfidant, offersFor, regionPressure, type RoadMemory } from '@shared/livingWorld/memory';
 import { hashSeed } from '@shared/livingWorld/npcBrain';
 import type { QuestOutcome, QuestView } from '@shared/protocol';
 import { isTradable, TRADABLE_ITEMS } from '@shared/quests/economy';
@@ -13,10 +14,12 @@ import {
   amongFolk, ENCOUNTER_CHANCE, ENCOUNTER_SECONDS, encounter, gossip, HUNT_STREAK, nearestPayer, TRAIL_METRES, VISIT_RADIUS, type Moment,
 } from '@shared/quests/encounters';
 import { GIVER_RADIUS, giverById, type QuestGiver } from '@shared/quests/givers';
-import { MAX_ACTIVE_QUESTS, questOffers, surveyPrey, type HuntRecord, type Prey } from '@shared/quests/questRules';
+import { MAX_ACTIVE_QUESTS, nextClue, questOffers, surveyPrey, visibleGoal, type HuntRecord, type Prey, type QuestObjective } from '@shared/quests/questRules';
+import { stillTrue, worldWork, type LiveEvent, type WorldSituation } from '@shared/quests/worldWork';
 import { isInTerritory } from '@shared/shardMap';
 import { starterZoneAt } from '@shared/starterZones';
 import { isDeepWater } from '@shared/worldWater';
+import { worldTime } from '@shared/worldClock';
 import { getRegionAt } from '@shared/worldTerrain';
 import { StoreError, type CharacterState } from './db/gameStore.ts';
 import type { QuestStore, StoredQuest } from './db/questStore.ts';
@@ -31,6 +34,10 @@ export interface QuestHost extends ShardHost {
   grantExp(entry: PlayerEntry, amount: number): void;
   /** What people are talking about. */
   rumours(): readonly string[];
+  liveEvents(): readonly LiveEvent[];
+  roads(): readonly RoadMemory[];
+  /** Brings a hideout that was tracked down into the world. False when nobody is there any more. */
+  exposeCamp(found: { readonly gangId: string; readonly road: string; readonly at: number }, spot: Point): Promise<boolean>;
 }
 
 /** A quest in progress. */
@@ -66,6 +73,8 @@ interface Wanderer {
   /** An encounter waiting for an answer. */
   found: { readonly quest: StoredQuest; readonly until: number } | null;
   searching: boolean;
+  /** A traveller they failed to protect; there may be a rescue to join until then (world time). */
+  lost: { readonly travellerId: string; readonly until: number } | null;
 }
 
 const CHECK_SECONDS = 1;
@@ -76,6 +85,8 @@ const FOLK_GAP_SECONDS = 60;
 const FOLK_MEMORY_SECONDS = 600;
 /** Faster than anyone walks (m/s): a ferry or a respawn. */
 const WALK_LIMIT = 25;
+/** How long to look out for a rescue after a convoy was lost (s). */
+const LOST_SECONDS = 30;
 /** An answer may arrive this much late (s). */
 const ANSWER_GRACE = 5;
 /** Surroundings are looked up once per square of this size (m), and this many squares are kept. */
@@ -99,6 +110,8 @@ export class QuestManager {
   /** Hunting on all shards lately, as last read, and what this shard has not written yet. */
   private recentHunts = new Map<string, HuntRecord>();
   private newHunts = new Map<string, { region: string; monster: string; kills: number; deaths: number }>();
+  /** How crowded each region is, see `regionPressure`. */
+  private pressures = new Map<string, number>();
   private nextCheck = 0;
   private nextFlush = HUNT_FLUSH_SECONDS;
 
@@ -141,8 +154,16 @@ export class QuestManager {
   }
 
   private view(q: StoredQuest, seconds: number, progress: number): QuestView {
-    const { id, giverId, title, text, objective, reward, x, z } = q;
-    return { id, giverId, title, text, objective, reward, x, z, seconds: Math.round(seconds), progress };
+    const { id, giverId, title, text, reward } = q;
+    const { x, z } = this.placeOf(q, progress);
+    const look = nextClue(q.objective, progress)?.look;
+    return { id, giverId, title, text, objective: visibleGoal(q.objective, progress), reward, x, z, seconds: Math.round(seconds), progress, ...(look ? { look } : {}) };
+  }
+
+  /** Where to go for it now. */
+  private placeOf(q: StoredQuest, progress: number): Point {
+    const { objective: o } = q;
+    return o.kind === 'trace' ? o.stops[Math.min(progress, o.steps - 1)] : q;
   }
 
   private publish(entry: PlayerEntry): void {
@@ -186,21 +207,35 @@ export class QuestManager {
     void this.run(entry, 'ask', async () => {
       if (!this.present(entry)) return;
       const { level } = entry.sim.progress;
-      const offers = await this.store.offers(owner, giver.id, level, (recent, stock) =>
-        questOffers({
-          giver,
-          prey: this.preyOf(giver),
-          level,
-          seed: hashSeed(owner.characterId, giver.id, Date.now()),
-          recent,
-          hunts: (region, monster) => this.huntsOf(region, monster),
-          stock,
-        }),
+      const world = (recent: ReadonlySet<string>): WorldSituation => ({
+        giver,
+        prey: this.preyOf(giver),
+        level,
+        seed: hashSeed(owner.characterId, giver.id, Date.now()),
+        recent,
+        hunts: (region, monster) => this.huntsOf(region, monster),
+        events: this.host.liveEvents(),
+        roads: this.host.roads(),
+        now: worldTime(),
+        dry: this.dry,
+      });
+      const { offers, dealings } = await this.store.offers(
+        owner,
+        giver.id,
+        level,
+        ({ recent, stock, dealings }) => {
+          const s = world(recent);
+          const trust = attitude(dealings);
+          const special = isConfidant(trust) ? worldWork(s) : [];
+          return [...special, ...questOffers({ ...s, stock, pressure: (region) => this.pressure(region), limit: offersFor(trust) - special.length })];
+        },
+        (standing, recent) => stillTrue(standing, world(recent)),
       );
       if (!this.present(entry)) return;
       this.offered.set(entry.id, offers);
-      const text =
+      const answer =
         offers.length > 0 ? 'Có mấy việc đang cần người làm.' : this.preyOf(giver).some((p) => p.levelMin <= level) ? 'Hiện chưa có việc mới, lát nữa hãy quay lại.' : 'Việc quanh đây còn quá sức bạn.';
+      const text = [greeting(dealings), answer].filter(Boolean).join(' ');
       this.host.send(entry.id, { kind: 'questOffers', giverId: giver.id, text, offers: offers.map((o) => this.view(o, o.seconds, 0)) });
     }).finally(() => this.asking.delete(entry.id));
     return null;
@@ -257,10 +292,11 @@ export class QuestManager {
 
   private wandererOf(entry: PlayerEntry): Wanderer {
     let w = this.wanderers.get(entry.id);
-    if (!w) this.wanderers.set(entry.id, (w = { prey: '', streak: 0, defeat: null, at: null, walked: 0, quietUntil: 0, folkQuietUntil: 0, asked: new Map(), found: null, searching: false }));
+    if (!w) this.wanderers.set(entry.id, (w = { prey: '', streak: 0, defeat: null, at: null, walked: 0, quietUntil: 0, folkQuietUntil: 0, asked: new Map(), found: null, searching: false, lost: null }));
     return w;
   }
 
+  private readonly dry = (x: number, z: number): boolean => !isDeepWater(x, z, this.host.config.seed);
   private readonly served = (g: QuestGiver): boolean => isInTerritory(this.host.config.territory, g.x, g.z);
 
   private preyAround(at: Point): readonly Prey[] {
@@ -301,7 +337,6 @@ export class QuestManager {
     await this.run(entry, 'encounter', async () => {
       if (!this.present(entry)) return;
       const { level } = entry.sim.progress;
-      const { seed } = this.host.config;
       const result = await this.store.encounter(owner, moment.kind, payer.id, level, (recent, stock) =>
         encounter({
           moment,
@@ -310,7 +345,10 @@ export class QuestManager {
           prey: this.preyAround(around),
           preyOf: (g) => this.preyOf(g),
           served: this.served,
-          dry: (x, z) => !isDeepWater(x, z, seed),
+          dry: this.dry,
+          events: this.host.liveEvents(),
+          roads: this.host.roads(),
+          now: worldTime(),
           level,
           seed: hashSeed(owner.characterId, moment.kind, Date.now()),
           recent,
@@ -363,7 +401,9 @@ export class QuestManager {
     if (!alive) return;
     for (const r of this.running.get(entry.id) ?? []) {
       const { objective } = r.quest;
-      if (objective.kind !== 'visit' || r.progress > 0 || r.until <= this.host.world.now || horizontalDistance(entry.sim, objective) > VISIT_RADIUS) continue;
+      if (r.until <= this.host.world.now) continue;
+      if (objective.kind === 'trace') this.lookForClue(entry, r, objective);
+      if (objective.kind !== 'visit' || r.progress > 0 || horizontalDistance(entry.sim, objective) > VISIT_RADIUS) continue;
       r.progress = 1;
       this.host.send(entry.id, { kind: 'notice', text: objective.found });
       this.host.send(entry.id, { kind: 'questProgress', questId: r.quest.id, progress: 1, count: 1 });
@@ -374,6 +414,54 @@ export class QuestManager {
     if (w.walked < TRAIL_METRES) return;
     w.walked = 0;
     this.onMoment(entry, { kind: 'trail' });
+  }
+
+  private lookForClue(entry: PlayerEntry, r: Running, trace: Extract<QuestObjective, { kind: 'trace' }>): void {
+    const clue = nextClue(trace, r.progress);
+    if (!clue || horizontalDistance(entry.sim, clue) > VISIT_RADIUS) return;
+    r.progress++;
+    this.host.send(entry.id, { kind: 'notice', text: clue.found });
+    // The whole list: it carries the clue and the way to the next one.
+    this.publish(entry);
+    this.saveProgress(entry, r);
+    const { camp } = trace;
+    if (!camp || r.progress < trace.steps) return;
+    void this.run(entry, 'camp', async () => {
+      if (!(await this.host.exposeCamp(camp, { x: clue.x, z: clue.z }))) this.host.send(entry.id, { kind: 'notice', text: 'Nhưng trại đã bỏ trống, có người tới trước bạn rồi.' });
+    });
+  }
+
+  /** The end of an event has already settled the quests about it; this only finds out how. */
+  onEventEnded(eventId: string, travellerId: string | null): void {
+    for (const [playerId, list] of this.running) {
+      const entry = this.host.players.get(playerId);
+      const mine = list.filter((r) => r.quest.objective.kind === 'event' && r.quest.objective.eventId === eventId);
+      if (!entry || mine.length === 0) continue;
+      void this.run(entry, 'event ended', async () => {
+        for (const s of await this.store.standing(mine.map((r) => r.quest.id))) {
+          const r = mine.find((m) => m.quest.id === s.id)!;
+          if (s.status === 'failed') {
+            this.close(entry, s.id, 'failed');
+            if (travellerId) this.wandererOf(entry).lost = { travellerId, until: this.host.world.now + LOST_SECONDS };
+          } else if (s.status === 'active' && s.progress > r.progress) {
+            r.progress = s.progress;
+            this.host.send(entry.id, { kind: 'questProgress', questId: s.id, progress: r.progress, count: r.quest.objective.count });
+          }
+        }
+      });
+    }
+  }
+
+  /** A lost convoy may lead to a rescue: that is worth asking about at once. */
+  private followUp(entry: PlayerEntry): void {
+    const w = this.wanderers.get(entry.id);
+    if (!w?.lost) return;
+    const { travellerId, until } = w.lost;
+    if (this.host.world.now > until) w.lost = null;
+    else if (this.isOpen(entry, w) && this.host.liveEvents().some((e) => e.state.kind === 'rescue' && e.state.travellerId === travellerId)) {
+      w.lost = null;
+      void this.search(entry, w, { kind: 'aftermath', travellerId }, entry.sim);
+    }
   }
 
   private end(entry: PlayerEntry, questId: string, outcome: 'abandoned' | 'expired'): void {
@@ -402,7 +490,8 @@ export class QuestManager {
       this.countStreak(id, kill.def.id);
       for (const r of this.running.get(id) ?? []) {
         const { objective } = r.quest;
-        if (objective.kind !== 'kill' || objective.monster !== kill.def.id || r.progress >= objective.count || r.until <= this.host.world.now) continue;
+        const prey = objective.kind === 'kill' ? objective.monster : objective.kind === 'trace' && r.progress >= objective.steps ? objective.culprit?.monster : null;
+        if (prey !== kill.def.id || r.progress >= objective.count || r.until <= this.host.world.now) continue;
         r.progress++;
         this.host.send(id, { kind: 'questProgress', questId: r.quest.id, progress: r.progress, count: objective.count });
         this.saveProgress(this.host.players.get(id)!, r);
@@ -452,7 +541,11 @@ export class QuestManager {
     const { now } = this.host.world;
     if (now < this.nextCheck) return;
     this.nextCheck = now + CHECK_SECONDS;
-    for (const entry of this.host.players.values()) if (entry.owner && entry.online) this.follow(entry);
+    for (const entry of this.host.players.values()) {
+      if (!entry.owner || !entry.online) continue;
+      this.follow(entry);
+      this.followUp(entry);
+    }
     for (const [id, list] of this.running) {
       for (const r of list) {
         if (r.until > now) continue;
@@ -559,7 +652,13 @@ export class QuestManager {
     return { kills: (known?.kills ?? 0) + (fresh?.kills ?? 0), deaths: (known?.deaths ?? 0) + (fresh?.deaths ?? 0) };
   }
 
+  /** From -1 (hunted out) to 1 (monsters are taking over). */
+  pressure(region: string): number {
+    return this.pressures.get(region) ?? 0;
+  }
+
   private async readHunts(): Promise<void> {
+    this.pressures = new Map((await this.store.regionHunts()).map((h) => [h.region, regionPressure(h)]));
     this.recentHunts = new Map((await this.store.recentHunts()).map((h) => [huntKey(h.region, h.monster), h]));
   }
 
