@@ -20,7 +20,8 @@ import {
   type DamageResult,
   type HitReaction,
 } from '@shared/combat';
-import { Humanoid, type HumanoidColors } from './Humanoid';
+import { Humanoid, variedColors, type HumanoidColors } from './Humanoid';
+import type { Folk, Outfit } from './humanoidMeshes';
 import type { Combatant, CombatantSource } from './CombatWorld';
 import type { CombatFeel } from './CombatFeel';
 import type { JobKind } from '@shared/worldTownLife';
@@ -56,14 +57,18 @@ export interface NpcRole {
   bulk?: number;
   /** Guards join a fight when a nearby NPC is attacked. */
   guard?: boolean;
+  outfit?: Outfit;
+  folk?: Folk;
+  /** One of many alike: skin, hair and (without a uniform) clothes vary from person to person. */
+  varied?: 'skin' | 'all';
 }
 
 export const HUB_ROLES: NpcRole[] = [
-  { role: 'Cư dân', hp: 90, attack: 7, reduction: 0, level: 1, height: 1.72, colors: { skin: 0xe0b48f, shirt: 0x8b6f9c, pants: 0x4a4a5c, hair: 0x3b2a20 } },
-  { role: 'Thương nhân', hp: 110, attack: 6, reduction: 0.05, level: 2, height: 1.7, colors: { skin: 0xd9a77c, shirt: 0xd99a3a, pants: 0x5b4636, hair: 0x2a1d17 } },
-  { role: 'Nông dân', hp: 100, attack: 8, reduction: 0, level: 1, height: 1.76, colors: { skin: 0xc99870, shirt: 0xb8a35a, pants: 0x6b5a3a, hair: 0x6a4a2a } },
-  { role: 'Thợ rèn', hp: 140, attack: 15, reduction: 0.1, level: 3, height: 1.82, colors: { skin: 0xb9855f, shirt: 0x6a3b32, pants: 0x2f2f35, hair: 0x1a1412 } },
-  { role: 'Lính gác', hp: 190, attack: 18, reduction: 0.2, level: 5, height: 1.85, colors: { skin: 0xe0b48f, shirt: 0x3d5f8f, pants: 0x2d3340, hair: 0x7a5a30 }, guard: true },
+  { role: 'Cư dân', outfit: 'citizen', varied: 'all', hp: 90, attack: 7, reduction: 0, level: 1, height: 1.72, colors: { skin: 0xe0b48f, shirt: 0x8b6f9c, pants: 0x4a4a5c, hair: 0x3b2a20 } },
+  { role: 'Thương nhân', outfit: 'merchant', varied: 'all', hp: 110, attack: 6, reduction: 0.05, level: 2, height: 1.7, colors: { skin: 0xd9a77c, shirt: 0xd99a3a, pants: 0x5b4636, hair: 0x2a1d17 } },
+  { role: 'Nông dân', outfit: 'farmer', varied: 'all', hp: 100, attack: 8, reduction: 0, level: 1, height: 1.76, colors: { skin: 0xc99870, shirt: 0xb8a35a, pants: 0x6b5a3a, hair: 0x6a4a2a } },
+  { role: 'Thợ rèn', outfit: 'smith', varied: 'skin', hp: 140, attack: 15, reduction: 0.1, level: 3, height: 1.82, colors: { skin: 0xb9855f, shirt: 0x6a3b32, pants: 0x2f2f35, hair: 0x1a1412 } },
+  { role: 'Lính gác', outfit: 'guard', varied: 'skin', hp: 190, attack: 18, reduction: 0.2, level: 5, height: 1.85, colors: { skin: 0xe0b48f, shirt: 0x3d5f8f, pants: 0x2d3340, hair: 0x7a5a30 }, guard: true },
 ];
 
 export interface NpcManagerOptions {
@@ -131,7 +136,9 @@ export class Npc implements Damageable {
     this.id = id;
     this.name = name;
     this.role = role;
-    this.humanoid = new Humanoid(role.height, role.colors, { bulk: role.bulk });
+    const variant = hashStr(id) % 12;
+    const colors = role.varied ? variedColors(role.colors, variant, role.varied === 'all') : role.colors;
+    this.humanoid = new Humanoid(role.height, colors, { bulk: role.bulk, outfit: role.outfit, folk: role.folk, variant });
     this.vitals = { hp: role.hp, maxHp: role.hp };
 
     this.plate = document.createElement('div');

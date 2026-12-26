@@ -23,6 +23,8 @@ Làm trọn một nơi trước rồi mới nhân rộng: **Mê Cung Đồng Hoa
 | Sinh quái | Ngẫu nhiên, cách người chơi từ 45 m | Không có điểm sinh cố định. Cột `respawnSeconds` trong dữ liệu chưa được dùng |
 | Camera | Không xuống dưới đất, không xuyên trần | Chưa tránh tường, nên trong hành lang sẽ chui vào tường |
 | Công trình các vùng | Khối thô, ghi rõ trong code là để thay sau | Bản chi tiết |
+| Hub City (cập nhật 26/12/2026) | Đã có bản chi tiết: nhà dân, điểm mốc, cầu, kè sông, cây cỏ (`world/hub/`) | Xong |
+| Thị trấn các vùng (cập nhật 26/12/2026) | Đã có bản chi tiết: đạo cụ, quầy, giếng, cổng và tháp thành, cối xay, chuồng (`TownProps.ts`), cư dân (`humanoidMeshes.ts`), gia súc (`farmAnimalMeshes.ts`) | Xong |
 
 ## 3. Quyết định thiết kế
 

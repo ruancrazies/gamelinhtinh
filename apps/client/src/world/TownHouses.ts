@@ -1,6 +1,6 @@
 /**
- * Houses of the towns and villages: stone footing, plastered walls between timbers, roofs laid in courses,
- * framed windows, porches and the clutter of a yard. Hub City keeps its own kit (BuildingKit).
+ * Houses of Hub City, the towns and the villages: stone footing, plastered walls between timbers, roofs laid in courses,
+ * framed windows, porches and the clutter of a yard.
  *
  * Walls and roofs are one mesh per material for the whole town. Timbers and small things go into sectors
  * that disappear with distance (`setDetail`).
@@ -38,6 +38,13 @@ class HouseWriter {
   readonly parts: Record<Slot, THREE.BufferGeometry[]> = { plaster: [], roof: [], stone: [], glass: [], timber: [], trim: [], awningGold: [], awningRed: [], shadow: [] };
   private readonly place = new THREE.Matrix4();
   private readonly color = new THREE.Color();
+
+  /** Mouths of the chimneys in world coordinates, for the smoke. */
+  readonly chimneys: THREE.Vector3[] = [];
+
+  smokeAt(x: number, y: number, z: number): void {
+    this.chimneys.push(new THREE.Vector3(x, y, z).applyMatrix4(this.place));
+  }
 
   begin(b: BuildingParams): void {
     this.place.makeRotationY(b.rotationY).setPosition(b.x, b.y, b.z);
@@ -379,6 +386,7 @@ function buildHouse(w: HouseWriter, b: BuildingParams): void {
     w.box('stone', 1.18, 0.16, 1.18, x, H + ch - 0.3, z, 0x8a8078);
     w.box('stone', 1.1, 0.12, 1.1, x, H + ch - 0.2 + 0.06, z, 0x766c66);
     for (const q of [-1, 1]) w.put('trim', new THREE.CylinderGeometry(0.15, 0.19, 0.45, 8), x + q * 0.24, H + ch + 0.05, z, 0xb0583a);
+    w.smokeAt(x, H + ch + 0.4, z);
   }
 
   // the yard: barrels, crates, firewood and a bench against the walls
@@ -405,6 +413,8 @@ const NATION_MARK = [0xc8a040, 0x9a3a34, 0x3a5a8a];
 
 export class TownHouses {
   readonly group = new THREE.Group();
+  /** Mouths of all chimneys. */
+  readonly chimneys: THREE.Vector3[] = [];
   readonly windowMaterial = new THREE.MeshStandardMaterial({ color: 0xffe49e, emissive: 0xffb84d, emissiveIntensity: 0.12, roughness: 0.35 });
   private readonly sectors: Array<{ group: THREE.Group; x: number; z: number; r: number }> = [];
 
@@ -451,6 +461,7 @@ export class TownHouses {
       this.sectors.push({ group, x, z, r: Math.max(...list.map((b) => Math.hypot(b.x - x, b.z - z))) + 8 });
     }
     flush(w, FAR_SLOTS, this.group);
+    this.chimneys.push(...w.chimneys);
   }
 
   /** Timbers and small things are drawn up to `reach` metres away. */

@@ -63,7 +63,7 @@ export class FormBody {
     if (kind === 'none') return;
     const copied = kind === 'disguise' ? formLookMonster(look) : undefined;
     if (kind === 'disguise' && !copied) {
-      const body = new Humanoid(1.7, VILLAGER);
+      const body = new Humanoid(1.7, VILLAGER, { outfit: 'citizen' });
       this.person = { body, animator: new HumanoidAnimator(body) };
       this.height = 1.7;
       this.group.add(body.group);

@@ -1,12 +1,12 @@
 /**
- * Low-poly but rounded humanoid — shared by the player avatar, city NPCs and humanoid monsters.
- * Authored at 1.75 m (SCALE_RULES.humanHeight) and scaled to the requested height.
+ * Jointed person shared by townspeople, other players and humanoid monsters.
+ * Authored at 1.75 m (SCALE_RULES.humanHeight) and scaled to the requested height; faces +Z.
  *
- * Anatomy: pelvis + tapered chest, neck, head with eyes / nose / ears / hair, two-segment arms with hands
- * and two-segment legs with boots. Faces +Z. Public parts (group, body, legL/R, armL/R, shoulderR)
- * keep the same meaning as the old box humanoid so callers do not change.
+ * The joints (body, chest, neck, head, legs, knees, arms, elbows) are what the animation code turns; the dressed meshes on
+ * them come from humanoidMeshes.ts.
  */
 import * as THREE from 'three';
+import { personMeshes, type Folk, type Outfit } from './humanoidMeshes';
 
 export interface HumanoidColors {
   skin: number;
@@ -24,56 +24,26 @@ export interface HumanoidOptions {
   eyeGlow?: number;
   /** Boots / gloves colour (defaults to a dark leather). */
   leather?: number;
+  /** What the person wears (default: a plain tunic). */
+  outfit?: Outfit;
+  folk?: Folk;
+  /** Hair, beard and cut of the clothes, 0..11. */
+  variant?: number;
 }
 
 const BASE_HEIGHT = 1.75;
 
-// Shared geometries (built once, reused by every humanoid).
-const G = (() => {
-  const capsule = (r: number, len: number) => new THREE.CapsuleGeometry(r, len, 4, 10);
-  const chest = new THREE.CylinderGeometry(0.215, 0.165, 0.47, 16, 1);
-  chest.scale(1, 1, 0.66);
-  const pelvis = new THREE.CylinderGeometry(0.155, 0.165, 0.2, 14, 1);
-  pelvis.scale(1, 1, 0.68);
-  const head = new THREE.SphereGeometry(0.122, 18, 14);
-  head.scale(0.92, 1.08, 1);
-  const hair = new THREE.SphereGeometry(0.133, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.58);
-  hair.scale(0.95, 1.05, 1.04);
-  const hairBack = new THREE.SphereGeometry(0.1, 12, 8);
-  hairBack.scale(1, 1.1, 0.6);
-  const tunic = new THREE.CylinderGeometry(0.17, 0.215, 0.26, 16, 1, true);
-  tunic.scale(1, 1, 0.75);
-  const boot = new THREE.CapsuleGeometry(0.06, 0.13, 3, 8);
-  boot.rotateX(Math.PI / 2);
-  boot.scale(1.05, 0.75, 1);
-  boot.translate(0, 0, 0.035);
-  const shoulder = new THREE.SphereGeometry(0.085, 12, 8);
-  shoulder.scale(1.1, 0.8, 1);
-  return {
-    chest,
-    pelvis,
-    head,
-    hair,
-    hairBack,
-    tunic,
-    boot,
-    shoulder,
-    neck: new THREE.CylinderGeometry(0.048, 0.055, 0.09, 10),
-    upperArm: capsule(0.06, 0.19),
-    foreArm: capsule(0.05, 0.18),
-    hand: new THREE.SphereGeometry(0.05, 10, 8),
-    thigh: capsule(0.088, 0.27),
-    shin: capsule(0.068, 0.28),
-    eye: new THREE.SphereGeometry(0.016, 8, 6),
-    pupil: new THREE.SphereGeometry(0.009, 6, 4),
-    nose: new THREE.ConeGeometry(0.018, 0.045, 6),
-    ear: new THREE.SphereGeometry(0.025, 8, 6),
-    belt: new THREE.TorusGeometry(0.16, 0.018, 6, 20),
-  };
-})();
-G.nose.rotateX(Math.PI / 2);
-G.belt.rotateX(Math.PI / 2);
-G.belt.scale(1, 1, 0.7);
+const EYE = new THREE.SphereGeometry(0.016, 8, 6);
+
+const HAIR_TONES = [0x3b2a20, 0x6a4326, 0x1f1713, 0x9a6a34, 0x7a3a1e, 0x8a8480];
+const CLOTH_TONES = [0x8b5f7c, 0x4f7f96, 0xa0604a, 0x6f8f4f, 0xb88a4a, 0x55608f];
+
+/** Other clothes, hair and complexion for the people of one role. */
+export function variedColors(c: HumanoidColors, variant: number, clothes = true): HumanoidColors {
+  const skin = new THREE.Color(c.skin).offsetHSL(0, 0, ((variant * 5) % 7) * 0.018 - 0.06).getHex();
+  const shirt = clothes ? new THREE.Color(c.shirt).lerp(new THREE.Color(CLOTH_TONES[(variant * 7) % CLOTH_TONES.length]), 0.7).getHex() : c.shirt;
+  return { ...c, skin, shirt, hair: HAIR_TONES[(variant * 5 + 1) % HAIR_TONES.length] };
+}
 
 export class Humanoid {
   readonly group = new THREE.Group();
@@ -89,6 +59,8 @@ export class Humanoid {
   readonly armL = new THREE.Group();
   readonly armR = new THREE.Group();
   readonly shoulderR: THREE.Vector3;
+  /** Cloth below the belt; gathered up while sitting. */
+  private readonly skirt: THREE.Mesh;
   readonly height: number;
   readonly kneeL = new THREE.Group();
   readonly kneeR = new THREE.Group();
@@ -100,90 +72,62 @@ export class Humanoid {
   constructor(height: number, colors: HumanoidColors, opts: HumanoidOptions = {}) {
     this.height = height;
     const bulk = opts.bulk ?? 1;
-    const skin = this.mat(colors.skin, 0.75);
-    const shirt = this.mat(colors.shirt, 0.88);
-    const pants = this.mat(colors.pants, 0.9);
-    const hair = this.mat(colors.hair, 0.95);
-    const leather = this.mat(opts.leather ?? 0x3a2a1e, 0.7);
-    const trim = this.mat(new THREE.Color(colors.shirt).offsetHSL(0, -0.1, -0.18).getHex(), 0.8);
-
-    const mesh = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D, castShadow = true) => {
-      const o = new THREE.Mesh(geo, m);
+    const undead = opts.undead ?? false;
+    const glowing = undead || opts.eyeGlow !== undefined;
+    const parts = personMeshes({ ...colors, leather: opts.leather ?? 0x4a3424, outfit: opts.outfit ?? 'plain', folk: opts.folk ?? 'human', variant: opts.variant ?? 0, undead, glowing });
+    const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.02, side: THREE.DoubleSide });
+    this.mats.push(cloth);
+    const mesh = (geo: THREE.BufferGeometry | null, x: number, y: number, z: number, parent: THREE.Object3D): THREE.Mesh => {
+      const o = new THREE.Mesh(geo ?? undefined, cloth);
       o.position.set(x, y, z);
-      o.castShadow = castShadow;
+      o.castShadow = true;
       parent.add(o);
       return o;
     };
 
-    // torso
-    const torso = this.chest;
-    torso.scale.set(bulk, 1, bulk);
-    this.body.add(torso);
-    mesh(G.pelvis, pants, 0, 0.93, 0, torso);
-    mesh(G.tunic, shirt, 0, 0.92, 0, torso, false);
-    mesh(G.chest, shirt, 0, 1.24, 0, torso);
-    mesh(G.belt, leather, 0, 1.02, 0, torso, false);
-    for (const x of [-0.2, 0.2]) mesh(G.shoulder, shirt, x, 1.43, 0, torso, false);
-    mesh(G.belt, trim, 0, 1.46, 0, torso, false).scale.set(0.9, 0.9, 0.9); // collar
+    this.chest.scale.set(bulk, 1, bulk);
+    this.body.add(this.chest);
+    mesh(parts.torso, 0, 0, 0, this.chest);
+    this.skirt = mesh(parts.skirt, 0, 1.02, 0, this.chest);
 
-    // neck + head
     this.neck.position.set(0, 1.51, 0.005);
     this.body.add(this.neck);
-    mesh(G.neck, skin, 0, 0, 0, this.neck, false);
+    mesh(parts.neck, 0, 0, 0, this.neck).castShadow = false;
     this.head.position.set(0, 0.12, 0.005);
     this.neck.add(this.head);
-    mesh(G.head, skin, 0, 0, 0, this.head);
-    mesh(G.nose, skin, 0, -0.01, 0.122, this.head, false);
-    for (const x of [-0.115, 0.115]) mesh(G.ear, skin, x, 0, -0.005, this.head, false).scale.set(0.5, 1, 0.8);
-    if (opts.undead || opts.eyeGlow !== undefined) {
-      const glow = this.mat(0x000000, 0.4);
-      glow.emissive.setHex(opts.eyeGlow ?? 0x7fd0ff);
-      glow.emissiveIntensity = 1.4;
+    mesh(parts.head, 0, 0, 0, this.head);
+    if (glowing) {
+      const glow = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.4, emissive: opts.eyeGlow ?? 0x7fd0ff, emissiveIntensity: 1.4 });
+      this.mats.push(glow);
       this.glowMats.push(glow);
-      for (const x of [-0.04, 0.04]) mesh(G.eye, glow, x, 0.022, 0.107, this.head, false);
-    } else {
-      const white = this.mat(0xf4f1ea, 0.4);
-      const iris = this.mat(0x2a1c12, 0.3);
-      for (const x of [-0.04, 0.04]) {
-        mesh(G.eye, white, x, 0.022, 0.104, this.head, false);
-        mesh(G.pupil, iris, x, 0.022, 0.118, this.head, false);
+      for (const x of [-0.041, 0.041]) {
+        const eye = new THREE.Mesh(EYE, glow);
+        eye.position.set(x, 0.02, undead ? 0.088 : 0.098);
+        this.head.add(eye);
       }
     }
-    if (!opts.undead) {
-      mesh(G.hair, hair, 0, 0.018, -0.006, this.head, false);
-      mesh(G.hairBack, hair, 0, -0.03, -0.065, this.head, false);
-    }
 
-    // legs: hip -> knee -> boot
+    // legs: hip -> knee; arms: shoulder -> elbow
     for (const [leg, knee, x] of [[this.legL, this.kneeL, -0.1], [this.legR, this.kneeR, 0.1]] as const) {
       leg.position.set(x * bulk, 0.88, 0);
-      mesh(G.thigh, pants, 0, -0.22, 0, leg);
+      mesh(parts.thigh, 0, 0, 0, leg);
       knee.position.set(0, -0.44, 0);
       leg.add(knee);
-      mesh(G.shin, pants, 0, -0.2, 0, knee);
-      mesh(G.boot, leather, 0, -0.41, 0.04, knee, false);
+      mesh(parts.shin, 0, 0, 0, knee);
       this.body.add(leg);
     }
-    // arms: shoulder -> elbow -> hand
-    for (const [arm, elbow, x] of [[this.armL, this.elbowL, -0.27], [this.armR, this.elbowR, 0.27]] as const) {
+    for (const [arm, elbow, x] of [[this.armL, this.elbowL, -0.232], [this.armR, this.elbowR, 0.232]] as const) {
       arm.position.set(x * bulk, 1.42, 0);
-      mesh(G.upperArm, shirt, 0, -0.14, 0, arm);
+      mesh(parts.upperArm, 0, 0, 0, arm);
       elbow.position.set(0, -0.29, 0);
       arm.add(elbow);
-      mesh(G.foreArm, skin, 0, -0.13, 0, elbow);
-      mesh(G.hand, opts.undead ? skin : leather, 0, -0.27, 0.005, elbow, false).scale.set(0.9, 1.2, 0.7);
+      mesh(parts.foreArm, 0, 0, 0, elbow);
       this.body.add(arm);
     }
     this.shoulderR = this.armR.position.clone();
 
     this.group.add(this.body);
     this.group.scale.setScalar(height / BASE_HEIGHT);
-  }
-
-  private mat(color: number, roughness: number): THREE.MeshStandardMaterial {
-    const m = new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.02 });
-    this.mats.push(m);
-    return m;
   }
 
   /** Swings limbs. `phase` in radians, `amount` 0..1 (0 = idle pose). */
@@ -204,6 +148,12 @@ export class Humanoid {
     this.body.rotation.z = Math.sin(phase + 1) * 0.025 * amount;
     this.chest.rotation.y = Math.sin(phase + Math.PI) * 0.045 * amount;
     this.head.rotation.z = Math.sin(phase + 0.5) * 0.018 * amount;
+    this.drape();
+  }
+
+  /** Spreads the cloth below the belt over the stride (call after turning the legs). */
+  drape(): void {
+    this.skirt.scale.z = 1 + Math.min(1, Math.max(Math.abs(this.legL.rotation.x), Math.abs(this.legR.rotation.x))) * 1.05;
   }
 
   /**
@@ -212,6 +162,7 @@ export class Humanoid {
    */
   pose(activity: string, t: number): void {
     this.setWalk(0, 0);
+    this.skirt.scale.y = activity === 'sit' ? 0.3 : 1;
     this.body.position.y = 0;
     this.body.rotation.x = 0;
     const breathe = Math.sin(t * 2.2) * 0.02;
@@ -313,6 +264,7 @@ export class Humanoid {
 
   /** Clears pose-only rotations (call when going back to walking). */
   resetPose(): void {
+    this.skirt.scale.y = 1;
     this.armL.rotation.z = this.armR.rotation.z = 0;
     this.legL.rotation.z = this.legR.rotation.z = 0;
     this.kneeL.rotation.x = this.kneeR.rotation.x = 0;

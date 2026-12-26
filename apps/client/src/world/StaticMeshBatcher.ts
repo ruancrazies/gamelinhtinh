@@ -1,5 +1,5 @@
 /**
- * Static mesh batching helper for Hub City builders (`Landmarks`, `VegetationAndProps`).
+ * Static mesh batching helper for the towns (`TownsAndRoads`).
  *
  * Merges static `THREE.Mesh` primitives sharing identical material appearance & shadow flags
  * into one `BufferGeometry` per bucket — dramatically reducing draw calls without altering

@@ -91,6 +91,7 @@ export class HumanoidAnimator {
     h.kneeL.rotation.x = kneeL; h.kneeR.rotation.x = kneeR;
     h.armL.rotation.x = armL; h.armR.rotation.x = armR;
     h.elbowL.rotation.x = elbowL; h.elbowR.rotation.x = elbowR;
+    h.drape();
     h.chest.rotation.y = Math.sin(p) * 0.035 * stride;
     h.head.rotation.set(headX, headY, Math.sin(p + 0.5) * 0.018 * stride);
     if (this.lod < 1) { h.head.rotation.x = 0; h.head.rotation.y = 0; }

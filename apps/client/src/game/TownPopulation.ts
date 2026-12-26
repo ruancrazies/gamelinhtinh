@@ -16,6 +16,8 @@ import type { Combatant, CombatantSource } from './CombatWorld';
 import type { CombatFeel } from './CombatFeel';
 import { TownBrain } from '@shared/townBrain';
 import { HUB_ROLES, NpcManager, type Npc, type NpcRole, type NpcTarget } from './NpcManager';
+import type { Outfit } from './humanoidMeshes';
+import { farmAnimalMaterial, farmAnimalMeshes } from './farmAnimalMeshes';
 import { JOB_TITLE } from './NpcLife';
 import { TRADING_POSTS, type Settlement } from './tradingPost';
 
@@ -51,8 +53,9 @@ function raceOf(t: WorldSite, folk?: Settlement['folk']): { base: NpcRole; guard
       base = mk('Goblin', 60, 6, 0, 1, 1.1, 0x8aa04a, 0x2a2a20);
       break;
     default:
-      base = { ...HUB_ROLES[0] };
+      base = { ...HUB_ROLES[0], varied: 'skin' };
   }
+  if (t.town!.style === 'elf' || t.town!.style === 'orc' || t.town!.style === 'goblin') base.folk = t.town!.style;
   if (folk === 'merfolk') base = mk('Người cá', 130, 14, 0.05, 6, 1.78, 0x8fc8c4, 0x2f7f9a);
   const guard: NpcRole = {
     ...base,
@@ -79,12 +82,17 @@ const CLOTHES: Record<JobKind, { shirt: number; pants: number }> = {
   villager: { shirt: 0x8b6f9c, pants: 0x4a4a5c },
 };
 
+const OUTFITS: Record<JobKind, Outfit> = {
+  blacksmith: 'smith', farmer: 'farmer', herder: 'farmer', innkeeper: 'merchant', patron: 'citizen', merchant: 'merchant', priest: 'priest', guard: 'guard', villager: 'citizen',
+};
+
 const VILLAGER_SHIRTS = [0x8b6f9c, 0x5a8aa0, 0xa0705a, 0x7a9a5a, 0xc0a070];
 
-/** Simple farm animal: body, head, four legs; wanders inside its pen. */
+/** Farm animal that wanders inside its pen and grazes. */
 class Animal {
   readonly group = new THREE.Group();
   private readonly legs: THREE.Object3D[] = [];
+  private readonly head: THREE.Object3D;
   private tx = 0;
   private tz = 0;
   private wait = 0;
@@ -98,49 +106,17 @@ class Animal {
     private readonly pen: Farm['pen'],
     private readonly seed: number,
   ) {
-    const spec = {
-      cow: { body: [0.9, 0.75, 1.6], color: 0xf2efe8, spot: 0x2a2420, leg: 0.6, head: 0.45 },
-      sheep: { body: [0.7, 0.6, 0.9], color: 0xf4f1ea, spot: 0x2a2420, leg: 0.35, head: 0.28 },
-      pig: { body: [0.6, 0.5, 0.95], color: 0xe9a8a0, spot: 0xd08880, leg: 0.25, head: 0.3 },
-      chicken: { body: [0.22, 0.25, 0.3], color: 0xf6f2e8, spot: 0xd8402a, leg: 0.16, head: 0.12 },
-    }[kind];
-    const fur = new THREE.MeshStandardMaterial({ color: spec.color, roughness: 0.95 });
-    const dark = new THREE.MeshStandardMaterial({ color: spec.spot, roughness: 0.9 });
-    const [w, h, d] = spec.body;
-    const body = new THREE.Mesh(kind === 'sheep' ? new THREE.SphereGeometry(0.5, 12, 9) : new THREE.CapsuleGeometry(0.5, 0.6, 4, 10), fur);
-    if (kind === 'sheep') body.scale.set(w, h, d);
-    else {
-      body.rotation.x = Math.PI / 2;
-      body.scale.set(w, d / 1.6, h);
-    }
-    body.position.y = spec.leg + h / 2;
-    body.castShadow = true;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(spec.head, 10, 8), kind === 'sheep' ? dark : fur);
-    head.position.set(0, spec.leg + h * 0.8, d / 2 + spec.head * 0.5);
-    head.castShadow = true;
-    this.group.add(body, head);
-    if (kind === 'cow') {
-      for (const sx of [-0.25, 0.2]) {
-        const s = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), dark);
-        s.position.set(sx, spec.leg + h * 0.65, sx * 1.5);
-        s.scale.set(1, 0.6, 1.4);
-        this.group.add(s);
-      }
-    }
-    if (kind === 'chicken') {
-      const comb = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.08, 0.1), dark);
-      comb.position.set(0, spec.leg + h * 0.8 + 0.12, d / 2 + 0.06);
-      this.group.add(comb);
-    }
-    const legGeo = new THREE.CylinderGeometry(w * 0.09, w * 0.08, spec.leg, 6);
-    legGeo.translate(0, -spec.leg / 2, 0);
-    const legs = kind === 'chicken' ? [[-0.05, 0], [0.05, 0]] : [[-w * 0.3, d * 0.32], [w * 0.3, d * 0.32], [-w * 0.3, -d * 0.32], [w * 0.3, -d * 0.32]];
-    for (const [lx, lz] of legs) {
-      const leg = new THREE.Mesh(legGeo, kind === 'sheep' || kind === 'chicken' ? dark : fur);
-      leg.position.set(lx, spec.leg, lz);
-      this.group.add(leg);
-      this.legs.push(leg);
-    }
+    const m = farmAnimalMeshes(kind);
+    const add = (g: THREE.BufferGeometry, at: readonly [number, number, number]): THREE.Mesh => {
+      const o = new THREE.Mesh(g, farmAnimalMaterial);
+      o.position.set(...at);
+      o.castShadow = true;
+      this.group.add(o);
+      return o;
+    };
+    add(m.body, [0, 0, 0]);
+    this.head = add(m.head, m.headAt);
+    for (const at of m.legs) this.legs.push(add(m.leg, at));
     const p = this.randomInPen();
     this.x = p.x;
     this.z = p.z;
@@ -186,8 +162,9 @@ class Animal {
     }
     this.phase += dt * (moving ? 9 : 0);
     this.legs.forEach((l, i) => (l.rotation.x = moving ? Math.sin(this.phase + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * 0.5 : 0));
-    // grazing: dip the whole body a little when standing
-    this.group.rotation.x = moving ? 0 : Math.max(0, Math.sin(now * 0.7 + this.phase)) * 0.12;
+    // grazing (pecking for the hens) while standing; the head nods along with the steps
+    const down = Math.max(0, Math.sin(now * 0.7 + this.phase));
+    this.head.rotation.x = moving ? Math.sin(this.phase * 2) * 0.06 : down * (this.kind === 'chicken' ? 1.2 + Math.sin(now * 14) * 0.35 : 0.85);
     this.group.position.set(this.x, getTerrainHeight(this.x, this.z, this.seed), this.z);
     this.group.rotation.y = this.yaw;
   }
@@ -257,7 +234,7 @@ export class TownPopulation implements CombatantSource {
         const src = job === 'guard' ? race.guard : race.base;
         const clothes = job === 'guard' ? { shirt: src.colors.shirt, pants: src.colors.pants } : CLOTHES[job];
         const shirt = job === 'villager' || job === 'patron' ? VILLAGER_SHIRTS[(i + jobs.length) % VILLAGER_SHIRTS.length] : clothes.shirt;
-        const role: NpcRole = { ...src, colors: { ...src.colors, shirt, pants: clothes.pants } };
+        const role: NpcRole = { ...src, outfit: OUTFITS[job], colors: { ...src.colors, shirt, pants: clothes.pants } };
         jobs.push({ job, slot: i, role, title: JOB_TITLE[job] });
       }
     }

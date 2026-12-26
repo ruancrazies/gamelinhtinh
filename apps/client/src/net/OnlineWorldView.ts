@@ -18,6 +18,7 @@ import type { CombatFeel } from '../game/CombatFeel';
 import type { CombatFx } from '../game/CombatFx';
 import { FormBody } from '../game/FormBody';
 import { Humanoid, type HumanoidColors } from '../game/Humanoid';
+import type { Outfit } from '../game/humanoidMeshes';
 import { HumanoidAnimator, type HumanoidAction, type HumanoidAnimationState } from '../game/HumanoidAnimator';
 import { createSackMesh, lootLabel } from '../game/Inventory';
 import { MonsterBody } from '../game/MonsterBody';
@@ -53,11 +54,11 @@ const ELEMENT_COLOR: Record<string, number> = {
 };
 
 /** Looks of the people in world events. */
-const NPC_LOOKS: Record<NpcRole, { readonly height: number; readonly bulk?: number; readonly colors: HumanoidColors }> = {
-  vip: { height: 1.68, colors: { skin: 0xf2d2b6, shirt: 0xd8b45a, pants: 0x8a4a86, hair: 0x7a4a24 } },
-  guard: { height: 1.8, bulk: 1.12, colors: { skin: 0xd9ab84, shirt: 0x8f9bb0, pants: 0x34405c, hair: 0x2a2018 } },
-  bandit: { height: 1.74, colors: { skin: 0xc0906a, shirt: 0x5a3b2c, pants: 0x2c2622, hair: 0x17120f } },
-  boss: { height: 1.94, bulk: 1.25, colors: { skin: 0xb98560, shirt: 0x7a1f24, pants: 0x231c1c, hair: 0x100c0c } },
+const NPC_LOOKS: Record<NpcRole, { readonly height: number; readonly bulk?: number; readonly colors: HumanoidColors; readonly outfit: Outfit }> = {
+  vip: { height: 1.68, colors: { skin: 0xf2d2b6, shirt: 0xd8b45a, pants: 0x8a4a86, hair: 0x7a4a24 }, outfit: 'noble' },
+  guard: { height: 1.8, bulk: 1.12, colors: { skin: 0xd9ab84, shirt: 0x8f9bb0, pants: 0x34405c, hair: 0x2a2018 }, outfit: 'guard' },
+  bandit: { height: 1.74, colors: { skin: 0xc0906a, shirt: 0x5a3b2c, pants: 0x2c2622, hair: 0x17120f }, outfit: 'bandit' },
+  boss: { height: 1.94, bulk: 1.25, colors: { skin: 0xb98560, shirt: 0x7a1f24, pants: 0x231c1c, hair: 0x100c0c }, outfit: 'bandit' },
 };
 
 const NPC_ACTION: Record<NpcAnim, { readonly action: HumanoidAction; readonly seconds: number }> = {
@@ -375,8 +376,8 @@ export class OnlineWorldView {
   }
 
   private addPerson(views: Map<string, PersonView>, b: PersonSnapshot): PersonView {
-    const look = 'role' in b ? NPC_LOOKS[b.role] : { height: 1.75, bulk: undefined, colors: REMOTE_PALETTES[hashId(b.id) % REMOTE_PALETTES.length] };
-    const humanoid = new Humanoid(look.height, look.colors, { bulk: look.bulk });
+    const look = 'role' in b ? NPC_LOOKS[b.role] : { height: 1.75, bulk: undefined, colors: REMOTE_PALETTES[hashId(b.id) % REMOTE_PALETTES.length], outfit: 'adventurer' as const };
+    const humanoid = new Humanoid(look.height, look.colors, { bulk: look.bulk, outfit: look.outfit, variant: hashId(b.id) % 12 });
     const { plate, labelEl, barFill } = makePlate(58, '', 'side' in b && b.side === 'gang' ? '#e0463d' : '#52d67a');
     this.group.add(humanoid.group);
     this.layer.appendChild(plate);
