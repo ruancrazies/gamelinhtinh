@@ -1,7 +1,7 @@
 import type { AttackDef } from '@shared/combat';
 import { Humanoid, legSwing } from './Humanoid';
 
-export type HumanoidAction = 'idle' | 'walk' | 'run' | 'dodge' | 'attack' | 'cast' | 'flinch' | 'stagger' | 'death' | 'rise' | 'air' | 'swim';
+export type HumanoidAction = 'idle' | 'walk' | 'run' | 'dodge' | 'attack' | 'windup' | 'cast' | 'flinch' | 'stagger' | 'death' | 'rise' | 'air' | 'swim';
 
 export interface HumanoidAnimationState {
   dt: number; time: number; speed: number; moving: boolean; grounded: boolean;
@@ -42,6 +42,7 @@ export class HumanoidAnimator {
     let armL = -legL * 0.72, armR = -legR * 0.72, elbowL = -0.2 - 0.22 * stride, elbowR = elbowL;
     let headX = Math.sin(s.time * 0.7) * 0.035, headY = Math.sin(s.time * 0.43) * 0.11;
     let y = bob + Math.sin(s.time * 2.1) * 0.006, z = 0;
+    let down = 0;
 
     if (!s.grounded && s.action !== 'dodge' && s.action !== 'swim') { bodyX = -0.18; legL = legR = -0.25; kneeL = kneeR = 0.55; armL = armR = -0.8; }
     if (s.action === 'attack' && s.attack) {
@@ -57,6 +58,12 @@ export class HumanoidAnimator {
       armL = -0.75 + 0.15 * Math.sin(u * Math.PI);
       elbowL = -0.85;
       legL += -0.15 * pre; legR += 0.18 * pre;
+    } else if (s.action === 'windup') {
+      // raises the weapon to where the blow of 'attack' starts
+      const u = smooth(s.actionTime / Math.max(0.001, s.actionDuration * 0.7));
+      armR = mix(armR, -1.65, u); elbowR = mix(elbowR, -1.15, u);
+      armL = mix(armL, -0.75, u); elbowL = mix(elbowL, -0.85, u);
+      bodyX = -0.12 * u; legL -= 0.15 * u; legR += 0.18 * u;
     } else if (s.action === 'cast') {
       const pulse = Math.sin(s.time * 22) * 0.035 * clamp01(s.castProgress ?? 0.4);
       armL = -0.85 + pulse; armR = -0.95 - pulse; elbowL = elbowR = -0.65;
@@ -76,6 +83,7 @@ export class HumanoidAnimator {
     } else if (s.action === 'death' || s.action === 'rise') {
       const u = s.action === 'death' ? clamp01(s.actionTime / s.actionDuration) : 1 - clamp01(s.actionTime / s.actionDuration);
       const fall = smooth(u);
+      down = fall;
       bodyX = -1.35 * fall; bodyZ = (s.hitX ?? 0.3) * 0.12 * fall;
       kneeL = kneeR = 0.72 * fall; legL = legR = -0.42 * fall; armL = armR = -0.55 * fall;
     }
@@ -96,6 +104,7 @@ export class HumanoidAnimator {
     h.kneeL.rotation.x = kneeL; h.kneeR.rotation.x = kneeR;
     h.armL.rotation.x = armL; h.armR.rotation.x = armR;
     h.elbowL.rotation.x = elbowL; h.elbowR.rotation.x = elbowR;
+    h.lowerTool(down);
     const planted = s.grounded && s.action !== 'dodge' && s.action !== 'swim' && s.action !== 'death' && s.action !== 'rise';
     h.body.position.y = planted ? y + h.stance(bodyX) : y;
     h.drape();

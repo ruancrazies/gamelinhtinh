@@ -68,7 +68,7 @@ const NPC_ACTION: Record<NpcAnim, { readonly action: HumanoidAction; readonly se
   idle: { action: 'idle', seconds: 1 },
   walk: { action: 'walk', seconds: 1 },
   run: { action: 'run', seconds: 1 },
-  windup: { action: 'cast', seconds: 0.5 },
+  windup: { action: 'windup', seconds: 0.55 },
   attack: { action: 'attack', seconds: BASIC_COMBO[0].duration },
   hit: { action: 'flinch', seconds: 0.4 },
   captive: { action: 'stagger', seconds: 1 },

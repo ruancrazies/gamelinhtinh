@@ -45,6 +45,8 @@ const ARM = 0.29;
 const HOE = { reach: 1.23, drop: 0.19 };
 /** Height of the hand when the hammer lies on the iron on the anvil (metres). */
 const ANVIL_HAND = 1.25;
+/** Tilt of a tool in a hanging hand. */
+const GRIP = 0.8;
 const UP = -Math.PI / 2;
 const X = new THREE.Vector3(1, 0, 0);
 const FORWARD = new THREE.Vector3(0, 0, 1);
@@ -186,7 +188,7 @@ export class Humanoid {
     this.toolMesh.visible = true;
     if (this.toolMesh.parent !== this.elbowR) this.elbowR.add(this.toolMesh);
     this.toolMesh.position.set(0.033, -ARM, 0);
-    this.toolMesh.rotation.set(0.8, 0, 0);
+    this.toolMesh.rotation.set(GRIP, 0, 0);
   }
 
   /** Slings the weapon across the back, or takes it in the hand again. */
@@ -202,7 +204,7 @@ export class Humanoid {
     } else {
       this.elbowR.add(this.toolMesh);
       this.toolMesh.position.set(0.033, -ARM, 0);
-      this.toolMesh.rotation.set(0.8, 0, 0);
+      this.toolMesh.rotation.set(GRIP, 0, 0);
     }
   }
 
@@ -211,6 +213,20 @@ export class Humanoid {
     if (!this.toolMesh) return;
     _q.copy(this.armR.quaternion).multiply(this.elbowR.quaternion).invert();
     this.toolMesh.quaternion.setFromAxisAngle(X, pitch).premultiply(_q);
+  }
+
+  /** For somebody falling on their back: `u` 0 (normal grip) .. 1 (arm and weapon lie along the body on the ground). */
+  lowerTool(u: number): void {
+    if (!this.toolMesh || !this.held || this.stowed) return;
+    if (u <= 0) {
+      this.toolMesh.rotation.set(GRIP, 0, 0);
+      return;
+    }
+    this.armR.rotation.x *= 1 - u;
+    this.elbowR.rotation.x *= 1 - u;
+    // body pitch and tool pitch add up to a blade that dips slightly towards the ground
+    const rest = GRIP - this.armR.rotation.x - this.elbowR.rotation.x;
+    this.aim(rest + (0.12 - this.body.rotation.x - rest) * u);
   }
 
   /** Bends an arm so that its grip is at x, y, z (body space). */
