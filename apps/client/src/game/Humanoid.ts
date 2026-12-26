@@ -32,6 +32,9 @@ export interface HumanoidOptions {
 }
 
 const BASE_HEIGHT = 1.75;
+/** Hip height, and the length of thigh and shin. */
+const HIP = 0.88;
+const BONE = 0.44;
 
 const EYE = new THREE.SphereGeometry(0.016, 8, 6);
 
@@ -44,6 +47,9 @@ export function variedColors(c: HumanoidColors, variant: number, clothes = true)
   const shirt = clothes ? new THREE.Color(c.shirt).lerp(new THREE.Color(CLOTH_TONES[(variant * 7) % CLOTH_TONES.length]), 0.7).getHex() : c.shirt;
   return { ...c, skin, shirt, hair: HAIR_TONES[(variant * 5 + 1) % HAIR_TONES.length] };
 }
+
+/** Swing of a leg over the walk cycle, -1 (forward) .. 1 (back): nearly even speed, so the planted foot keeps still. */
+export const legSwing = (phase: number): number => (Math.sin(phase) - Math.sin(phase * 3) / 9) * 0.9;
 
 export class Humanoid {
   readonly group = new THREE.Group();
@@ -130,25 +136,56 @@ export class Humanoid {
     this.group.scale.setScalar(height / BASE_HEIGHT);
   }
 
-  /** Swings limbs. `phase` in radians, `amount` 0..1 (0 = idle pose). */
-  setWalk(phase: number, amount: number): void {
-    const s = Math.sin(phase) * 0.75 * amount;
+  /** Leg swing (radians) whose steps cover the ground travelled when the phase advances `perMetre` radians a metre. */
+  swingFor(perMetre: number): number {
+    return Math.asin(Math.min(0.75, Math.PI / 2 / (perMetre * HIP * this.group.scale.y)));
+  }
+
+  /** Bend of the left knee (the right one is half a cycle later): the foot lifts while the leg comes forward. */
+  static kneeBend(phase: number, swing: number): number {
+    return Math.max(0, -Math.cos(phase + 0.35)) * 1.6 * swing;
+  }
+
+  /**
+   * Swings limbs. `phase` in radians, `amount` 0..1 (0 = idle pose). `perMetre`: how far the phase advances per metre
+   * walked, so that the feet do not slide.
+   */
+  setWalk(phase: number, amount: number, perMetre?: number): void {
+    const swing = (perMetre ? this.swingFor(perMetre) : 0.75) * amount;
+    const s = legSwing(phase) * swing;
     this.legL.rotation.x = s;
     this.legR.rotation.x = -s;
-    // knees bend on the back-swing
-    this.kneeL.rotation.x = Math.max(0, -Math.sin(phase - 0.6)) * 0.9 * amount;
-    this.kneeR.rotation.x = Math.max(0, Math.sin(phase - 0.6)) * 0.9 * amount;
+    this.kneeL.rotation.x = Humanoid.kneeBend(phase, swing);
+    this.kneeR.rotation.x = Humanoid.kneeBend(phase + Math.PI, swing);
     this.armL.rotation.x = -s * 0.7;
     this.armR.rotation.x = s * 0.7;
     this.elbowL.rotation.x = -0.25 - 0.25 * amount;
     this.elbowR.rotation.x = -0.25 - 0.25 * amount;
-    // slight bob
-    this.body.position.y = Math.abs(Math.sin(phase)) * 0.03 * amount;
+    this.body.position.y = this.stance(0);
+    this.body.position.z = 0;
+    this.skirt.rotation.x = 0;
     this.body.rotation.y = Math.sin(phase) * 0.035 * amount;
     this.body.rotation.z = Math.sin(phase + 1) * 0.025 * amount;
     this.chest.rotation.y = Math.sin(phase + Math.PI) * 0.045 * amount;
     this.head.rotation.z = Math.sin(phase + 0.5) * 0.018 * amount;
     this.drape();
+  }
+
+  /** Height of the body that puts the lower foot on the ground when the body leans forward by `lean`. */
+  stance(lean: number): number {
+    const reach = (leg: THREE.Object3D, knee: THREE.Object3D): number =>
+      BONE * (Math.cos(leg.rotation.x + lean) + Math.cos(leg.rotation.x + knee.rotation.x + lean));
+    return Math.max(reach(this.legL, this.kneeL), reach(this.legR, this.kneeR)) - HIP * Math.cos(lean);
+  }
+
+  /** Leans forward from the hips: the legs (posed before) stay planted and the cloth hangs down. */
+  private bend(lean: number): void {
+    this.body.rotation.x = lean;
+    this.legL.rotation.x -= lean;
+    this.legR.rotation.x -= lean;
+    this.body.position.y = this.stance(lean);
+    this.body.position.z = -Math.sin(lean) * HIP;
+    this.skirt.rotation.x = -lean * 0.8;
   }
 
   /** Spreads the cloth below the belt over the stride (call after turning the legs). */
@@ -163,7 +200,6 @@ export class Humanoid {
   pose(activity: string, t: number): void {
     this.setWalk(0, 0);
     this.skirt.scale.y = activity === 'sit' ? 0.3 : 1;
-    this.body.position.y = 0;
     this.body.rotation.x = 0;
     const breathe = Math.sin(t * 2.2) * 0.02;
     switch (activity) {
@@ -175,17 +211,17 @@ export class Humanoid {
         this.elbowR.rotation.x = -0.5 * Math.max(0, up);
         this.armL.rotation.x = -0.7;
         this.elbowL.rotation.x = -0.9;
-        this.body.rotation.x = 0.12 + (c > 0.55 && c < 0.7 ? 0.08 : 0);
+        this.bend(0.12 + (c > 0.55 && c < 0.7 ? 0.08 : 0));
         break;
       }
       case 'hoe': {
         const c = Math.sin(t * 2.4);
-        this.body.rotation.x = 0.45 + c * 0.12;
         this.armL.rotation.x = this.armR.rotation.x = -1.1 - c * 0.7;
         this.elbowL.rotation.x = this.elbowR.rotation.x = -0.3;
-        this.legL.rotation.x = 0.25;
-        this.legR.rotation.x = -0.15;
-        this.kneeL.rotation.x = 0.3;
+        this.legL.rotation.x = 0.1;
+        this.legR.rotation.x = -0.3;
+        this.kneeR.rotation.x = 0.3;
+        this.bend(0.45 + c * 0.12);
         break;
       }
       case 'sit': {
@@ -204,7 +240,7 @@ export class Humanoid {
       case 'serve':
         this.armL.rotation.x = this.armR.rotation.x = -1.2;
         this.elbowL.rotation.x = this.elbowR.rotation.x = -0.6;
-        this.body.rotation.x = 0.1 + Math.max(0, Math.sin(t * 1.5)) * 0.15;
+        this.bend(0.1 + Math.max(0, Math.sin(t * 1.5)) * 0.15);
         break;
       case 'sell': {
         // beckon with the right arm now and then
@@ -219,9 +255,10 @@ export class Humanoid {
       case 'pray':
         this.armL.rotation.x = this.armR.rotation.x = -1.0;
         this.elbowL.rotation.x = this.elbowR.rotation.x = -1.1;
-        this.armL.rotation.z = -0.35;
-        this.armR.rotation.z = 0.35;
-        this.body.rotation.x = 0.18 + breathe;
+        // hands together in front of the chest
+        this.armL.rotation.z = 0.42;
+        this.armR.rotation.z = -0.42;
+        this.bend(0.18 + breathe);
         break;
       case 'guard':
         this.armR.rotation.x = -0.25;
@@ -241,15 +278,16 @@ export class Humanoid {
         (right ? this.elbowL : this.elbowR).rotation.x = -1.4;
         this.legL.rotation.x = 0.3;
         this.legR.rotation.x = -0.3;
+        this.body.position.y = this.stance(0);
         break;
       }
       case 'tend': {
         const c = Math.sin(t * 1.3);
-        this.body.rotation.x = 0.35 + c * 0.1;
         this.armR.rotation.x = -0.9 - c * 0.4;
         this.armL.rotation.x = -0.5;
         this.kneeL.rotation.x = this.kneeR.rotation.x = 0.35;
         this.legL.rotation.x = this.legR.rotation.x = -0.25;
+        this.bend(0.35 + c * 0.1);
         break;
       }
       default:
@@ -268,7 +306,8 @@ export class Humanoid {
     this.armL.rotation.z = this.armR.rotation.z = 0;
     this.legL.rotation.z = this.legR.rotation.z = 0;
     this.kneeL.rotation.x = this.kneeR.rotation.x = 0;
-    this.body.position.y = 0;
+    this.body.position.set(0, 0, 0);
+    this.skirt.rotation.x = 0;
     this.body.rotation.x = 0;
   }
 

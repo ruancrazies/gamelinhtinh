@@ -84,6 +84,9 @@ export interface NpcManagerOptions {
 const DRAW_DISTANCE = 130;
 
 const NPC_COUNT = 18;
+/** Radians of the walk cycle per metre (TownBrain advances the phase at the same rate). */
+const WALK_RATE = 5;
+const RUN_RATE = 3.2;
 const RESPAWN_SECONDS = 10;
 const NPC_RADIUS = 0.38;
 const KNOCKDOWN_SECONDS = 1.5;
@@ -504,7 +507,7 @@ export class NpcManager implements CombatantSource {
         if (npc.state === 'home') break;
         if (r.walking) {
           h.resetPose();
-          h.setWalk(npc.walkPhase, 1);
+          h.setWalk(npc.walkPhase, 1, WALK_RATE);
         } else if (r.activity) {
           h.pose(r.activity, r.t);
         } else {
@@ -542,8 +545,8 @@ export class NpcManager implements CombatantSource {
         let diff = desired - npc.yaw;
         diff = Math.atan2(Math.sin(diff), Math.cos(diff));
         npc.yaw += diff * Math.min(1, dt * 8);
-        npc.walkPhase += dt * npc.speed * 5;
-        h.setWalk(npc.walkPhase, 1);
+        npc.walkPhase += dt * npc.speed * WALK_RATE;
+        h.setWalk(npc.walkPhase, 1, WALK_RATE);
         this.collide(npc);
 
         // Stuck detection: if we have not got closer for ~3 s, snap to the target waypoint.
@@ -603,8 +606,8 @@ export class NpcManager implements CombatantSource {
           npc.x = nx;
           npc.z = nz;
         }
-        npc.walkPhase += dt * spd * 5;
-        h.setWalk(npc.walkPhase, 1);
+        npc.walkPhase += dt * spd * RUN_RATE;
+        h.setWalk(npc.walkPhase, 1, RUN_RATE);
         this.collide(npc);
       } else {
         h.setWalk(0, 0);

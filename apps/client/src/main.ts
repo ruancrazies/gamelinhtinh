@@ -1255,6 +1255,7 @@ async function jumpToShot(
     forceLevel: (id: string, level: number | 'imposter' | null) => meshLandmarkStreamer.forceLevel(id, level),
     imposterAtlases: (id: string) => meshLandmarkStreamer.imposterAtlases(id),
   },
+  online: () => ({ session: onlineSession, view: onlineWorldView }),
   island: {
     pose: (t?: number) => (t !== undefined ? islandPose(seed, t) : (meshLandmarks.poseOf(FLOATING_ISLAND_ID) ?? islandPose(seed, worldTime()))),
     freeze: (on: boolean) => {
@@ -1335,6 +1336,7 @@ async function jumpToShot(
   combat: {
     player,
     npcs: npcs.npcs,
+    townPeople,
     monsters: monsters.monsters,
     inventory,
     fx: combatFx,
@@ -1385,6 +1387,11 @@ async function jumpToShot(
   },
   /** Slides the free camera, for measuring how smoothly the world streams in. */
   qaCamera: {
+    look: (x: number, y: number, z: number, tx: number, ty: number, tz: number) => {
+      camera.position.set(x, y, z);
+      controls.target.set(tx, ty, tz);
+      camera.lookAt(controls.target);
+    },
     move: (dx: number, dz: number) => {
       camera.position.x += dx;
       camera.position.z += dz;
