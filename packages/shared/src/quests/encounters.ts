@@ -12,6 +12,7 @@ import { SeededRNG } from '../rng.ts';
 import { isInTown } from '../worldTowns.ts';
 import { QUEST_GIVERS, type QuestGiver } from './givers.ts';
 import { huntExp, objectiveKey, questOffers, withinReach, whereFrom, type ClueLook, type HuntRecord, type Prey, type QuestDraft } from './questRules.ts';
+import type { Tuning } from './tuning.ts';
 import { eventDraft, FIGHTER_LEVEL, roadCase, type LiveEvent } from './worldWork.ts';
 
 /** What the player just did. */
@@ -86,6 +87,7 @@ export interface EncounterSituation {
   readonly recent: ReadonlySet<string>;
   readonly hunts: (region: string, monster: string) => HuntRecord;
   readonly stock: (item: string) => number;
+  readonly tuning?: Tuning;
   /** What the world is up to, see `worldWork.ts`. */
   readonly events?: readonly LiveEvent[];
   readonly roads?: readonly RoadMemory[];

@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản trị Hub City</title>
+<style nonce="{{nonce}}">
+:root { color-scheme: light; --page: #f5f5f4; --surface: #fff; --line: #e2e2e0; --text: #191919; --muted: #666; --accent: #1b64be; --bar: #257de0; --track: #cce3fd; --bad: #b52a2b; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --page: #111; --surface: #191919; --line: #333; --text: #efefef; --muted: #9c9c9c; --accent: #6aabf1; --bar: #338ced; --track: #0f3563; --bad: #f08a8b; } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
+header, main { max-width: 1160px; margin: 0 auto; padding: 0 20px; }
+header { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; padding-top: 24px; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 17px; margin: 0 0 4px; }
+section { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin: 16px 0; }
+.muted, .note { color: var(--muted); }
+.note { margin: 0 0 12px; max-width: 75ch; }
+.grow { flex: 1; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
+.tile b { display: block; font-size: 26px; font-weight: 600; line-height: 1.2; }
+.tile span { color: var(--muted); font-size: 13px; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+h3 { font-size: 14px; margin: 0 0 6px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: 13px; }
+th, td { padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.time { white-space: nowrap; color: var(--muted); }
+.meter { display: flex; align-items: center; gap: 8px; min-width: 150px; }
+.track { flex: 1; height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.fill { height: 100%; background: var(--bar); border-radius: 4px; }
+.meter span { width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+button { font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--accent); cursor: pointer; white-space: nowrap; }
+button:hover { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.actions { display: flex; gap: 6px; justify-content: flex-end; }
+summary { cursor: pointer; color: var(--accent); }
+ul { margin: 0; padding-left: 18px; }
+#login { max-width: 420px; margin: 12vh auto; }
+#login input { width: 100%; font: inherit; padding: 8px 10px; margin: 6px 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--page); color: var(--text); }
+#error { color: var(--bad); min-height: 1.5em; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<section id="login">
+  <h1>Quản trị Hub City</h1>
+  <form id="form">
+    <label for="token">Mã quản trị (ADMIN_TOKEN)</label>
+    <input id="token" type="password" autocomplete="off" required>
+    <button type="submit">Mở trang</button>
+  </form>
+  <p id="login-error" role="alert"></p>
+</section>
+<div id="app" hidden>
+  <header><h1>Quản trị Hub City</h1><span id="when" class="muted grow"></span><button id="leave" type="button">Thoát</button></header>
+  <main><p id="error" role="alert"></p><div id="view"></div></main>
+</div>
+<script nonce="{{nonce}}">
+'use strict';
+const $ = (id) => document.getElementById(id);
+const KEPT = 'hubcity-admin';
+let token = sessionStorage.getItem(KEPT) ?? '';
+let busy = false;
+
+/** Text only, never HTML: titles and reasons come from the database. */
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k === 'class' ? (node.className = v) : (node[k] = v);
+  node.append(...children.flat().filter((c) => c !== null && c !== undefined).map((c) => (c instanceof Node ? c : String(c))));
+  return node;
+}
+const num = (n, digits = 0) => (n === null ? '–' : n.toLocaleString('vi-VN', { maximumFractionDigits: digits }));
+const when = (at) => new Date(at).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const section = (title, note, ...body) => el('section', {}, el('h2', {}, title), note ? el('p', { class: 'note' }, note) : null, ...body);
+/** `columns`: [heading, class]. */
+function table(columns, rows, empty) {
+  if (rows.length === 0) return el('p', { class: 'muted' }, empty);
+  const cell = (tag, c, [, cls]) => el(tag, { class: cls ?? '' }, c);
+  return el('div', { class: 'scroll' }, el('table', {},
+    el('thead', {}, el('tr', {}, columns.map((c) => cell('th', c[0], c)))),
+    el('tbody', {}, rows.map((r) => el('tr', {}, r.map((c, i) => cell('td', c, columns[i])))))));
+}
+function meter(part, whole) {
+  if (!whole) return el('span', { class: 'muted' }, 'chưa có');
+  const share = Math.round((part / whole) * 100);
+  const fill = el('div', { class: 'fill' });
+  fill.style.width = `${share}%`;
+  return el('div', { class: 'meter', title: `${num(part)} trên ${num(whole)}` }, el('div', { class: 'track' }, fill), el('span', {}, `${share}%`));
+}
+const tile = (value, label) => el('div', { class: 'tile' }, el('b', {}, value), el('span', {}, label));
+
+async function call(path, body) {
+  const res = await fetch(`/admin/api/${path}`, {
+    method: body ? 'POST' : 'GET',
+    headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+    body: body && JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.message ?? 'Máy chủ không trả lời'), { status: res.status });
+  return data;
+}
+
+async function act(body, question) {
+  if (busy || (question && !confirm(question))) return;
+  busy = true;
+  document.querySelectorAll('#view button').forEach((b) => (b.disabled = true));
+  try {
+    await call('tuning', body);
+    busy = false;
+    await refresh();
+  } catch (err) {
+    busy = false;
+    document.querySelectorAll('#view button').forEach((b) => (b.disabled = false));
+    $('error').textContent = err.message;
+  }
+}
+const button = (label, body, question) => el('button', { type: 'button', onclick: () => act(body, question) }, label);
+
+const STATUS = { offered: 'đang mời', declined: 'không nhận', active: 'đang làm', claimed: 'xong', abandoned: 'bỏ dở', expired: 'quá hạn', failed: 'thất bại' };
+const NPC = { alive: 'bình an', wounded: 'bị thương', captive: 'bị bắt', dead: 'đã chết' };
+const EVENT = { convoy: 'Đoàn xe', rescue: 'Giải cứu', camp: 'Trại cướp' };
+const GOLD = { quest: 'Thưởng quest', sell: 'Bán hàng cho NPC', buy: 'Mua hàng của NPC' };
+
+function amount(v, value) {
+  if (value === null) return '';
+  if (v.kind === 'appeal' || v.key?.startsWith('appeal')) return value === 0 ? 'bình thường' : `${value > 0 ? '+' : '−'}${num(Math.abs(value), 2)} điểm`;
+  return `${num(value * 100)}%`;
+}
+
+function learned(t) {
+  const moved = t.values.filter((v) => v.value !== v.neutral || v.locked);
+  return section('Máy chủ đã học được gì',
+    'So với mức mặc định (100%). Mỗi tài khoản một phiếu, đủ 8 tài khoản mới chỉnh, mỗi lần một bước nhỏ. Phần thưởng cho mỗi con quái hay món hàng không bao giờ tự tăng.',
+    el('p', {}, t.paused ? 'Đang tạm dừng tự học. ' : t.learnedAt ? `Lần xem lại gần nhất: ${when(t.learnedAt)}. ` : 'Chưa xem lại lần nào. ', t.paused ? button('Cho học lại', { action: 'resume' }) : button('Tạm dừng', { action: 'pause' })),
+    table([['Mục'], ['Mức đang dùng', 'num'], ['Khung cho phép', 'num'], ['', 'num']],
+      moved.map((v) => [v.name, amount(v, v.value), `${amount(v, v.min)} đến ${amount(v, v.max)}`,
+        el('div', { class: 'actions' },
+          v.value !== v.neutral ? button('Về mặc định', { action: 'reset', key: v.key }) : null,
+          v.locked ? button('Mở khóa', { action: 'unlock', key: v.key }) : button('Khóa', { action: 'lock', key: v.key }))]),
+      'Mọi mục đang ở mức mặc định.'));
+}
+
+function changes(t) {
+  return section('Nhật ký chỉnh', 'Quay về một bản sẽ đưa mọi mục không khóa về đúng giá trị ngay sau bản đó.',
+    t.values.some((v) => v.value !== v.neutral) ? el('p', {}, button('Quay về lúc chưa học gì', { action: 'revert', revision: 0 }, 'Đưa mọi mục không khóa về mặc định?')) : null,
+    table([['Bản', 'num'], ['Lúc', 'time'], ['Ai'], ['Mục'], ['Thay đổi'], ['Vì sao'], ['', 'num']],
+      t.changes.map((c, i) => [c.revision, when(c.at), c.author === 'admin' ? 'Quản trị' : 'Máy chủ', c.name ?? 'Tất cả', c.after === null ? '' : `${amount(c, c.before)} → ${amount(c, c.after)}`, c.because,
+        i === 0 ? '' : button('Quay về', { action: 'revert', revision: c.revision }, `Quay về bản ${c.revision}?`)]),
+      'Chưa có thay đổi nào.'));
+}
+
+function draw(d) {
+  const q = d.quests;
+  const online = d.shards.filter((s) => s.alive).reduce((n, s) => n + s.players, 0);
+  $('when').textContent = `Số liệu lúc ${when(d.at)}, tính trong ${d.days} ngày qua`;
+  $('view').replaceChildren(
+    section('Tổng quan', '', el('div', { class: 'tiles' },
+      tile(num(online), 'người đang chơi'),
+      tile(num(q.offered), 'việc đã mời'),
+      tile(num(q.accepted), 'việc được nhận'),
+      tile(q.claimed + q.lost ? `${Math.round((q.claimed / (q.claimed + q.lost)) * 100)}%` : '–', `làm xong, trong ${num(q.claimed + q.lost)} việc đã kết thúc`),
+      tile(num(d.gold.held), `vàng trong túi của ${num(d.gold.characters)} nhân vật`))),
+    learned(d.tuning),
+    changes(d.tuning),
+    section('Kết quả theo loại việc', 'Việc được nhận nhiều nhất ở trên. Tỷ lệ làm xong tính trên những việc đã kết thúc.',
+      table([['Việc'], ['Đã mời', 'num'], ['Được nhận'], ['Làm xong'], ['Gục mỗi việc', 'num'], ['Phút để xong (giữa)', 'num']],
+        d.goals.map((g) => [g.name, num(g.offered), meter(g.accepted, g.offered), meter(g.claimed, g.claimed + g.lost), num(g.deaths, 1), num(g.minutes)]), 'Chưa có quest nào.')),
+    section('Thế giới', '', el('div', { class: 'columns' },
+      el('div', {}, el('h3', {}, 'Người đi đường'), table([['Tên'], ['Tình trạng']], d.world.travellers.map((t) => [t.name, NPC[t.status] ?? t.status]), 'Không có ai.')),
+      el('div', {}, el('h3', {}, 'Đang diễn ra'), table([['Sự kiện'], ['Đường']], d.world.events.map((e) => [EVENT[e.kind] ?? e.kind, e.road]), 'Mọi nơi đang yên.'),
+        el('h3', {}, 'Đường nguy hiểm'), table([['Đường'], ['Mức nguy hiểm']], d.world.roads.filter((r) => r.danger > 0).map((r) => [r.name, meter(r.danger, 1)]), 'Không có đường nào.')),
+      el('div', {}, el('h3', {}, 'Vàng'), table([['Nguồn'], ['Sinh ra', 'num'], ['Tiêu đi', 'num']], d.gold.flows.map((g) => [GOLD[g.reason] ?? g.reason, num(g.made), num(g.spent)]), 'Chưa có giao dịch.')),
+      el('div', {}, el('h3', {}, 'Việc bất ngờ'), table([['Từ đâu'], ['Đã mời', 'num'], ['Được nhận']], d.sources.map((s) => [s.name, num(s.offered), meter(s.accepted, s.offered)]), 'Chưa có.')),
+      el('div', {}, el('h3', {}, 'Máy chủ'), table([['Shard'], ['Địa bàn'], ['Người', 'num']], d.shards.map((s) => [s.alive ? s.id : `${s.id} (mất liên lạc)`, s.territory === '*' ? 'cả thế giới' : s.territory, `${s.players}/${s.hard_cap}`]), 'Không có.')))),
+    section('Chuyện đã xảy ra', '', table([['Lúc', 'time'], ['Chuyện']], d.world.history.map((h) => [when(h.at), h.text]), 'Chưa có chuyện gì.')),
+    section('Quest vừa sinh ra', '',
+      table([['Lúc', 'time'], ['Việc'], ['Từ đâu'], ['Cấp', 'num'], ['Vì sao được chọn'], ['Thưởng', 'num'], ['Kết quả']],
+        d.recent.map((r) => [when(r.at), r.title, el('div', {}, r.source, el('div', { class: 'muted' }, r.giver)), r.level,
+          r.scores.length > 1 ? el('details', {}, el('summary', {}, r.because.join(', ')), el('ul', {}, r.scores.map((s) => el('li', {}, `${s.name}: ${num(s.score, 2)}`)))) : r.because.join(', '),
+          `${num(r.exp)} EXP, ${num(r.gold)} vàng`, STATUS[r.status] ?? r.status]), 'Chưa có quest nào.')));
+}
+
+function leave(message = '') {
+  token = '';
+  sessionStorage.removeItem(KEPT);
+  $('app').hidden = true;
+  $('view').replaceChildren();
+  $('login').hidden = false;
+  $('login-error').textContent = message;
+  $('token').value = '';
+  $('token').focus();
+}
+
+async function refresh() {
+  if (!token || busy) return;
+  try {
+    const data = await call('overview');
+    if (!token || busy) return;
+    draw(data);
+    $('error').textContent = '';
+    $('login').hidden = true;
+    $('app').hidden = false;
+    sessionStorage.setItem(KEPT, token);
+  } catch (err) {
+    if (err.status === 401 || $('app').hidden) leave(err.message);
+    else $('error').textContent = `Chưa lấy được số liệu mới: ${err.message}`;
+  }
+}
+
+$('form').addEventListener('submit', (e) => { e.preventDefault(); token = $('token').value.trim(); refresh(); });
+$('leave').addEventListener('click', () => leave());
+// Not while someone is reading the details of a quest.
+setInterval(() => { if (!document.hidden && !document.querySelector('details[open]')) refresh(); }, 30000);
+refresh();
+</script>
+</body>
+</html>

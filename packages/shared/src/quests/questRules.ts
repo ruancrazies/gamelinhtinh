@@ -14,6 +14,7 @@ import { getHubMask, getRegionAt } from '../worldTerrain.ts';
 import { isInTown } from '../worldTowns.ts';
 import { isTradable, stockCapacity } from './economy.ts';
 import type { QuestGiver } from './givers.ts';
+import { EXPLORE, levelBand, tuned, UNTUNED, type Tuning } from './tuning.ts';
 
 export type QuestObjective =
   | { readonly kind: 'kill'; readonly monster: string; readonly count: number }
@@ -145,6 +146,9 @@ export interface QuestSituation {
   stock(item: string): number;
   /** -1 (hunted out) to 1 (monsters are taking over), see `livingWorld/memory.ts`. */
   readonly pressure?: (region: string) => number;
+  /** What was learned from how such work turned out, and what this player tends to take (`tuning.ts`). */
+  readonly tuning?: Tuning;
+  readonly taste?: Readonly<Record<string, number>>;
   /** At most this many offers. */
   readonly limit?: number;
   /** Only this sort of work. */
@@ -197,7 +201,8 @@ export function dropValue(def: MonsterDef): number {
   return sum;
 }
 
-const KILLS_BY_TIER: Readonly<Record<number, readonly [number, number]>> = { 1: [6, 10], 2: [5, 8], 3: [4, 7], 4: [3, 6], 5: [2, 4] };
+/** Kills asked for before anything was learned, least and most. */
+export const KILLS_BY_TIER: Readonly<Record<number, readonly [number, number]>> = { 1: [6, 10], 2: [5, 8], 3: [4, 7], 4: [3, 6], 5: [2, 4] };
 /** Share of the hunted monsters' own EXP a quest adds on top, at most this part of a level. */
 const EXP_SHARE = 0.5;
 const EXP_LEVEL_CAP = 0.5;
@@ -212,6 +217,10 @@ interface Candidate {
   readonly prey: Prey;
   readonly option: Option<string>;
   readonly line: string;
+  /** How much it is of the least ever asked for before anything was learned, at most 1. */
+  readonly share: number;
+  /** What was learned about it: liked (+) or passed over (-). */
+  readonly learned: number;
 }
 
 /** 1 when the player is within the monster's levels, falling to 0 as they outgrow it. */
@@ -223,6 +232,10 @@ function levelFit(level: number, p: Prey): number {
 
 function candidates(s: QuestSituation): Candidate[] {
   const out: Candidate[] = [];
+  const { tuning = UNTUNED, taste = {} } = s;
+  /** The usual count, adjusted by what was learned. */
+  const amount = (key: string, usual: number): number => Math.max(2, Math.round(usual * tuned(tuning, 'amount', `${key}|${levelBand(s.level)}`)));
+  const learned = (kind: string, key: string): number => tuned(tuning, 'appeal', key) + (taste[kind] ?? 0);
   const wanted = (kind: QuestObjective['kind']): boolean => !s.kinds || s.kinds.includes(kind);
   for (const prey of withinReach(s.prey, s.level)) {
     const def = MONSTERS.get(prey.monster)!;
@@ -231,7 +244,8 @@ function candidates(s: QuestSituation): Candidate[] {
     const rng = new SeededRNG(hashSeed(s.seed, 'count', def.id));
 
     const [lo, hi] = KILLS_BY_TIER[def.tier] ?? [2, 3];
-    const hunt = { kind: 'kill', monster: def.id, count: rng.int(lo, hi) } as const;
+    const usual = rng.int(lo, hi);
+    const hunt = { kind: 'kill', monster: def.id, count: amount(`kill:${def.id}`, usual) } as const;
     if (wanted('kill') && !s.recent.has(objectiveKey(hunt))) {
       const { kills, deaths } = s.hunts(prey.region, def.id);
       const pressure = s.pressure?.(prey.region) ?? 0;
@@ -248,6 +262,8 @@ function candidates(s: QuestSituation): Candidate[] {
         objective: hunt,
         prey,
         line,
+        share: Math.min(1, hunt.count / lo),
+        learned: learned('kill', objectiveKey(hunt)),
         option: {
           choice: objectiveKey(hunt),
           reasons: [
@@ -266,13 +282,16 @@ function candidates(s: QuestSituation): Candidate[] {
     for (const d of GAME_DATA.drops) {
       if (!wanted('gather') || d.table !== def.dropTable || d.rate < 0.3 || !isTradable(d.item)) continue;
       // about as many kills as a hunt
-      const gather = { kind: 'gather', item: d.item, count: Math.max(2, Math.round((hunt.count * d.rate * (d.min + d.max)) / 2)) } as const;
+      const goods = (kills: number): number => Math.max(2, Math.round((kills * d.rate * (d.min + d.max)) / 2));
+      const gather = { kind: 'gather', item: d.item, count: amount(`gather:${d.item}`, goods(usual)) } as const;
       const key = objectiveKey(gather);
       if (s.recent.has(key)) continue;
       const shortage = 1 - Math.min(1, s.stock(d.item) / stockCapacity(d.item));
       const candidate: Candidate = {
         objective: gather,
         prey,
+        share: Math.min(1, gather.count / goods(lo)),
+        learned: learned('gather', key),
         line: s.voice ? s.voice(def.nameVi, ITEMS.get(d.item)!.name) : `${shortage > 0.6 ? 'Kho sắp cạn' : 'Kho đang cần thêm'} ${ITEMS.get(d.item)!.name}. ${def.nameVi} hay mang thứ này.`,
         option: { choice: key, reasons: [['vừa sức người nhận', fit * 0.9], near, ['kho đang thiếu', shortage * 0.5]] },
       };
@@ -291,8 +310,9 @@ function draft(s: QuestSituation, c: Candidate, because: readonly string[], scor
   const spot = new SeededRNG(hashSeed(s.seed, 'spot', def.id)).pick(prey.spots);
   const nightOnly = isActiveNow(def.activeTime, true) && !isActiveNow(def.activeTime, false);
   const where = `Tìm ở ${whereFrom(s.giver, spot)}${nightOnly ? ', chúng chỉ ra vào ban đêm' : ''}.`;
-  const common = { objective: o, text: `${c.line} ${where}`, seconds: QUEST_SECONDS, x: spot.x, z: spot.z, region: prey.region, because, scores };
-  const reputation = s.giver.nation ? 5 + def.tier * 2 : 0;
+  const common = { objective: o, text: `${c.line} ${where}`, seconds: Math.round(QUEST_SECONDS * tuned(s.tuning ?? UNTUNED, 'time', o.kind)), x: spot.x, z: spot.z, region: prey.region, because, scores };
+  // Less work than was ever asked for pays no more for each piece of it.
+  const reputation = s.giver.nation ? Math.floor((5 + def.tier * 2) * c.share) : 0;
   if (o.kind === 'kill') {
     const core = `loi_ma_cap_${def.tier}`;
     return {
@@ -301,7 +321,7 @@ function draft(s: QuestSituation, c: Candidate, because: readonly string[], scor
       reward: {
         exp: huntExp(s.level, prey, o.count),
         gold: Math.max(5, Math.round(dropValue(def) * o.count * HUNT_GOLD)),
-        items: ITEMS.has(core) ? [{ item: core, count: 1 }] : [],
+        items: ITEMS.has(core) && c.share >= 1 ? [{ item: core, count: 1 }] : [],
         reputation,
       },
     };
@@ -323,8 +343,16 @@ export function questOffers(s: QuestSituation): QuestDraft[] {
   const out: QuestDraft[] = [];
   while (out.length < (s.limit ?? OFFERS_PER_ASK) && pool.length > 0) {
     const last = out.at(-1)?.objective.kind;
-    // three hunts in a row would be dull
-    const options = pool.map((c) => (c.objective.kind === last ? { ...c.option, reasons: [...c.option.reasons, ['vừa đưa việc cùng loại', -0.35] as const] } : c.option));
+    const explore = new SeededRNG(hashSeed(s.seed, 'explore', out.length)).next() < EXPLORE;
+    const options = pool.map((c) => ({
+      ...c.option,
+      reasons: [
+        ...c.option.reasons,
+        // three hunts in a row would be dull
+        ...(c.objective.kind === last ? [['vừa đưa việc cùng loại', -0.35] as const] : []),
+        ...(c.learned === 0 ? [] : [explore ? (['thử đổi món', -c.learned] as const) : ([c.learned > 0 ? 'hay được nhận' : 'hay bị bỏ qua', c.learned] as const)]),
+      ],
+    }));
     const decision = decide(options, hashSeed(s.seed, 'offer', out.length));
     const chosen = pool.find((c) => c.option.choice === decision.choice)!;
     out.push(draft(s, chosen, decision.because, decision.scores));

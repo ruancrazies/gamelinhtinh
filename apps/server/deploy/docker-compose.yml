@@ -25,6 +25,7 @@ x-shard-env: &shard-env
   METRICS_TOKEN: ${METRICS_TOKEN:?set it in deploy/.env}
   ALLOW_GUESTS: ${ALLOW_GUESTS:-0}
   MAX_PLAYERS: ${MAX_PLAYERS:-100}
+  ADMIN_TOKEN: ${ADMIN_TOKEN:-}
 
 services:
   postgres:
@@ -45,6 +46,8 @@ services:
 
   hub-1:
     <<: *shard
+    # Only this machine: the administrator's page, through an SSH tunnel.
+    ports: ['127.0.0.1:8081:8080']
     environment:
       <<: *shard-env
       SHARD_ID: hub-1

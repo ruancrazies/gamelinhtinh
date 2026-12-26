@@ -6,6 +6,7 @@ import { DEFAULT_SEED } from '@shared/constants';
 import { getHubMask, getRegionAt } from '@shared/worldTerrain';
 import { isInTown } from '@shared/worldTowns';
 import { getWalkableWaterDepth } from '@shared/worldWater';
+import { MIN_TOKEN_LENGTH } from './admin/admin.ts';
 import { startApp } from './app.ts';
 import { DEFAULT_SERVER_CONFIG } from './config.ts';
 import { errorText, log } from './log.ts';
@@ -57,6 +58,9 @@ async function main(): Promise<void> {
   const databaseUrl = process.env.DATABASE_URL ?? (production ? undefined : 'pglite:.data/dev');
   if (databaseUrl === undefined) throw new Error('DATABASE_URL is required in production');
 
+  const adminToken = process.env.ADMIN_TOKEN || null;
+  if (adminToken && adminToken.length < MIN_TOKEN_LENGTH) throw new Error(`ADMIN_TOKEN must have at least ${MIN_TOKEN_LENGTH} characters`);
+
   const app = await startApp({
     colliders: world.colliders,
     // An empty DATABASE_URL runs a throwaway guest-only server.
@@ -84,6 +88,8 @@ async function main(): Promise<void> {
       allowedOrigins: (process.env.ALLOWED_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean),
       trustProxy: process.env.TRUST_PROXY === '1',
       metricsToken: process.env.METRICS_TOKEN || null,
+      learnSeconds: envInt('LEARN_SECONDS', DEFAULT_SERVER_CONFIG.learnSeconds),
+      adminToken,
     },
   });
   const { config } = app.server;

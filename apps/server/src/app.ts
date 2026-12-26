@@ -1,13 +1,17 @@
 /** Wires one server process together: database, simulation, HTTP (`apps/server/src/app.ts`). */
 import type { HorizontalResolver } from '@shared/walkPhysics';
+import { createAdmin } from './admin/admin.ts';
 import { createServerConfig, type ServerConfig } from './config.ts';
+import { AdminStore } from './db/adminStore.ts';
 import { openDb, type Db } from './db/db.ts';
 import { ShardDirectory } from './db/shardDirectory.ts';
 import { GameStore } from './db/gameStore.ts';
 import { QuestStore } from './db/questStore.ts';
+import { TuningStore } from './db/tuningStore.ts';
 import { migrate } from './db/migrate.ts';
 import { WorldStore } from './db/worldStore.ts';
 import { startDirector } from './director.ts';
+import { startLearner } from './learner.ts';
 import { GameServer } from './gameServer.ts';
 import { characterIdFrom, createHttpApi, HttpError, type Route } from './httpApi.ts';
 import { errorText, log } from './log.ts';
@@ -50,6 +54,7 @@ export async function startApp(opts: AppOptions): Promise<App> {
     }
     const worldStore = db && store && config.worldEvents ? new WorldStore(db, store) : null;
     await worldStore?.seed();
+    const tuningStore = db ? new TuningStore(db) : null;
     const directory = db ? new ShardDirectory(db) : null;
     const routes: Record<string, Route> = {
       // Which shard a character should connect to.
@@ -63,12 +68,14 @@ export async function startApp(opts: AppOptions): Promise<App> {
         events: (await worldStore?.history(Math.min(100, Math.max(1, Math.floor(Number(query.get('limit'))) || 30)))) ?? [],
       }),
     };
+    const admin = db && tuningStore && config.adminToken ? createAdmin({ store: new AdminStore(db, tuningStore, worldStore), tuning: tuningStore, onChanged: async () => server.quests?.refreshTuning() }) : null;
     const server: GameServer = new GameServer(opts.colliders, config, {
       store,
       worldStore,
       questStore: db && store ? new QuestStore(db, store) : null,
+      tuningStore,
       directory,
-      http: createHttpApi({ config, store, routes, healthy: () => server.healthy, metrics: () => renderMetrics(server) }),
+      http: createHttpApi({ config, store, admin, routes, healthy: () => server.healthy, metrics: () => renderMetrics(server) }),
     });
     const { host, port } = await server.start();
     let onReplaced = () => {};
@@ -93,6 +100,7 @@ export async function startApp(opts: AppOptions): Promise<App> {
       }, HEARTBEAT_MS);
     }
     const stopDirector = worldStore ? startDirector(worldStore, { gapSeconds: config.worldEventGapSeconds }) : null;
+    const stopLearner = tuningStore && config.learnSeconds > 0 ? startLearner(tuningStore, config.learnSeconds) : null;
     const maintenance = setInterval(() => {
       store?.maintenance().catch((err: unknown) => log('error', 'maintenance failed', { error: errorText(err) }));
     }, MAINTENANCE_MS);
@@ -106,6 +114,7 @@ export async function startApp(opts: AppOptions): Promise<App> {
         if (heartbeat) clearInterval(heartbeat);
         clearInterval(maintenance);
         await stopDirector?.();
+        await stopLearner?.();
         await server.stop();
         await directory?.unregister(config.shardId).catch((err: unknown) => log('warn', 'could not unregister', { error: errorText(err) }));
         await closeDb();

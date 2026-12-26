@@ -82,6 +82,19 @@ Cảnh báo mới chỉ hiện trên trang đó. Muốn nhận qua Telegram, Dis
 
 Log là JSON từng dòng. Điểm kiểm tra: `/healthz` (vòng lặp còn chạy), `/readyz` (cả cơ sở dữ liệu), `/metrics`. Chúng chỉ mở trong mạng nội bộ của Compose.
 
+### Trang quản trị
+
+Đặt `ADMIN_TOKEN` trong `.env` (`openssl rand -hex 32`), chạy lại `docker compose up -d`, rồi từ máy của bạn `ssh -L 8081:127.0.0.1:8081 <máy chủ>` và mở `http://localhost:8081/admin`. Trang này không mở ra ngoài mạng: đừng thêm đường tới nó trong `Caddyfile`.
+
+Trang cho biết quest nào được sinh ra và vì sao, tỷ lệ làm xong, dòng vàng, và những gì máy chủ đã tự chỉnh. Có bốn thao tác, đều được ghi lại trong `quest_tuning_log`:
+
+- **Khóa** một mục: máy chủ không tự đổi mục đó nữa.
+- **Về mặc định** một mục. Máy chủ vẫn có thể học lại từ kết quả mới, muốn giữ thì khóa thêm.
+- **Quay về** một bản cũ: mọi mục không khóa trở lại đúng giá trị lúc đó.
+- **Tạm dừng** việc tự học. Các mức đã chỉnh vẫn được dùng.
+
+Thay đổi có hiệu lực ngay ở shard mở trang, các shard khác trong vòng một phút. Phần thưởng không nằm trong những thứ được tự chỉnh.
+
 ## 6. Thêm shard
 
 - **Thêm lớp cho khu đông:** chép dịch vụ `hub-1` thành `hub-2` (đổi `SHARD_ID`, `PUBLIC_URL`), thêm `handle /shard/hub-2` vào `Caddyfile`, thêm vào `prometheus.yml` và `update.sh`. Người mới vào lớp đông nhất còn dưới `SOFT_CAP`, rồi mới tràn sang lớp khác.
@@ -106,6 +119,8 @@ Nhóm, trò chuyện kênh khu, giao hữu và giao dịch chỉ có trong một
 | `MAX_CONNECTIONS_PER_IP` | `20` | Tăng nếu nhiều người chơi chung một mạng (quán net) |
 | `ALLOW_GUESTS` | dev `1`, production `0` | Cho chơi không cần tài khoản |
 | `METRICS_TOKEN` | rỗng | Mã để đọc `/metrics` từ máy khác |
+| `ADMIN_TOKEN` | rỗng | Mã mở trang quản trị `/admin`, ít nhất 24 ký tự. Rỗng là không có trang này |
+| `LEARN_SECONDS` | `900` | Bao lâu máy chủ xem lại kết quả quest để tự chỉnh; `0` là tắt |
 | `PVP` | `1` | `0` tắt mọi PvP |
 | `WORLD_EVENTS` | `1` | `0` tắt đoàn xe, cướp đường, trại cướp và các việc đi kèm |
 | `WORLD_EVENT_GAP_SECONDS` | `600` | Khoảng nghỉ giữa hai sự kiện (đoàn xe hoặc trại cướp) |

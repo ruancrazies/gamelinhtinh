@@ -1,5 +1,5 @@
 # TLS, the client files and the way to each shard. A new shard needs a route here and a service in docker-compose.yml.
-# /metrics and /healthz of the shards are not reachable from outside.
+# /metrics, /healthz and /admin of the shards are not reachable from outside.
 {$DOMAIN} {
 	encode zstd gzip
 

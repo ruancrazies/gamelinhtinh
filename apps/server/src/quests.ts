@@ -15,6 +15,7 @@ import {
 } from '@shared/quests/encounters';
 import { GIVER_RADIUS, giverById, type QuestGiver } from '@shared/quests/givers';
 import { MAX_ACTIVE_QUESTS, nextClue, questOffers, surveyPrey, visibleGoal, type HuntRecord, type Prey, type QuestObjective } from '@shared/quests/questRules';
+import { tuned, UNTUNED, type Tuning } from '@shared/quests/tuning';
 import { stillTrue, worldWork, type LiveEvent, type WorldSituation } from '@shared/quests/worldWork';
 import { isInTerritory } from '@shared/shardMap';
 import { starterZoneAt } from '@shared/starterZones';
@@ -23,6 +24,7 @@ import { worldTime } from '@shared/worldClock';
 import { getRegionAt } from '@shared/worldTerrain';
 import { StoreError, type CharacterState } from './db/gameStore.ts';
 import type { QuestStore, StoredQuest } from './db/questStore.ts';
+import type { TuningStore } from './db/tuningStore.ts';
 import { horizontalDistance, type PlayerEntry, type ShardHost } from './host.ts';
 import { STORE_ERRORS } from './httpApi.ts';
 import type { InventoryManager } from './inventory.ts';
@@ -112,6 +114,8 @@ export class QuestManager {
   private newHunts = new Map<string, { region: string; monster: string; kills: number; deaths: number }>();
   /** How crowded each region is, see `regionPressure`. */
   private pressures = new Map<string, number>();
+  /** What was learned from how quests turn out. */
+  private tuning: Tuning = UNTUNED;
   private nextCheck = 0;
   private nextFlush = HUNT_FLUSH_SECONDS;
 
@@ -120,10 +124,16 @@ export class QuestManager {
     private readonly store: QuestStore,
     private readonly inventory: InventoryManager,
     private readonly queue: PersistQueue,
+    private readonly tuningStore: TuningStore,
   ) {}
 
   async start(): Promise<void> {
     await this.readHunts();
+  }
+
+  /** Takes over what was learned or changed by hand since. */
+  async refreshTuning(): Promise<void> {
+    this.tuning = await this.tuningStore.load();
   }
 
   /** Writes what is still only in memory. Call before draining the queue. */
@@ -207,6 +217,7 @@ export class QuestManager {
     void this.run(entry, 'ask', async () => {
       if (!this.present(entry)) return;
       const { level } = entry.sim.progress;
+      const { tuning } = this;
       const world = (recent: ReadonlySet<string>): WorldSituation => ({
         giver,
         prey: this.preyOf(giver),
@@ -223,13 +234,14 @@ export class QuestManager {
         owner,
         giver.id,
         level,
-        ({ recent, stock, dealings }) => {
+        ({ recent, stock, dealings, taste }) => {
           const s = world(recent);
           const trust = attitude(dealings);
           const special = isConfidant(trust) ? worldWork(s) : [];
-          return [...special, ...questOffers({ ...s, stock, pressure: (region) => this.pressure(region), limit: offersFor(trust) - special.length })];
+          return [...special, ...questOffers({ ...s, stock, tuning, taste, pressure: (region) => this.pressure(region), limit: offersFor(trust) - special.length })];
         },
         (standing, recent) => stillTrue(standing, world(recent)),
+        tuning.revision,
       );
       if (!this.present(entry)) return;
       this.offered.set(entry.id, offers);
@@ -317,7 +329,7 @@ export class QuestManager {
   }
 
   private lucky(moment: Moment): boolean {
-    return Math.random() < ENCOUNTER_CHANCE[moment.kind] * this.host.config.encounterChance;
+    return Math.random() < ENCOUNTER_CHANCE[moment.kind] * tuned(this.tuning, 'chance', moment.kind) * this.host.config.encounterChance;
   }
 
   /** Has room for more work and no open question. */
@@ -337,6 +349,7 @@ export class QuestManager {
     await this.run(entry, 'encounter', async () => {
       if (!this.present(entry)) return;
       const { level } = entry.sim.progress;
+      const { tuning } = this;
       const result = await this.store.encounter(owner, moment.kind, payer.id, level, (recent, stock) =>
         encounter({
           moment,
@@ -354,7 +367,9 @@ export class QuestManager {
           recent,
           hunts: (region, monster) => this.huntsOf(region, monster),
           stock,
+          tuning,
         }),
+        tuning.revision,
       );
       if (!result || !this.present(entry)) return;
       const { now } = this.host.world;
@@ -658,6 +673,7 @@ export class QuestManager {
   }
 
   private async readHunts(): Promise<void> {
+    await this.refreshTuning();
     this.pressures = new Map((await this.store.regionHunts()).map((h) => [h.region, regionPressure(h)]));
     this.recentHunts = new Map((await this.store.recentHunts()).map((h) => [huntKey(h.region, h.monster), h]));
   }

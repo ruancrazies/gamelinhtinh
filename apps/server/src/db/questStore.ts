@@ -13,6 +13,7 @@ import { buyTotal, MAX_GOLD, sellTotal, stockAfter, stockCapacity, usualStock } 
 import { MAX_ACTIVE_QUESTS, OFFER_SECONDS, objectiveKey, type HuntRecord, type QuestDraft, type QuestObjective, type QuestReward } from '@shared/quests/questRules';
 import type { Encounter, EncounterSource } from '@shared/quests/encounters';
 import { giverById, QUEST_GIVERS } from '@shared/quests/givers';
+import { tasteOf, type KindRecord } from '@shared/quests/tuning';
 import type { Db, Queryable } from './db.ts';
 import { StoreError, type CharacterState, type GameStore, type ItemStack, type Ownership } from './gameStore.ts';
 
@@ -54,6 +55,8 @@ export interface GiverKnowledge {
   readonly recent: ReadonlySet<string>;
   readonly stock: (item: string) => number;
   readonly dealings: Dealings;
+  /** Which kinds of work this character tends to take, see `tasteOf`. */
+  readonly taste: Readonly<Record<string, number>>;
 }
 
 export interface RegionHunt extends RegionHunts {
@@ -63,6 +66,8 @@ export interface RegionHunt extends RegionHunts {
 /** Goals finished this recently (minutes) are not offered again. */
 const REPEAT_MINUTES = 30;
 const HUNT_MEMORY_DAYS = 2;
+/** A character's taste shows in this many of their latest answers. */
+const TASTE_MEMORY = 40;
 /** What is usual in a region comes from this many days. */
 const USUAL_DAYS = 14;
 /** A price may move this much between being shown and being paid; more needs the player to look again. */
@@ -135,6 +140,8 @@ export class QuestStore {
     think: (known: GiverKnowledge) => readonly QuestDraft[],
     /** Whether standing offers still make sense. */
     fits: (standing: readonly StoredQuest[], recent: ReadonlySet<string>) => boolean = () => true,
+    /** Newest tuning `think` knows of. */
+    revision = 0,
   ): Promise<{ offers: StoredQuest[]; dealings: Dealings }> {
     return this.db.tx(async (q) => {
       await this.game.lockOwned(q, owner);
@@ -149,7 +156,9 @@ export class QuestStore {
       await q.query(`update character_quests set status = 'declined', finished_at = now() where character_id = $1 and giver_id = $2 and status = 'offered' and source = 'giver'`, mine);
       const stock = await this.stockOf(giverId, q);
       const out: StoredQuest[] = [];
-      for (const d of think({ recent, stock, dealings })) out.push(await this.insertOffer(q, owner.characterId, giverId, 'giver', d, level));
+      for (const d of think({ recent, stock, dealings, taste: await this.taste(q, owner.characterId) })) {
+        out.push(await this.insertOffer(q, owner.characterId, giverId, 'giver', d, level, revision));
+      }
       return { offers: out, dealings };
     });
   }
@@ -177,6 +186,20 @@ export class QuestStore {
     return flag.rows[0] ? { ...out, betrayed: true, amends: Number(flag.rows[0].amends) } : out;
   }
 
+  private async taste(q: Queryable, characterId: string): Promise<Readonly<Record<string, number>>> {
+    const r = await q.query<{ kind: string; offered: string | number; accepted: string | number }>(
+      `select kind, count(*) as offered, count(*) filter (where accepted) as accepted from (
+         select objective ->> 'kind' as kind, accepted_at is not null as accepted from character_quests
+         where character_id = $1 and source = 'giver' and finished_at is not null order by finished_at desc limit $2) latest group by kind`,
+      [characterId, TASTE_MEMORY],
+    );
+    const of = (kind: string): KindRecord => {
+      const row = r.rows.find((x) => x.kind === kind);
+      return { offered: Number(row?.offered ?? 0), accepted: Number(row?.accepted ?? 0) };
+    };
+    return tasteOf(of('kill'), of('gather'));
+  }
+
   /** Goals of quests in progress or lately finished; `declined` also counts encounters turned down. */
   private async recentGoals(q: Queryable, characterId: string, declined: boolean): Promise<ReadonlySet<string>> {
     const r = await q.query<{ objective: QuestObjective }>(
@@ -187,11 +210,11 @@ export class QuestStore {
     return new Set(r.rows.map((x) => objectiveKey(x.objective)));
   }
 
-  private async insertOffer(q: Queryable, characterId: string, giverId: string, source: 'giver' | EncounterSource, d: QuestDraft, level: number): Promise<StoredQuest> {
+  private async insertOffer(q: Queryable, characterId: string, giverId: string, source: 'giver' | EncounterSource, d: QuestDraft, level: number, revision: number): Promise<StoredQuest> {
     const r = await q.query<QuestRow>(
-      `insert into character_quests (character_id, giver_id, source, objective, title, body, reward, x, z, region, because, scores, seconds, level)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning ${QUEST_COLUMNS}`,
-      [characterId, giverId, source, JSON.stringify(d.objective), d.title, d.text, JSON.stringify(d.reward), d.x, d.z, d.region, JSON.stringify(d.because), JSON.stringify(d.scores), d.seconds, level],
+      `insert into character_quests (character_id, giver_id, source, objective, title, body, reward, x, z, region, because, scores, seconds, level, tuning_revision)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) returning ${QUEST_COLUMNS}`,
+      [characterId, giverId, source, JSON.stringify(d.objective), d.title, d.text, JSON.stringify(d.reward), d.x, d.z, d.region, JSON.stringify(d.because), JSON.stringify(d.scores), d.seconds, level, revision],
     );
     return toQuest(r.rows[0]);
   }
@@ -207,12 +230,13 @@ export class QuestStore {
     payerId: string,
     level: number,
     think: (recent: ReadonlySet<string>, stock: (item: string) => number) => Encounter | null,
+    revision = 0,
   ): Promise<{ quest: StoredQuest; line: string } | null> {
     return this.db.tx(async (q) => {
       await this.game.lockOwned(q, owner);
       await this.dropEncounters(q, owner.characterId);
       const found = think(await this.recentGoals(q, owner.characterId, true), await this.stockOf(payerId, q));
-      return found && { quest: await this.insertOffer(q, owner.characterId, found.giverId, source, found.draft, level), line: found.line };
+      return found && { quest: await this.insertOffer(q, owner.characterId, found.giverId, source, found.draft, level, revision), line: found.line };
     });
   }
 

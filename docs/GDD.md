@@ -284,6 +284,10 @@ NPC **tự quyết định khi tương tác với người chơi**, dựa trên 
 
 Một bộ điều phối quét thế giới và tạo xung đột có nguyên nhân hợp lý: băng cướp đang đói, đoàn xe đi qua đoạn vắng, quan hệ hai nước xấu đi. Bộ điều phối cũng giữ nhịp, tránh quá nhiều biến cố cùng lúc. Sự kiện luôn có nguyên nhân mà người chơi có thể đoán qua tin đồn.
 
+**Máy chủ rút kinh nghiệm từ quest**
+
+Máy chủ xem lại kết quả quest trong 14 ngày gần nhất và tự chỉnh vài con số trong khung cố định **(tạm)**: số lượng phải làm (60–130%), thời hạn (100–200%), mức ưu tiên khi chọn việc, và khả năng gặp việc bất ngờ. Phần thưởng cho mỗi con quái hay món hàng không bao giờ tự tăng. Mỗi tài khoản một phiếu, cần ít nhất 8 tài khoản, mỗi lần một bước nhỏ và có lý do ghi lại. Sở thích riêng của từng người cũng được tính, nhưng khoảng 12% lượt chọn đi ngược lại để không bị lặp. Người quản trị xem, khóa từng mục hoặc quay về bản cũ được. Nội dung mới phải chờ người quản trị duyệt.
+
 **Mô phỏng theo độ gần người chơi**
 
 - **Gần người chơi:** chạy chi tiết, từng nhân vật di chuyển và đánh nhau thật.

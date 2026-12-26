@@ -95,6 +95,10 @@ export interface ServerConfig {
   readonly trustProxy: boolean;
   /** Bearer token for `/metrics` from non-loopback addresses; null = loopback only. */
   readonly metricsToken: string | null;
+  /** Let the server adjust quests to how they turn out, looking this often (s); 0 = never. */
+  readonly learnSeconds: number;
+  /** Key to the administrator's page `/admin`; null = there is no such page. */
+  readonly adminToken: string | null;
 }
 
 export const DEFAULT_SERVER_CONFIG: ServerConfig = {
@@ -141,6 +145,8 @@ export const DEFAULT_SERVER_CONFIG: ServerConfig = {
   allowedOrigins: [],
   trustProxy: false,
   metricsToken: null,
+  learnSeconds: 900,
+  adminToken: null,
 };
 
 export function createServerConfig(overrides: Partial<ServerConfig> = {}): ServerConfig {
