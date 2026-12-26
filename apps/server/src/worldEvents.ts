@@ -90,6 +90,8 @@ class PlayerView implements EventPlayer {
 export interface WorldEventHost extends ShardHost {
   /** Adds experience and tells the player. */
   grantExp(entry: PlayerEntry, amount: number): void;
+  /** The player had a part in saving a traveller. */
+  onRescue(entry: PlayerEntry, travellerId: string): void;
 }
 
 export class WorldEventManager {
@@ -274,6 +276,7 @@ export class WorldEventManager {
           if (!entry) continue;
           if (reward.exp > 0) this.host.grantExp(entry, reward.exp);
           for (const rep of reward.reputation) this.host.send(entry.id, { kind: 'reputation', ...rep });
+          if (result.outcome === 'saved') this.host.onRescue(entry, state.travellerId);
         }
       })
       .catch((err: unknown) => log('error', 'world event report failed', { eventId: r.id, reportId, error: errorText(err) }));
@@ -316,6 +319,11 @@ export class WorldEventManager {
   /** Brings someone who just connected up to date. */
   brief(entry: PlayerEntry): void {
     for (const [eventId, news] of this.told) this.host.send(entry.id, { kind: 'worldNews', eventId, ...news, over: false });
+  }
+
+  /** What people everywhere are talking about. */
+  rumours(): string[] {
+    return [...this.told.values()].map((n) => n.text);
   }
 
   // ------------------------------------------------------------------------- talking

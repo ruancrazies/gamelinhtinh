@@ -25,7 +25,7 @@ export class HttpError extends Error {
   }
 }
 
-const STORE_ERRORS: Record<StoreErrorCode, readonly [status: number, message: string]> = {
+export const STORE_ERRORS: Record<StoreErrorCode, readonly [status: number, message: string]> = {
   username_taken: [409, 'Tên đăng nhập đã có người dùng'],
   name_taken: [409, 'Tên nhân vật đã có người dùng'],
   bad_credentials: [401, 'Sai tên đăng nhập hoặc mật khẩu'],
@@ -34,6 +34,13 @@ const STORE_ERRORS: Record<StoreErrorCode, readonly [status: number, message: st
   character_busy: [409, 'Nhân vật đang ở khu khác, thử lại sau ít giây'],
   ownership_lost: [409, 'Nhân vật đang ở khu khác'],
   items_changed: [409, 'Vật phẩm đã thay đổi'],
+  quest_gone: [409, 'Việc này không còn nữa'],
+  quest_log_full: [409, 'Bạn đang nhận đủ số việc rồi'],
+  quest_duplicate: [409, 'Bạn đang làm một việc y như vậy'],
+  quest_not_done: [409, 'Việc này chưa xong'],
+  not_enough_gold: [409, 'Bạn không đủ vàng'],
+  out_of_stock: [409, 'Kho không còn đủ hàng'],
+  price_changed: [409, 'Giá vừa thay đổi, hãy xem lại'],
   overloaded: [503, 'Máy chủ đang quá tải, thử lại sau ít giây'],
 };
 

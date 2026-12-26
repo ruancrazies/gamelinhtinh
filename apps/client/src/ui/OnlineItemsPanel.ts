@@ -4,6 +4,7 @@ import { PROTOCOL_LIMITS, type ClientAction, type ItemView } from '@shared/proto
 import type { OnlineState } from '../net/OnlineState';
 import { button, el, shieldMouse } from './dom';
 import { itemCard, itemGrid, type GridItem } from './itemGrid';
+import { purse } from './questCard';
 
 /** After the other side changes their offer, "agree" rests this long, so a click meant for the old offer cannot take the new one. */
 const REVIEW_MS = 1500;
@@ -88,7 +89,7 @@ export class OnlineItemsPanel {
     const safe = this.onSafeGround();
     const move = (to: 'bag' | 'stash') => (safe ? (id: string) => this.act({ kind: 'moveItems', itemIds: [id], to }) : null);
     this.root.replaceChildren(
-      el('div', 'window-head', el('div', 'title', 'Túi đồ'), button('Đóng (I)', () => this.close(), 'btn-s')),
+      el('div', 'window-head', el('div', 'title', 'Túi đồ'), purse(this.state.gold), button('Đóng (I)', () => this.close(), 'btn-s')),
       el(
         'div',
         'bag-cols',

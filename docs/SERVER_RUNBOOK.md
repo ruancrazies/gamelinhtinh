@@ -13,7 +13,7 @@ Trình duyệt ──https/wss──► Caddy ──► hub-1  (địa bàn hub)
 | --- | --- |
 | `npm run dev:shards` rồi `npm run dev` | Cả hai shard và client. Mở `http://localhost:5173/?server=localhost:8080`. Dữ liệu nằm trong `.data/shards` |
 | `npm run server` | Một shard giữ cả thế giới, dữ liệu trong `.data/dev` |
-| `npm run qa:db`, `qa:online`, `qa:world-events`, `qa:shards` | Kiểm tra. Đặt `TEST_DATABASE_URL` để chạy trên Postgres thật; cơ sở dữ liệu đó **bị xóa sạch**, tên phải chứa `test` |
+| `npm run qa:db`, `qa:online`, `qa:world-events`, `qa:quests`, `qa:shards` | Kiểm tra. Đặt `TEST_DATABASE_URL` để chạy trên Postgres thật; cơ sở dữ liệu đó **bị xóa sạch**, tên phải chứa `test` |
 | `npm run qa:load -- --out docs/baseline/<tên>.json` | Đo tải 10 đến 200 bot. Không có `--out` thì ghi đè số đo cũ |
 
 Tham số địa chỉ của client: `?server=<địa chỉ>` chọn máy chủ, thêm `&name=<tên>` để vào thẳng dạng khách, `?offline` để chơi một mình trên bản build có sẵn máy chủ.
@@ -109,6 +109,8 @@ Nhóm, trò chuyện kênh khu, giao hữu và giao dịch chỉ có trong một
 | `PVP` | `1` | `0` tắt mọi PvP |
 | `WORLD_EVENTS` | `1` | `0` tắt đoàn xe và cướp đường |
 | `WORLD_EVENT_GAP_SECONDS` | `600` | Khoảng nghỉ giữa hai chuyến |
+| `ENCOUNTER_GAP_SECONDS` | `240` | Sau một việc bất ngờ, người chơi được yên trong bao lâu |
+| `ENCOUNTER_CHANCE` | `1` | Hệ số cho khả năng gặp việc bất ngờ; `0` là tắt |
 | `TICK_HZ`, `SNAPSHOT_HZ` | `30`, `15` | Nhịp mô phỏng và gửi trạng thái |
 | `WORLD_SEED`, `PLAYER_LEVEL`, `SPAWN_X`, `SPAWN_Z`, `SPAWN_OUTDOOR` | | Chỉ để thử nghiệm |
 | `LOG_SILENT` | `0` | `1` tắt log |

@@ -18,7 +18,7 @@ const { test, done } = suite('Boss room QA');
 const db = await testDatabase();
 const app = await startApp({
   colliders: new ColliderGrid(buildWorldColliders(DEFAULT_SEED)), databaseUrl: db.url,
-  config: { port: 0, maxPlayers: 8, worldEvents: false },
+  config: { port: 0, maxPlayers: 8, worldEvents: false, encounterChance: 100 },
 });
 const { server } = app;
 const sim = server.world.monsters;
@@ -109,6 +109,7 @@ await test('Each fighter gets one share; asking again, from afar or as an outsid
   a.bot.act({ kind: 'openChest', chestId });
   await until('second try refused', () => refusals(a).some((m) => /đã nhận/.test(m)));
   await until('loot', () => chestLoot(a).length === 1);
+  await until('a map under the loot', () => a.bot.eventsOf('questFound').some((e) => e.quest.objective.kind === 'visit'));
   b.bot.act({ kind: 'openChest', chestId });
   await until('loot of the healer', () => chestLoot(b).length === 1);
   await server.queue.drain();

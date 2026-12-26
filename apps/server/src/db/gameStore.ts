@@ -21,6 +21,13 @@ export type StoreErrorCode =
   | 'character_busy'
   | 'ownership_lost'
   | 'items_changed'
+  | 'quest_gone'
+  | 'quest_log_full'
+  | 'quest_duplicate'
+  | 'quest_not_done'
+  | 'not_enough_gold'
+  | 'out_of_stock'
+  | 'price_changed'
   | 'overloaded';
 
 export class StoreError extends Error {
@@ -190,7 +197,7 @@ export class GameStore {
   constructor(readonly db: Db) {}
 
   /** Claims `opId`; false when the operation was already applied by an earlier attempt. */
-  private async claimOp(q: Queryable, opId: string): Promise<boolean> {
+  async claimOp(q: Queryable, opId: string): Promise<boolean> {
     return (await q.query('insert into applied_ops (op_id) values ($1) on conflict do nothing returning op_id', [opId])).rows.length > 0;
   }
 
@@ -349,7 +356,7 @@ export class GameStore {
   }
 
   /** Locks the character row and proves `owner` is still current. */
-  private async lockOwned(q: Queryable, owner: Ownership): Promise<void> {
+  async lockOwned(q: Queryable, owner: Ownership): Promise<void> {
     const r = await q.query('select 1 from characters where id = $1 and owner_shard = $2 and epoch = $3 for update', [owner.characterId, owner.shardId, owner.epoch]);
     if (r.rows.length === 0) throw new StoreError('ownership_lost');
   }
@@ -372,7 +379,7 @@ export class GameStore {
   }
 
   /** Puts `count` of a stackable item into a container, topping up existing stacks before opening new ones. */
-  private async depositStackable(q: Queryable, characterId: string, loc: 'bag' | 'stash', defId: string, count: number): Promise<void> {
+  async depositStackable(q: Queryable, characterId: string, loc: 'bag' | 'stash', defId: string, count: number): Promise<void> {
     const max = maxStackOf(defId);
     let left = count;
     const open = await q.query<{ id: string; count: number }>(

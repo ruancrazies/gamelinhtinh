@@ -28,12 +28,16 @@ const MARKER_COLOR: Record<MiniMapMarker['kind'], string> = {
   player: '#6fb4ff',
   ally: '#52d67a',
   event: '#e07bff',
+  giver: '#ffd24a',
+  quest: '#7fd3ea',
+  handin: '#ffd24a',
 };
 
 export interface MiniMapMarker {
   x: number;
   z: number;
-  kind: 'monster' | 'boss' | 'npc' | 'bag' | 'player' | 'ally' | 'event';
+  /** `giver` has work, `quest` is where to do it, `handin` where to bring it back; the last two stay on the rim when far. */
+  kind: 'monster' | 'boss' | 'npc' | 'bag' | 'player' | 'ally' | 'event' | 'giver' | 'quest' | 'handin';
 }
 
 export interface MiniMapIslandView {
@@ -441,11 +445,15 @@ export class MiniMap {
 
     // markers
     for (const m of this.src.markers()) {
-      const px = toX(m.x);
-      const py = toY(m.z);
+      let px = toX(m.x);
+      let py = toY(m.z);
+      if (m.kind === 'quest' || m.kind === 'handin') {
+        const over = Math.max(Math.abs(px - SIZE / 2), Math.abs(py - SIZE / 2)) / (SIZE / 2 - 9);
+        if (over > 1) [px, py] = [SIZE / 2 + (px - SIZE / 2) / over, SIZE / 2 + (py - SIZE / 2) / over];
+      }
       if (px < -4 || px > SIZE + 4 || py < -4 || py > SIZE + 4) continue;
       c.beginPath();
-      const r = m.kind === 'boss' || m.kind === 'event' ? 5.5 : m.kind === 'bag' ? 4.5 : m.kind === 'npc' ? 2.5 : 3.2;
+      const r = m.kind === 'boss' || m.kind === 'event' || m.kind === 'quest' ? 5.5 : m.kind === 'giver' || m.kind === 'handin' ? 7 : m.kind === 'bag' ? 4.5 : m.kind === 'npc' ? 2.5 : 3.2;
       if (m.kind === 'bag') c.rect(px - r, py - r, r * 2, r * 2);
       else c.arc(px, py, r, 0, Math.PI * 2);
       c.fillStyle = MARKER_COLOR[m.kind];
@@ -453,6 +461,12 @@ export class MiniMap {
       c.lineWidth = 1.2;
       c.strokeStyle = '#1a0e08';
       c.stroke();
+      if (m.kind === 'giver' || m.kind === 'handin') {
+        c.font = '700 11px "Segoe UI",system-ui,sans-serif';
+        c.textAlign = 'center';
+        c.fillStyle = '#1a0e08';
+        c.fillText(m.kind === 'giver' ? '!' : '?', px, py + 4);
+      }
     }
 
     // player arrow

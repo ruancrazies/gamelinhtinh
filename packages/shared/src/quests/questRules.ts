@@ -1,0 +1,275 @@
+/**
+ * Which work a quest giver offers (`packages/shared/src/quests/questRules.ts`). Pure and seeded: the same situation gives
+ * the same offers. Goals come only from what really lives around the giver, each with the reasons that made it win, which
+ * are shown to the player and stored for later learning. All numbers are provisional (tạm).
+ */
+import { GAME_DATA, isActiveNow, isBoss, ITEMS, MAX_SPAWN_TIER, MONSTERS, spawnTable, type MonsterDef } from '../gameData.ts';
+import { expToNext, monsterExpReward } from '../leveling.ts';
+import { decide, hashSeed, type Option } from '../livingWorld/npcBrain.ts';
+import { REGIONS } from '../regions.ts';
+import { SeededRNG } from '../rng.ts';
+import { starterZoneAt, starterZoneLevelCap } from '../starterZones.ts';
+import { getHubMask, getRegionAt } from '../worldTerrain.ts';
+import { isInTown } from '../worldTowns.ts';
+import { isTradable, stockCapacity } from './economy.ts';
+import type { QuestGiver } from './givers.ts';
+
+export type QuestObjective =
+  | { readonly kind: 'kill'; readonly monster: string; readonly count: number }
+  | { readonly kind: 'gather'; readonly item: string; readonly count: number }
+  /** Go to a spot (`encounters.ts`); `count` is 1, `found` is what one sees there. */
+  | { readonly kind: 'visit'; readonly x: number; readonly z: number; readonly count: number; readonly found: string };
+
+export interface QuestReward {
+  readonly exp: number;
+  readonly gold: number;
+  readonly items: ReadonlyArray<{ readonly item: string; readonly count: number }>;
+  /** Standing gained with the giver's nation. */
+  readonly reputation: number;
+}
+
+/** A piece of work before it is stored and gets an id. */
+export interface QuestDraft {
+  readonly objective: QuestObjective;
+  readonly title: string;
+  readonly text: string;
+  readonly reward: QuestReward;
+  /** Time to finish it once accepted (s). */
+  readonly seconds: number;
+  /** Where to look for it. */
+  readonly x: number;
+  readonly z: number;
+  readonly region: string;
+  readonly because: readonly string[];
+  readonly scores: Readonly<Record<string, number>>;
+}
+
+export const MAX_ACTIVE_QUESTS = 3;
+export const OFFERS_PER_ASK = 3;
+/** An offer nobody took is withdrawn after this long (s), and the giver thinks again. */
+export const OFFER_SECONDS = 600;
+const QUEST_SECONDS = 24 * 3600;
+/** A quest is as hard as its monster's level; this far above the player is refused outright. */
+const levelMargin = (level: number): number => 3 + level * 0.12;
+/** What a player of this level can be sent after. */
+export const withinReach = (prey: readonly Prey[], level: number): Prey[] => prey.filter((p) => p.levelMin <= level + levelMargin(level));
+
+/** Something to hunt near a giver: the nearest places it lives, and the levels it has there. */
+export interface Prey {
+  readonly monster: string;
+  readonly region: string;
+  /** All at `distance` from the giver, in different directions. */
+  readonly spots: ReadonlyArray<{ readonly x: number; readonly z: number }>;
+  readonly distance: number;
+  readonly levelMin: number;
+  readonly levelMax: number;
+}
+
+const SURVEY_RADII = [300, 700, 1200] as const;
+const SURVEY_DIRECTIONS = 12;
+
+/** Looks around a giver the way the monster spawner does. Boss monsters are left out: they deserve quests of their own. */
+export function surveyPrey(giver: Pick<QuestGiver, 'x' | 'z'>, seed: number): Prey[] {
+  const found = new Map<string, Prey & { readonly spots: Array<{ x: number; z: number }> }>();
+  for (const distance of SURVEY_RADII) {
+    for (let i = 0; i < SURVEY_DIRECTIONS; i++) {
+      const a = (i / SURVEY_DIRECTIONS) * Math.PI * 2;
+      const x = Math.round(giver.x + Math.sin(a) * distance);
+      const z = Math.round(giver.z + Math.cos(a) * distance);
+      if (getHubMask(x, z) > 0.05 || isInTown(x, z, 1.6)) continue;
+      const ground = getRegionAt(x, z, seed);
+      if (!ground) continue;
+      const zone = starterZoneAt(x, z);
+      const region = zone?.region ?? ground;
+      const cap = zone ? starterZoneLevelCap(zone, x, z) : Infinity;
+      for (const night of [false, true]) {
+        for (const s of spawnTable(region, night, zone !== null)) {
+          const def = MONSTERS.get(s.monster)!;
+          if (isBoss(def) || def.tier > MAX_SPAWN_TIER || def.levelMin > cap) continue;
+          const known = found.get(def.id);
+          if (!known) {
+            found.set(def.id, { monster: def.id, region, spots: [{ x, z }], distance, levelMin: def.levelMin, levelMax: Math.max(def.levelMin, Math.min(def.levelMax, Math.floor(cap))) });
+          } else if (known.distance === distance && known.region === region && known.spots.at(-1)!.x !== x) {
+            known.spots.push({ x, z });
+          }
+        }
+      }
+    }
+  }
+  return [...found.values()];
+}
+
+/** What happened to one kind of monster in one region lately. */
+export interface HuntRecord {
+  readonly kills: number;
+  /** Players it killed. */
+  readonly deaths: number;
+}
+
+export interface QuestSituation {
+  readonly giver: QuestGiver;
+  readonly prey: readonly Prey[];
+  readonly level: number;
+  readonly seed: number;
+  /** Goals (`objectiveKey`) this character has now or had lately: not offered again. */
+  readonly recent: ReadonlySet<string>;
+  hunts(region: string, monster: string): HuntRecord;
+  /** What the giver has in store. */
+  stock(item: string): number;
+  /** Only this sort of work. */
+  readonly kinds?: ReadonlyArray<QuestObjective['kind']>;
+  /** Says why the work is needed, instead of the giver's usual words. `item` is null for a hunt. */
+  readonly voice?: (monster: string, item: string | null) => string;
+}
+
+export const objectiveKey = (o: QuestObjective): string => (o.kind === 'kill' ? `kill:${o.monster}` : o.kind === 'gather' ? `gather:${o.item}` : `visit:${o.x}:${o.z}`);
+
+const DIRECTIONS = ['nam', 'đông nam', 'đông', 'đông bắc', 'bắc', 'tây bắc', 'tây', 'tây nam'];
+
+/** "phía đông bắc, cách chừng 700 m". North is -Z. */
+export function whereFrom(from: { x: number; z: number }, to: { x: number; z: number }): string {
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  const i = Math.round(Math.atan2(dx, dz) / (Math.PI / 4));
+  return `phía ${DIRECTIONS[(i + 8) % 8]}, cách chừng ${Math.max(100, Math.round(Math.hypot(dx, dz) / 100) * 100)} m`;
+}
+
+/** Average list price of what a monster drops, treasures aside. */
+export function dropValue(def: MonsterDef): number {
+  let sum = 0;
+  for (const d of GAME_DATA.drops) {
+    if (d.table === def.dropTable && isTradable(d.item) && d.rate >= 0.1) sum += (d.rate * (d.min + d.max) * ITEMS.get(d.item)!.price) / 2;
+  }
+  return sum;
+}
+
+const KILLS_BY_TIER: Readonly<Record<number, readonly [number, number]>> = { 1: [6, 10], 2: [5, 8], 3: [4, 7], 4: [3, 6], 5: [2, 4] };
+/** Share of the hunted monsters' own EXP a quest adds on top, at most this part of a level. */
+const EXP_SHARE = 0.5;
+const EXP_LEVEL_CAP = 0.5;
+/** Share of the usual drops' list price paid in gold for a hunt. */
+const HUNT_GOLD = 0.6;
+
+export const huntExp = (level: number, prey: Prey, kills: number): number =>
+  Math.max(1, Math.round(Math.min(monsterExpReward(prey.monster, Math.round((prey.levelMin + prey.levelMax) / 2)) * kills * EXP_SHARE, expToNext(level) * EXP_LEVEL_CAP)));
+
+interface Candidate {
+  readonly objective: QuestObjective;
+  readonly prey: Prey;
+  readonly option: Option<string>;
+  readonly line: string;
+}
+
+/** 1 when the player is within the monster's levels, falling to 0 as they outgrow it. */
+function levelFit(level: number, p: Prey): number {
+  if (level < p.levelMin) return 1 - (0.6 * (p.levelMin - level)) / levelMargin(level);
+  if (level <= p.levelMax) return 1;
+  return Math.max(0, 1 - (level - p.levelMax) / Math.max(20, p.levelMax));
+}
+
+function candidates(s: QuestSituation): Candidate[] {
+  const out: Candidate[] = [];
+  const wanted = (kind: QuestObjective['kind']): boolean => !s.kinds || s.kinds.includes(kind);
+  for (const prey of withinReach(s.prey, s.level)) {
+    const def = MONSTERS.get(prey.monster)!;
+    const fit = levelFit(s.level, prey);
+    const near: readonly [string, number] = ['ở gần đây', 0.2 * (1 - prey.distance / 1500)];
+    const rng = new SeededRNG(hashSeed(s.seed, 'count', def.id));
+
+    const [lo, hi] = KILLS_BY_TIER[def.tier] ?? [2, 3];
+    const hunt = { kind: 'kill', monster: def.id, count: rng.int(lo, hi) } as const;
+    if (wanted('kill') && !s.recent.has(objectiveKey(hunt))) {
+      const { kills, deaths } = s.hunts(prey.region, def.id);
+      const line = s.voice
+        ? s.voice(def.nameVi, null)
+        : deaths > 0
+          ? `Hai ngày qua đã có ${deaths} người gục vì ${def.nameVi} ở ${REGIONS[prey.region as keyof typeof REGIONS].name}.`
+          : kills === 0
+            ? `Lâu rồi không ai dọn ${def.nameVi} quanh đây, chúng đang lấn dần tới đường đi.`
+            : `${def.nameVi} vẫn còn quanh quẩn gần ${s.giver.place}.`;
+      out.push({
+        objective: hunt,
+        prey,
+        line,
+        option: {
+          choice: objectiveKey(hunt),
+          reasons: [
+            ['vừa sức người nhận', fit],
+            near,
+            ['đang giết người qua đường', Math.min(0.6, deaths * 0.2)],
+            ['lâu không ai săn', kills === 0 ? 0.25 : 0],
+            ['đã bị săn nhiều', -Math.min(0.5, kills / 200)],
+          ],
+        },
+      });
+    }
+
+    for (const d of GAME_DATA.drops) {
+      if (!wanted('gather') || d.table !== def.dropTable || d.rate < 0.3 || !isTradable(d.item)) continue;
+      // about as many kills as a hunt
+      const gather = { kind: 'gather', item: d.item, count: Math.max(2, Math.round((hunt.count * d.rate * (d.min + d.max)) / 2)) } as const;
+      const key = objectiveKey(gather);
+      if (s.recent.has(key)) continue;
+      const shortage = 1 - Math.min(1, s.stock(d.item) / stockCapacity(d.item));
+      const candidate: Candidate = {
+        objective: gather,
+        prey,
+        line: s.voice ? s.voice(def.nameVi, ITEMS.get(d.item)!.name) : `${shortage > 0.6 ? 'Kho sắp cạn' : 'Kho đang cần thêm'} ${ITEMS.get(d.item)!.name}. ${def.nameVi} hay mang thứ này.`,
+        option: { choice: key, reasons: [['vừa sức người nhận', fit * 0.9], near, ['kho đang thiếu', shortage * 0.5]] },
+      };
+      // the same material from several monsters: keep the one that suits the player best
+      const same = out.findIndex((c) => c.option.choice === key);
+      if (same < 0) out.push(candidate);
+      else if (levelFit(s.level, out[same].prey) < fit) out[same] = candidate;
+    }
+  }
+  return out;
+}
+
+function draft(s: QuestSituation, c: Candidate, because: readonly string[], scores: Readonly<Record<string, number>>): QuestDraft {
+  const { objective: o, prey } = c;
+  const def = MONSTERS.get(prey.monster)!;
+  const spot = new SeededRNG(hashSeed(s.seed, 'spot', def.id)).pick(prey.spots);
+  const nightOnly = isActiveNow(def.activeTime, true) && !isActiveNow(def.activeTime, false);
+  const where = `Tìm ở ${whereFrom(s.giver, spot)}${nightOnly ? ', chúng chỉ ra vào ban đêm' : ''}.`;
+  const common = { objective: o, text: `${c.line} ${where}`, seconds: QUEST_SECONDS, x: spot.x, z: spot.z, region: prey.region, because, scores };
+  const reputation = s.giver.nation ? 5 + def.tier * 2 : 0;
+  if (o.kind === 'kill') {
+    const core = `loi_ma_cap_${def.tier}`;
+    return {
+      ...common,
+      title: `Diệt ${o.count} ${def.nameVi}`,
+      reward: {
+        exp: huntExp(s.level, prey, o.count),
+        gold: Math.max(5, Math.round(dropValue(def) * o.count * HUNT_GOLD)),
+        items: ITEMS.has(core) ? [{ item: core, count: 1 }] : [],
+        reputation,
+      },
+    };
+  }
+  if (o.kind !== 'gather') throw new Error('Only hunting and gathering are drafted here');
+  const item = ITEMS.get(o.item)!;
+  const rate = Math.max(0.3, GAME_DATA.drops.find((d) => d.table === def.dropTable && d.item === o.item)?.rate ?? 0.3);
+  return {
+    ...common,
+    title: `Mang về ${o.count} ${item.name}`,
+    // Exactly the list price: more than a trader pays, less than a trader asks.
+    reward: { exp: huntExp(s.level, prey, o.count / rate), gold: item.price * o.count, items: [], reputation },
+  };
+}
+
+/** Up to `OFFERS_PER_ASK` different pieces of work, best first. Empty when everything around is too strong. */
+export function questOffers(s: QuestSituation): QuestDraft[] {
+  let pool = candidates(s);
+  const out: QuestDraft[] = [];
+  while (out.length < OFFERS_PER_ASK && pool.length > 0) {
+    const last = out.at(-1)?.objective.kind;
+    // three hunts in a row would be dull
+    const options = pool.map((c) => (c.objective.kind === last ? { ...c.option, reasons: [...c.option.reasons, ['vừa đưa việc cùng loại', -0.35] as const] } : c.option));
+    const decision = decide(options, hashSeed(s.seed, 'offer', out.length));
+    const chosen = pool.find((c) => c.option.choice === decision.choice)!;
+    out.push(draft(s, chosen, decision.because, decision.scores));
+    pool = pool.filter((c) => c !== chosen && c.prey.monster !== chosen.prey.monster);
+  }
+  return out;
+}

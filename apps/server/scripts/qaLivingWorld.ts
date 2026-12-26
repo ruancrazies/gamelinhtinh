@@ -293,7 +293,8 @@ const fresh = async (config = {}) => {
 };
 
 await test('Two players on opposite sides decide a convoy; the ending is written once and both are remembered', async () => {
-  const app = await fresh();
+  // Whoever has a part in a story hears of work from it (quests/encounters.ts).
+  const app = await fresh({ encounterChance: 100, encounterGapSeconds: 0 });
   try {
     const [friend, foe] = [await newCharacter(app, `Hiệp ${process.pid}`), await newCharacter(app, `Cướp ${process.pid}`)];
     const { id, at } = await stageConvoy(app, 16);
@@ -311,6 +312,12 @@ await test('Two players on opposite sides decide a convoy; the ending is written
     await until('small talk', () => b.bot.events.some((e) => e.kind === 'npcSpeech' && e.accepted === null));
     b.bot.act({ kind: 'npcTalk', npcId: vip.id, topic: 'join' });
     await until('too far to talk', () => b.bot.events.some((e) => e.kind === 'error' && e.code === 'action_failed'));
+    await app.server.queue.drain();
+    assert.equal(b.bot.eventsOf('questFound').length, 0, 'a gang asks no favours');
+    b.entry.sim.spawnAt(vip.x + 2, vip.z, 0);
+    b.bot.act({ kind: 'npcTalk', npcId: vip.id, topic: 'news' });
+    await until('an errand from the convoy', () => b.bot.eventsOf('questFound').length === 1);
+    assert.equal(b.bot.eventsOf('questFound')[0].quest.objective.kind, 'visit');
 
     // The convoy walks into the ambush.
     const start = { ...sim.center };
@@ -344,6 +351,7 @@ await test('Two players on opposite sides decide a convoy; the ending is written
     if (event.outcome === 'saved') {
       assert.ok(rep.get(friend.characterId)! > 0);
       assert.ok(a.bot.events.some((e) => e.kind === 'expGained') && a.bot.events.some((e) => e.kind === 'reputation'));
+      await until('the saved ask one more thing', () => a.bot.eventsOf('questFound').length > 0);
     }
     const { body } = await api(app, 'GET', '/api/world/history?limit=5');
     assert.ok(body.events.length >= 2 && body.events.length <= 5);

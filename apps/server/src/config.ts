@@ -58,6 +58,10 @@ export interface ServerConfig {
   readonly worldEvents: boolean;
   /** Quiet time between two world events (s). */
   readonly worldEventGapSeconds: number;
+  /** A player is left alone this long after work came up by itself (s). */
+  readonly encounterGapSeconds: number;
+  /** Scales how often that happens: 0 = never, 1 = as designed. */
+  readonly encounterChance: number;
   /** Apply the zone PvP rules; false turns player-vs-player damage off everywhere. */
   readonly pvp: boolean;
   /** Allow joining by name only, with progress that is not stored. */
@@ -117,6 +121,8 @@ export const DEFAULT_SERVER_CONFIG: ServerConfig = {
   softCap: null,
   worldEvents: false,
   worldEventGapSeconds: 600,
+  encounterGapSeconds: 240,
+  encounterChance: 1,
   pvp: false,
   allowGuests: true,
   reconnectGraceSeconds: 10,

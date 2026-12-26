@@ -2,6 +2,7 @@
  * Who takes part in the first living-world slice. Names, temperaments and routes are provisional (tạm):
  * the GDD only fixes the princess, her guards and a gang. The database holds what became of them.
  */
+import { NATIONS } from '../regions.ts';
 import type { Personality } from './npcBrain.ts';
 
 export interface Traveller {
@@ -61,4 +62,4 @@ export const travellerById = (id: string): Traveller | undefined => TRAVELLERS.f
 export const gangById = (id: string): Gang | undefined => GANGS.find((g) => g.id === id);
 
 const NATION_NAMES: Readonly<Record<string, string>> = { valdoria: 'Valdoria', lumen: 'Lumen', mercato: 'Mercato' };
-export const factionName = (id: string): string => NATION_NAMES[id] ?? gangById(id)?.name ?? id;
+export const factionName = (id: string): string => NATION_NAMES[id] ?? gangById(id)?.name ?? NATIONS[id]?.name ?? id;

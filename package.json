@@ -21,6 +21,7 @@
     "qa:online": "tsx apps/server/scripts/qaOnlinePersistence.ts && tsx apps/server/scripts/qaOnlineCombat.ts",
     "qa:boss": "tsx apps/server/scripts/qaBoss.ts",
     "qa:world-events": "tsx apps/server/scripts/qaLivingWorld.ts",
+    "qa:quests": "tsx packages/shared/scripts/qaQuestRules.ts && tsx apps/server/scripts/qaQuests.ts && tsx apps/client/scripts/qaQuestState.ts",
     "qa:shards": "tsx apps/server/scripts/qaShards.ts",
     "qa:load": "tsx apps/server/scripts/qaServerLoad.ts --suite matrix",
     "qa:soak": "tsx apps/server/scripts/qaServerLoad.ts --suite soak --bots 50 --duration 1800",

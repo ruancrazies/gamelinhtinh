@@ -83,6 +83,8 @@ jobs:
         run: npm run qa:boss
       - name: World events
         run: npm run qa:world-events
+      - name: Quests and economy
+        run: npm run qa:quests
       - name: Shards and hand-overs
         run: npm run qa:shards
 

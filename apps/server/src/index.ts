@@ -76,6 +76,8 @@ async function main(): Promise<void> {
       softCap: envInt('SOFT_CAP', 0) || null,
       worldEvents: process.env.WORLD_EVENTS !== '0',
       worldEventGapSeconds: envInt('WORLD_EVENT_GAP_SECONDS', DEFAULT_SERVER_CONFIG.worldEventGapSeconds),
+      encounterGapSeconds: envInt('ENCOUNTER_GAP_SECONDS', DEFAULT_SERVER_CONFIG.encounterGapSeconds),
+      encounterChance: envFloat('ENCOUNTER_CHANCE') ?? DEFAULT_SERVER_CONFIG.encounterChance,
       pvp: process.env.PVP !== '0',
       allowGuests: process.env.ALLOW_GUESTS ? process.env.ALLOW_GUESTS === '1' : !production,
       maxConnectionsPerIp: envInt('MAX_CONNECTIONS_PER_IP', 20),

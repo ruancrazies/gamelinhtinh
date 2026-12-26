@@ -25,6 +25,7 @@ import {
   serializeMessage,
   type ClientAction,
   type JoinMessage,
+  type NpcTopic,
   type ProtocolErrorCode,
   type ServerGameEvent,
   type ServerMessage,
@@ -39,6 +40,7 @@ import { WorldSim, type WorldSimEvent, type WorldStepOptions } from '@shared/wor
 import { createServerConfig, type ServerConfig } from './config.ts';
 import { StoreError, type CharacterState, type GameStore } from './db/gameStore.ts';
 import type { ShardDirectory } from './db/shardDirectory.ts';
+import type { QuestStore } from './db/questStore.ts';
 import type { WorldStore } from './db/worldStore.ts';
 import type { PlayerEntry } from './host.ts';
 import { clientIp, isOriginAllowed, RateLimit } from './netGuard.ts';
@@ -47,6 +49,7 @@ import { InventoryManager } from './inventory.ts';
 import { errorText, log } from './log.ts';
 import { PersistQueue } from './persistQueue.ts';
 import { PvpManager } from './pvp.ts';
+import { QuestManager, type QuestHost } from './quests.ts';
 import { pickLooter, splitKill } from './rewards.ts';
 import { SnapshotBroadcaster, ViewState } from './snapshots.ts';
 import { ChatManager, PartyManager } from './social.ts';
@@ -131,6 +134,8 @@ const MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
 export interface GameServerDeps {
   /** Durable storage; without it everyone is a guest and nothing is kept. */
   readonly store?: GameStore | null;
+  /** Quests, gold and NPC trade; without it nobody hands out work. */
+  readonly questStore?: QuestStore | null;
   /** Story NPCs and world events; none happen without it. */
   readonly worldStore?: WorldStore | null;
   /** Knows the other shards; without it nobody leaves this one. */
@@ -139,7 +144,7 @@ export interface GameServerDeps {
   readonly http?: RequestListener;
 }
 
-export class GameServer implements WorldEventHost, TravelHost {
+export class GameServer implements WorldEventHost, TravelHost, QuestHost {
   readonly config: ServerConfig;
   readonly world: WorldSim;
   readonly players = new Map<string, PlayerEntry>();
@@ -149,6 +154,7 @@ export class GameServer implements WorldEventHost, TravelHost {
   readonly chat: ChatManager;
   readonly pvp: PvpManager;
   readonly inventory: InventoryManager;
+  readonly quests: QuestManager | null;
   readonly worldEvents: WorldEventManager | null;
   readonly travel: TravelManager;
   /** Optional per-tick timing hook for load profiling (null by default). */
@@ -179,7 +185,7 @@ export class GameServer implements WorldEventHost, TravelHost {
   private lastTickAtMs = 0;
   private totalBytesSent = 0;
 
-  constructor(colliders: HorizontalResolver | null, configOverrides: Partial<ServerConfig> = {}, deps: GameServerDeps = {}) {
+  constructor(colliders: HorizontalResolver | null, configOverrides: Partial<ServerConfig> = {}, private readonly deps: GameServerDeps = {}) {
     this.config = createServerConfig(configOverrides);
     this.store = deps.store ?? null;
     this.httpHandler = deps.http ?? null;
@@ -209,6 +215,7 @@ export class GameServer implements WorldEventHost, TravelHost {
     this.chat = new ChatManager(this, this.parties);
     this.pvp = new PvpManager(this, this.parties);
     this.inventory = new InventoryManager(this, this.store, this.queue);
+    this.quests = deps.questStore ? new QuestManager(this, deps.questStore, this.inventory, this.queue) : null;
     this.travel = new TravelManager(this, this.store, deps.directory ?? null, this.queue);
     this.stepOptions = {
       night: false,
@@ -244,6 +251,7 @@ export class GameServer implements WorldEventHost, TravelHost {
       if (addr) return addr;
     }
     await this.inventory.loadSacks();
+    await this.quests?.start();
     this.running = true;
     this.startedAtMs = this.lastTickAtMs = performance.now();
     this.tickDurationsHead = 0;
@@ -282,6 +290,7 @@ export class GameServer implements WorldEventHost, TravelHost {
     if (this.pingTimer !== null) clearInterval(this.pingTimer);
     this.tickTimer = this.pingTimer = null;
     this.worldEvents?.stop();
+    this.quests?.stop();
     for (const entry of [...this.players.values()]) this.removePlayer(entry);
     for (const s of this.sessions) {
       try {
@@ -539,9 +548,56 @@ export class GameServer implements WorldEventHost, TravelHost {
         this.inventory.cancelTrade(entry.id, 'Giao dịch bị hủy');
         return null;
       case 'npcTalk':
-        return this.worldEvents ? this.worldEvents.talk(entry, a.npcId, a.topic) : 'Không có ai ở đây';
+        return this.talkToNpc(entry, a.npcId, a.topic);
+      case 'folkTalk':
+        return this.quests ? this.quests.talkToFolk(entry, a.npcId) : 'Không có ai ở đây';
       case 'ferry':
         return this.travel.ferry(entry);
+      case 'questAsk':
+      case 'questAccept':
+      case 'questAbandon':
+      case 'questDecline':
+      case 'questTurnIn':
+      case 'marketAsk':
+      case 'marketDeal':
+        return this.quests ? this.askGiver(this.quests, entry, a) : 'Không có ai ở đây';
+    }
+  }
+
+  private talkToNpc(entry: PlayerEntry, npcId: string, topic: NpcTopic): string | null {
+    const refused = this.worldEvents ? this.worldEvents.talk(entry, npcId, topic) : 'Không có ai ở đây';
+    const found = this.worldEvents?.find(npcId);
+    // A captive has other worries, and a gang asks no favours.
+    if (!refused && found && topic === 'news' && found.npc.side === 'convoy' && found.event.sim.state.kind === 'convoy') {
+      this.quests?.onMoment(entry, { kind: 'convoy', travellerId: found.event.sim.state.travellerId });
+    }
+    return refused;
+  }
+
+  onRescue(entry: PlayerEntry, travellerId: string): void {
+    this.quests?.onMoment(entry, { kind: 'rescue', travellerId });
+  }
+
+  rumours(): readonly string[] {
+    return this.worldEvents?.rumours() ?? [];
+  }
+
+  private askGiver(quests: QuestManager, entry: PlayerEntry, a: Extract<ClientAction, { kind: `quest${string}` | `market${string}` }>): string | null {
+    switch (a.kind) {
+      case 'questAsk':
+        return quests.ask(entry, a.giverId);
+      case 'questAccept':
+        return quests.accept(entry, a.questId);
+      case 'questAbandon':
+        return quests.abandon(entry, a.questId);
+      case 'questDecline':
+        return quests.decline(entry, a.questId);
+      case 'questTurnIn':
+        return quests.turnIn(entry, a.questId);
+      case 'marketAsk':
+        return quests.market(entry, a.giverId);
+      case 'marketDeal':
+        return quests.deal(entry, a.giverId, a.side, { item: a.item, count: a.count }, a.total);
     }
   }
 
@@ -607,8 +663,10 @@ export class GameServer implements WorldEventHost, TravelHost {
       }
       const { character, owner } = await store.claimCharacter(accountId, characterId, this.config.shardId);
       const items = await store.listItems(characterId);
+      const work = await this.deps.questStore?.load(characterId);
       const entry = this.addPlayer(`p_${this.nextPlayerNum++}`, character.name, { state: character, owner, accountId });
       this.inventory.attach(entry, items);
+      if (work) this.quests?.attach(entry, work);
       return entry;
     });
   }
@@ -692,6 +750,7 @@ export class GameServer implements WorldEventHost, TravelHost {
       ],
     });
     this.inventory.resend(entry);
+    this.quests?.resend(entry);
     for (const c of this.world.monsters.chests) this.showChest(entry.id, c);
     this.worldEvents?.brief(entry);
   }
@@ -718,16 +777,17 @@ export class GameServer implements WorldEventHost, TravelHost {
     this.dropEntry(entry);
     const { owner } = entry;
     if (!owner) return;
-    const state = this.stateOf(entry);
     this.queue
-      .run(owner.characterId, () => this.store!.releaseCharacter(owner, state))
-      .catch((err: unknown) => log('error', 'final save failed', { characterId: owner.characterId, state, error: errorText(err) }));
+      // Read when the write runs: a quest being handed in may still add its EXP.
+      .run(owner.characterId, () => this.store!.releaseCharacter(owner, this.stateOf(entry)))
+      .catch((err: unknown) => log('error', 'final save failed', { characterId: owner.characterId, state: this.stateOf(entry), error: errorText(err) }));
   }
 
   private dropEntry(entry: PlayerEntry): void {
     if (this.players.get(entry.id) !== entry) return;
     this.pvp.forget(entry.id);
     this.inventory.forget(entry.id);
+    this.quests?.forget(entry.id);
     this.parties.leave(entry.id);
     this.chat.forget(entry.id);
     this.players.delete(entry.id);
@@ -873,6 +933,7 @@ export class GameServer implements WorldEventHost, TravelHost {
     this.translateWorldEvents(worldEvents, tickEvents);
     this.parties.update();
     this.inventory.update();
+    this.quests?.update();
     this.travel.update();
     for (const entry of this.players.values()) {
       if (!entry.online && this.world.now >= entry.lingerUntil && !this.pvp.inPvp(entry.id)) this.removePlayer(entry);
@@ -1031,6 +1092,10 @@ export class GameServer implements WorldEventHost, TravelHost {
               z: round3(ev.z),
               yaw: round3(ev.yaw),
             });
+            {
+              const back = this.players.get(we.playerId);
+              if (back) this.quests?.onRespawn(back);
+            }
             break;
         }
       } else if (we.kind === 'spell') {
@@ -1117,6 +1182,7 @@ export class GameServer implements WorldEventHost, TravelHost {
     if (!entry) return;
     const killer = killerId ? this.players.get(killerId) : undefined;
     this.inventory.dropOnDeath(entry, at, killer ? { killerPlayer: killer.owner?.characterId ?? killer.name } : { killer: killerId ?? 'unknown' });
+    this.quests?.onDeath(entry, at, (killerId && this.world.monsters.getMonster(killerId)?.def.id) || null);
     this.save(entry);
   }
 
@@ -1136,6 +1202,7 @@ export class GameServer implements WorldEventHost, TravelHost {
     if (entry.owner) this.inventory.grantLoot(entry, r.loot, 'chest', { monster: r.chest.defId, level: r.chest.level, chest: chestId });
     // guests keep their bag on their own side, as with other loot
     else this.send(entry.id, { kind: 'lootGained', loot: r.loot, source: 'chest' });
+    this.quests?.onMoment(entry, { kind: 'chest' });
     return null;
   }
 
@@ -1165,6 +1232,9 @@ export class GameServer implements WorldEventHost, TravelHost {
         this.grantExp(entry, Math.max(1, Math.floor(kill.exp * fraction * expLevelModifier(entry.sim.progress.level, kill.level))));
       }
     }
+
+    // No EXP means it was not worth a fight, so it does not count as a hunt either.
+    if (kill.exp > 0) this.quests?.onKill(shares.map((s) => s.playerId), kill);
 
     const looted = new Map<string, LootRoll[]>();
     for (const roll of kill.loot) {

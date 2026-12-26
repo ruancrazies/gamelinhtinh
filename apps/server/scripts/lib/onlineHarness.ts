@@ -27,10 +27,10 @@ export async function testDatabase(): Promise<{ url: string; real: boolean; clea
   return { url: real, real: true, cleanUp: () => {} };
 }
 
-/** `database` is a URL, or an open database shared by several shards. */
+/** Nothing comes up by itself unless a script asks for it, so every run is the same. `database` is a URL, or an open database shared by several shards. */
 export function startServer(database: string | Db | null, config: Partial<ServerConfig> = {}): Promise<App> {
   const where = typeof database === 'object' && database !== null ? { databaseUrl: null, db: database } : { databaseUrl: database };
-  return startApp({ colliders: null, ...where, config: { port: 0, maxPlayers: 32, simulateMonsters: false, ...config } });
+  return startApp({ colliders: null, ...where, config: { port: 0, maxPlayers: 32, simulateMonsters: false, encounterChance: 0, ...config } });
 }
 
 export interface Reply {

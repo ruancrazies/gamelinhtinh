@@ -195,6 +195,7 @@ export class GameMenu {
         row('Thu, phóng bản đồ nhỏ', '−', '+'),
         row('Mở rương, tương tác', 'X'),
         row('Trò chuyện, nhóm khi chơi mạng', 'Enter', 'G'),
+        row('Nhật ký việc khi chơi mạng', 'L'),
         row('Nhả chuột, mở menu', 'Esc'),
         row('Chụp ảnh', 'F4'),
       ),

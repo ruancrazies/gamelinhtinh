@@ -10,13 +10,20 @@ import { PROTOCOL_LIMITS } from '@shared/protocol';
 import { ferryAt } from '@shared/shardMap';
 import { factionName } from '@shared/livingWorld/cast';
 import { pvpModeAt } from '@shared/pvpRules';
+import { GIVER_RADIUS, giverById, QUEST_GIVERS, type QuestGiver } from '@shared/quests/givers';
 import type { OnlineSession } from '../net/OnlineSession';
-import { INVITE_SECONDS, type OnlineState } from '../net/OnlineState';
+import type { OnlineState } from '../net/OnlineState';
 import { button, el, key } from './dom';
 import { icon } from './icons';
+import { rewardLine, timeText, whole } from './questCard';
 
 const PLAYER_REACH = 8;
 const NPC_REACH = 5.5;
+const FOLK_REACH = 3.5;
+/** Inside the server's limit, so a step of lag does not refuse the player. */
+const GIVER_REACH = GIVER_RADIUS - 1.5;
+/** The tracker shows the time left once it is this short (s). */
+const HURRY_SECONDS = 3600;
 const MAX_CHAT_LINES = 60;
 const TOAST_MS = 4500;
 
@@ -39,6 +46,8 @@ interface MenuChoice {
   readonly label: string;
   /** None: only closes the menu. */
   readonly action?: ClientAction;
+  /** Opens a window instead. */
+  readonly open?: () => void;
   /** Why the server would refuse it here. */
   readonly blocked?: string;
 }
@@ -76,6 +85,11 @@ export class OnlineHud {
   private readonly partyBox = el('div', 'party');
   private readonly newsBox = el('div', 'news');
   private readonly toasts = el('div', 'toasts');
+  private readonly tracker = el('div', 'tracker');
+  private shownTracker = '';
+  /** Quests seen so far and whether they were finished, to announce only what changes. */
+  private readonly seenQuests = new Map<string, boolean>();
+  private questsKnown = false;
   private readonly invitationBox = el('div', 'invite plate plate-s');
   private readonly inviteTime = el('div');
   private readonly duelBox = el('div', 'duel');
@@ -94,6 +108,9 @@ export class OnlineHud {
     private readonly state: OnlineState,
     /** ID of the boss chest within reach. */
     private readonly chestNear: (x: number, z: number) => string | null,
+    private readonly talkTo: (giver: QuestGiver) => void,
+    /** Whoever of the townspeople is nearest, within `reach`. */
+    private readonly folkNear: (x: number, z: number, reach: number) => { readonly id: string; readonly name: string } | null,
   ) {
     this.chatInput.maxLength = PROTOCOL_LIMITS.maxChatLength;
     this.chatInput.setAttribute('aria-label', 'Tin nhắn');
@@ -111,6 +128,7 @@ export class OnlineHud {
     this.root.append(
       el('div', 'chat', this.chatLines, this.chatRow),
       this.partyBox,
+      this.tracker,
       // One column, so nothing in it can cover anything else in it.
       el('div', 'feed', this.duelBox, this.invitationBox, this.newsBox, this.toasts),
       this.prompt,
@@ -162,6 +180,7 @@ export class OnlineHud {
 
   private choose(choice: MenuChoice): void {
     if (choice.blocked) this.toast(choice.blocked, 'var(--bad)');
+    else if (choice.open) choice.open();
     else if (choice.action) this.session.act(choice.action);
   }
 
@@ -207,6 +226,9 @@ export class OnlineHud {
       case 'error':
         if (ev.code === 'action_failed' || ev.code === 'rate_limited') this.toast(ev.message, '#ffb3a6');
         break;
+      case 'folkSpeech':
+        this.addLine(`Người dân: ${ev.text}`, '#c9f0c0');
+        break;
       case 'npcSpeech':
         this.addLine(`${ev.name}: ${ev.text}`, ev.accepted === false ? '#ffb3a6' : '#c9f0c0');
         break;
@@ -237,6 +259,20 @@ export class OnlineHud {
         break;
       case 'joined':
         this.lastParty = { leaderId: null, members: [] };
+        this.seenQuests.clear();
+        this.questsKnown = false;
+        break;
+      case 'quests':
+        // The first list after joining is the old journal, not news.
+        for (const q of ev.quests) if (this.questsKnown && !this.seenQuests.has(q.id)) this.toast(`Đã nhận việc: ${q.title}`, '#c9f0c0');
+        for (const q of ev.quests) if (!this.seenQuests.has(q.id)) this.seenQuests.set(q.id, this.state.isReady(q));
+        this.questsKnown = true;
+        break;
+      case 'questEnded':
+        this.toast(ev.outcome === 'claimed' ? `Đã trả việc: ${ev.title}` : ev.outcome === 'expired' ? `Quá hạn: ${ev.title}` : `Đã bỏ việc: ${ev.title}`, ev.outcome === 'claimed' ? '#c9f0c0' : '#ffd98a');
+        break;
+      case 'gold':
+        if (ev.change !== 0) this.toast(`${ev.change > 0 ? '+' : '−'}${whole(Math.abs(ev.change))} vàng (hiện ${whole(ev.gold)})`, '#ffd98a');
         break;
     }
   }
@@ -273,7 +309,8 @@ export class OnlineHud {
     t.setAttribute('role', 'status');
     this.toasts.append(t);
     while (this.toasts.childElementCount > 4) this.toasts.firstElementChild!.remove();
-    setTimeout(() => t.remove(), TOAST_MS);
+    // long ones take longer to read
+    setTimeout(() => t.remove(), Math.max(TOAST_MS, text.length * 70));
   }
 
   // ------------------------------------------------------------------------- per frame
@@ -285,16 +322,17 @@ export class OnlineHud {
     this.subject = visible && !busy ? this.findSubject() : null;
     if (this.menuFor !== this.subject?.key) this.menuFor = null;
     const me = this.session.playerSim;
+    this.updateTracker(now, me);
     const invite = this.state.invitations[0];
     const { duel, party, news } = this.state;
     const newsLines = [...news.values()].slice(-3).map((n) => (n.x === undefined || n.z === undefined ? n.text : `${n.text} (${directionText(n.x - me.x, n.z - me.z)})`));
     const countdown = duel ? Math.max(0, Math.ceil(duel.beginsAt - now)) : 0;
     const rivals = duel ? this.rivals(duel.opponents) : [];
     const waiting = this.state.invitations.length - 1;
-    if (invite) this.inviteTime.style.transform = `scaleX(${Math.max(0, (invite.expiresAt - now) / INVITE_SECONDS).toFixed(3)})`;
+    if (invite) this.inviteTime.style.transform = `scaleX(${Math.max(0, (invite.expiresAt - now) / invite.seconds).toFixed(3)})`;
 
     // Rebuild the DOM only when something shown has changed.
-    const key = JSON.stringify([this.subject, this.menuFor, invite?.text, waiting, newsLines, countdown, rivals, party]);
+    const key = JSON.stringify([this.subject, this.menuFor, invite?.fromId, invite?.text, waiting, newsLines, countdown, rivals, party]);
     if (key === this.shown) return;
     this.shown = key;
 
@@ -309,12 +347,43 @@ export class OnlineHud {
     this.invitationBox.style.display = invite ? 'block' : 'none';
     if (invite) {
       this.invitationBox.replaceChildren(
-        el('div', 'window-head', el('b', '', invite.text), button('Đồng ý (Y)', () => this.answer(true), 'btn-main'), button('Từ chối (N)', () => this.answer(false))),
+        el('div', 'window-head', el('b', '', invite.text), button(invite.quest ? 'Nhận việc (Y)' : 'Đồng ý (Y)', () => this.answer(true), 'btn-main'), button(invite.quest ? 'Bỏ qua (N)' : 'Từ chối (N)', () => this.answer(false))),
+        ...(invite.quest ? [el('div', 'invite-quest', invite.quest.text, rewardLine(invite.quest.reward))] : []),
         el('div', 'invite-time', this.inviteTime),
         ...(waiting > 0 ? [el('div', 'muted', `Còn ${waiting} lời mời khác`)] : []),
       );
     }
     this.renderPrompt();
+  }
+
+  /** Accepted quests under the mini map: how far along, and which way to go next. */
+  private updateTracker(now: number, me: { readonly x: number; readonly z: number }): void {
+    const lines = this.state.quests.map((q) => {
+      const ready = this.state.isReady(q);
+      const giver = giverById(q.giverId);
+      if (ready && this.seenQuests.get(q.id) === false) this.toast(`Đã xong: ${q.title}. Tới gặp ${giver?.name ?? 'người giao'} để nhận thưởng.`, '#c9f0c0');
+      this.seenQuests.set(q.id, ready);
+      const to = ready && giver ? giver : q;
+      const [dx, dz] = [to.x - me.x, to.z - me.z];
+      const way = Math.hypot(dx, dz) < 10 ? 'ngay đây' : directionText(dx, dz);
+      const left = q.until - now;
+      return {
+        title: q.title,
+        ready,
+        text: ready ? `Tới gặp ${giver?.name ?? 'người giao'} (${way})` : q.objective.kind === 'visit' ? `Tới xem (${way})` : `${this.state.doneOf(q)}/${q.objective.count} (${way})`,
+        hurry: left < HURRY_SECONDS ? `Còn ${timeText(left)}` : '',
+      };
+    });
+    const key = JSON.stringify(lines);
+    if (key === this.shownTracker) return;
+    this.shownTracker = key;
+    this.tracker.replaceChildren(
+      ...lines.map((l) => {
+        const e = el('div', '', el('b', '', l.title), el('div', '', l.text), ...(l.hurry ? [el('div', 'warn', l.hurry)] : []));
+        e.classList.toggle('ready', l.ready);
+        return e;
+      }),
+    );
   }
 
   /** The others' frames; one's own HP is already on the bar below. Clicks belong to `PartyPanel`. */
@@ -367,6 +436,15 @@ export class OnlineHud {
       return best;
     };
     const npc = nearest(snap.npcs, NPC_REACH);
+    const player = nearest(snap.players.filter((p) => FORM_KINDS[p.form] !== 'disguise' || this.state.inParty(p.id)), PLAYER_REACH);
+    const away = (e: { readonly x: number; readonly z: number } | null): number => (e ? Math.hypot(e.x - me.x, e.z - me.z) : Infinity);
+    // In a crowd, whoever is closest: people gather around the givers.
+    const giver = QUEST_GIVERS.find((g) => away(g) < GIVER_REACH);
+    if (giver && away(giver) < Math.min(away(npc), away(player))) {
+      const label = giver.trades ? `Nói chuyện với ${giver.name}` : `Xem ${giver.name}`;
+      const blocked = this.state.persistent ? undefined : 'Khách chơi thử chưa nhận việc hay buôn bán được. Hãy đăng nhập.';
+      return { key: giver.id, title: giver.name, prompt: label, choices: [{ label, open: () => this.talkTo(giver), blocked }] };
+    }
     if (npc) {
       return {
         key: npc.id,
@@ -378,7 +456,6 @@ export class OnlineHud {
         ],
       };
     }
-    const player = nearest(snap.players.filter((p) => FORM_KINDS[p.form] !== 'disguise' || this.state.inParty(p.id)), PLAYER_REACH);
     if (player) {
       const targetId = player.id;
       const { party } = this.state;
@@ -398,6 +475,10 @@ export class OnlineHud {
       };
     }
     const trip = ferryAt(me.x, me.z);
-    return trip && { key: 'ferry', title: trip.from.name, prompt: `Lên phà sang ${trip.to.name}`, choices: [{ label: `Lên phà sang ${trip.to.name}`, action: { kind: 'ferry' } }] };
+    if (!trip) {
+      const folk = this.folkNear(me.x, me.z, FOLK_REACH);
+      return folk && { key: folk.id, title: folk.name, prompt: `Bắt chuyện với ${folk.name}`, choices: [{ label: 'Bắt chuyện', action: { kind: 'folkTalk', npcId: folk.id } }] };
+    }
+    return { key: 'ferry', title: trip.from.name, prompt: `Lên phà sang ${trip.to.name}`, choices: [{ label: `Lên phà sang ${trip.to.name}`, action: { kind: 'ferry' } }] };
   }
 }

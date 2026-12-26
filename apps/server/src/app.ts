@@ -4,6 +4,7 @@ import { createServerConfig, type ServerConfig } from './config.ts';
 import { openDb, type Db } from './db/db.ts';
 import { ShardDirectory } from './db/shardDirectory.ts';
 import { GameStore } from './db/gameStore.ts';
+import { QuestStore } from './db/questStore.ts';
 import { migrate } from './db/migrate.ts';
 import { WorldStore } from './db/worldStore.ts';
 import { startDirector } from './director.ts';
@@ -65,6 +66,7 @@ export async function startApp(opts: AppOptions): Promise<App> {
     const server: GameServer = new GameServer(opts.colliders, config, {
       store,
       worldStore,
+      questStore: db && store ? new QuestStore(db, store) : null,
       directory,
       http: createHttpApi({ config, store, routes, healthy: () => server.healthy, metrics: () => renderMetrics(server) }),
     });
