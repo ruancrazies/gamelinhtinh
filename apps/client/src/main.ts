@@ -30,10 +30,9 @@ import { createFoliageAssetPack } from './world/FoliageAssets';
 import { BiomePropStreamer } from './world/BiomePropStreamer';
 import { WaterSystem } from './world/WaterSystem';
 import { WaterSceneGrab } from './render/WaterSceneGrab';
+import { HubScene } from './world/hub/HubScene';
+import { hubPlants } from './world/hub/plants';
 import { RoadAndBridgeBuilder } from './world/RoadAndBridgeBuilder';
-import { BuildingKit } from './world/BuildingKit';
-import { Landmarks } from './world/Landmarks';
-import { VegetationAndProps } from './world/VegetationAndProps';
 import { AtmosphereEffects } from './scene/AtmosphereEffects';
 import { CombatFx } from './game/CombatFx';
 import { CombatFeel } from './game/CombatFeel';
@@ -276,7 +275,7 @@ for (const m of regionLandmarks.glowMaterials) materialPatcher.patchGlow(m);
 scene.add(regionLandmarks.group);
 
 // Towns, capitals and the roads between them (worldTowns.ts / worldRoads.ts)
-const townsAndRoads = new TownsAndRoads(seed, textures);
+const townsAndRoads = new TownsAndRoads(seed, textures, regionLandmarks.materials);
 const TOWN_DETAIL: Record<QualityTier, number> = { low: 70, medium: 130, high: 300 };
 townsAndRoads.detailReach = TOWN_DETAIL[qualityManager.tier];
 qualityManager.onChange((p) => { townsAndRoads.detailReach = TOWN_DETAIL[p.tier]; });
@@ -293,14 +292,10 @@ scene.add(hubGroup);
 const roads = new RoadAndBridgeBuilder(textures);
 hubGroup.add(roads.group);
 
-const buildingKit = new BuildingKit(layout.buildings, seed, textures);
-hubGroup.add(buildingKit.group);
-
-const landmarks = new Landmarks(layout.landmarks, layout.plots, textures);
-hubGroup.add(landmarks.group);
-
-const vegAndProps = new VegetationAndProps(layout.trees, layout.props, layout.buntings, layout.landmarks, seed, textures);
-hubGroup.add(vegAndProps.group);
+const hub = new HubScene(layout, seed, textures, regionLandmarks.materials);
+hubGroup.add(hub.group);
+regionLandmarks.lights.push(...hub.lights);
+biomeProps.setStaticPlants(hubPlants(layout.trees, seed));
 
 const atmosphere = new AtmosphereEffects(seed);
 hubGroup.add(atmosphere.group);
@@ -1188,7 +1183,7 @@ async function jumpToShot(
   regionLandmarks.update(sky.nightFactor, shotTime, Math.max(caveDark, seaDark()));
   updateHubVisibility();
   npcs.updateVisibility(camera.position);
-  vegAndProps.updateShadowCulling(camera.position);
+  hub.setDetail(camera.position, townsAndRoads.detailReach);
   regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
   meshLandmarkStreamer.update(camera.position, shotTime, sky.keyLightDir, sky.nightFactor);
   while (meshLandmarkStreamer.isLoading()) {
@@ -1214,11 +1209,9 @@ async function jumpToShot(
     water.update(qaFixedTime, sky, scene);
     meshLandmarkStreamer.update(camera.position, qaFixedTime, sky.keyLightDir, sky.nightFactor);
     if (hubGroup.visible) {
-      landmarks.update(qaFixedTime, sky.nightFactor);
-      vegAndProps.update(qaFixedTime, sky.nightFactor, camera.position, activeSpillLightLimit());
+      hub.update(qaFixedTime, sky.nightFactor, camera.position, activeSpillLightLimit());
       atmosphere.update(qaFixedTime);
     }
-    buildingKit.windowMaterial.emissiveIntensity = 0.08 + sky.nightFactor * 2.4;
   }
 
   if (opts?.hideOverlays !== undefined) {
@@ -1242,7 +1235,7 @@ async function jumpToShot(
     townsAndRoads.update(camera.position, sky.nightFactor, activeSpillLightLimit(), qaFreeze ? qaFixedTime : clock.elapsedTime);
     regionLandmarks.update(sky.nightFactor, qaFreeze ? qaFixedTime : clock.elapsedTime, Math.max(caveDark, seaDark()));
     if (hubGroup.visible) {
-      vegAndProps.update(qaFreeze ? qaFixedTime : clock.elapsedTime, sky.nightFactor, camera.position, activeSpillLightLimit());
+      hub.update(qaFreeze ? qaFixedTime : clock.elapsedTime, sky.nightFactor, camera.position, activeSpillLightLimit());
     }
   },
   getActiveEffects: () => ({
@@ -1262,6 +1255,7 @@ async function jumpToShot(
     forceLevel: (id: string, level: number | 'imposter' | null) => meshLandmarkStreamer.forceLevel(id, level),
     imposterAtlases: (id: string) => meshLandmarkStreamer.imposterAtlases(id),
   },
+  online: () => ({ session: onlineSession, view: onlineWorldView }),
   island: {
     pose: (t?: number) => (t !== undefined ? islandPose(seed, t) : (meshLandmarks.poseOf(FLOATING_ISLAND_ID) ?? islandPose(seed, worldTime()))),
     freeze: (on: boolean) => {
@@ -1342,6 +1336,7 @@ async function jumpToShot(
   combat: {
     player,
     npcs: npcs.npcs,
+    townPeople,
     monsters: monsters.monsters,
     inventory,
     fx: combatFx,
@@ -1392,6 +1387,11 @@ async function jumpToShot(
   },
   /** Slides the free camera, for measuring how smoothly the world streams in. */
   qaCamera: {
+    look: (x: number, y: number, z: number, tx: number, ty: number, tz: number) => {
+      camera.position.set(x, y, z);
+      controls.target.set(tx, ty, tz);
+      camera.lookAt(controls.target);
+    },
     move: (dx: number, dz: number) => {
       camera.position.x += dx;
       camera.position.z += dz;
@@ -1997,9 +1997,9 @@ const lightBudget = new PointLightBudget(scene);
 lightBudget.track(scene);
 function pointLightSteps(): number[] {
   const limit = activeSpillLightLimit();
-  const pools = townsAndRoads.spillLightCount + vegAndProps.spillLightCount;
+  const pools = townsAndRoads.spillLightCount + hub.spillLightCount;
   const base = lightBudget.trackedCount - pools;
-  return [base + Math.min(townsAndRoads.spillLightCount, limit) + Math.min(vegAndProps.spillLightCount, limit)];
+  return [base + Math.min(townsAndRoads.spillLightCount, limit) + Math.min(hub.spillLightCount, limit)];
 }
 /** Stand-ins for materials made later in play (monster bodies, people, loot, combat effects), so their programs exist before they spawn. */
 function shaderWarmupMeshes(): THREE.Group {
@@ -2230,7 +2230,7 @@ function animate(): void {
     // Deterministic QA capture loop (only active when ?freeze=1 is explicitly passed)
     updateHubVisibility();
     npcs.updateVisibility(camera.position);
-    vegAndProps.updateShadowCulling(camera.position);
+    hub.setDetail(camera.position, townsAndRoads.detailReach);
     regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
     farHorizon.update(camera.position);
     if (meshLandmarks.dynamicCount > 0) {
@@ -2249,11 +2249,9 @@ function animate(): void {
     foliageAssets.windUniforms.uSunDir.value.copy(sky.sunDir);
     water.update(qaFixedTime, sky, scene);
     if (hubGroup.visible) {
-      landmarks.update(qaFixedTime, sky.nightFactor);
-      vegAndProps.update(qaFixedTime, sky.nightFactor, camera.position, activeSpillLightLimit());
+      hub.update(qaFixedTime, sky.nightFactor, camera.position, activeSpillLightLimit());
       atmosphere.update(qaFixedTime);
     }
-    buildingKit.windowMaterial.emissiveIntensity = 0.08 + sky.nightFactor * 2.4;
     post.render();
     return;
   }
@@ -2351,12 +2349,10 @@ function animate(): void {
   sunCascade.update();
   water.update(elapsed, sky, scene);
   if (hubGroup.visible) {
-    vegAndProps.updateShadowCulling(camera.position);
-    landmarks.update(elapsed, sky.nightFactor);
-    vegAndProps.update(elapsed, sky.nightFactor, camera.position, activeSpillLightLimit());
+    hub.setDetail(camera.position, townsAndRoads.detailReach);
+    hub.update(elapsed, sky.nightFactor, camera.position, activeSpillLightLimit());
     atmosphere.update(elapsed);
   }
-  buildingKit.windowMaterial.emissiveIntensity = 0.08 + sky.nightFactor * 2.4;
   renderFrame();
 
   const modeTag = camMode === 'fly' ? `FLY (${Math.round(flySpeed)}m/s)` : camMode === 'play' ? 'PLAY' : 'ORBIT';
@@ -2430,7 +2426,7 @@ if (urlShotId) {
       regionLandmarks.update(sky.nightFactor, urlFreezeParam ? 0 : clock.elapsedTime, Math.max(caveDark, seaDark()));
       updateHubVisibility();
       npcs.updateVisibility(camera.position);
-      vegAndProps.updateShadowCulling(camera.position);
+      hub.setDetail(camera.position, townsAndRoads.detailReach);
       regionLandmarks.updateVisibility(camera.position, qualityManager.profile.landmarkCullDist);
       updateCaveAir(1e3);
       materialPatcher.patchObject(scene);

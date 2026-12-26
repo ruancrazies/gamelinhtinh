@@ -112,7 +112,7 @@ export class PlayerController implements NpcTarget, Damageable {
     this.spells.worldSeed = seed;
     this.avatar = new Humanoid(HEIGHT, { skin: 0xe6bd98, shirt: 0xe9a93b, pants: 0x2b3350, hair: 0x2a1c14 });
     this.animator = new HumanoidAnimator(this.avatar);
-    this.avatar.armL.visible = false; // avatar faces +Z, so its right hand is at -X: replaced by the sword arm below
+    this.avatar.armR.visible = false; // replaced by the sword arm below
     this.buildSword();
     this.avatar.body.add(this.swordPivot);
     this.avatar.body.visible = false; // hidden pose rig: Suisui plays clips from its state (attack swing from its pose)
@@ -642,7 +642,6 @@ export class PlayerController implements NpcTarget, Damageable {
     for (const m of [arm, handle, guard, blade]) m.castShadow = true;
     this.swordPivot.add(arm, handle, guard, blade);
     this.swordPivot.position.copy(this.avatar.shoulderR);
-    this.swordPivot.position.x *= -1;
     this.swordPivot.position.y -= 0.05;
     this.setSwordPose(0.55, -0.2, 0);
   }

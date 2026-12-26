@@ -1,7 +1,7 @@
 import type { AttackDef } from '@shared/combat';
-import type { Humanoid } from './Humanoid';
+import { Humanoid, legSwing } from './Humanoid';
 
-export type HumanoidAction = 'idle' | 'walk' | 'run' | 'dodge' | 'attack' | 'cast' | 'flinch' | 'stagger' | 'death' | 'rise' | 'air' | 'swim';
+export type HumanoidAction = 'idle' | 'walk' | 'run' | 'dodge' | 'attack' | 'windup' | 'cast' | 'flinch' | 'stagger' | 'death' | 'rise' | 'air' | 'swim';
 
 export interface HumanoidAnimationState {
   dt: number; time: number; speed: number; moving: boolean; grounded: boolean;
@@ -9,6 +9,7 @@ export interface HumanoidAnimationState {
   attackIndex?: number; castProgress?: number; hitX?: number; hitZ?: number;
 }
 
+const WAIST = 0.92;
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 const smooth = (x: number) => { x = clamp01(x); return x * x * (3 - 2 * x); };
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -28,17 +29,20 @@ export class HumanoidAnimator {
     this.blend = Math.min(1, this.blend + dt / 0.12);
     const b = smooth(this.blend);
     const stride = s.speed > 0.01 ? Math.min(1.65, s.speed / 4.2) : 0;
-    this.phase += dt * (2.15 + s.speed * 2.05);
+    const rate = 2.15 + s.speed * 2.05;
+    this.phase += dt * rate;
+    const swing = s.speed > 0.01 ? h.swingFor(rate / s.speed) : 0;
     const p = this.phase;
     const bob = Math.abs(Math.sin(p)) * 0.025 * stride + Math.abs(Math.sin(p * 2)) * 0.018 * stride;
     let bodyX = mix(h.body.rotation.x, 0.08 * stride, b);
     let bodyY = mix(h.body.rotation.y, Math.sin(p) * 0.035 * stride, b);
     let bodyZ = mix(h.body.rotation.z, Math.sin(p + 1) * 0.025 * stride, b);
-    let legL = Math.sin(p) * 0.62 * stride, legR = -legL;
-    let kneeL = Math.max(0, -Math.sin(p - 0.55)) * 0.72 * stride, kneeR = Math.max(0, Math.sin(p - 0.55)) * 0.72 * stride;
+    let legL = legSwing(p) * swing, legR = -legL;
+    let kneeL = Humanoid.kneeBend(p, swing), kneeR = Humanoid.kneeBend(p + Math.PI, swing);
     let armL = -legL * 0.72, armR = -legR * 0.72, elbowL = -0.2 - 0.22 * stride, elbowR = elbowL;
     let headX = Math.sin(s.time * 0.7) * 0.035, headY = Math.sin(s.time * 0.43) * 0.11;
-    let y = bob + Math.sin(s.time * 2.1) * 0.006;
+    let y = bob + Math.sin(s.time * 2.1) * 0.006, z = 0;
+    let down = 0;
 
     if (!s.grounded && s.action !== 'dodge' && s.action !== 'swim') { bodyX = -0.18; legL = legR = -0.25; kneeL = kneeR = 0.55; armL = armR = -0.8; }
     if (s.action === 'attack' && s.attack) {
@@ -54,6 +58,12 @@ export class HumanoidAnimator {
       armL = -0.75 + 0.15 * Math.sin(u * Math.PI);
       elbowL = -0.85;
       legL += -0.15 * pre; legR += 0.18 * pre;
+    } else if (s.action === 'windup') {
+      // raises the weapon to where the blow of 'attack' starts
+      const u = smooth(s.actionTime / Math.max(0.001, s.actionDuration * 0.7));
+      armR = mix(armR, -1.65, u); elbowR = mix(elbowR, -1.15, u);
+      armL = mix(armL, -0.75, u); elbowL = mix(elbowL, -0.85, u);
+      bodyX = -0.12 * u; legL -= 0.15 * u; legR += 0.18 * u;
     } else if (s.action === 'cast') {
       const pulse = Math.sin(s.time * 22) * 0.035 * clamp01(s.castProgress ?? 0.4);
       armL = -0.85 + pulse; armR = -0.95 - pulse; elbowL = elbowR = -0.65;
@@ -62,8 +72,10 @@ export class HumanoidAnimator {
       const u = clamp01(s.actionTime / Math.max(0.001, s.actionDuration));
       const tuck = Math.sin(Math.PI * u);
       bodyX = mix(0, Math.PI * 2, smooth(u)); bodyZ = 0.08 * Math.sin(Math.PI * 2 * u);
-      legL = -0.7 * tuck; legR = -0.85 * tuck; kneeL = 1.0 * tuck; kneeR = 1.1 * tuck;
-      armL = -1.2; armR = -1.25; elbowL = elbowR = -1.1; y = 0.12 * tuck;
+      legL = -1.75 * tuck; legR = -1.9 * tuck; kneeL = 1.9 * tuck; kneeR = 2.0 * tuck;
+      armL = -1.2; armR = -1.25; elbowL = elbowR = -1.1;
+      // rolls about the waist, low while the body lies flat, high enough for the head while upside down
+      y = WAIST * (1 - Math.cos(bodyX)) - 0.45 * Math.sin(bodyX) ** 2; z = -WAIST * Math.sin(bodyX);
     } else if (s.action === 'flinch' || s.action === 'stagger') {
       const u = clamp01(s.actionTime / Math.max(0.001, s.actionDuration));
       const w = Math.sin(Math.PI * u);
@@ -71,6 +83,7 @@ export class HumanoidAnimator {
     } else if (s.action === 'death' || s.action === 'rise') {
       const u = s.action === 'death' ? clamp01(s.actionTime / s.actionDuration) : 1 - clamp01(s.actionTime / s.actionDuration);
       const fall = smooth(u);
+      down = fall;
       bodyX = -1.35 * fall; bodyZ = (s.hitX ?? 0.3) * 0.12 * fall;
       kneeL = kneeR = 0.72 * fall; legL = legR = -0.42 * fall; armL = armR = -0.55 * fall;
     }
@@ -85,12 +98,16 @@ export class HumanoidAnimator {
       headX = s.moving ? -0.7 : 0;
     }
 
-    h.body.position.y = y;
+    h.body.position.z = z;
     h.body.rotation.set(bodyX, bodyY, bodyZ);
     h.legL.rotation.x = legL; h.legR.rotation.x = legR;
     h.kneeL.rotation.x = kneeL; h.kneeR.rotation.x = kneeR;
     h.armL.rotation.x = armL; h.armR.rotation.x = armR;
     h.elbowL.rotation.x = elbowL; h.elbowR.rotation.x = elbowR;
+    h.lowerTool(down);
+    const planted = s.grounded && s.action !== 'dodge' && s.action !== 'swim' && s.action !== 'death' && s.action !== 'rise';
+    h.body.position.y = planted ? y + h.stance(bodyX) : y;
+    h.drape();
     h.chest.rotation.y = Math.sin(p) * 0.035 * stride;
     h.head.rotation.set(headX, headY, Math.sin(p + 0.5) * 0.018 * stride);
     if (this.lod < 1) { h.head.rotation.x = 0; h.head.rotation.y = 0; }

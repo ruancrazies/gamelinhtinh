@@ -178,7 +178,7 @@ export function townLife(t: WorldSite, seed: number): TownLife {
         props.push({ kind: 'anvil', ...anvil, rot: outward + Math.PI / 2 });
         props.push({ kind: 'weapon_rack', ...at(0.5, b.width / 2 - 1.6), rot: outward });
         props.push({ kind: 'grindstone', ...at(2.4, b.width / 2 - 1.2), rot: outward });
-        const stand = at(2.6, -0.4);
+        const stand = at(2.6, -0.15);
         spots.blacksmith.push({ ...stand, yaw: yawTo(stand.x, stand.z, anvil.x, anvil.z), activity: 'hammer' });
         const grind = at(3.4, b.width / 2 - 1.2);
         spots.blacksmith.push({ ...grind, yaw: inward, activity: 'tend' });
