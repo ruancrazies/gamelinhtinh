@@ -1,0 +1,40 @@
+# Like Caddyfile, but plain HTTP behind the tunnel. Every player arrives from the tunnel's own address, so the real one is
+# taken from the header Cloudflare sets; without it ten friends would share one sign-in limit.
+{
+	auto_https off
+	admin off
+}
+
+(shard) {
+	reverse_proxy {args[0]}:8080 {
+		header_up X-Forwarded-For {header.Cf-Connecting-Ip}
+	}
+}
+
+:80 {
+	encode zstd gzip
+
+	handle /api/* {
+		import shard hub-1
+	}
+	handle /ws {
+		import shard hub-1
+	}
+	handle /shard/hub-1 {
+		import shard hub-1
+	}
+	handle /shard/east-1 {
+		import shard east-1
+	}
+
+	handle {
+		root * /srv
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@page path / /index.html
+		header @page Cache-Control "no-cache"
+		header X-Content-Type-Options nosniff
+		header Referrer-Policy no-referrer
+		file_server
+	}
+}

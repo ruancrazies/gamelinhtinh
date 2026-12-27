@@ -18,6 +18,25 @@ Trình duyệt ──https/wss──► Caddy ──► hub-1  (địa bàn hub)
 
 Tham số địa chỉ của client: `?server=<địa chỉ>` chọn máy chủ, thêm `&name=<tên>` để vào thẳng dạng khách, `?offline` để chơi một mình trên bản build có sẵn máy chủ.
 
+### Mở từ máy cá nhân cho bạn bè chơi thử
+
+Dành cho nhóm nhỏ, khi chưa có VPS. Game chạy bằng Docker trên máy bạn, còn [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/) cho một đường dẫn `https://...trycloudflare.com`. Không cần tên miền, tài khoản Cloudflare hay mở cổng modem.
+
+Chuẩn bị một lần, từ thư mục gốc của repo (Docker Desktop đang chạy):
+
+1. Tải `cloudflared-windows-amd64.exe` từ [trang phát hành của Cloudflare](https://github.com/cloudflare/cloudflared/releases), lưu thành `.data/cloudflared/cloudflared.exe`.
+2. Dựng image: `docker build -f apps/server/Dockerfile --target web -t hubcity-web .` rồi `docker build -f apps/server/Dockerfile --target server -t hubcity-server .`. Làm lại hai lệnh này mỗi khi code đổi.
+
+| Lệnh | Để làm gì |
+| --- | --- |
+| `powershell -ExecutionPolicy Bypass -File apps/server/deploy/home.ps1` | Bật game và mở đường dẫn. Nhấn Enter thì đóng đường dẫn và tắt game |
+| thêm `-Local` | Chỉ chạy trên máy này, ở `http://localhost:8088` |
+| thêm `-Stop` | Đóng đường dẫn và tắt game, dùng khi lỡ đóng cửa sổ |
+
+- Đường dẫn đổi sau mỗi lần mở. Tài khoản và tiến độ nằm trong ổ dữ liệu Docker `hubcity_postgres-data`, vẫn còn.
+- Script tự tạo `apps/server/deploy/.env` với mật khẩu ngẫu nhiên ở lần đầu. **Giữ tệp này**: mật khẩu cơ sở dữ liệu nằm trong đó. Trang quản trị ở `http://localhost:8081/admin`, mã là `ADMIN_TOKEN`.
+- Quick tunnel không có cam kết hoạt động liên tục, chỉ dùng để thử.
+
 ## 2. Dựng máy chủ lần đầu
 
 Cần một VPS Linux 4 vCPU, 8 GB RAM có Docker, và một tên miền trỏ về máy đó. Mở cổng 80 và 443.

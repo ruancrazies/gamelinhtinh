@@ -1,0 +1,13 @@
+# The game on a home computer, reached through a Cloudflare quick tunnel. Used by home.ps1 on top of docker-compose.yml.
+# Nothing listens outside this computer: only the tunnel leads in, and it carries the TLS.
+services:
+  hub-1:
+    environment:
+      PUBLIC_URL: ${PUBLIC_WS:-ws://localhost:8088}/shard/hub-1
+  east-1:
+    environment:
+      PUBLIC_URL: ${PUBLIC_WS:-ws://localhost:8088}/shard/east-1
+  web:
+    ports: !override ['127.0.0.1:8088:80']
+    volumes:
+      - ./Caddyfile.home:/etc/caddy/Caddyfile:ro
