@@ -216,6 +216,34 @@ await test('Only the holder of an event may report it, and a repeated report cha
   }
 });
 
+await test('Robbing a convoy no gang was after is saved and remembered like any other robbery', async () => {
+  await resetWorld(database.url);
+  const db = await openDb(database.url);
+  try {
+    const store = new GameStore(db);
+    const world = new WorldStore(db, store);
+    await world.seed();
+    const name = `qa_${randomUUID().slice(0, 8)}`;
+    const robber = await store.createCharacter(await store.register(name, 'password-1'), name);
+    const id = await world.start((e) => startConvoy(e, elira, null, 1, 5, 0), 0);
+    const { version, state } = (await world.claim(id, 's1'))!;
+    assert.equal(state.gangId, null);
+    state.contributions[robber.id] = { name, convoy: 0, gang: 500 };
+
+    const killed: EventResult = { outcome: 'killed', costly: true, killer: robber.id, reason: 'test' };
+    const answer = await world.report(randomUUID(), id, 's1', version, state, killed, 100, PACE);
+    assert.equal(answer.accepted, true);
+    assert.deepEqual((await db.query('select status, outcome from world_events where id = $1', [id])).rows[0], { status: 'resolved', outcome: 'killed' });
+    assert.deepEqual((await db.query('select status from npcs where id = $1', [elira.id])).rows[0], { status: 'dead' });
+    // Only the traveller's nation has an opinion: there is no gang to be pleased.
+    const rep = await db.query('select faction_id, score from character_reputation where character_id = $1', [robber.id]);
+    assert.deepEqual(rep.rows, [{ faction_id: 'valdoria', score: -CONVOY.reputationPool - 100 }]);
+    assert.equal((await world.standing(robber.id, elira.id, 'valdoria')).wronged, true);
+  } finally {
+    await db.close();
+  }
+});
+
 // --------------------------------------------------------------------------- on a running server
 
 const LIVE = { worldEvents: true, worldEventGapSeconds: 1e6, pvp: true, defaultPlayerLevel: 40 } as const;

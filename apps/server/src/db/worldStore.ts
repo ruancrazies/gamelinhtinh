@@ -408,13 +408,15 @@ export class WorldStore {
     // For a camp, whoever travels that road is grateful.
     const { nation } = state.travellerId ? travellerById(state.travellerId)! : TRAVELLERS.find((t) => t.road === state.road)!;
     const flag = (what: 'saved' | 'harmed'): string | null => (state.travellerId ? `${what}:${state.travellerId}` : null);
+    // A convoy robbed by players alone has no gang to thank or anger.
+    const gangRep = (change: number): Array<[faction: string, change: number]> => (state.gangId ? [[state.gangId, change]] : []);
     const changes = new Map<string, { side: NpcSide; exp: number; rep: Array<[faction: string, change: number]>; flag: string | null }>();
     for (const s of sharesFor(state.contributions, winner)) {
       const rep = Math.max(1, Math.round(CONVOY.reputationPool * s.fraction));
       changes.set(s.characterId, {
         side: winner,
         exp: Math.max(1, Math.round(CONVOY.expPool * s.fraction)),
-        rep: winner === 'convoy' ? [[nation, rep], [state.gangId!, -Math.ceil(rep / 2)]] : [[state.gangId!, rep], [nation, -rep]],
+        rep: winner === 'convoy' ? [[nation, rep], ...gangRep(-Math.ceil(rep / 2))] : [...gangRep(rep), [nation, -rep]],
         flag: flag(winner === 'convoy' ? 'saved' : 'harmed'),
       });
     }
