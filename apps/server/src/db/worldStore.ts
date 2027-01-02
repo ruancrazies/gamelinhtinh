@@ -10,13 +10,16 @@
  */
 import { randomUUID } from 'node:crypto';
 import { isNightAt } from '@shared/dayCycle';
-import { factionName, GANGS, gangById, TRAVELLERS, travellerById } from '@shared/livingWorld/cast';
+import { factionName, GANGS, gangById, TRAVELLERS, travellerById, type Traveller } from '@shared/livingWorld/cast';
 import {
   advanceUnattended,
   CONVOY,
+  roadName,
   sharesFor,
   startConvoy,
   headline,
+  keptPromise,
+  startCamp,
   startRescue,
   winnerOf,
   type EventKind,
@@ -24,7 +27,9 @@ import {
   type EventResult,
   type EventState,
 } from '@shared/livingWorld/convoy';
-import { chooseGang, chooseTraveller, gangStrengthAfter, type GangFacts, type NpcStatus, type PlayerStanding } from '@shared/livingWorld/eventDirector';
+import { chooseCamp, chooseGang, chooseTraveller, gangRecovery, gangStrengthAfter, type GangFacts, type NpcStatus, type PlayerStanding } from '@shared/livingWorld/eventDirector';
+import { arrival, comeForward, predecessorOf, type LineNews, type Vacancy } from '@shared/livingWorld/succession';
+import { extraGuards, rememberRoads, ROAD_MEMORY_HOURS, type RoadMemory } from '@shared/livingWorld/memory';
 import { hashSeed } from '@shared/livingWorld/npcBrain';
 import type { NpcSide } from '@shared/protocol';
 import type { Db, Queryable } from './db.ts';
@@ -90,8 +95,9 @@ const toEvent = (r: EventRow): WorldEvent => ({
 });
 
 function epilogue(s: EventState, r: EventResult): string {
-  const who = travellerById(s.travellerId)!;
   const gang = s.gangId ? gangById(s.gangId)!.name : '';
+  if (!s.travellerId) return r.outcome === 'saved' ? `Trại của ${gang} đã bị dẹp, đường ${roadName(s.road)} yên hơn rồi.` : `${gang} đã nhổ trại, đem theo cả đống của cướp được.`;
+  const who = travellerById(s.travellerId)!;
   switch (r.outcome) {
     case 'arrived':
       return `Đoàn xe của ${who.name} đã tới ${who.to} bình an.`;
@@ -101,6 +107,7 @@ function epilogue(s: EventState, r: EventResult): string {
     case 'captured':
       return `${who.name} đã bị ${gang} bắt đi.`;
     case 'killed':
+    case 'left':
       return `${who.name} đã bị sát hại.`;
   }
 }
@@ -139,7 +146,7 @@ export class WorldStore {
   async history(limit: number): Promise<HistoryEntry[]> {
     const r = await this.db.query<{ occurred_at: Date | string; kind: string; text: string }>(
       `select occurred_at, kind, data ->> 'text' as text from event_log
-       where kind in ('world_event_started', 'world_event_resolved') order by occurred_at desc, id desc limit $1`,
+       where kind in ('world_event_started', 'world_event_resolved', 'npc_succeeded') order by occurred_at desc, id desc limit $1`,
       [limit],
     );
     return r.rows.map((row) => ({ at: new Date(row.occurred_at).toISOString(), kind: row.kind, text: row.text }));
@@ -155,13 +162,14 @@ export class WorldStore {
       const { next_event_at: nextAt, turn } = mine.rows[0];
       await q.query('update world_state set turn = turn + 1 where id = 1');
       await q.query(`update npcs set status = 'alive', recovers_at = null, updated_at = now() where status = 'wounded' and recovers_at <= $1`, [now]);
+      await this.succession(q, now);
 
       const active = (await q.query<EventRow>(`select ${EVENT_COLUMNS} from world_events where status = 'active' order by id for update`)).rows.map(toEvent);
       for (const e of active) {
         if (e.held) continue;
         const { state } = e;
         const before = JSON.stringify(state);
-        const result = advanceUnattended(state, now, state.gangId ? gangById(state.gangId)!.personality : null, travellerById(state.travellerId)!.personality);
+        const result = advanceUnattended(state, now, state.gangId ? gangById(state.gangId)!.personality : null, state.travellerId ? travellerById(state.travellerId)!.personality : null);
         if (result) {
           await this.end(q, e, state, result, null, now, pace);
         } else if (e.ownerShard !== null || JSON.stringify(state) !== before) {
@@ -175,9 +183,78 @@ export class WorldStore {
     });
   }
 
+  // ------------------------------------------------------------------------- succession
+
+  /** Whoever holds each part now, or held it last. */
+  async lines(q: Queryable = this.db): Promise<LineNews[]> {
+    const r = await q.query<{ id: string; status: NpcStatus; hours: string | number | null }>(
+      `select id, status, extract(epoch from now() - case when status = 'dead' then coalesce(died_at, updated_at) else arrived_at end) / 3600 as hours from npcs order by id`,
+    );
+    const latest = new Map<string, LineNews>();
+    for (const row of r.rows) {
+      const who = travellerById(row.id);
+      if (!who || who.generation < (latest.get(who.line)?.who.generation ?? 0)) continue;
+      latest.set(who.line, { who, dead: row.status === 'dead', hours: row.hours === null ? null : Number(row.hours) });
+    }
+    return [...latest.values()];
+  }
+
+  /** Lets others take over from the dead when their time has come. */
+  private async succession(q: Queryable, now: number): Promise<void> {
+    const lines = await this.lines(q);
+    const dead = lines.filter((l) => l.dead);
+    if (dead.length === 0) return;
+    const roads = await this.roads(q);
+    const vacancies: Vacancy[] = [];
+    for (const { who, hours } of dead) {
+      const cleared = await q.query(
+        `select 1 from world_events where status = 'resolved' and kind = 'camp' and outcome = 'saved' and state ->> 'road' = $1 and resolved_at > now() - make_interval(secs => $2) limit 1`,
+        [who.road, Math.round(hours! * 3600)],
+      );
+      vacancies.push({ after: who, hours: hours!, cleared: cleared.rows.length > 0, danger: roads.find((r) => r.road === who.road)?.danger ?? 0 });
+    }
+    for (const { who, after, because } of comeForward(vacancies, dead.length < lines.length)) {
+      await q.query('insert into npcs (id, name, faction_id, arrived_at) values ($1, $2, $3, now()) on conflict do nothing', [who.id, who.name, who.nation]);
+      await this.store.log({ kind: 'npc_succeeded', worldTime: now, subjectId: who.id, data: { text: arrival(who, after), after: after.id, why: because } }, q);
+    }
+  }
+
   private async gangs(q: Queryable): Promise<GangFacts[]> {
     const r = await q.query<{ id: string; strength: number }>('select id, strength from factions order by id for update');
     return GANGS.map((who) => ({ who, strength: r.rows.find((f) => f.id === who.id)?.strength ?? 1 }));
+  }
+
+  // ------------------------------------------------------------------------- memory
+
+  /** What the roads are like by now, from how recent events ended. */
+  async roads(q: Queryable = this.db): Promise<RoadMemory[]> {
+    const r = await q.query<{ kind: EventKind; state: EventState | string; outcome: EventOutcome; hours: string | number }>(
+      `select kind, state, outcome, extract(epoch from now() - resolved_at) / 3600 as hours from world_events
+       where status = 'resolved' and resolved_at > now() - make_interval(hours => $1)`,
+      [ROAD_MEMORY_HOURS],
+    );
+    return rememberRoads(
+      r.rows.map(({ kind, state, outcome, hours }) => {
+        const s = typeof state === 'string' ? (JSON.parse(state) as EventState) : state;
+        const guards = s.members.filter((m) => m.role === 'guard');
+        const costly = guards.filter((m) => m.hp > 0).length * 2 < guards.length;
+        return { kind, road: s.road, gangId: s.gangId, travellerId: s.travellerId, outcome, costly, at: s.ambushAt, hoursAgo: Number(hours) };
+      }),
+    );
+  }
+
+  /** Someone tracked a gang to its hideout. Null when it is gone by now: dealt with, or busy with a captive. */
+  async exposeCamp(found: { gangId: string; road: string; at: number }, spot: { x: number; z: number }, now: number): Promise<string | null> {
+    return this.db.tx(async (q) => {
+      // Two players may find it at the same moment.
+      await q.query('select 1 from world_state where id = 1 for update');
+      const open = await q.query(`select 1 from world_events where status = 'active' and kind <> 'convoy' and state ->> 'gangId' = $1`, [found.gangId]);
+      if (open.rows.length > 0 || (await this.roads(q)).find((r) => r.road === found.road)?.last?.gangId !== found.gangId) return null;
+      const id = randomUUID();
+      const gang = (await this.gangs(q)).find((g) => g.who.id === found.gangId)!;
+      await this.insert(q, id, startCamp(id, found.road, gang.who, gang.strength, found.at, hashSeed(id), now, spot), now, { found: 'investigation' });
+      return id;
+    });
   }
 
   private async beginNext(q: Queryable, now: number, seed: number, pace: DirectorPace): Promise<void> {
@@ -188,22 +265,36 @@ export class WorldStore {
       const who = travellerById(r.id);
       return who ? [{ who, status: r.status, lastTripAt: r.last_trip_at }] : [];
     });
-    const trip = chooseTraveller(facts, now, seed);
+    const gangs = await this.gangs(q);
+    for (const g of gangs) {
+      const strength = gangRecovery(g.strength);
+      if (strength !== g.strength) await q.query('update factions set strength = $2 where id = $1', [g.who.id, strength]);
+    }
+    const roads = await this.roads(q);
+    const camp = chooseCamp(gangs, roads, seed);
+    if (camp) {
+      const id = randomUUID();
+      await this.insert(q, id, startCamp(id, camp.road.road, camp.gang.who, camp.gang.strength, camp.road.last!.at, seed, now), now, { camp: camp.decision });
+      return;
+    }
+    const danger = (road: string): number => roads.find((r) => r.road === road)?.danger ?? 0;
+    const trip = chooseTraveller(facts, now, seed, danger);
     if (!trip) return;
-    const { gang, decision } = chooseGang(await this.gangs(q), trip.facts.who, isNightAt(now), hashSeed(seed, 'gang'));
+    const { gang, decision } = chooseGang(gangs, trip.facts.who, isNightAt(now), hashSeed(seed, 'gang'));
     const id = randomUUID();
-    const state = startConvoy(id, trip.facts.who, gang?.who ?? null, gang?.strength ?? 1, seed, now);
+    const state = startConvoy(id, trip.facts.who, gang?.who ?? null, gang?.strength ?? 1, seed, now, CONVOY.guards + extraGuards(danger(trip.facts.who.road)));
     // The gang's plans go to the log for debugging, never into the public text.
     await this.insert(q, id, state, now, {
       traveller: trip.decision,
       gang: decision,
+      danger: danger(trip.facts.who.road),
     });
   }
 
   /** Puts an event into the world. Also the entry point for scripted ones. */
   async insert(q: Queryable, id: string, state: EventState, now: number, why: Record<string, unknown>): Promise<void> {
     await q.query('insert into world_events (id, kind, state) values ($1, $2, $3)', [id, state.kind, JSON.stringify(state)]);
-    await q.query('update npcs set event_id = $2, last_trip_at = $3, updated_at = now() where id = $1', [state.travellerId, id, now]);
+    if (state.travellerId) await q.query('update npcs set event_id = $2, last_trip_at = $3, updated_at = now() where id = $1', [state.travellerId, id, now]);
     await this.store.log({ kind: 'world_event_started', worldTime: now, subjectId: id, data: { text: headline(state), why } }, q);
   }
 
@@ -273,7 +364,7 @@ export class WorldStore {
 
   /** Writes an outcome and everything that follows from it. The caller holds the event's row. */
   private async end(q: Queryable, e: WorldEvent, state: EventState, r: EventResult, shard: string | null, now: number, pace: DirectorPace): Promise<Resolution> {
-    const who = travellerById(state.travellerId)!;
+    const who = state.travellerId ? travellerById(state.travellerId)! : null;
     const text = epilogue(state, r);
     await q.query(
       `update world_events set status = 'resolved', outcome = $2, state = $3, resolved_at = now(), owner_shard = null, lease_until = null, version = version + 1 where id = $1`,
@@ -281,13 +372,14 @@ export class WorldStore {
     );
 
     const status: NpcStatus = r.outcome === 'killed' ? 'dead' : r.outcome === 'captured' ? 'captive' : r.costly ? 'wounded' : 'alive';
-    await q.query('update npcs set status = $2, recovers_at = $3, event_id = null, updated_at = now() where id = $1', [who.id, status, status === 'wounded' ? now + RECOVERY_SECONDS : null]);
+    if (who) await q.query('update npcs set status = $2, recovers_at = $3, died_at = case when $4 then now() end, event_id = null, updated_at = now() where id = $1', [who.id, status, status === 'wounded' ? now + RECOVERY_SECONDS : null, status === 'dead']);
 
     const winner = winnerOf(r.outcome);
     if (state.gangId && winner) {
       const cur = await q.query<{ strength: number }>('select strength from factions where id = $1 for update', [state.gangId]);
       await q.query('update factions set strength = $2 where id = $1', [state.gangId, gangStrengthAfter(cur.rows[0].strength, winner === 'gang')]);
     }
+    await this.settleQuests(q, e.id, state, r);
     const rewards = winner ? await this.reward(q, e.id, state, r, winner) : [];
     await this.store.log(
       { kind: 'world_event_resolved', shard: shard ?? undefined, worldTime: now, subjectId: e.id, data: { text, outcome: r.outcome, costly: r.costly, killer: r.killer, reason: r.reason, rewards } },
@@ -295,7 +387,7 @@ export class WorldStore {
     );
 
     await q.query('update world_state set next_event_at = greatest(next_event_at, $1) where id = 1', [now + pace.gapSeconds]);
-    if (r.outcome === 'captured') {
+    if (who && r.outcome === 'captured') {
       const gang = gangById(state.gangId!)!;
       const id = randomUUID();
       const strength = (await q.query<{ strength: number }>('select strength from factions where id = $1', [gang.id])).rows[0].strength;
@@ -304,24 +396,36 @@ export class WorldStore {
     return { accepted: true, outcome: r.outcome, text, rewards };
   }
 
+  /** Quests to help with this event are done or lost with it. Before the reputation rows, as when a quest is handed in. */
+  private async settleQuests(q: Queryable, eventId: string, state: EventState, r: EventResult): Promise<void> {
+    const mine = `status = 'active' and objective ->> 'kind' = 'event' and objective ->> 'eventId' = $1`;
+    const helpers = r.outcome === 'saved' || r.outcome === 'arrived' ? Object.keys(state.contributions).filter((id) => keptPromise(state, id)) : [];
+    await q.query(`update character_quests set progress = 1 where ${mine} and character_id = any($2::uuid[])`, [eventId, helpers]);
+    await q.query(`update character_quests set status = 'failed', finished_at = now() where ${mine} and progress = 0`, [eventId]);
+  }
+
   private async reward(q: Queryable, eventId: string, state: EventState, r: EventResult, winner: NpcSide): Promise<Reward[]> {
-    const nation = travellerById(state.travellerId)!.nation;
-    const changes = new Map<string, { side: NpcSide; exp: number; rep: Array<[faction: string, change: number]>; flag: string }>();
+    // For a camp, whoever travels that road is grateful.
+    const { nation } = state.travellerId ? travellerById(state.travellerId)! : TRAVELLERS.find((t) => t.road === state.road)!;
+    const flag = (what: 'saved' | 'harmed'): string | null => (state.travellerId ? `${what}:${state.travellerId}` : null);
+    // A convoy robbed by players alone has no gang to thank or anger.
+    const gangRep = (change: number): Array<[faction: string, change: number]> => (state.gangId ? [[state.gangId, change]] : []);
+    const changes = new Map<string, { side: NpcSide; exp: number; rep: Array<[faction: string, change: number]>; flag: string | null }>();
     for (const s of sharesFor(state.contributions, winner)) {
       const rep = Math.max(1, Math.round(CONVOY.reputationPool * s.fraction));
       changes.set(s.characterId, {
         side: winner,
         exp: Math.max(1, Math.round(CONVOY.expPool * s.fraction)),
-        rep: winner === 'convoy' ? [[nation, rep], [state.gangId!, -Math.ceil(rep / 2)]] : [[state.gangId!, rep], [nation, -rep]],
-        flag: `${winner === 'convoy' ? 'saved' : 'harmed'}:${state.travellerId}`,
+        rep: winner === 'convoy' ? [[nation, rep], ...gangRep(-Math.ceil(rep / 2))] : [...gangRep(rep), [nation, -rep]],
+        flag: flag(winner === 'convoy' ? 'saved' : 'harmed'),
       });
     }
     // Attacking the convoy is remembered even when the attack failed.
     for (const s of sharesFor(state.contributions, winner === 'convoy' ? 'gang' : 'convoy')) {
-      if (s.side === 'gang') changes.set(s.characterId, { side: 'gang', exp: 0, rep: [[nation, -Math.ceil(20 * s.fraction)]], flag: `harmed:${state.travellerId}` });
+      if (s.side === 'gang') changes.set(s.characterId, { side: 'gang', exp: 0, rep: [[nation, -Math.ceil(20 * s.fraction)]], flag: flag('harmed') });
     }
     if (r.killer) {
-      const c = changes.get(r.killer) ?? { side: 'gang' as const, exp: 0, rep: [], flag: `harmed:${state.travellerId}` };
+      const c = changes.get(r.killer) ?? { side: 'gang' as const, exp: 0, rep: [], flag: flag('harmed') };
       changes.set(r.killer, { ...c, rep: [...c.rep, [nation, -100]] });
     }
 
@@ -340,7 +444,7 @@ export class WorldStore {
         );
         reputation.push({ faction: factionName(faction), change, total: row.rows[0].score });
       }
-      await q.query(
+      if (c.flag) await q.query(
         'insert into character_flags (character_id, flag, data) values ($1, $2, $3) on conflict (character_id, flag) do update set data = excluded.data, set_at = now()',
         [characterId, c.flag, JSON.stringify({ eventId })],
       );
@@ -357,8 +461,21 @@ export class WorldStore {
   /** What an NPC's side knows about a character. */
   async standing(characterId: string, travellerId: string, faction: string): Promise<PlayerStanding> {
     const rep = await this.db.query<{ score: number }>('select score from character_reputation where character_id = $1 and faction_id = $2', [characterId, faction]);
-    const flags = await this.db.query<{ flag: string }>('select flag from character_flags where character_id = $1 and flag = any($2::text[])', [characterId, [`saved:${travellerId}`, `harmed:${travellerId}`]]);
-    const has = (f: string) => flags.rows.some((r) => r.flag === `${f}:${travellerId}`);
-    return { reputation: rep.rows[0]?.score ?? 0, saved: has('saved'), wronged: has('harmed') };
+    // Up to three generations back: older stories are forgotten.
+    const before: Traveller[] = [];
+    const self = travellerById(travellerId);
+    for (let t = self ? predecessorOf(self) : null; t && before.length < 3; t = predecessorOf(t)) before.push(t);
+    const flags = await this.db.query<{ flag: string }>('select flag from character_flags where character_id = $1 and flag = any($2::text[])', [
+      characterId,
+      [travellerId, ...before.map((t) => t.id)].flatMap((id) => [`saved:${id}`, `harmed:${id}`]),
+    ]);
+    const has = (f: string, id = travellerId) => flags.rows.some((r) => r.flag === `${f}:${id}`);
+    const kin = before.find((t) => has('saved', t.id) || has('harmed', t.id));
+    return {
+      reputation: rep.rows[0]?.score ?? 0,
+      saved: has('saved'),
+      wronged: has('harmed'),
+      ...(kin && { kin: { name: kin.name, saved: has('saved', kin.id), wronged: has('harmed', kin.id) } }),
+    };
   }
 }

@@ -1,4 +1,4 @@
-/** Bundles the server for production (`npm run build:server`): `apps/server/dist/index.js` plus the SQL migrations. */
+/** Bundles the server for production (`npm run build:server`): `apps/server/dist/index.js` plus the SQL migrations and the administrator's page. */
 import { build } from 'esbuild';
 import { cpSync, rmSync } from 'node:fs';
 
@@ -17,3 +17,4 @@ await build({
   legalComments: 'none',
 });
 cpSync('apps/server/src/db/migrations', `${OUT}/migrations`, { recursive: true });
+cpSync('apps/server/src/admin/admin.html', `${OUT}/admin.html`);

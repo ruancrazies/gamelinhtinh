@@ -28,7 +28,7 @@ const ACTIVATE_DIST = 260;
 const SETTLEMENTS: ReadonlyArray<{ site: WorldSite; post?: Settlement }> = [...TOWNS.map((site) => ({ site })), ...TRADING_POSTS.map((post) => ({ site: post.site, post }))];
 
 /** Base look of the town's people (race): skin, hair, height, build, and the guard role. */
-function raceOf(t: WorldSite, folk?: Settlement['folk']): { base: NpcRole; guard: NpcRole } {
+export function raceOf(t: WorldSite, folk?: Settlement['folk']): { base: NpcRole; guard: NpcRole } {
   const nation = NATION_COLORS[t.town!.nation] ?? 0x5a5a5a;
   const mk = (role: string, hp: number, attack: number, reduction: number, level: number, height: number, skin: number, hair: number, bulk?: number): NpcRole => ({
     role,
@@ -257,6 +257,11 @@ export class TownPopulation implements CombatantSource {
   /** NPCs near the player (for the mini map). */
   get npcs(): readonly Combatant[] {
     return this.combatants;
+  }
+
+  /** People of the towns near the player. */
+  *people(): Iterable<Npc> {
+    for (const id of this.active) yield* this.managers.get(id)!.npcs;
   }
 
   private managerOf(t: Combatant): NpcManager {

@@ -36,7 +36,7 @@ import { RoadAndBridgeBuilder } from './world/RoadAndBridgeBuilder';
 import { AtmosphereEffects } from './scene/AtmosphereEffects';
 import { CombatFx } from './game/CombatFx';
 import { CombatFeel } from './game/CombatFeel';
-import { NpcManager } from './game/NpcManager';
+import { NpcManager, type Npc } from './game/NpcManager';
 import { CombatWorld } from './game/CombatWorld';
 import { MonsterManager, type Monster } from './game/MonsterManager';
 import { WorldSim, type WorldSimEvent, type WorldStepOptions } from '@shared/worldSim';
@@ -90,6 +90,12 @@ import { pvpModeAt } from '@shared/pvpRules';
 import { button, el, isTyping, keyed } from './ui/dom';
 import { LoginPanel, type EntryChoice } from './ui/LoginPanel';
 import { OnlineHud } from './ui/OnlineHud';
+import { GiverPanel } from './ui/GiverPanel';
+import { JournalPanel } from './ui/JournalPanel';
+import { QuestGivers } from './game/QuestGivers';
+import { QuestSpots } from './game/QuestSpots';
+import { amongFolk } from '@shared/quests/encounters';
+import { QUEST_GIVERS } from '@shared/quests/givers';
 import { loadSavedLoadout, SpellBookPanel } from './ui/SpellBookPanel';
 import { OnlineItemsPanel } from './ui/OnlineItemsPanel';
 import { PartyPanel } from './ui/PartyPanel';
@@ -483,7 +489,7 @@ const playHud = new PlayHud(appEl, activeSpellKeys, [
   { icon: 'book', key: 'B', label: 'Sách phép', onClick: () => toggleWindow('book') },
   { icon: 'bag', key: 'I', label: 'Túi đồ', onClick: () => toggleWindow('bag') },
   { icon: 'map', key: 'M', label: 'Bản đồ', onClick: () => toggleWindow('map') },
-  ...(isOnlineMode ? [{ icon: 'legion', key: 'G', label: 'Nhóm', onClick: () => toggleWindow('party') } as const] : []),
+  ...(isOnlineMode ? [{ icon: 'legion', key: 'G', label: 'Nhóm', onClick: () => toggleWindow('party') } as const, { icon: 'scroll', key: 'L', label: 'Nhật ký việc', onClick: () => toggleWindow('journal') } as const] : []),
   { icon: 'menu', key: 'Esc', label: 'Menu', onClick: () => openPauseMenu() },
 ]);
 let refreshProgressDebug = (): void => {};
@@ -738,10 +744,10 @@ function updateChrome(): void {
 }
 
 // --- Windows and the mouse: a window or the menu frees the mouse, closing the last one gives it back to the camera ---
-type WindowName = 'bag' | 'book' | 'map' | 'party';
+type WindowName = 'bag' | 'book' | 'map' | 'party' | 'journal' | 'giver';
 
 function windowOpen(): boolean {
-  return bagPanel.isOpen || (onlineItems?.isOpen ?? false) || (partyPanel?.isOpen ?? false) || spellBook.isOpen || worldMap.isOpen;
+  return bagPanel.isOpen || (onlineItems?.isOpen ?? false) || (partyPanel?.isOpen ?? false) || (journal?.isOpen ?? false) || (giverPanel?.isOpen ?? false) || spellBook.isOpen || worldMap.isOpen;
 }
 
 function takeMouse(): void {
@@ -759,6 +765,8 @@ function closeWindows(except?: WindowName): void {
     if (onlineItems?.isOpen) onlineItems.close();
   }
   if (except !== 'party') partyPanel?.toggle(false);
+  if (except !== 'journal') journal?.toggle(false);
+  if (except !== 'giver') giverPanel?.close();
   if (except !== 'book') spellBook.toggle(false);
   if (except !== 'map') worldMap.setOpen(false);
 }
@@ -771,9 +779,14 @@ function toggleWindow(name: WindowName): void {
   else if (camMode !== 'play') return;
   else if (name === 'book') spellBook.toggle();
   else if (name === 'party') partyPanel?.toggle();
+  else if (name === 'journal') journal?.toggle();
   else if (onlineState?.persistent) onlineItems?.toggle();
   else bagPanel.toggle();
-  if (!windowOpen()) return;
+  if (windowOpen()) giveMouse();
+}
+
+/** The opposite of `takeMouse`: a window was opened. */
+function giveMouse(): void {
   letGo();
   if (document.pointerLockElement) document.exitPointerLock();
 }
@@ -929,6 +942,15 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyG' && onlineState && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
       e.preventDefault();
       toggleWindow('party');
+      return;
+    }
+    if (e.code === 'KeyL' && onlineState && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      toggleWindow('journal');
+      return;
+    }
+    if (e.code === 'KeyX' && !e.repeat && giverPanel?.isOpen) {
+      giverPanel.close();
       return;
     }
     if (windowOpen() && e.code !== 'KeyM' && e.code !== 'KeyI' && e.code !== 'Escape' && !e.code.startsWith('F')) return;
@@ -1840,9 +1862,18 @@ async function teleportToRegion(id: RegionId): Promise<void> {
   player.respawn.yaw = sp.yaw;
 }
 
+/** Where each accepted quest sends the player next. */
+function questPlaces(): Array<{ x: number; z: number; title: string; ready: boolean }> {
+  return (onlineState?.quests ?? []).map((q) => {
+    const { x, z } = onlineState!.placeOf(q);
+    return { x, z, title: q.title, ready: onlineState!.isReady(q) };
+  });
+}
+
 const worldMap = new WorldMapUI(appEl, {
   onTeleport: isOnlineMode ? null : (id) => void teleportToRegion(id),
   onClose: () => takeMouse(),
+  getQuests: () => questPlaces(),
   getViewer: () => {
     if (camMode === 'play') return { x: player.position.x, z: player.position.z, yaw: player.yaw };
     flyForward.set(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -1919,6 +1950,10 @@ const miniMap = new MiniMap(appEl, seed, [...layout.buildings, ...TOWNS.flatMap(
     }
     for (const n of npcs.npcs) if (n.alive) out.push({ x: n.x, z: n.z, kind: 'npc' });
     for (const n of townPeople.npcs) if (n.alive) out.push({ x: n.x, z: n.z, kind: 'npc' });
+    if (onlineState) {
+      for (const g of QUEST_GIVERS) if (onlineState.markOf(g.id, clock.elapsedTime) === 'work') out.push({ x: g.x, z: g.z, kind: 'giver' });
+      for (const q of questPlaces()) out.push({ x: q.x, z: q.z, kind: q.ready ? 'handin' : 'quest' });
+    }
     return out;
   },
   islandView: () => {
@@ -2086,6 +2121,12 @@ let onlineSession: OnlineSession | null = null;
 let onlineHud: OnlineHud | null = null;
 let onlineItems: OnlineItemsPanel | null = null;
 let partyPanel: PartyPanel | null = null;
+let journal: JournalPanel | null = null;
+let giverPanel: GiverPanel | null = null;
+const questGivers = isOnlineMode ? new QuestGivers(appEl, seed) : null;
+if (questGivers) scene.add(questGivers.group);
+const questSpots = isOnlineMode ? new QuestSpots(seed) : null;
+if (questSpots) scene.add(questSpots.group);
 /** Where terrain was last loaded around the player; a jump far from it (ferry, respawn) loads again. */
 const loadedArea = { x: Infinity, z: Infinity };
 
@@ -2098,6 +2139,23 @@ function loadAreaAroundPlayer(x: number, z: number, then?: () => void): void {
     terrain.warm(new THREE.Vector3(x, 0, z), 640);
     then?.();
   });
+}
+
+function* everyFolk(): Iterable<Npc> {
+  yield* npcs.npcs;
+  yield* townPeople.people();
+}
+
+/** Someone to talk to. The server listens only where people live. */
+function folkNear(x: number, z: number, reach: number): Npc | null {
+  if (!amongFolk(x, z)) return null;
+  let best: Npc | null = null;
+  let bestD = reach;
+  for (const n of everyFolk()) {
+    const d = Math.hypot(n.x - x, n.z - z);
+    if (n.alive && !n.hostile && d < bestD) [best, bestD] = [n, d];
+  }
+  return best;
 }
 
 function startOnline(serverUrl: string, choice: EntryChoice): void {
@@ -2126,9 +2184,16 @@ function startOnline(serverUrl: string, choice: EntryChoice): void {
   });
   session.pvp = (attackerId, targetId) => state.mayFight(attackerId, targetId, session.latestSnapshot, clock.elapsedTime);
   onlineSession = session;
-  onlineHud = new OnlineHud(appEl, session, state, (x, z) => bossPresence.chestNear(x, z));
+  onlineHud = new OnlineHud(appEl, session, state, (x, z) => bossPresence.chestNear(x, z), (giver) => {
+    closeWindows('giver');
+    giverPanel?.open(giver);
+    giveMouse();
+  }, folkNear);
   onlineItems = new OnlineItemsPanel(appEl, state, (action) => session.act(action), () => pvpModeAt(playerSim.x, playerSim.y, playerSim.z) === 'none', () => takeMouse());
   partyPanel = new PartyPanel(appEl, session, state, () => takeMouse());
+  const now = (): number => clock.elapsedTime;
+  journal = new JournalPanel(appEl, state, (action) => session.act(action), now, () => takeMouse());
+  giverPanel = new GiverPanel(appEl, state, (action) => session.act(action), now, () => takeMouse());
   session.connect();
   window.addEventListener('beforeunload', () => session.disconnect());
 }
@@ -2145,6 +2210,7 @@ function updateOnlineUi(session: OnlineSession, dt: number, elapsed: number): vo
   const events = session.drainEvents();
   const state = onlineState!;
   let itemsChanged = false;
+  let questsChanged = false;
   for (const ev of events) {
     const trading = state.trade !== null;
     state.apply(ev, elapsed);
@@ -2153,14 +2219,21 @@ function updateOnlineUi(session: OnlineSession, dt: number, elapsed: number): vo
       letGo();
     } else if (trading && !state.trade) takeMouse();
     onlineHud?.onEvent(ev);
+    giverPanel?.onEvent(ev);
+    if (ev.kind === 'quests' || ev.kind === 'questProgress' || ev.kind === 'inventory' || ev.kind === 'gold') questsChanged = true;
+    if (ev.kind === 'folkSpeech') for (const n of everyFolk()) if (n.id === ev.npcId) n.say(ev.text, elapsed, 7);
     if (ev.kind === 'chestAppeared') bossPresence.addChest({ id: ev.chestId, x: ev.x, y: ev.y, z: ev.z });
     if (ev.kind === 'chestGone') bossPresence.removeChest(ev.chestId, true);
     if (ev.kind === 'inventory') inventory.replace(ev.items.filter((i) => i.loc === 'bag'));
-    if (ev.kind === 'inventory' || ev.kind === 'trade' || ev.kind === 'tradeEnded' || ev.kind === 'joined') itemsChanged = true;
+    if (ev.kind === 'inventory' || ev.kind === 'trade' || ev.kind === 'tradeEnded' || ev.kind === 'joined' || ev.kind === 'gold') itemsChanged = true;
     // The trade window needs the mouse.
     if (ev.kind === 'trade' && document.pointerLockElement) document.exitPointerLock();
   }
   if (itemsChanged) onlineItems?.refresh();
+  if (questsChanged) journal?.refresh();
+  if (!playerSim.alive) giverPanel?.close();
+  questSpots?.update(elapsed, camera.position, state);
+  questGivers?.update(dt, elapsed, camera, playerSim, (id) => state.markOf(id, elapsed), camMode === 'play' && hudVisible);
   onlineWorldView?.update(dt, elapsed, camera, session, events);
   onlineHud?.update(elapsed, camMode === 'play' && hudVisible, windowOpen());
   partyPanel?.update(elapsed);

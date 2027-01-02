@@ -8,11 +8,14 @@
 import { randomUUID } from 'node:crypto';
 import type { DamageResult, HitReaction } from '@shared/combat';
 import { gangById, travellerById } from '@shared/livingWorld/cast';
+import { predecessorOf, successionTalk, type LineNews } from '@shared/livingWorld/succession';
 import { eventPosition, headline, type EventState } from '@shared/livingWorld/convoy';
-import { answerOffer } from '@shared/livingWorld/eventDirector';
+import { answerOffer, type PlayerStanding } from '@shared/livingWorld/eventDirector';
+import type { RoadMemory } from '@shared/livingWorld/memory';
 import { hashSeed } from '@shared/livingWorld/npcBrain';
 import { EventSim, type EventPlayer, type NpcSimEvent } from '@shared/npcSim';
 import type { NpcSide, NpcSnapshot, NpcTopic } from '@shared/protocol';
+import type { LiveEvent } from '@shared/quests/worldWork';
 import { isInTerritory } from '@shared/shardMap';
 import type { HorizontalResolver } from '@shared/walkPhysics';
 import { worldTime } from '@shared/worldClock';
@@ -23,6 +26,7 @@ import type { PersistQueue } from './persistQueue.ts';
 
 const POLL_SECONDS = 2;
 const CHECKPOINT_SECONDS = 3;
+const ROADS_SECONDS = 30;
 const CLAIM_RADIUS = 200;
 const RELEASE_RADIUS = 260;
 const RELEASE_SECONDS = 10;
@@ -90,6 +94,10 @@ class PlayerView implements EventPlayer {
 export interface WorldEventHost extends ShardHost {
   /** Adds experience and tells the player. */
   grantExp(entry: PlayerEntry, amount: number): void;
+  /** The player had a part in saving a traveller. */
+  onRescue(entry: PlayerEntry, travellerId: string): void;
+  /** An event is over and stored, wherever it was played. */
+  onEventEnded(eventId: string, travellerId: string | null): void;
 }
 
 export class WorldEventManager {
@@ -97,7 +105,11 @@ export class WorldEventManager {
   /** Events of the whole world as of the last poll. */
   private known: WorldEvent[] = [];
   /** What players were last told about each event. */
-  private readonly told = new Map<string, { text: string; x: number; z: number }>();
+  private readonly told = new Map<string, { text: string; x: number; z: number; travellerId: string | null; camp: boolean }>();
+  private roadMemory: readonly RoadMemory[] = [];
+  /** Who holds each traveller's part, for people to talk about. */
+  private lines: readonly LineNews[] = [];
+  private nextRoads = 0;
   private readonly views = new WeakMap<PlayerEntry, PlayerView>();
   private readonly claiming = new Set<string>();
   private nextPoll = 0;
@@ -190,6 +202,10 @@ export class WorldEventManager {
   }
 
   private async refresh(): Promise<void> {
+    if (this.host.world.now >= this.nextRoads) {
+      this.nextRoads = this.host.world.now + ROADS_SECONDS;
+      [this.roadMemory, this.lines] = await Promise.all([this.store.roads(), this.store.lines()]);
+    }
     this.known = await this.store.activeEvents();
     const gone = [...this.told.keys()].filter((id) => !this.known.some((e) => e.id === id));
     if (gone.length > 0) for (const e of await this.store.epilogues(gone)) this.tellEnd(e.eventId, e.text);
@@ -201,7 +217,8 @@ export class WorldEventManager {
 
   private whereIs(s: EventState): { x: number; z: number } {
     const [vip] = s.members;
-    return vip.x !== undefined && vip.z !== undefined ? { x: vip.x, z: vip.z } : eventPosition(s, worldTime());
+    // The members of a camp wander, the camp does not.
+    return s.travellerId && vip.x !== undefined && vip.z !== undefined ? { x: vip.x, z: vip.z } : eventPosition(s, worldTime());
   }
 
   private wants(at: { x: number; z: number }): boolean {
@@ -221,7 +238,7 @@ export class WorldEventManager {
         await this.store.release(id, shardId, version, state);
         return;
       }
-      const sim = new EventSim(state, travellerById(state.travellerId)!, state.gangId ? gangById(state.gangId)! : null, seed, this.colliders, worldTime());
+      const sim = new EventSim(state, state.travellerId ? travellerById(state.travellerId)! : null, state.gangId ? gangById(state.gangId)! : null, seed, this.colliders, worldTime());
       const nextCheckpoint = this.host.world.now + CHECKPOINT_SECONDS;
       this.running.set(id, { id, version, sim, nextCheckpoint, checkpointing: false, emptySince: null, endedAt: null });
       log('info', 'world event claimed', { eventId: id, version });
@@ -274,6 +291,7 @@ export class WorldEventManager {
           if (!entry) continue;
           if (reward.exp > 0) this.host.grantExp(entry, reward.exp);
           for (const rep of reward.reputation) this.host.send(entry.id, { kind: 'reputation', ...rep });
+          if (result.outcome === 'saved' && state.travellerId) this.host.onRescue(entry, state.travellerId);
         }
       })
       .catch((err: unknown) => log('error', 'world event report failed', { eventId: r.id, reportId, error: errorText(err) }));
@@ -299,23 +317,52 @@ export class WorldEventManager {
       const sim = this.running.get(e.id)?.sim;
       if (sim?.result) continue;
       const at = sim?.center ?? this.whereIs(e.state);
-      const news = { text: headline(sim?.state ?? e.state), x: Math.round(at.x), z: Math.round(at.z) };
+      const news = { text: headline(sim?.state ?? e.state), x: Math.round(at.x), z: Math.round(at.z), travellerId: e.state.travellerId, camp: e.state.kind !== 'convoy' };
       const before = this.told.get(e.id);
       if (before && before.text === news.text && horizontalDistance(before, news) < 30) continue;
       this.told.set(e.id, news);
-      for (const p of this.host.players.values()) this.host.send(p.id, { kind: 'worldNews', eventId: e.id, ...news, over: false });
+      for (const p of this.host.players.values()) this.host.send(p.id, { kind: 'worldNews', eventId: e.id, text: news.text, x: news.x, z: news.z, over: false, camp: news.camp });
     }
   }
 
   private tellEnd(eventId: string, text: string): void {
     this.known = this.known.filter((e) => e.id !== eventId);
-    if (!this.told.delete(eventId)) return;
+    const told = this.told.get(eventId);
+    if (!told) return;
+    this.told.delete(eventId);
+    // The road just became safer or worse.
+    this.nextRoads = 0;
+    this.host.onEventEnded(eventId, told.travellerId);
     for (const p of this.host.players.values()) this.host.send(p.id, { kind: 'worldNews', eventId, text, over: true });
   }
 
   /** Brings someone who just connected up to date. */
   brief(entry: PlayerEntry): void {
-    for (const [eventId, news] of this.told) this.host.send(entry.id, { kind: 'worldNews', eventId, ...news, over: false });
+    for (const [eventId, { text, x, z, camp }] of this.told) this.host.send(entry.id, { kind: 'worldNews', eventId, text, x, z, over: false, camp });
+  }
+
+  /** What people everywhere are talking about. */
+  rumours(): string[] {
+    return [...[...this.told.values()].map((n) => n.text), ...successionTalk(this.lines, (road) => this.roadMemory.find((r) => r.road === road)?.danger ?? 0)];
+  }
+
+  /** Events going on anywhere, as far as known here. */
+  live(): LiveEvent[] {
+    return this.known.flatMap((e) => {
+      const sim = this.running.get(e.id)?.sim;
+      return sim?.result ? [] : [{ id: e.id, state: sim?.state ?? e.state }];
+    });
+  }
+
+  roads(): readonly RoadMemory[] {
+    return this.roadMemory;
+  }
+
+  /** A hideout was tracked down. False when nobody is there any more. */
+  async exposeCamp(found: { gangId: string; road: string; at: number }, spot: { x: number; z: number }): Promise<boolean> {
+    const id = await this.store.exposeCamp(found, spot, worldTime());
+    if (id) this.nextPoll = 0;
+    return id !== null;
   }
 
   // ------------------------------------------------------------------------- talking
@@ -333,26 +380,30 @@ export class WorldEventManager {
   }
 
   private smallTalk(sim: EventSim, side: NpcSide): string {
-    const who = travellerById(sim.state.travellerId)!;
+    const { kind, travellerId } = sim.state;
+    if (kind === 'camp') return 'Đây là chỗ của bọn ta. Biết điều thì cút!';
+    const who = travellerById(travellerId!)!;
+    const before = predecessorOf(who);
     if (side === 'gang') return sim.underAttack ? 'Khôn hồn thì tránh ra, chuyện này không phải của ngươi!' : 'Ngươi chưa thấy gì hết, đi chỗ khác.';
-    if (sim.state.kind === 'rescue') return 'Làm ơn, đưa tôi ra khỏi đây!';
-    return sim.underAttack ? 'Bọn cướp tấn công! Ai giúp được thì cầm vũ khí lên!' : `Đoàn này đưa ${who.name} tới ${who.to}.`;
+    if (kind === 'rescue') return 'Làm ơn, đưa tôi ra khỏi đây!';
+    return sim.underAttack ? 'Bọn cướp tấn công! Ai giúp được thì cầm vũ khí lên!' : `Đoàn này đưa ${who.name} tới ${who.to}.${before ? ` Trước đây là ${before.name}, tiếc là không còn nữa.` : ''}`;
   }
 
   /** The player offers to fight for a side; the leader weighs what is known about them. */
   private async negotiate(entry: PlayerEntry, event: Running, side: NpcSide, say: (text: string, accepted: boolean) => void): Promise<void> {
     const { sim } = event;
-    const traveller = travellerById(sim.state.travellerId)!;
-    const leader = side === 'convoy' ? { id: traveller.id, faction: traveller.nation, ...traveller.personality } : { ...gangById(sim.state.gangId!)!.personality, id: sim.state.gangId!, faction: sim.state.gangId! };
+    const traveller = sim.state.travellerId ? travellerById(sim.state.travellerId)! : null;
+    const leader = side === 'convoy' && traveller ? { id: traveller.id, faction: traveller.nation, ...traveller.personality } : { ...gangById(sim.state.gangId!)!.personality, id: sim.state.gangId!, faction: sim.state.gangId! };
     const characterId = entry.owner?.characterId ?? null;
     try {
-      const past = characterId ? await this.store.standing(characterId, traveller.id, leader.faction) : { reputation: 0, saved: false, wronged: false };
+      const past = characterId ? await this.store.standing(characterId, traveller?.id ?? '', leader.faction) : { reputation: 0, saved: false, wronged: false };
       if (event.endedAt !== null || this.host.players.get(entry.id) !== entry) return;
       const standing = {
         reputation: past.reputation,
         // A gang is not grateful for a rescue: it holds it against the rescuer.
         saved: side === 'convoy' && past.saved,
         wronged: sim.hasHurt(entry.id, side) || (side === 'convoy' ? past.wronged : past.saved),
+        ...(side === 'convoy' && past.kin && { kin: past.kin }),
       };
       const decision = answerOffer(leader, side, standing, side === 'convoy' && sim.underAttack, hashSeed(sim.state.seed, characterId ?? entry.id));
       const accepted = decision.choice === 'accept';
@@ -370,8 +421,13 @@ export class WorldEventManager {
     }
   }
 
-  private answer(side: NpcSide, accepted: boolean, s: { saved: boolean; wronged: boolean }): string {
+  private answer(side: NpcSide, accepted: boolean, s: PlayerStanding): string {
     if (side === 'gang') return accepted ? 'Được, theo bọn ta. Đừng giở trò.' : s.wronged ? 'Ngươi còn dám vác mặt tới đây sao?' : 'Bọn ta không cần kẻ lạ.';
+    if (s.kin && !s.saved && !s.wronged) {
+      const { name, wronged } = s.kin;
+      if (accepted) return wronged ? `Ta biết chuyện của ngươi với ${name}. Đừng để ta hối hận.` : `Ngươi từng cứu ${name}, ta có nghe kể. Có ngươi thì tốt quá.`;
+      if (wronged) return `Ta có nghe chuyện của ngươi với ${name}. Xin thứ lỗi, ta không dám liều.`;
+    }
     if (accepted) return s.saved ? 'Là ngươi! Có ngươi đi cùng, ta yên tâm rồi.' : 'Cảm ơn. Hãy đi sát đoàn xe.';
     return s.wronged ? 'Ta không quên những gì ngươi đã làm. Tránh xa ra!' : 'Ta chưa thể tin một người lạ, xin thứ lỗi.';
   }

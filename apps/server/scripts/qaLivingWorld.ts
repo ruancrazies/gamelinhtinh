@@ -123,6 +123,7 @@ async function resetWorld(url: string): Promise<void> {
   const db = await openDb(url);
   await migrate(db);
   await db.script(`
+    delete from npcs where arrived_at is not null;
     update npcs set event_id = null, status = 'alive', recovers_at = null, last_trip_at = 0;
     delete from event_reports; delete from world_events; delete from character_reputation; delete from character_flags;
     update factions set strength = 1; update world_state set next_event_at = 0, turn = 0;`);
@@ -215,6 +216,34 @@ await test('Only the holder of an event may report it, and a repeated report cha
   }
 });
 
+await test('Robbing a convoy no gang was after is saved and remembered like any other robbery', async () => {
+  await resetWorld(database.url);
+  const db = await openDb(database.url);
+  try {
+    const store = new GameStore(db);
+    const world = new WorldStore(db, store);
+    await world.seed();
+    const name = `qa_${randomUUID().slice(0, 8)}`;
+    const robber = await store.createCharacter(await store.register(name, 'password-1'), name);
+    const id = await world.start((e) => startConvoy(e, elira, null, 1, 5, 0), 0);
+    const { version, state } = (await world.claim(id, 's1'))!;
+    assert.equal(state.gangId, null);
+    state.contributions[robber.id] = { name, convoy: 0, gang: 500 };
+
+    const killed: EventResult = { outcome: 'killed', costly: true, killer: robber.id, reason: 'test' };
+    const answer = await world.report(randomUUID(), id, 's1', version, state, killed, 100, PACE);
+    assert.equal(answer.accepted, true);
+    assert.deepEqual((await db.query('select status, outcome from world_events where id = $1', [id])).rows[0], { status: 'resolved', outcome: 'killed' });
+    assert.deepEqual((await db.query('select status from npcs where id = $1', [elira.id])).rows[0], { status: 'dead' });
+    // Only the traveller's nation has an opinion: there is no gang to be pleased.
+    const rep = await db.query('select faction_id, score from character_reputation where character_id = $1', [robber.id]);
+    assert.deepEqual(rep.rows, [{ faction_id: 'valdoria', score: -CONVOY.reputationPool - 100 }]);
+    assert.equal((await world.standing(robber.id, elira.id, 'valdoria')).wronged, true);
+  } finally {
+    await db.close();
+  }
+});
+
 // --------------------------------------------------------------------------- on a running server
 
 const LIVE = { worldEvents: true, worldEventGapSeconds: 1e6, pvp: true, defaultPlayerLevel: 40 } as const;
@@ -293,7 +322,8 @@ const fresh = async (config = {}) => {
 };
 
 await test('Two players on opposite sides decide a convoy; the ending is written once and both are remembered', async () => {
-  const app = await fresh();
+  // Whoever has a part in a story hears of work from it (quests/encounters.ts).
+  const app = await fresh({ encounterChance: 100, encounterGapSeconds: 0 });
   try {
     const [friend, foe] = [await newCharacter(app, `Hiệp ${process.pid}`), await newCharacter(app, `Cướp ${process.pid}`)];
     const { id, at } = await stageConvoy(app, 16);
@@ -311,6 +341,12 @@ await test('Two players on opposite sides decide a convoy; the ending is written
     await until('small talk', () => b.bot.events.some((e) => e.kind === 'npcSpeech' && e.accepted === null));
     b.bot.act({ kind: 'npcTalk', npcId: vip.id, topic: 'join' });
     await until('too far to talk', () => b.bot.events.some((e) => e.kind === 'error' && e.code === 'action_failed'));
+    await app.server.queue.drain();
+    assert.equal(b.bot.eventsOf('questFound').length, 0, 'a gang asks no favours');
+    b.entry.sim.spawnAt(vip.x + 2, vip.z, 0);
+    b.bot.act({ kind: 'npcTalk', npcId: vip.id, topic: 'news' });
+    await until('an errand from the convoy', () => b.bot.eventsOf('questFound').length === 1);
+    assert.match(b.bot.eventsOf('questFound')[0].quest.objective.kind, /^(visit|event)$/);
 
     // The convoy walks into the ambush.
     const start = { ...sim.center };
@@ -344,6 +380,7 @@ await test('Two players on opposite sides decide a convoy; the ending is written
     if (event.outcome === 'saved') {
       assert.ok(rep.get(friend.characterId)! > 0);
       assert.ok(a.bot.events.some((e) => e.kind === 'expGained') && a.bot.events.some((e) => e.kind === 'reputation'));
+      await until('the saved ask one more thing', () => a.bot.eventsOf('questFound').length > 0);
     }
     const { body } = await api(app, 'GET', '/api/world/history?limit=5');
     assert.ok(body.events.length >= 2 && body.events.length <= 5);

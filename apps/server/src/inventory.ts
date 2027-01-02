@@ -9,6 +9,7 @@ import { isInTerritory } from '@shared/shardMap';
 import { randomUUID } from 'node:crypto';
 import { StoreError, type GameStore, type GroundItem, type ItemStack } from './db/gameStore.ts';
 import { horizontalDistance, type PlayerEntry, type ShardHost } from './host.ts';
+import { STORE_ERRORS } from './httpApi.ts';
 import { errorText, log } from './log.ts';
 import type { PersistQueue } from './persistQueue.ts';
 import { Invitations } from './social.ts';
@@ -50,6 +51,8 @@ export class InventoryManager {
   private readonly picking = new Set<string>();
   private readonly tradeOf = new Map<string, Trade>();
   private readonly tradeInvites = new Invitations();
+  /** Players whose bag is about to change hands with an NPC: what they could show in a trade is out of date. */
+  private readonly dealing = new Set<string>();
   private nextUpdate = 0;
 
   constructor(
@@ -96,20 +99,40 @@ export class InventoryManager {
   }
 
   /** Queues a write for the character. Failures reach the player, and the operation id reaches the log. */
-  private run(entry: PlayerEntry, what: string, opId: string, op: (store: GameStore) => Promise<void>): void {
+  private run(entry: PlayerEntry, what: string, opId: string, op: (store: GameStore) => Promise<void>): Promise<void> {
     const store = this.store!;
-    this.queue
+    return this.queue
       .run(entry.owner!.characterId, () => op(store))
       .catch((err: unknown) => {
         if (err instanceof StoreError && err.code === 'ownership_lost') {
           this.host.evict(entry);
         } else if (err instanceof StoreError) {
-          this.host.send(entry.id, { kind: 'notice', text: 'Vật phẩm đã thay đổi, hãy thử lại' });
+          const text = err.code === 'items_changed' ? 'Vật phẩm đã thay đổi, hãy thử lại' : STORE_ERRORS[err.code][1];
+          this.host.send(entry.id, { kind: 'notice', text });
         } else {
           log('error', 'item operation failed', { what, opId, characterId: entry.owner!.characterId, error: errorText(err) });
           this.host.send(entry.id, { kind: 'notice', text: 'Máy chủ chưa ghi được vật phẩm, hãy báo cho quản trị viên' });
         }
       });
+  }
+
+  countInBag(playerId: string, defId: string): number {
+    return (this.items.get(playerId) ?? []).reduce((n, i) => n + (i.loc === 'bag' && i.defId === defId ? i.count : 0), 0);
+  }
+
+  /**
+   * An exchange with an NPC. `op` returns the item list after it. Never at the same time as a trade: the other side
+   * would be confirming goods that are about to shrink.
+   */
+  dealWithNpc(entry: PlayerEntry, what: string, opId: string, op: () => Promise<readonly ItemStack[] | null>): string | null {
+    if (this.tradeOf.has(entry.id)) return 'Hãy kết thúc giao dịch trước';
+    if (this.dealing.has(entry.id)) return 'Chờ một chút';
+    this.dealing.add(entry.id);
+    void this.run(entry, what, opId, async () => {
+      const items = await op();
+      if (items) this.setItems(entry, items);
+    }).finally(() => this.dealing.delete(entry.id));
+    return null;
   }
 
   // ------------------------------------------------------------------------- loot, death, sacks
@@ -118,7 +141,7 @@ export class InventoryManager {
     if (!entry.owner || loot.length === 0) return;
     const owner = entry.owner;
     const opId = randomUUID();
-    this.run(entry, 'loot', opId, async (store) => {
+    void this.run(entry, 'loot', opId, async (store) => {
       this.setItems(entry, await store.grantLoot(opId, owner, loot, { source, ...detail }));
       this.host.send(entry.id, { kind: 'lootGained', loot, source });
     });
@@ -129,7 +152,7 @@ export class InventoryManager {
     if (!entry.owner) return;
     const owner = entry.owner;
     const opId = randomUUID();
-    this.run(entry, 'death', opId, async (store) => {
+    void this.run(entry, 'death', opId, async (store) => {
       this.addSacks(await store.dropBagOnDeath(opId, owner, at, cause));
       this.setItems(entry, await store.listItems(owner.characterId));
     });
@@ -143,7 +166,7 @@ export class InventoryManager {
     const owner = entry.owner;
     const opId = randomUUID();
     this.picking.add(sackId);
-    this.run(entry, 'pickup', opId, async (store) => {
+    void this.run(entry, 'pickup', opId, async (store) => {
       try {
         const { taken, items } = await store.pickUpSack(opId, owner, sackId);
         this.removeSack(sack);
@@ -165,7 +188,7 @@ export class InventoryManager {
     if (!itemIds.every((id) => have.has(id))) return 'Vật phẩm đã thay đổi, hãy thử lại';
     const owner = entry.owner;
     const opId = randomUUID();
-    this.run(entry, 'stash', opId, async (store) => this.setItems(entry, await store.moveBetweenBagAndStash(opId, owner, itemIds, to)));
+    void this.run(entry, 'stash', opId, async (store) => this.setItems(entry, await store.moveBetweenBagAndStash(opId, owner, itemIds, to)));
     return null;
   }
 
@@ -251,7 +274,7 @@ export class InventoryManager {
     if (!a.owner || !b.owner) return NOT_STORED;
     for (const p of [a, b]) {
       if (this.tradeOf.has(p.id)) return `${p.name} đang giao dịch`;
-      if (!p.sim.alive) return `${p.name} chưa sẵn sàng`;
+      if (!p.sim.alive || this.dealing.has(p.id)) return `${p.name} chưa sẵn sàng`;
     }
     return horizontalDistance(a.sim, b.sim) > TRADE_RADIUS ? 'Hãy lại gần nhau hơn' : null;
   }
@@ -301,7 +324,7 @@ export class InventoryManager {
       .finally(() => {
         // Re-read through each character's own queue, so the list shown reflects every earlier operation.
         for (const p of [a, b]) {
-          this.run(p, 'refresh', opId, async (store) => this.setItems(p, await store.listItems(p.owner!.characterId)));
+          void this.run(p, 'refresh', opId, async (store) => this.setItems(p, await store.listItems(p.owner!.characterId)));
         }
       });
   }

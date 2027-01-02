@@ -10,10 +10,12 @@ import type { HitReaction } from './combat.ts';
 import type { LootRoll } from './gameData.ts';
 import type { MonsterAiState } from './monsterSim.ts';
 import type { InputFrame, PlayerSimStateSnapshot, SimAction } from './playerSim.ts';
+import { MAX_TRADE_COUNT } from './quests/economy.ts';
+import type { ClueLook, QuestObjective, QuestReward } from './quests/questRules.ts';
 import type { SpellFx } from './spellFx.ts';
 import { parseLoadout, SPELL_BAR_CONFIG } from './spells.ts';
 
-export const PROTOCOL_VERSION = 8 as const;
+export const PROTOCOL_VERSION = 9 as const;
 
 export const PROTOCOL_LIMITS = {
   /** Maximum UTF-8 byte length of a single client JSON frame. */
@@ -102,7 +104,21 @@ export type ClientAction =
   /** Takes the ferry the player is standing at. */
   | { readonly kind: 'ferry' }
   /** Takes one's own share out of a boss chest. */
-  | { readonly kind: 'openChest'; readonly chestId: string };
+  | { readonly kind: 'openChest'; readonly chestId: string }
+  /** Asks a giver (quests/givers.ts) within reach for work. */
+  | { readonly kind: 'questAsk'; readonly giverId: string }
+  | { readonly kind: 'questAccept'; readonly questId: string }
+  | { readonly kind: 'questAbandon'; readonly questId: string }
+  /** Turns down work that came up by itself (`questFound`). */
+  | { readonly kind: 'questDecline'; readonly questId: string }
+  /** Talks to someone living in a town. They exist only on the client; the server checks that people live here. */
+  | { readonly kind: 'folkTalk'; readonly npcId: string }
+  /** Hands a finished quest in to whoever gave it. */
+  | { readonly kind: 'questTurnIn'; readonly questId: string }
+  /** Asks a trader within reach what they have in store. */
+  | { readonly kind: 'marketAsk'; readonly giverId: string }
+  /** `total` is the gold the player was shown (quests/economy.ts); a clearly worse price is refused. */
+  | { readonly kind: 'marketDeal'; readonly giverId: string; readonly side: 'sell' | 'buy'; readonly item: string; readonly count: number; readonly total: number };
 
 export interface ActionMessage {
   readonly v: typeof PROTOCOL_VERSION;
@@ -237,12 +253,34 @@ export interface PartyMemberView {
   readonly online: boolean;
 }
 
+/** A quest as shown to its owner, offered or in progress. */
+export interface QuestView {
+  readonly id: string;
+  readonly giverId: string;
+  readonly title: string;
+  readonly text: string;
+  readonly objective: QuestObjective;
+  readonly reward: QuestReward;
+  /** Where to look for it. */
+  readonly x: number;
+  readonly z: number;
+  /** Offered: time to finish it once accepted. In progress: time left (s). */
+  readonly seconds: number;
+  /** What to look out for at the next spot of an investigation. */
+  readonly look?: ClueLook;
+  /** Monsters killed, or 1 once the spot was visited. A gathering quest is as far along as the bag is full, so this stays 0. */
+  readonly progress: number;
+}
+
+/** 'failed': the event it was about ended badly, or without this player's help. */
+export type QuestOutcome = 'claimed' | 'abandoned' | 'expired' | 'failed';
+
 export type DuelEndReason = 'defeated' | 'forfeit' | 'left_area' | 'timeout';
 
 /** Social, inventory and duel messages, always addressed to specific players. */
 export type ServerPlayerEvent =
   | { readonly kind: 'inventory'; readonly items: readonly ItemView[] }
-  | { readonly kind: 'lootGained'; readonly loot: readonly LootView[]; readonly source: 'monster' | 'pickup' | 'event' | 'chest' }
+  | { readonly kind: 'lootGained'; readonly loot: readonly LootView[]; readonly source: 'monster' | 'pickup' | 'event' | 'chest' | 'quest' }
   /** A boss chest this player may open, and its end (opened, or too late). */
   | { readonly kind: 'chestAppeared'; readonly chestId: string; readonly x: number; readonly y: number; readonly z: number; readonly seconds: number }
   | { readonly kind: 'chestGone'; readonly chestId: string }
@@ -269,7 +307,7 @@ export type ServerPlayerEvent =
   | { readonly kind: 'tradeEnded'; readonly done: boolean; readonly reason: string }
   | { readonly kind: 'npcSpeech'; readonly npcId: string; readonly name: string; readonly text: string; readonly accepted: boolean | null }
   /** Word of a world event reaching this player; `x`/`z` when they are told where. */
-  | { readonly kind: 'worldNews'; readonly eventId: string; readonly text: string; readonly x?: number; readonly z?: number; readonly over: boolean }
+  | { readonly kind: 'worldNews'; readonly eventId: string; readonly text: string; readonly x?: number; readonly z?: number; readonly over: boolean; /** A gang has settled there. */ readonly camp?: boolean }
   | {
       readonly kind: 'expGained';
       readonly playerId: string;
@@ -279,6 +317,19 @@ export type ServerPlayerEvent =
       readonly gainedLevels: number;
     }
   | { readonly kind: 'reputation'; readonly faction: string; readonly change: number; readonly total: number }
+  /** Every quest in progress; sent on joining and whenever one starts or ends. */
+  | { readonly kind: 'quests'; readonly quests: readonly QuestView[] }
+  /** A giver's answer; `text` says why when there is nothing to do. */
+  | { readonly kind: 'questOffers'; readonly giverId: string; readonly text: string; readonly offers: readonly QuestView[] }
+  /** Work that came up by itself; it can be accepted from anywhere for `answerSeconds`. */
+  | { readonly kind: 'questFound'; readonly quest: QuestView; readonly answerSeconds: number }
+  | { readonly kind: 'folkSpeech'; readonly npcId: string; readonly text: string }
+  | { readonly kind: 'questProgress'; readonly questId: string; readonly progress: number; readonly count: number }
+  | { readonly kind: 'questEnded'; readonly questId: string; readonly title: string; readonly outcome: QuestOutcome }
+  /** The purse. `change` is 0 when it is only being shown. */
+  | { readonly kind: 'gold'; readonly gold: number; readonly change: number }
+  /** What a trader has in store of everything they deal in; prices follow from quests/economy.ts. */
+  | { readonly kind: 'market'; readonly giverId: string; readonly goods: ReadonlyArray<{ readonly item: string; readonly stock: number }> }
   /** The character now belongs to another shard: reconnect there with the same token. */
   | { readonly kind: 'transfer'; readonly url: string };
 
@@ -502,6 +553,8 @@ export function isUuid(v: unknown): v is string {
   return typeof v === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
 }
 
+const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+
 function isIdList(v: unknown): v is string[] {
   return Array.isArray(v) && v.length <= PROTOCOL_LIMITS.maxItemsPerAction && v.every(isId);
 }
@@ -546,6 +599,22 @@ export function validateAction(raw: unknown): ClientAction | null {
       return Number.isSafeInteger(raw.revision) ? { kind: 'tradeConfirm', revision: raw.revision as number } : null;
     case 'npcTalk':
       return isId(raw.npcId) && (raw.topic === 'news' || raw.topic === 'join') ? { kind: 'npcTalk', npcId: raw.npcId, topic: raw.topic } : null;
+    case 'folkTalk':
+      return isId(raw.npcId) ? { kind: 'folkTalk', npcId: raw.npcId } : null;
+    case 'questAsk':
+    case 'marketAsk':
+      return isId(raw.giverId) ? { kind: raw.kind, giverId: raw.giverId } : null;
+    case 'questAccept':
+    case 'questAbandon':
+    case 'questDecline':
+    case 'questTurnIn':
+      return isUuid(raw.questId) ? { kind: raw.kind, questId: raw.questId } : null;
+    case 'marketDeal': {
+      const { giverId, side, item, count, total } = raw;
+      if (!isId(giverId) || !isId(item) || (side !== 'sell' && side !== 'buy')) return null;
+      if (!isCount(count) || count < 1 || count > MAX_TRADE_COUNT || !isCount(total)) return null;
+      return { kind: 'marketDeal', giverId, side, item, count, total };
+    }
     case 'partyLeave':
     case 'duelForfeit':
     case 'tradeCancel':

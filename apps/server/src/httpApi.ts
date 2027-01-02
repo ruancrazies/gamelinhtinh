@@ -5,6 +5,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
 import { isUuid } from '@shared/protocol';
+import type { AdminPage } from './admin/admin.ts';
 import type { ServerConfig } from './config.ts';
 import { StoreError, type CharacterRecord, type GameStore, type StoreErrorCode } from './db/gameStore.ts';
 import { errorText, log } from './log.ts';
@@ -25,7 +26,7 @@ export class HttpError extends Error {
   }
 }
 
-const STORE_ERRORS: Record<StoreErrorCode, readonly [status: number, message: string]> = {
+export const STORE_ERRORS: Record<StoreErrorCode, readonly [status: number, message: string]> = {
   username_taken: [409, 'Tên đăng nhập đã có người dùng'],
   name_taken: [409, 'Tên nhân vật đã có người dùng'],
   bad_credentials: [401, 'Sai tên đăng nhập hoặc mật khẩu'],
@@ -34,6 +35,13 @@ const STORE_ERRORS: Record<StoreErrorCode, readonly [status: number, message: st
   character_busy: [409, 'Nhân vật đang ở khu khác, thử lại sau ít giây'],
   ownership_lost: [409, 'Nhân vật đang ở khu khác'],
   items_changed: [409, 'Vật phẩm đã thay đổi'],
+  quest_gone: [409, 'Việc này không còn nữa'],
+  quest_log_full: [409, 'Bạn đang nhận đủ số việc rồi'],
+  quest_duplicate: [409, 'Bạn đang làm một việc y như vậy'],
+  quest_not_done: [409, 'Việc này chưa xong'],
+  not_enough_gold: [409, 'Bạn không đủ vàng'],
+  out_of_stock: [409, 'Kho không còn đủ hàng'],
+  price_changed: [409, 'Giá vừa thay đổi, hãy xem lại'],
   overloaded: [503, 'Máy chủ đang quá tải, thử lại sau ít giây'],
 };
 
@@ -44,6 +52,8 @@ export interface HttpApiDeps {
   healthy(): boolean;
   /** Prometheus text format. */
   metrics(): string;
+  /** The administrator's page; needs `config.adminToken`. */
+  readonly admin?: AdminPage | null;
   /** Additional JSON endpoints, keyed by `METHOD /path`. */
   readonly routes?: Readonly<Record<string, Route>>;
 }
@@ -107,6 +117,7 @@ export function createHttpApi(deps: HttpApiDeps): RequestListener {
   // Password endpoints are the expensive and guessable ones.
   const authLimit = new KeyedRateLimit(10 / 60, 10);
   const apiLimit = new KeyedRateLimit(5, 40);
+  const adminLimit = new KeyedRateLimit(3, 60);
 
   const needStore = (): GameStore => {
     if (!store) throw new HttpError(503, 'no_accounts', 'Máy chủ này chỉ cho chơi thử');
@@ -147,6 +158,18 @@ export function createHttpApi(deps: HttpApiDeps): RequestListener {
     },
   };
 
+  const administrate = async (req: IncomingMessage, res: ServerResponse, url: URL, ip: string): Promise<void> => {
+    const { admin } = deps;
+    if (!admin || !config.adminToken) throw new HttpError(404, 'not_found', 'Không tìm thấy');
+    if (!adminLimit.take(ip)) throw new HttpError(429, 'rate_limited', 'Bạn đang thao tác quá nhanh');
+    if (req.method === 'GET' && url.pathname === '/admin') return admin.page(res);
+    const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1];
+    if (!token || !sameSecret(token, config.adminToken)) throw new HttpError(401, 'auth_required', 'Sai mã quản trị');
+    const route = Object.hasOwn(admin.routes, `${req.method} ${url.pathname}`) ? admin.routes[`${req.method} ${url.pathname}`] : undefined;
+    if (!route) throw new HttpError(404, 'not_found', 'Không tìm thấy');
+    send(res, 200, await route({ query: url.searchParams, body: () => readJson(req), account: () => Promise.reject(new HttpError(401, 'auth_required', 'Không dùng tài khoản ở đây')) }));
+  };
+
   const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const path = url.pathname;
@@ -168,6 +191,9 @@ export function createHttpApi(deps: HttpApiDeps): RequestListener {
       res.writeHead(200, { 'content-type': 'text/plain; version=0.0.4; charset=utf-8' }).end(deps.metrics());
       return;
     }
+
+    // Answers without CORS headers: no other site can read it or send it JSON.
+    if (path === '/admin' || path.startsWith('/admin/')) return administrate(req, res, url, ip);
 
     const { origin } = req.headers;
     if (!isOriginAllowed(origin, config.allowedOrigins)) throw new HttpError(403, 'origin_refused', 'Nguồn truy cập không được phép');

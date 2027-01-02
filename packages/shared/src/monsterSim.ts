@@ -353,6 +353,8 @@ export interface MonsterSimOptions {
   onWarn?: (message: string) => void;
   /** Optional overrides for monster spawn caps & distances. */
   spawnConfig?: Partial<MonsterSpawnConfig>;
+  /** Factor on how many monsters roam around a player in a region, 1 = as usual. Starter zones never change. */
+  crowding?: (region: string) => number;
 }
 
 /** Tallest monster (m) that fits through the caves, and how close to a player it may appear there. */
@@ -412,6 +414,7 @@ export class MonsterSim {
   private nextProjectileId = 0;
   private rngState: number;
   private readonly onWarn?: (message: string) => void;
+  private readonly crowding: (region: string) => number;
 
   constructor(
     readonly seed: number,
@@ -420,6 +423,7 @@ export class MonsterSim {
   ) {
     this.rngState = (seed ^ 0x5bd1e995) >>> 0;
     this.onWarn = opts.onWarn;
+    this.crowding = opts.crowding ?? (() => 1);
     this.spawnConfig = { ...DEFAULT_MONSTER_SPAWN_CONFIG, ...opts.spawnConfig };
   }
 
@@ -998,10 +1002,10 @@ export class MonsterSim {
         if (m.isBoss) hasNearbyBoss = true;
       }
     }
-    if (nearCount >= maxAlivePerPlayer) return globalAlive;
+    const zone = starterZoneAt(anchor.x, anchor.z);
+    if (nearCount >= (zone ? maxAlivePerPlayer : Math.round(maxAlivePerPlayer * this.crowding(region)))) return globalAlive;
 
     // A starter zone has its own monster table, and its monsters get stronger away from the settlement.
-    const zone = starterZoneAt(anchor.x, anchor.z);
     const levelCap = zone ? starterZoneLevelCap(zone, anchor.x, anchor.z) : Infinity;
     // it is always dark in a cave: the monsters of the day and of the night both live there
     const hours = cave ? new Set([...spawnTable(zone?.region ?? region, true, zone !== null), ...spawnTable(zone?.region ?? region, false, zone !== null)]) : null;

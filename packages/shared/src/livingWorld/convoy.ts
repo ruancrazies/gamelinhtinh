@@ -8,7 +8,7 @@
 import type { NpcRole, NpcSide } from '../protocol.ts';
 import { SeededRNG } from '../rng.ts';
 import { WORLD_ROADS } from '../worldRoads.ts';
-import { gangById, travellerById, type Gang, type Traveller } from './cast.ts';
+import { gangById, TRAVELLERS, travellerById, type Gang, type Traveller } from './cast.ts';
 import { decide, hashSeed, type Decision, type Personality } from './npcBrain.ts';
 
 /** All numbers are provisional (tạm). */
@@ -23,6 +23,10 @@ export const CONVOY = {
   standoffSeconds: 240,
   /** A captive is held this long before the gang decides their fate without players (s). */
   captivitySeconds: 1800,
+  /** A camp moves on by itself after this long (s). */
+  campSeconds: 3600,
+  /** Effort that counts as having helped, for those who promised it: a hard fight, or twenty seconds of escort. */
+  promise: 120,
   /** Reward shared by everyone who fought on the winning side. */
   expPool: 1200,
   reputationPool: 60,
@@ -54,18 +58,25 @@ export interface Contribution {
   joined?: NpcSide;
 }
 
-export type EventKind = 'convoy' | 'rescue';
+export type EventKind =
+  | 'convoy'
+  | 'rescue'
+  /** A gang's hideout beside a road it robs. */
+  | 'camp';
 export type EventOutcome =
   /** Nobody attacked. */
   | 'arrived'
   /** The attackers were beaten. */
   | 'saved'
   | 'captured'
-  | 'killed';
+  | 'killed'
+  /** Nobody came: the gang moved on with its loot. */
+  | 'left';
 
 export interface EventState {
   readonly kind: EventKind;
-  readonly travellerId: string;
+  /** Null for a camp. */
+  readonly travellerId: string | null;
   readonly gangId: string | null;
   readonly road: string;
   readonly seed: number;
@@ -73,6 +84,8 @@ export interface EventState {
   startedAt: number;
   /** Distance along the road (m) where the gang waits; for a rescue, where the camp is. */
   readonly ambushAt: number;
+  /** Where a camp stands when it was tracked down; otherwise beside the road at `ambushAt`. */
+  readonly camp?: { readonly x: number; readonly z: number };
   /** World time (s) at which an unattended event is settled; null while the convoy still travels freely. */
   deadline: number | null;
   /** World time (s) until which losses have been worked into `members`. */
@@ -142,7 +155,7 @@ const gangMembers = (eventId: string, gang: Gang, strength: number): MemberState
 ];
 
 /** `gang` null: nobody lies in wait this time. `gangStrength` scales the size of the band. */
-export function startConvoy(eventId: string, traveller: Traveller, gang: Gang | null, gangStrength: number, seed: number, now: number): EventState {
+export function startConvoy(eventId: string, traveller: Traveller, gang: Gang | null, gangStrength: number, seed: number, now: number, guards: number = CONVOY.guards): EventState {
   const rng = new SeededRNG(seed);
   const { length } = roadById(traveller.road);
   return {
@@ -158,7 +171,7 @@ export function startConvoy(eventId: string, traveller: Traveller, gang: Gang | 
     odds: null,
     members: [
       member(traveller.id, traveller.name, 'vip', 'convoy'),
-      ...Array.from({ length: CONVOY.guards }, (_, i) => member(`${eventId}:g${i + 1}`, `Hộ vệ ${i + 1}`, 'guard', 'convoy')),
+      ...Array.from({ length: guards }, (_, i) => member(`${eventId}:g${i + 1}`, `Hộ vệ ${i + 1}`, 'guard', 'convoy')),
       ...(gang ? gangMembers(eventId, gang, gangStrength) : []),
     ],
     contributions: {},
@@ -183,16 +196,36 @@ export function startRescue(eventId: string, traveller: Traveller, gang: Gang, g
   };
 }
 
+/** The gang at rest in its hideout. */
+export function startCamp(eventId: string, road: string, gang: Gang, gangStrength: number, at: number, seed: number, now: number, camp?: { x: number; z: number }): EventState {
+  return {
+    kind: 'camp',
+    travellerId: null,
+    gangId: gang.id,
+    road,
+    seed,
+    startedAt: now,
+    ambushAt: at,
+    ...(camp ? { camp } : {}),
+    deadline: now + CONVOY.campSeconds,
+    attritionAt: null,
+    odds: null,
+    members: gangMembers(eventId, gang, gangStrength),
+    contributions: {},
+  };
+}
+
 /** The ambush has begun (always true for a camp). */
 export const isFighting = (s: EventState): boolean => s.deadline !== null;
 
 /** Where the event is on the map at world time `now`. */
 export function eventPosition(s: EventState, now: number): { x: number; z: number; yaw: number } {
   const travelled = Math.max(0, now - s.startedAt) * CONVOY.speed;
-  if (s.kind === 'rescue') {
+  if (s.kind !== 'convoy') {
     const p = pointAlong(s.road, s.ambushAt);
     // Off the road, on the side the seed picks.
     const side = s.seed % 2 === 0 ? 1 : -1;
+    if (s.camp) return { ...s.camp, yaw: p.yaw };
     return { x: p.x + Math.cos(p.yaw) * 45 * side, z: p.z - Math.sin(p.yaw) * 45 * side, yaw: p.yaw };
   }
   return pointAlong(s.road, s.gangId ? Math.min(travelled, s.ambushAt) : travelled);
@@ -237,12 +270,20 @@ export function applyAttrition(s: EventState, now: number): void {
   }
 }
 
+/** "Hub City – Valdor". */
+export function roadName(road: string): string {
+  const t = TRAVELLERS.find((x) => x.road === road);
+  return t ? `${t.from} – ${t.to}` : 'cái';
+}
+
 /** One line of news about an event as it stands. */
 export function headline(s: EventState): string {
+  if (!s.travellerId) return `${gangById(s.gangId!)!.name} đang cắm trại gần đường ${roadName(s.road)}.`;
   const who = travellerById(s.travellerId)!;
   if (s.kind === 'rescue') return `${who.name} đang bị ${gangById(s.gangId!)!.name} giam giữ.`;
   if (isFighting(s)) return `Đoàn xe của ${who.name} đang bị ${gangById(s.gangId!)!.name} tấn công!`;
-  return `Đoàn xe của ${who.name} rời ${who.from} đi ${who.to}.`;
+  const extra = s.members.filter((m) => m.role === 'guard').length - CONVOY.guards;
+  return `Đoàn xe của ${who.name} rời ${who.from} đi ${who.to}${extra > 0 ? `, thuê thêm ${extra} hộ vệ vì đường hay bị cướp` : ''}.`;
 }
 
 /** What the gang does with a traveller at its mercy. */
@@ -260,7 +301,7 @@ export function decideFate(gang: Personality, traveller: Personality, seed: numb
  * Advances an event no shard is playing. Returns its result once it is over.
  * Calling it more or less often leads to the same end, because every roll comes from the event's own seed.
  */
-export function advanceUnattended(s: EventState, now: number, gang: Personality | null, traveller: Personality): EventResult | null {
+export function advanceUnattended(s: EventState, now: number, gang: Personality | null, traveller: Personality | null): EventResult | null {
   if (s.kind === 'convoy' && s.deadline === null) {
     const travelled = (now - s.startedAt) * CONVOY.speed;
     if (!s.gangId) {
@@ -274,6 +315,7 @@ export function advanceUnattended(s: EventState, now: number, gang: Personality 
     return null;
   }
 
+  if (s.kind === 'camp') return { outcome: 'left', costly: false, killer: null, reason: 'không ai đến dẹp' };
   const rng = new SeededRNG(hashSeed(s.seed, s.kind, 'end'));
   if (s.kind === 'convoy') {
     const odds = s.odds ?? convoyOdds(s);
@@ -286,7 +328,7 @@ export function advanceUnattended(s: EventState, now: number, gang: Personality 
   } else if (rng.next() < 0.5) {
     return { outcome: 'saved', costly: true, killer: null, reason: 'được chuộc về' };
   }
-  const fate = decideFate(gang!, traveller, hashSeed(s.seed, 'fate'), 0);
+  const fate = decideFate(gang!, traveller!, hashSeed(s.seed, 'fate'), 0);
   // Nobody paid and nobody came: a captive cannot be captured again.
   const outcome = s.kind === 'rescue' ? 'killed' : fate.choice;
   return { outcome, costly: true, killer: null, reason: s.kind === 'rescue' ? 'không ai đến cứu' : fate.because.join(', ') };
@@ -315,6 +357,12 @@ export function sharesFor(contributions: EventState['contributions'], side: NpcS
     .filter((c) => c.fraction >= MIN_FRACTION)
     .sort((a, b) => b.fraction - a.fraction || (a.characterId < b.characterId ? -1 : 1));
 }
+
+/** Whether a character did enough for the convoy's side to have kept a promise to help (`CONVOY.promise`). */
+export const keptPromise = (s: EventState, characterId: string): boolean => {
+  const c = s.contributions[characterId];
+  return c !== undefined && c.convoy - c.gang >= CONVOY.promise && sharesFor(s.contributions, 'convoy').some((x) => x.characterId === characterId);
+};
 
 /** The side an outcome is a victory for; null when nobody fought. */
 export const winnerOf = (outcome: EventOutcome): NpcSide | null => (outcome === 'saved' ? 'convoy' : outcome === 'arrived' ? null : 'gang');

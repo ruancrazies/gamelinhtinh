@@ -6,8 +6,10 @@ import { DEFAULT_SEED } from '@shared/constants';
 import { getHubMask, getRegionAt } from '@shared/worldTerrain';
 import { isInTown } from '@shared/worldTowns';
 import { getWalkableWaterDepth } from '@shared/worldWater';
+import { MIN_TOKEN_LENGTH } from './admin/admin.ts';
 import { startApp } from './app.ts';
 import { DEFAULT_SERVER_CONFIG } from './config.ts';
+import { MODEL_PRICES } from './llm.ts';
 import { errorText, log } from './log.ts';
 import { loadServerWorld } from './worldLoader.ts';
 
@@ -23,6 +25,13 @@ function envFloat(name: string): number | null {
   if (!raw) return null;
   const n = Number(raw);
   return Number.isFinite(n) ? n : null;
+}
+
+/** A model whose price is known, or the monthly limit would mean nothing. */
+function envModel(name: string, fallback: string): string {
+  const model = process.env[name] || fallback;
+  if (!Object.hasOwn(MODEL_PRICES, model)) throw new Error(`${name} must be one of: ${Object.keys(MODEL_PRICES).join(', ')}`);
+  return model;
 }
 
 function findOutdoorSpawn(seed: number, startX = 650, startZ = 650): { x: number; z: number; yaw: number } {
@@ -57,6 +66,9 @@ async function main(): Promise<void> {
   const databaseUrl = process.env.DATABASE_URL ?? (production ? undefined : 'pglite:.data/dev');
   if (databaseUrl === undefined) throw new Error('DATABASE_URL is required in production');
 
+  const adminToken = process.env.ADMIN_TOKEN || null;
+  if (adminToken && adminToken.length < MIN_TOKEN_LENGTH) throw new Error(`ADMIN_TOKEN must have at least ${MIN_TOKEN_LENGTH} characters`);
+
   const app = await startApp({
     colliders: world.colliders,
     // An empty DATABASE_URL runs a throwaway guest-only server.
@@ -76,12 +88,21 @@ async function main(): Promise<void> {
       softCap: envInt('SOFT_CAP', 0) || null,
       worldEvents: process.env.WORLD_EVENTS !== '0',
       worldEventGapSeconds: envInt('WORLD_EVENT_GAP_SECONDS', DEFAULT_SERVER_CONFIG.worldEventGapSeconds),
+      encounterGapSeconds: envInt('ENCOUNTER_GAP_SECONDS', DEFAULT_SERVER_CONFIG.encounterGapSeconds),
+      encounterChance: envFloat('ENCOUNTER_CHANCE') ?? DEFAULT_SERVER_CONFIG.encounterChance,
       pvp: process.env.PVP !== '0',
       allowGuests: process.env.ALLOW_GUESTS ? process.env.ALLOW_GUESTS === '1' : !production,
       maxConnectionsPerIp: envInt('MAX_CONNECTIONS_PER_IP', 20),
       allowedOrigins: (process.env.ALLOWED_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean),
       trustProxy: process.env.TRUST_PROXY === '1',
       metricsToken: process.env.METRICS_TOKEN || null,
+      learnSeconds: envInt('LEARN_SECONDS', DEFAULT_SERVER_CONFIG.learnSeconds),
+      adminToken,
+      geminiKey: process.env.GEMINI_API_KEY?.trim() || null,
+      writerMonthlyUsd: Math.max(0, envFloat('WRITER_MONTHLY_USD') ?? DEFAULT_SERVER_CONFIG.writerMonthlyUsd),
+      writerLinesModel: envModel('WRITER_LINES_MODEL', DEFAULT_SERVER_CONFIG.writerLinesModel),
+      writerTalesModel: envModel('WRITER_TALES_MODEL', DEFAULT_SERVER_CONFIG.writerTalesModel),
+      taleSeconds: envInt('TALE_SECONDS', DEFAULT_SERVER_CONFIG.taleSeconds),
     },
   });
   const { config } = app.server;

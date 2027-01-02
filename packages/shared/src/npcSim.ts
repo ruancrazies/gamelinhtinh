@@ -118,7 +118,10 @@ export class EventSim {
   private readonly rng: SeededRNG;
   /** How well each side fights today; keeps even forces from always ending the same way. */
   private readonly form: Readonly<Record<NpcSide, number>>;
-  private readonly vip: Fighter;
+  /** Nobody to protect in a camp. */
+  private readonly vip: Fighter | null;
+  /** Where a captive or a camp is. */
+  private readonly ground: { readonly x: number; readonly z: number };
   private travelled: number;
   private fighting: boolean;
   private seizing = 0;
@@ -126,7 +129,7 @@ export class EventSim {
 
   constructor(
     readonly state: EventState,
-    private readonly traveller: Traveller,
+    private readonly traveller: Traveller | null,
     private readonly gang: Gang | null,
     private readonly worldSeed: number,
     private readonly colliders: HorizontalResolver | null,
@@ -149,12 +152,13 @@ export class EventSim {
       this.byId.set(f.id, f);
       return f;
     });
-    this.vip = this.fighters.find((f) => f.role === 'vip')!;
+    this.vip = this.fighters.find((f) => f.role === 'vip') ?? null;
+    this.ground = { x: at.x, z: at.z };
   }
 
   private placeFor(m: MemberState, index: number, at: { x: number; z: number; yaw: number }): { x: number; z: number } {
     if (m.side === 'convoy') return this.formation(index, at);
-    if (this.state.kind === 'rescue') {
+    if (this.state.kind !== 'convoy') {
       const a = (index / this.state.members.length) * Math.PI * 2;
       return { x: at.x + Math.sin(a) * 6, z: at.z + Math.cos(a) * 6 };
     }
@@ -168,16 +172,18 @@ export class EventSim {
   /** Traveller in the middle, guards around. */
   private formation(index: number, at: { x: number; z: number; yaw: number }): { x: number; z: number } {
     if (index === 0) return { x: at.x, z: at.z };
-    const a = at.yaw + ((index - 1) / CONVOY.guards) * Math.PI * 2;
-    return { x: at.x + Math.sin(a) * 3.2, z: at.z + Math.cos(a) * 3.2 };
+    const guards = this.state.members.filter((m) => m.role === 'guard').length;
+    const a = at.yaw + ((index - 1) / guards) * Math.PI * 2;
+    const r = 3.2 + Math.max(0, guards - CONVOY.guards) * 0.3;
+    return { x: at.x + Math.sin(a) * r, z: at.z + Math.cos(a) * r };
   }
 
   get center(): { x: number; z: number } {
-    return this.vip;
+    return this.vip ?? this.ground;
   }
 
   get underAttack(): boolean {
-    return this.fighting || this.state.kind === 'rescue';
+    return this.fighting || this.state.kind !== 'convoy';
   }
 
   get(id: string): Fighter | undefined {
@@ -299,8 +305,9 @@ export class EventSim {
     if (this.result) return out;
 
     if (this.state.kind === 'convoy' && !this.fighting) this.march(dt, players);
+    const { vip } = this;
     for (const p of players) {
-      if (p.alive && this.allyOf(p) !== 'gang' && !this.hostileTo.convoy.has(p.id) && distance(p, this.vip) <= AI.escortRange) {
+      if (vip && p.alive && this.allyOf(p) !== 'gang' && !this.hostileTo.convoy.has(p.id) && distance(p, vip) <= AI.escortRange) {
         this.credit(p, 'convoy', AI.escortPerSecond * dt);
       }
     }
@@ -314,7 +321,7 @@ export class EventSim {
   }
 
   private march(dt: number, players: readonly EventPlayer[]): void {
-    if (players.some((p) => p.alive && this.hostileTo.convoy.has(p.id) && distance(p, this.vip) < 40)) {
+    if (players.some((p) => p.alive && this.hostileTo.convoy.has(p.id) && distance(p, this.center) < 40)) {
       // Under a raid the convoy halts; its schedule moves back accordingly.
       this.state.startedAt += dt;
       return;
@@ -377,15 +384,16 @@ export class EventSim {
 
   /** Nobody to fight: keep formation, or lie in wait. */
   private rest(f: Fighter, dt: number): void {
-    if (f.side === 'gang' && this.fighting && this.vip.alive) {
+    const { vip } = this;
+    if (f.side === 'gang' && this.fighting && vip?.alive) {
       // Only the traveller is left: close in to seize them.
-      if (distance(f, this.vip) > AI.seizeRange * 0.6) {
-        this.walk(f, this.vip.x - f.x, this.vip.z - f.z, ROLE_STATS[f.role].speed, dt);
+      if (distance(f, vip) > AI.seizeRange * 0.6) {
+        this.walk(f, vip.x - f.x, vip.z - f.z, ROLE_STATS[f.role].speed, dt);
         f.anim = 'run';
       } else f.anim = 'idle';
     } else if (f.side === 'convoy' && this.state.kind === 'convoy') {
       const index = this.fighters.filter((o) => o.side === 'convoy').indexOf(f);
-      this.follow(f, this.formation(index, this.fighting ? { ...this.vip, yaw: 0 } : pointAlong(this.state.road, this.travelled)), dt);
+      this.follow(f, this.formation(index, this.fighting ? { ...this.center, yaw: 0 } : pointAlong(this.state.road, this.travelled)), dt);
     } else f.anim = 'idle';
   }
 
@@ -412,7 +420,7 @@ export class EventSim {
       }
     };
     if (this.fighting) for (const o of this.fighters) if (o.alive && o.side !== f.side && o.role !== 'vip') consider(o, 0);
-    const active = this.fighting || f.side === 'convoy' || this.state.kind === 'rescue';
+    const active = this.fighting || f.side === 'convoy' || this.state.kind !== 'convoy';
     for (const p of players) {
       if (!p.alive || this.allyOf(p) === f.side || distance(p, home) > AI.leash) continue;
       const provoked = this.hostileTo[f.side].has(p.id);
@@ -446,19 +454,22 @@ export class EventSim {
 
   private judge(dt: number, players: readonly EventPlayer[]): void {
     if (this.result) return;
+    const { vip } = this;
     const gangLeft = this.fighters.filter((f) => f.side === 'gang' && f.alive);
     const guards = this.fighters.filter((f) => f.role === 'guard');
     const guardsLeft = guards.filter((f) => f.alive).length;
     if (this.state.gangId && gangLeft.length === 0) {
-      const costly = this.state.kind === 'rescue' || guardsLeft * 2 < guards.length || this.vip.vitals.hp < this.vip.vitals.maxHp * 0.6;
+      const hurt = vip !== null && vip.vitals.hp < vip.vitals.maxHp * 0.6;
+      const costly = this.state.kind === 'rescue' || guardsLeft * 2 < guards.length || hurt;
       this.result = { outcome: 'saved', costly, killer: null, reason: 'kẻ tấn công bị đánh bại' };
       return;
     }
-    const seizing = this.fighting && guardsLeft === 0 && gangLeft.some((f) => f.busy <= 0 && !f.target && distance(f, this.vip) <= AI.seizeRange);
+    if (!vip) return;
+    const seizing = this.fighting && guardsLeft === 0 && gangLeft.some((f) => f.busy <= 0 && !f.target && distance(f, vip) <= AI.seizeRange);
     this.seizing = seizing ? this.seizing + dt : 0;
     if (this.seizing >= AI.seizeSeconds) {
-      const near = players.filter((p) => p.alive && this.allyOf(p) !== 'gang' && distance(p, this.vip) < 60).length;
-      const fate = decideFate(this.gang!.personality, this.traveller.personality, hashSeed(this.state.seed, 'fate'), near);
+      const near = players.filter((p) => p.alive && this.allyOf(p) !== 'gang' && distance(p, vip) < 60).length;
+      const fate = decideFate(this.gang!.personality, this.traveller!.personality, hashSeed(this.state.seed, 'fate'), near);
       this.result = { outcome: fate.choice, costly: true, killer: null, reason: fate.because.join(', ') };
     }
   }

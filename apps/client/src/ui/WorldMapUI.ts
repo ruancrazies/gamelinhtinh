@@ -31,12 +31,15 @@ export interface MapCallbacks {
   readonly onTeleport: ((region: RegionId) => void) | null;
   /** Current position and facing (radians, 0 = +Z) of the player / camera. */
   getViewer(): { x: number; z: number; yaw: number };
+  /** Accepted quests: where to go next, and whether that is to hand one in. */
+  getQuests(): ReadonlyArray<{ readonly x: number; readonly z: number; readonly title: string; readonly ready: boolean }>;
   onClose(): void;
 }
 
 const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 const SEA = [21, 52, 61] as const;
 const PAPER = '#fff3d6';
+const QUEST_TITLE_ZOOM = 4;
 const INK = '#0e1819';
 
 const ICON_PATH: Readonly<Record<string, string>> = {
@@ -465,6 +468,29 @@ export class WorldMapUI {
     this.labels ??= this.layoutLabels();
     const lit = this.hoverSite ? null : this.hoverRegion;
     for (const l of this.labels) this.drawLabel(l, l.region !== undefined && (l.region === lit || l.region === this.selected));
+
+    for (const q of this.cb.getQuests()) {
+      const x = this.px(q.x);
+      const y = this.pz(q.z);
+      c.beginPath();
+      c.arc(x, y, 9, 0, Math.PI * 2);
+      c.fillStyle = q.ready ? '#ffd24a' : '#7fd3ea';
+      c.fill();
+      c.lineWidth = 2;
+      c.strokeStyle = INK;
+      c.stroke();
+      const { css, px } = this.font('town');
+      c.font = css;
+      c.fillStyle = INK;
+      c.fillText(q.ready ? '?' : '!', x, y + 1);
+      // Seen from afar the title would cover the names of cities.
+      if (this.zoom < QUEST_TITLE_ZOOM) continue;
+      c.lineWidth = px * 0.28;
+      c.strokeStyle = 'rgba(14,24,25,0.9)';
+      c.strokeText(q.title, x, y + 11 + px * 0.6);
+      c.fillStyle = q.ready ? '#ffe08a' : '#bdeefb';
+      c.fillText(q.title, x, y + 11 + px * 0.6);
+    }
 
     // viewer
     const v = this.cb.getViewer();

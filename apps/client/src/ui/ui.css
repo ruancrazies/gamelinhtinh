@@ -295,7 +295,7 @@ canvas { display: block; }
 .nameplate { position: absolute; left: 0; top: 0; display: none; flex-direction: column; align-items: center; gap: 2px; will-change: transform; font: 700 0.9rem/1.2 var(--ui-font); font-variant-numeric: lining-nums; color: #fff; text-shadow: 0 0 3px #000, 0 1px 3px #000; white-space: nowrap; }
 .nameplate-bar { height: 0.42rem; overflow: hidden; border: 1px solid rgba(0, 0, 0, 0.85); background: rgba(6, 10, 10, 0.7); }
 .nameplate-bar > div { width: 100%; height: 100%; background: #d8503f; }
-.bubble { margin-bottom: 2px; padding: 0.15rem 0.6rem; border: 1px solid var(--brass); background: rgba(14, 24, 25, 0.9); color: var(--text); font: 500 0.98rem var(--ui-font); font-variant-numeric: lining-nums; text-shadow: none; }
+.bubble { width: max-content; max-width: 17rem; white-space: normal; margin-bottom: 2px; padding: 0.15rem 0.6rem; border: 1px solid var(--brass); background: rgba(14, 24, 25, 0.9); color: var(--text); font: 500 0.98rem var(--ui-font); font-variant-numeric: lining-nums; text-shadow: none; }
 
 /* ------------------------------------------------------------------ mini map */
 
@@ -409,6 +409,8 @@ canvas { display: block; }
 .toasts { display: flex; flex-direction: column-reverse; gap: 0.35rem; align-items: center; font-weight: 700; }
 .invite { display: none; pointer-events: auto; }
 .invite .btn { white-space: nowrap; }
+/* wide enough to read a request, without pushing the buttons away */
+.invite-quest { max-width: 34rem; margin-top: 0.3rem; text-align: left; }
 .invite-time { height: 3px; margin-top: 0.4rem; background: var(--well); }
 .invite-time > div { height: 100%; transform-origin: left; background: var(--crystal); }
 .duel { display: none; flex-direction: column; align-items: center; gap: 0.3rem; text-shadow: 0 2px 6px #000; }
@@ -426,6 +428,34 @@ canvas { display: block; }
 .login-box { display: flex; flex-direction: column; gap: 0.7rem; }
 .login-row { display: flex; gap: 0.5rem; }
 .login-sep { padding-top: 0.8rem; border-top: 1px solid rgba(169, 133, 74, 0.35); }
+
+/* ------------------------------------------------------------------ quests and trade with givers */
+
+.good { color: var(--good); }
+.purse { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 700; color: var(--brass-hi); white-space: nowrap; }
+.purse .icon { width: 1.05rem; height: 1.05rem; flex: none; }
+.window-head > .purse { margin-left: auto; font-size: 1.1rem; }
+.giver-plate { color: #ffe6b0; }
+.giver .seg .btn { min-width: 5rem; }
+.giver .item-card .seg .btn { min-width: 2.2rem; }
+.giver .item-card { overflow: auto; max-height: 56vh; scrollbar-width: thin; scrollbar-color: var(--brass) transparent; }
+.journal { width: 40rem; }
+.quest-list { display: flex; flex-direction: column; gap: 0.6rem; max-height: 60vh; }
+.quest { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.6rem 0.8rem; border: 1px solid rgba(169, 133, 74, 0.4); background: rgba(240, 233, 216, 0.05); }
+.quest.ready { border-color: var(--good); }
+.quest > b { font: 700 1.25rem/1.15 var(--ui-title); font-variant-numeric: lining-nums; color: var(--brass-hi); }
+.quest-reward { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 1rem; }
+.quest-clues { margin: 0; padding-left: 1.3rem; color: var(--muted, #b9b2a2); }
+.quest-clues li { margin: 0.2rem 0; }
+.quest-item { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--tone); }
+.quest-item .icon { width: 1.15rem; height: 1.15rem; flex: none; }
+.quest-foot { display: flex; align-items: center; gap: 0.6rem; min-height: 2.25rem; }
+.quest-foot > span { flex: 1; }
+.quest-foot .btn { flex: none; }
+.tracker { position: absolute; right: 0.7rem; top: 21.5rem; width: 14rem; display: flex; flex-direction: column; gap: 0.45rem; text-shadow: 0 1px 3px #000; }
+.tracker > div { padding: 0.25rem 0.6rem; border-left: 2px solid var(--crystal); background: rgba(14, 24, 25, 0.55); }
+.tracker > .ready { border-color: var(--brass-hi); }
+.tracker b { color: var(--brass-hi); }
 
 /* ------------------------------------------------------------------ sightseeing bar, tools for building the game */
 
@@ -448,6 +478,7 @@ canvas { display: block; }
   /* the corner buttons move above the bar, chat gives way to it */
   .hud-keys { bottom: auto; top: 20rem; flex-direction: column; gap: 0.9rem; }
   .chat { bottom: 14rem; width: 60vw; }
+  .tracker { right: 4.5rem; width: 11rem; }
   .bag-cols { grid-template-columns: 1fr; }
   .trade .bag-cols { height: auto; min-height: 0; }
   .trade-goods { height: 4.6rem; }

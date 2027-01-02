@@ -160,7 +160,7 @@ export class Npc implements Damageable {
   }
 
   /** Speech bubble above the head for a few seconds. */
-  say(text: string, now: number): void {
+  say(text: string, now: number, seconds = 3.5): void {
     if (!this.bubble) {
       this.bubble = document.createElement('div');
       this.bubble.className = 'bubble';
@@ -168,7 +168,7 @@ export class Npc implements Damageable {
     }
     this.bubble.textContent = text;
     this.bubble.style.display = 'block';
-    this.bubbleUntil = now + 3.5;
+    this.bubbleUntil = now + seconds;
   }
 
   updateBubble(now: number): void {

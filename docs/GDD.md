@@ -284,6 +284,12 @@ NPC **tự quyết định khi tương tác với người chơi**, dựa trên 
 
 Một bộ điều phối quét thế giới và tạo xung đột có nguyên nhân hợp lý: băng cướp đang đói, đoàn xe đi qua đoạn vắng, quan hệ hai nước xấu đi. Bộ điều phối cũng giữ nhịp, tránh quá nhiều biến cố cùng lúc. Sự kiện luôn có nguyên nhân mà người chơi có thể đoán qua tin đồn.
 
+**Máy chủ rút kinh nghiệm từ quest**
+
+Máy chủ xem lại kết quả quest trong 14 ngày gần nhất và tự chỉnh vài con số trong khung cố định **(tạm)**: số lượng phải làm (60–130%), thời hạn (100–200%), mức ưu tiên khi chọn việc, và khả năng gặp việc bất ngờ. Phần thưởng cho mỗi con quái hay món hàng không bao giờ tự tăng. Mỗi tài khoản một phiếu, cần ít nhất 8 tài khoản, mỗi lần một bước nhỏ và có lý do ghi lại. Sở thích riêng của từng người cũng được tính, nhưng khoảng 12% lượt chọn đi ngược lại để không bị lặp. Người quản trị xem, khóa từng mục hoặc quay về bản cũ được. Nội dung mới phải chờ người quản trị duyệt.
+
+Mô hình ngôn ngữ (Gemini) viết thêm lời thoại và đề xuất chuỗi quest 2–4 bước từ những gì đang có thật trong thế giới. Luật quyết định mục tiêu và phần thưởng, mô hình chỉ viết lời. Chuỗi quest chỉ vào game khi người quản trị duyệt; mỗi nhân vật làm một chuỗi một lần, tại cùng một người giao việc. Mức chi tối đa 5 USD mỗi tháng **(tạm)**.
+
 **Mô phỏng theo độ gần người chơi**
 
 - **Gần người chơi:** chạy chi tiết, từng nhân vật di chuyển và đánh nhau thật.
@@ -332,7 +338,7 @@ Một vùng bị phá hủy **không có chu kỳ hồi phục cố định**. N
 
 **Rủi ro cần xử lý khi thiết kế**
 
-- **Thế giới cạn NPC.** NPC quan trọng chết thật thì sau một thời gian sẽ thiếu nhân vật. Cần cách bổ sung (thế hệ mới sinh ra, người mới đến, vai trò được người khác đảm nhận) mà vẫn giữ nguyên tắc chết thật. Cách bổ sung chưa chốt.
+- **Thế giới cạn NPC.** NPC quan trọng chết thật thì sau một thời gian sẽ thiếu nhân vật. Cần cách bổ sung (thế hệ mới sinh ra, người mới đến, vai trò được người khác đảm nhận) mà vẫn giữ nguyên tắc chết thật. Với người đi đường, có người thay hay chưa tùy **vai trò** và **tình hình**: thương nhân khoảng 1 ngày thật, sứ giả 3 ngày, hoàng tộc 7 ngày **(tạm)**. Đường còn nguy hiểm thì chưa ai dám đi; người chơi dẹp trại cướp thì thời gian chờ còn một nửa. Người mới có tên và tính cách riêng, biết chuyện người chơi từng cứu hay hại người trước nhưng coi nhẹ hơn chuyện của chính mình. Khi không còn ai đi đường, người đến lượt sớm nhất lên đường ngay. Cách bổ sung cho các NPC quan trọng khác chưa chốt.
 - **Vùng bị tàn phá có thể không bao giờ hồi phục.** Không có chu kỳ hồi phục cố định (xem mục Số phận của một vùng bên dưới). Vì vậy bản đồ có thể xấu dần nếu người chơi và NPC không phục dựng, và đây là chủ ý của thiết kế. Cần theo dõi để không mất quá nhiều vùng quan trọng.
 - **Sự kiện chỉ có một lần** dễ bị người chơi giành nhau. Cần phân định đóng góp và cho người đến sau vẫn có việc làm.
 - **Chi phí server** khi mô phỏng nhiều NPC. Phải phân cấp: chỉ NPC quan trọng mới có bộ não, NPC nền chỉ chạy luật đơn giản.
