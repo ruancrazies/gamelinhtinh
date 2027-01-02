@@ -503,11 +503,13 @@ export const CROWN_RIM_NORMAL_GLSL = /* glsl */ `
 /**
  * Instance tint of a crown. A tint brighter than 1.05 marks a snow-laden tree: its excess over 1 is the snow amount, settled
  * on the outer, sky-facing sprays (high AO) while the inner boughs stay green. Keeps snow at no extra atlas or draw call.
+ * Blue above 1.05 marks petals or autumn leaves: (r, g, b - 1.1) replaces the green of the atlas.
  */
 export const CROWN_TINT_GLSL = /* glsl */ `
   vec3 crownTint(vec3 albedo, vec3 tint, float ao) {
-    if (tint.r < 1.05) return albedo * tint;
     float needles = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
+    if (tint.b > 1.05) return vec3(tint.rg, tint.b - 1.1) * min(needles * 5.0, 1.0);
+    if (tint.r < 1.05) return albedo * tint;
     float snow = (tint.r - 1.0) * smoothstep(0.50, 0.82, ao + needles * 1.2);
     return mix(albedo * vec3(0.80, 0.90, 0.94), vec3(0.50, 0.55, 0.62), clamp(snow, 0.0, 0.92));
   }`;

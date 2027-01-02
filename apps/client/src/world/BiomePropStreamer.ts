@@ -56,6 +56,21 @@ export interface PropInstanceRec {
   mat?: Float32Array;
 }
 
+/** Plants set by hand (the parks and avenues of Hub City), drawn by the same pools as the regions. */
+export interface StaticPlants {
+  x: number;
+  z: number;
+  /** Radius around (x, z) that holds every plant. */
+  reach: number;
+  trees: Array<{ sp: TreeSpecies; r: PropInstanceRec }>;
+  shrubs: PropInstanceRec[];
+  /** Short tufts. */
+  turf: PropInstanceRec[];
+  /** Tall grass and grain. */
+  grass: PropInstanceRec[];
+  reeds: PropInstanceRec[];
+}
+
 interface ChunkPropCache {
   key: string;
   cx: number;
@@ -817,13 +832,25 @@ export class BiomePropStreamer {
       if (Math.hypot(mx - cameraPos.x, mz - cameraPos.z) > Math.max(1850, b.openTreeFarDist + 900)) this.chunkCache.delete(key);
       else if (rec.spawnsBuilt && this.inRange(rec, cameraPos, b)) active.push(rec);
     }
-    if (active.length === 0) {
+    if (active.length === 0 && !this.plantsInRange(cameraPos.x, cameraPos.z, b)) {
       this.refillJob = null;
       this.clearAllCounts();
       return;
     }
     active.sort((p, q) => p.cz - q.cz || p.cx - q.cx); // stable instance order regardless of build order
     this.refillJob = this.fillInstancePools(active, cameraPos.x, cameraPos.z, b);
+  }
+
+  private plants: StaticPlants | null = null;
+
+  public setStaticPlants(plants: StaticPlants): void {
+    this.plants = plants;
+    this.dirty = true;
+  }
+
+  private plantsInRange(x: number, z: number, b: TierBudgets): boolean {
+    const p = this.plants;
+    return !!p && !this.diving && Math.hypot(p.x - x, p.z - z) < p.reach + b.openTreeFarDist;
   }
 
   private clearAllCounts(): void {
@@ -1645,6 +1672,27 @@ export class BiomePropStreamer {
           const d = Math.hypot(r.x - camX, r.z - camZ);
           if (d > b.decalDist) continue;
           push(this.leafDecalPool, r, null);
+        }
+      }
+      yield;
+    }
+
+    const plants = this.plantsInRange(camX, camZ, b) ? this.plants : null;
+    if (plants) {
+      for (const { sp, r } of plants.trees) {
+        const d = Math.hypot(r.x - camX, r.z - camZ);
+        if (d <= treeReach(r, b)) trees.push({ sp, r, d });
+      }
+      for (const [recs, near, far, split, reach, keep] of [
+        [plants.shrubs, this.leafShrubPools.near, this.leafShrubPools.far, 40, b.leafShrubDist, 1],
+        [plants.turf, this.openTurfPool, this.openTurfPool, 0, b.grassDist, b.understoryKeepFrac],
+        [plants.grass, this.openGrassPool, this.openGrassPool, 0, b.grassDist, b.understoryKeepFrac],
+        [plants.reeds, this.reedNearPool, this.reedFarPool, 32, b.reedDist, b.understoryKeepFrac],
+      ] as const) {
+        for (const r of recs) {
+          if (r.prio > keep) continue;
+          const d = Math.hypot(r.x - camX, r.z - camZ);
+          if (d <= reach) push(d < split ? near : far, r, r.tint ?? WET_PLANT_TINTS[r.tintIdx % WET_PLANT_TINTS.length]);
         }
       }
       yield;

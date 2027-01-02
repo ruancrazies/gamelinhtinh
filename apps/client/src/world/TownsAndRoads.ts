@@ -3,6 +3,7 @@
  * Each town is its own group and is hidden beyond VIEW_DISTANCE so far-away houses cost nothing.
  */
 import * as THREE from 'three';
+import type { LandmarkSpec } from '@shared/types';
 import type { TextureSet } from '../textures/PainterlyTextures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TownHouses } from './TownHouses';
@@ -18,9 +19,13 @@ import { getRegionBlend, weightOf } from '@shared/worldTerrain';
 import { caveAt, isUnderground } from '@shared/structurePlans';
 import { terrainData } from '@shared/worldTerrainData';
 import { townLife } from '@shared/worldTownLife';
-import { buildProp, propMaterials, type PropMaterials } from './TownProps';
+import { drawFlagpole, drawTownProp, drawTownStall, drawTownWalls, drawTownWell } from './TownProps';
+import { LANDMARKS, windmillSails } from './hub/landmarks';
+import { hash, Writer, type StructureMaterials } from './structures/kit';
 
 const CAVE_LIGHT = new THREE.Color(0xffe6cc);
+/** The mill of Hub City, built smaller. */
+const MILL_SCALE = 0.7;
 const VIEW_DISTANCE = 1100;
 const UNLOAD_DISTANCE = 5000;
 const ROAD_STEP = 4;
@@ -30,6 +35,8 @@ interface TownView {
   x: number;
   z: number;
   kit: TownHouses | null;
+  /** Small things that are only drawn from nearby. */
+  detail: THREE.Object3D | null;
   millHub: THREE.Object3D | null;
   built: boolean;
   id: string;
@@ -45,10 +52,10 @@ export class TownsAndRoads {
   private readonly lampMetalMat: THREE.MeshStandardMaterial;
   private readonly mills: THREE.Object3D[] = [];
   private readonly stoneMat: THREE.MeshStandardMaterial;
+  private readonly wallMat: THREE.MeshStandardMaterial;
   private readonly woodMat: THREE.MeshStandardMaterial;
   private readonly roofMat: THREE.MeshStandardMaterial;
   private readonly roadMat: THREE.MeshStandardMaterial;
-  private readonly propMats: PropMaterials;
   private readonly sharedMaterials = new Set<THREE.Material>();
   private readonly sharedTextures = new Set<THREE.Texture>();
   private unloadedTownCount = 0;
@@ -74,13 +81,14 @@ export class TownsAndRoads {
   constructor(
     private readonly seed: number,
     private readonly textures: TextureSet,
+    private readonly structures: StructureMaterials,
   ) {
     for (const t of TOWNS) {
       const g = new THREE.Group();
       g.name = t.id;
       g.visible = false;
       this.group.add(g);
-      this.towns.push({ group: g, x: t.x, z: t.z, kit: null, millHub: null, built: false, id: t.id, spillAnchors: [] });
+      this.towns.push({ group: g, x: t.x, z: t.z, kit: null, detail: null, millHub: null, built: false, id: t.id, spillAnchors: [] });
     }
     this.lampMetalMat = new THREE.MeshStandardMaterial({ color: 0x3a404a, metalness: 0.55, roughness: 0.42 });
     this.lampGlowMat = new THREE.MeshStandardMaterial({
@@ -96,6 +104,8 @@ export class TownsAndRoads {
       this.spillLights.push(pl);
     }
     this.stoneMat = new THREE.MeshStandardMaterial({ map: this.textures.stoneWall, bumpMap: this.textures.stoneBump, bumpScale: 0.08, color: 0xc8bfae, roughness: 0.88 });
+    this.wallMat = this.stoneMat.clone();
+    this.wallMat.color.setHex(0xf3d9a8);
     this.woodMat = new THREE.MeshStandardMaterial({ map: this.textures.wood, color: 0x8a6a48, roughness: 0.85 });
     this.roofMat = new THREE.MeshStandardMaterial({ map: this.textures.roofTiles, color: 0x9a4a32, roughness: 0.75 });
     this.roadMat = new THREE.MeshStandardMaterial({
@@ -138,14 +148,11 @@ export class TownsAndRoads {
           `,
         );
     };
-    this.propMats = propMaterials(this.textures);
     // Register shared materials & textures so unloadTown() never disposes shared assets
-    for (const m of [this.lampMetalMat, this.lampGlowMat, this.stoneMat, this.woodMat, this.roofMat, this.roadMat]) {
+    for (const m of [this.lampMetalMat, this.lampGlowMat, this.stoneMat, this.wallMat, this.woodMat, this.roofMat, this.roadMat]) {
       this.sharedMaterials.add(m);
     }
-    for (const m of Object.values(this.propMats)) {
-      if (m instanceof THREE.Material) this.sharedMaterials.add(m);
-    }
+    for (const m of Object.values(this.structures)) this.sharedMaterials.add(m);
     for (const tex of Object.values(this.textures)) {
       if (tex instanceof THREE.Texture) this.sharedTextures.add(tex);
     }
@@ -221,45 +228,49 @@ export class TownsAndRoads {
     plaza.position.set(t.x, y + 0.05, t.z);
     plaza.receiveShadow = true;
     v.group.add(plaza);
+    // Everything that stands in the open is written into one mesh per material.
+    const w = new Writer();
     // Nation banners around the plaza.
     const color = NATION_COLORS[info.nation] ?? 0x8a7a64;
     const n = info.size === 'capital' ? 6 : info.size === 'town' ? 4 : 2;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + 0.3;
-      v.group.add(banner(t.x + Math.sin(a) * (plazaR + 2), getWalkableSurfaceHeight(t.x + Math.sin(a) * (plazaR + 2), t.z + Math.cos(a) * (plazaR + 2), this.seed), t.z + Math.cos(a) * (plazaR + 2), a, color, info.size === 'capital' ? 9 : 6));
+      const [bx, bz] = [t.x + Math.sin(a) * (plazaR + 2), t.z + Math.cos(a) * (plazaR + 2)];
+      drawFlagpole(w, bx, getWalkableSurfaceHeight(bx, bz, this.seed), bz, a, color, info.size === 'capital' ? 9 : 6);
     }
-    // Well / fountain in the middle.
-    const well = new THREE.Group();
-    const stone = new THREE.MeshStandardMaterial({ map: this.textures.stoneWall, color: 0xbab0a0, roughness: 0.85 });
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.4, 0.9, 20, 1, true), stone);
-    rim.position.y = 0.45;
-    const water = new THREE.Mesh(new THREE.CircleGeometry(2.1, 20), new THREE.MeshStandardMaterial({ color: 0x3a7aa8, roughness: 0.15, metalness: 0.2 }));
-    water.rotation.x = -Math.PI / 2;
-    water.position.y = 0.6;
-    well.add(rim, water);
-    for (const m of [rim]) m.castShadow = true;
-    well.position.set(t.x, y, t.z);
-    v.group.add(well);
-
-    this.buildWalls(t, v.group);
-    for (const p of townLife(t, this.seed).props) v.group.add(buildProp(p, this.propMats, this.seed));
-    for (const st of townStalls(t, this.seed)) v.group.add(stall(st.x, getWalkableSurfaceHeight(st.x, st.z, this.seed), st.z, st.rot, st.color, this.woodMat));
+    w.at(t.x, y, t.z, 0, () => drawTownWell(w));
+    const walls = townWalls(t);
+    if (walls) {
+      v.group.add(this.townWall(t, walls));
+      drawTownWalls(w, walls, (x, z) => getTerrainHeight(x, z, this.seed), color);
+    }
+    townLife(t, this.seed).props.forEach((p, i) => drawTownProp(w, p, getTerrainHeight(p.x, p.z, this.seed), i));
+    townStalls(t, this.seed).forEach((st, i) => drawTownStall(w, st.x, getWalkableSurfaceHeight(st.x, st.z, this.seed), st.z, st.rot, st.color, i));
     const farms = townFarms(t, this.seed);
-    for (const f of farms.fields) v.group.add(this.field(f));
+    for (const f of farms.fields) v.group.add(this.field(f, w));
     v.millHub = null;
     if (farms.windmill) {
       const m = farms.windmill;
-      const mill = this.windmill(v);
-      mill.position.set(m.x, getTerrainHeight(m.x, m.z, this.seed), m.z);
-      mill.rotation.y = m.rot;
-      v.group.add(mill);
+      const my = getTerrainHeight(m.x, m.z, this.seed);
+      const k = MILL_SCALE;
+      w.at(m.x, my, m.z, m.rot, () => LANDMARKS.windmill(w, { kind: 'windmill' } as LandmarkSpec), k);
+      const sails = new Writer();
+      windmillSails(sails);
+      const hub = sails.finish(this.structures).core;
+      hub.scale.setScalar(k);
+      hub.position.set(m.x + Math.sin(m.rot) * 4.4 * k, my + 13.4 * k, m.z + Math.cos(m.rot) * 4.4 * k);
+      hub.rotation.y = m.rot;
+      this.mills.push(hub);
+      v.millHub = hub;
+      v.group.add(hub);
     }
+    const drawn = w.finish(this.structures);
+    drawn.detail.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = false; });
+    v.detail = drawn.detail;
+    v.group.add(drawn.core, drawn.detail);
     // one mesh per material: the houses are merged already, the sails turn
-    const skip = new Set<THREE.Object3D>([kit.group]);
-    if (v.millHub) {
-      mergeStaticSubtree(v.millHub, new Set(), this.sharedMaterials);
-      skip.add(v.millHub);
-    }
+    const skip = new Set<THREE.Object3D>([kit.group, drawn.core, drawn.detail]);
+    if (v.millHub) skip.add(v.millHub);
     mergeStaticSubtree(v.group, skip, this.sharedMaterials);
     v.built = true;
   }
@@ -277,6 +288,7 @@ export class TownsAndRoads {
       if (idx >= 0) this.mills.splice(idx, 1);
       v.millHub = null;
     }
+    v.detail = null;
 
     const disposedGeos = new Set<THREE.BufferGeometry>();
     const disposedMats = new Set<THREE.Material>();
@@ -506,33 +518,6 @@ export class TownsAndRoads {
     }
   }
 
-  private buildWalls(t: (typeof TOWNS)[number], parent: THREE.Group): void {
-    const w = townWalls(t);
-    if (!w) return;
-    const wallGroup = new THREE.Group();
-    wallGroup.add(this.townWall(t, w));
-    for (const tw of w.towers) {
-      const y = getTerrainHeight(tw.x, tw.z, this.seed);
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(tw.radius, tw.radius * 1.12, tw.height + 3, 14), this.stoneMat);
-      body.position.set(tw.x, y + (tw.height - 3) / 2, tw.z);
-      body.castShadow = true;
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(tw.radius * 1.3, tw.radius * 2.2, 14), this.roofMat);
-      roof.position.set(tw.x, y + tw.height + tw.radius * 1.1, tw.z);
-      roof.castShadow = true;
-      wallGroup.add(body, roof);
-    }
-    for (const g of w.gates) {
-      const y = getTerrainHeight(g.x, g.z, this.seed);
-      // arch over the gate opening
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(6, 1.0, 8, 16, Math.PI), this.stoneMat);
-      arch.position.set(g.x, y + w.height - 3, g.z);
-      arch.rotation.y = g.rot;
-      arch.castShadow = true;
-      wallGroup.add(arch);
-    }
-    parent.add(wallGroup);
-  }
-
   /**
    * The whole curtain wall as one mesh: faces run on from segment to segment with the masonry measured along the wall,
    * so no joint shows, and the battlements ride on top. Open ends (gates) are closed.
@@ -593,20 +578,22 @@ export class TownsAndRoads {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, this.stoneMat);
+    const mesh = new THREE.Mesh(geo, this.wallMat);
     mesh.castShadow = mesh.receiveShadow = true;
     return mesh;
   }
 
-  private field(f: Field): THREE.Mesh {
-    const nx = 8;
-    const nz = 10;
+  /** Ploughed ridges with the crop standing in rows. */
+  private field(f: Field, w: Writer): THREE.Mesh {
+    const rows = Math.round(f.width / 1.7);
+    const nx = rows * 4;
+    const nz = 14;
     const geo = new THREE.PlaneGeometry(f.width, f.depth, nx, nz);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     const colors: number[] = [];
-    const base = { wheat: 0xd9b75a, green: 0x6fa83f, plowed: 0x7a5a3a, flowers: 0xc07ab0 }[f.crop];
-    const dark = new THREE.Color(base).multiplyScalar(0.75);
+    const base = { wheat: 0xc09a50, green: 0x8a6a44, plowed: 0x8a6846, flowers: 0x86683f }[f.crop];
+    const dark = new THREE.Color(base).multiplyScalar(0.6);
     const light = new THREE.Color(base);
     const c = Math.cos(f.rot);
     const sn = Math.sin(f.rot);
@@ -616,43 +603,34 @@ export class TownsAndRoads {
       // rotate local -> world like Object3D.rotation.y = rot
       const wx = f.x + lx * c + lz * sn;
       const wz = f.z - lx * sn + lz * c;
-      pos.setXYZ(i, wx, getTerrainHeight(wx, wz, this.seed) + 0.12, wz);
-      const stripe = Math.floor((lx + f.width / 2) / (f.width / nx)) % 2 === 0;
-      const col = stripe ? light : dark;
+      const ridge = 0.5 - 0.5 * Math.cos(((lx + f.width / 2) / f.width) * rows * Math.PI * 2);
+      pos.setXYZ(i, wx, getTerrainHeight(wx, wz, this.seed) + 0.1 + ridge * 0.2, wz);
+      const col = dark.clone().lerp(light, ridge);
       colors.push(col.r, col.g, col.b);
     }
+    if (f.crop !== 'plowed') w.on('detail', () => {
+      for (let i = 0; i < rows; i++) for (let k = 0; k < f.depth / 1.5; k++) {
+        const [lx, lz] = [-f.width / 2 + ((i + 0.5) * f.width) / rows, -f.depth / 2 + 0.7 + k * 1.5 + hash(i * 7 + k) * 0.5];
+        const [x, z] = [f.x + lx * c + lz * sn, f.z - lx * sn + lz * c];
+        const ground = getTerrainHeight(x, z, this.seed) + 0.28;
+        const id = i * 31 + k;
+        if (f.crop === 'wheat') {
+          for (let q = 0; q < 8; q++) {
+            const [a, h] = [hash(id * 5 + q) * 6.3, 0.75 + hash(id + q * 3) * 0.35];
+            w.cone(0.045, h, 'cloth', [0xe6c060, 0xd8ac48, 0xf0d080][(i + q) % 3], x + Math.sin(a) * 0.3, ground + h - 0.14, z + Math.cos(a) * 0.55, 3, { rx: Math.PI + Math.cos(a) * 0.2, rz: -Math.sin(a) * 0.2, dirt: 0 });
+          }
+        }
+        else {
+          w.crown(0.42, hash(id) > 0.5 ? 0x6fa83f : 0x5c9238, x, ground + 0.12, z, 5, id, { flat: 0.6, size: 0.55 });
+          if (f.crop === 'flowers') for (let q = 0; q < 3; q++) w.cone(0.12, 0.12, 'cloth', [0xd06aa8, 0xf0e4f0, 0xa060c0][(i + q) % 3], x + (hash(id + q) - 0.5) * 0.6, ground + 0.46, z + (hash(id * 3 + q) - 0.5) * 0.6, 5, { rx: Math.PI, dirt: 0 });
+        }
+      }
+    });
     geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2 }));
     mesh.receiveShadow = true;
     return mesh;
-  }
-
-  private windmill(v?: TownView): THREE.Group {
-    const g = new THREE.Group();
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 3, 10, 12), this.stoneMat);
-    tower.position.y = 5;
-    tower.castShadow = true;
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(2.4, 3, 12), this.roofMat);
-    cap.position.y = 11.5;
-    cap.castShadow = true;
-    const hub = new THREE.Group();
-    hub.position.set(0, 9.5, 2.3);
-    const sailMat = new THREE.MeshStandardMaterial({ color: 0xefe6d2, roughness: 0.9, side: THREE.DoubleSide });
-    for (let i = 0; i < 4; i++) {
-      const arm = new THREE.Group();
-      arm.rotation.z = (i * Math.PI) / 2;
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.25, 7, 0.2), this.woodMat);
-      beam.position.y = 3.5;
-      const sail = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 5.2), sailMat);
-      sail.position.set(0.9, 4, 0.05);
-      arm.add(beam, sail);
-      hub.add(arm);
-    }
-    g.add(tower, cap, hub);
-    this.mills.push(hub);
-    if (v) v.millHub = hub;
-    return g;
   }
 
   /** Inns and watchtowers along the roads (built incrementally as tiles load, unloaded beyond 5 km). */
@@ -727,8 +705,6 @@ export class TownsAndRoads {
     const tSec = elapsed !== undefined ? elapsed : performance.now() * 0.001;
     const spin = tSec * 0.6;
     for (const m of this.mills) m.rotation.z = spin;
-    // forge embers flicker
-    this.propMats.ember.emissiveIntensity = 1.3 + Math.sin(spin * 23) * 0.25 + Math.sin(spin * 57) * 0.15;
 
     const candidates: Array<{ x: number; y: number; z: number; distSq: number; color: number; inside: boolean; baked?: boolean; deep?: boolean }> = [];
 
@@ -761,7 +737,10 @@ export class TownsAndRoads {
         }
       }
       v.group.visible = near && v.built;
-      if (v.group.visible) v.kit?.setDetail(cameraPos, this.detailReach);
+      if (v.group.visible) {
+        v.kit?.setDetail(cameraPos, this.detailReach);
+        if (v.detail) v.detail.visible = dist < 110 + this.detailReach * 0.5;
+      }
       if (v.group.visible && dist < 520 && nightFactor > 0.22 && maxSpillLights > 0) {
         for (const a of v.spillAnchors) {
           const dx = a.x - cameraPos.x;
@@ -840,44 +819,4 @@ function lanternPost(): THREE.BufferGeometry {
     cyl(0.24, 0.17, 0.06, 3.57, 6), cyl(0.27, 0.27, 0.05, 4.09, 6), cyl(0.05, 0.27, 0.26, 4.24, 6), new THREE.SphereGeometry(0.06, 8, 6).translate(0, 4.42, 0),
     ...bars,
   ]);
-}
-
-function banner(x: number, y: number, z: number, yaw: number, color: number, height: number): THREE.Group {
-  const g = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, height, 8), new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.8 }));
-  pole.position.y = height / 2;
-  pole.castShadow = true;
-  const cloth = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.3, height * 0.35, 1, 4),
-    new THREE.MeshStandardMaterial({ color, roughness: 0.7, side: THREE.DoubleSide }),
-  );
-  cloth.position.set(0.7, height * 0.78, 0);
-  cloth.castShadow = true;
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshStandardMaterial({ color: 0xd9b23a, metalness: 0.6, roughness: 0.3 }));
-  tip.position.y = height + 0.1;
-  g.add(pole, cloth, tip);
-  g.position.set(x, y, z);
-  g.rotation.y = yaw;
-  return g;
-}
-
-/** Market stall: four posts and a sloped cloth roof in a bright colour. */
-function stall(x: number, y: number, z: number, rot: number, color: number, wood: THREE.Material): THREE.Group {
-  const g = new THREE.Group();
-  for (const [px, pz] of [[-1.3, -0.9], [1.3, -0.9], [-1.3, 0.9], [1.3, 0.9]]) {
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.3, 6), wood);
-    p.position.set(px, 1.15, pz);
-    g.add(p);
-  }
-  const counter = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 0.8), wood);
-  counter.position.set(0, 0.45, 0.5);
-  counter.castShadow = true;
-  const cloth = new THREE.Mesh(new THREE.BoxGeometry(3, 0.06, 2.2), new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
-  cloth.position.y = 2.35;
-  cloth.rotation.x = 0.18;
-  cloth.castShadow = true;
-  g.add(counter, cloth);
-  g.position.set(x, y, z);
-  g.rotation.y = rot;
-  return g;
 }

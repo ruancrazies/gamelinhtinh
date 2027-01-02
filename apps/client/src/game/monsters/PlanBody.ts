@@ -457,7 +457,8 @@ export class PlanBody {
   /** Walk cycle: `amount` 0..1. */
   private animate(dt: number, phase: number, amount: number, now: number): void {
     if (this.humanoid) {
-      this.humanoid.setWalk(phase, amount);
+      // the phase advances at this rate, see MonsterManager
+      this.humanoid.setWalk(phase, amount, 4 / Math.max(0.6, Math.sqrt(this.humanoid.height)));
       return;
     }
     for (const l of this.legs) {

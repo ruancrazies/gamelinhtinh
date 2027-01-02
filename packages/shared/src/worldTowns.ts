@@ -561,7 +561,7 @@ export function roadsideSites(seed: number, onlyLoaded = false): RoadsideSite[] 
   return out;
 }
 
-/** Inn buildings for the roadside sites (rendered with BuildingKit, collided like houses). */
+/** Inn buildings for the roadside sites (rendered with TownHouses, collided like houses). */
 export function roadsideBuildings(seed: number, onlyLoaded = false): BuildingParams[] {
   return roadsideSites(seed, onlyLoaded)
     .filter((s) => s.kind === 'inn')

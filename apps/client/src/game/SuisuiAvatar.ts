@@ -12,8 +12,7 @@
  * sword pose. The sword hangs on the back out of combat and is drawn into the right hand (WeaponProp02) on attack,
  * for COMBAT_SECONDS.
  *
- * Note: Humanoid's L/R are screen sides (armL / legL sit at -X) and the Humanoid faces +Z, so Humanoid "L" is the
- * character's right side: Bip001R*.
+ * Note: only the Humanoid's angles are used. Its attack swing turns armR, which here moves the free left arm.
  *
  * Hierarchy: group (child of the Humanoid group) → body (attack lean) → modelRoot (scale) → GLB scene.
  */
@@ -399,7 +398,7 @@ export class SuisuiAvatar {
     this.spine.bone.updateMatrixWorld(true);
     this.blendModel(this.head, _q.setFromEuler(h.head.rotation), w);
 
-    // left arm (Humanoid armR): hangs slightly away from the hip, then takes the Humanoid shoulder + elbow angles
+    // left arm (angles of the Humanoid's armR): hangs slightly away from the hip, then takes the Humanoid shoulder + elbow angles
     _dir.set(0.17, -1, 0.02).normalize().applyEuler(h.armR.rotation);
     this.aimArm(this.armL, _dir, -h.elbowR.rotation.x, w);
 

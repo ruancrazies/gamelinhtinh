@@ -105,7 +105,8 @@ export class RegionLandmarks {
   public readonly group = new THREE.Group();
   /** Lamps and fires in world coordinates, for the pool of point lights. */
   public readonly lights: StructureLight[] = [];
-  private readonly materials: StructureMaterials;
+  /** Shared with Hub City, so both use the same programs and night glow. */
+  public readonly materials: StructureMaterials;
   /** Carries every material once, for the scene material patcher. */
   public readonly materialHolder = new THREE.Group();
   /** Unlit materials, which the water has to dim separately. */
